@@ -1,0 +1,263 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1400,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 2000
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "double_click",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "edit_state": "form"
+  },
+  {
+   "do": "click",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:modify"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "rotate"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    760,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    760,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "text",
+   "text": "30"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "01-top-rotated-30"
+  },
+  {
+   "do": "assert",
+   "edit_state": "form"
+  },
+  {
+   "do": "click",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "scale"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    760,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    760,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "text",
+   "text": "0.5"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "02-top-scaled-0.5"
+  },
+  {
+   "do": "assert",
+   "edit_state": "form"
+  },
+  {
+   "do": "assert",
+   "element_count": 2
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

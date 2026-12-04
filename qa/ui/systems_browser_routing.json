@@ -1,0 +1,205 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "open",
+   "path": "fixtures/plumbing_two_fixtures.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:systems"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "system_browser"
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "screenshot",
+   "name": "00-system-browser-before"
+  },
+  {
+   "do": "select",
+   "category": "generic_models"
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "assert",
+   "selection_count": 2
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "systems:create"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "assert",
+   "undo_label": "Create System"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-system-browser-lists-san-1-and-members"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "systems:system:SAN 1"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "assert",
+   "redo_label": "Create System"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-undo-removes-the-system"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd",
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "assert",
+   "undo_label": "Create System"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "systems:member:Pipes #7"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "prop:edit_type"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 12
+  },
+  {
+   "do": "screenshot",
+   "name": "03-type-panel-routing-preferences"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "routing:elbow:0:min"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "text",
+   "text": "15"
+  },
+  {
+   "do": "key",
+   "name": "enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set pipe type"
+  },
+  {
+   "do": "screenshot",
+   "name": "04-elbow-rule-min-15-one-set-pipe-type"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "assert",
+   "redo_label": "Set pipe type"
+  },
+  {
+   "do": "screenshot",
+   "name": "05-undo-restores-the-rule"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

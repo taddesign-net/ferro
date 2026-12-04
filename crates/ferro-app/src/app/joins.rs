@@ -17,6 +17,7 @@ use ferro_snap::Projector;
 fn set_join(wall: ElementId, at_start: bool, state: WallJoin) -> SetWall {
     SetWall {
         wall,
+        level: None,
         start: None,
         end: None,
         mid: None,
@@ -98,7 +99,7 @@ impl FerroApp {
                     c + Vec2::new(10.0, 10.0),
                     egui::Align2::LEFT_TOP,
                     "no join",
-                    egui::FontId::proportional(12.0),
+                    crate::theme::typography::body(),
                     Color32::from_rgb(190, 60, 40),
                 );
             }

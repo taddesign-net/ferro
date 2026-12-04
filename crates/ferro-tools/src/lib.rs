@@ -70,6 +70,34 @@ fn length() -> Value {
 fn point(desc: &str) -> Value {
     json!({"type": "array", "items": {"type": ["number", "string"]}, "minItems": 2, "maxItems": 3, "description": format!("{desc} [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.")})
 }
+/// The `host` argument of the work plane tools: exactly one key.
+fn work_plane_host() -> Value {
+    json!({"type": "object", "description": "Exactly one of level, reference_plane, face, plane, points", "properties": {
+        "level": id("Level id: its plane, x along model X"),
+        "reference_plane": id("Reference plane id: its frame"),
+        "face": {"type": "object", "description": "A planar face of an element", "properties": {"element": id("Element id"), "face": id("Face id")}, "required": ["element", "face"]},
+        "plane": {"type": "object", "description": "An explicit frame", "properties": {"origin": point("Origin"), "x_axis": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"In-plane X direction [x, y, z], any length"}, "y_axis": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"In-plane Y direction [x, y, z], any length, not parallel to x_axis"}}, "required": ["origin", "x_axis", "y_axis"]},
+        "points": {"type": "array", "items": point("Point"), "minItems": 3, "maxItems": 3, "description": "Three points on the plane; x along the first to the second"}},
+        "minProperties": 1, "maxProperties": 1})
+}
+
+/// The points of a work plane `host` in mm.
+fn work_plane_host_to_mm(host: &mut Value) -> Result<(), String> {
+    if let Some(Value::Object(p)) = host.get_mut("plane") {
+        for f in ["origin", "x_axis", "y_axis"] {
+            if let Some(v) = p.get(f).cloned() {
+                p.insert(f.into(), parse_point(&v, f)?);
+            }
+        }
+    }
+    if let Some(Value::Array(pts)) = host.get_mut("points") {
+        for v in pts.iter_mut() {
+            *v = parse_point(v, "points")?;
+        }
+    }
+    Ok(())
+}
+
 fn id(desc: &str) -> Value {
     json!({"type": "integer", "description": desc})
 }
@@ -290,14 +318,18 @@ pub fn list() -> Vec<Value> {
         tool("set_floor", "Change a floor's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value.",
             json!({"floor": id("Floor id"), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["floor"]),
         // SketchUp-style Form editing.
-        tool("imprint_face", "Draw on a face of a Form (lines or a closed shape, points on the face plane): the face splits, like drawing on a face in SketchUp. Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole).",
-            json!({"element": id("Form id"), "face": id("Face id"), "points": {"type":"array","items": point("Point on the face"), "minItems": 2}, "closed": {"type":"boolean"}}), &["element", "face", "points"]),
+        tool("imprint_face", "Draw on a face of a Form (lines or a closed shape on the face plane): the face splits, like drawing on a face in SketchUp. Give exactly one of `points` (a polyline, `closed` closes it) or `curves` (lines and arcs end to end; each arc stays one curve edge, smooth when pulled). Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole), and curve_edges. Fails with ferro.model.invalid_curve_input (a curve not {start, end, mid?}), ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve or ferro.geom.degenerate.",
+            json!({"element": id("Form id"), "face": id("Face id"), "points": {"type":"array","items": point("Point on the face"), "minItems": 2}, "closed": {"type":"boolean","description":"points: close the polyline back to the first point"}, "curves": model_curve::curves_prop(), "segments": {"type":"integer","minimum":3,"maximum":360,"description":"Facets per full turn for arcs in curves"}}), &["element", "face"]),
         tool("create_circle", "Draw a circle (segments, default 24). With element + face it is drawn on that face; otherwise a new circular face (normal defaults to up). Pulling it gives a smooth cylinder.",
             json!({"center": point("Centre"), "radius": length(), "normal": point("Normal direction"), "segments": {"type":"integer","minimum":3,"maximum":360}, "element": id("Form id"), "face": id("Face id"), "level": id("Optional level id"), "name": {"type":"string"}}), &["center", "radius"]),
         tool("offset_face", "Offset a face's outline inwards by a distance (SketchUp Offset); the inner copy splits the face.",
             json!({"element": id("Form id"), "face": id("Face id"), "distance": length()}), &["element", "face", "distance"]),
-        tool("move_geometry", "Move vertices, edges or faces of a Form (connected faces stretch), e.g. move a top edge sideways to make a sloped roof. Faces must stay flat.",
+        tool("move_geometry", "Move vertices, edges or faces of a Form, e.g. move a top edge sideways to make a sloped roof. Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
             json!({"element": id("Form id"), "vertices": ids("Vertex ids"), "edges": ids("Edge ids"), "faces": ids("Face ids"), "vector": point("Displacement")}), &["element", "vector"]),
+        tool("rotate_geometry", "Rotate vertices, edges or faces of a Form about an axis through `center` (SketchUp Rotate on selected geometry), e.g. twist or tilt a top face. Angle in degrees, counter-clockwise about `axis` (default up, +Z). Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse; an axis without length), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
+            json!({"element": id("Form id"), "vertices": ids("Vertex ids"), "edges": ids("Edge ids"), "faces": ids("Face ids"), "center": point("A point on the rotation axis"), "axis": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"Axis direction [x, y, z], any length (default [0, 0, 1])"}, "angle": {"type":["number","string"],"description":"Degrees, counter-clockwise about axis"}}), &["element", "center", "angle"]),
+        tool("scale_geometry", "Scale vertices, edges or faces of a Form about `center` (SketchUp Scale on selected geometry), e.g. shrink a top face to make a frustum: factor (uniform) or factors [x, y, z] along the model axes. Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.invalid_scale (no factor, zero or not finite), ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
+            json!({"element": id("Form id"), "vertices": ids("Vertex ids"), "edges": ids("Edge ids"), "faces": ids("Face ids"), "center": point("Centre"), "factor": {"type":"number"}, "factors": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}}), &["element", "center"]),
         tool("scale_elements", "Scale Forms about a centre: factor (uniform) or factors [x, y, z].",
             json!({"elements": ids("Form ids"), "center": point("Centre"), "factor": {"type":"number"}, "factors": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}}), &["elements", "center"]),
         tool("erase_edges", "Erase edges of a Form: an edge between faces in one plane merges them; other edges remove their faces.",
@@ -310,6 +342,20 @@ pub fn list() -> Vec<Value> {
             json!({"target": id("Form to grow"), "other": id("Form to add"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target", "other"]),
         tool("intersect_forms", "Intersect two Forms (solid boolean intersection): the target becomes what lies in both. Both must be closed solids with flat faces. The other Form is deleted unless keep_other is true. Returns lineage and faces as unite_forms. Fails with ferro.kernel.empty_result when they do not overlap.",
             json!({"target": id("Form to trim"), "other": id("Form to intersect with"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target", "other"]),
+        tool("chamfer_edges", "Chamfer solid edges of a Form (SketchUp / Revit chamfer): each edge becomes a flat face `distance` back along both of its faces; where chamfered edges meet, the corner is bevelled. Faces cut back keep their ids; chamfer faces are new. Closed solids with flat faces only; get edge ids from get_element. Returns element, lineage and faces (the new chamfer faces). Fails with ferro.model.invalid_parameter_value (no edges, or a distance not above 0.01 mm), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (an edge not in the body, or a distance the faces have no room for).",
+            json!({"element": id("Form id"), "edges": ids("Edge ids"), "distance": length()}), &["element", "edges", "distance"]),
+        tool("fillet_edges", "Round solid edges of a Form (SketchUp / Revit fillet): each edge becomes a round of `radius` between its two faces, faceted and smooth (one smooth group); where rounds meet, the corner is filled too. Faces cut back keep their ids; round and corner facets are new. Closed solids with flat faces only; get edge ids from get_element. Returns element, lineage and faces (the new round and corner facets). Fails with ferro.model.invalid_parameter_value (no edges, or a radius not above 0.01 mm), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (an edge not in the body, a radius too small for its facets, or one the faces have no room for).",
+            json!({"element": id("Form id"), "edges": ids("Edge ids"), "radius": length()}), &["element", "edges", "radius"]),
+        tool("thicken_faces", "Move faces of a Form together along their normals (SketchUp Joint Push Pull): `distance` is signed (+ outward, - inward), the faces move as one set and the faces around them are extended or trimmed to meet them. Every face that survives keeps its id. Closed solids with flat faces only; get face ids from get_element. Returns element, lineage and faces (new faces, if any). Fails with ferro.model.invalid_parameter_value (no faces, or a distance within 0.01 mm of 0), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (a face not in the body, or a distance moving faces in past the material behind them).",
+            json!({"element": id("Form id"), "faces": ids("Face ids"), "distance": length()}), &["element", "faces", "distance"]),
+        tool("follow_me", "Sweep a flat face of a Form along a path and unite the result into the same Form (SketchUp Follow Me). path is exactly one of {edges: [edge ids of the same Form, end to end in any order, open or closed]} or {curve: model curve id, followed as drawn}. Straight edges give a mitred solid; a curved path uses the kernel's sweep. Get face and edge ids from get_element. Returns element, lineage and faces (the new faces). Fails with ferro.model.invalid_parameter_value (a face not in the Form or not flat, no path edges, an edge not in the Form or given twice, a path that branches or falls apart), ferro.model.wrong_type (a curve that is not a model curve), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (a path turning too tightly for the profile, or a profile lying along it).",
+            json!({"element": id("Form id"), "face": {"type": "integer", "description": "Face of the Form to sweep (the profile)"}, "path": {"type": "object", "description": "Exactly one of edges or curve", "properties": {"edges": ids("Path edge ids"), "curve": id("Model curve id")}}}), &["element", "face", "path"]),
+        tool("outer_shell", "Keep only the outer shell of a Form (SketchUp Outer Shell): with other, the target becomes the outer skin of target plus other; without it, the target alone is cleaned. Void shells and solids inside a void are dropped. Closed solids with flat faces only. The other Form is deleted unless keep_other is true. Faces of the target that survive keep their ids; returns element, other_deleted, lineage and faces as unite_forms. Fails with ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable (with other only) or the kernel's codes.",
+            json!({"target": id("Form to keep the outer shell of"), "other": id("Optional Form to add first"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target"]),
+        tool("split_forms", "Split two overlapping Forms into three (SketchUp Split): the target becomes target minus other, the other becomes other minus target, and a new Form holds the common part (with the target's category, level, phase, workset, design option and material). A side piece that comes out empty deletes its element. Closed solids with flat faces only. Returns element (target), other, common (the new Form), deleted (ids of empty pieces removed) and lineage {element, common, other} (target and common in the target's face ids, other in its own; null for a deleted piece). Fails with ferro.kernel.empty_result when they do not overlap, ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable or the kernel's codes.",
+            json!({"target": id("Form to split"), "other": id("Form it overlaps")}), &["target", "other"]),
+        tool("intersect_faces", "Imprint the lines where two Forms' faces cross onto both (SketchUp Intersect Faces): each Form's faces split along the other's, in its own face ids. Not a boolean, no volume changes (for the common part use intersect_forms). Closed solids with flat faces only. Returns element (target), other, edges {element, other} (the new imprinted edges of each, not the pieces of split edges) and lineage {element, other}. Fails with ferro.kernel.empty_result when no faces cross, ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable or the kernel's codes.",
+            json!({"target": id("First Form"), "other": id("Second Form")}), &["target", "other"]),
         // Worksets (ADR 0020 §2).
         tool("create_workset", "Create a user workset (Revit Worksets > New). The first workset of a project becomes the default and every model element is assigned to it (worksharing is enabled). Names are unique ignoring case. Returns {element, default}.",
             json!({"name": {"type":"string"}, "visible_by_default": {"type":"boolean","description":"Shown in views that do not override it (default true)"}}), &["name"]),
@@ -353,10 +399,15 @@ pub fn list() -> Vec<Value> {
         // Views (D-33, M5-22).
         tool("create_view", "Create a view (Revit View): `view_3d` (camera, optional section plane / section box), `plan_view` (needs `level`; cut at view_range.cut_height above it, default 1200 mm) or `section_view` (needs `section_plane`; shows `depth` beyond it, default 10 m). View names are unique. A view keeps camera, display style, hidden elements / tags and its phase; the Ferro app shows the active view. Returns {element}.",
             view_props(json!({"name": {"type":"string"}, "view_type": {"type":"string","enum":["view_3d","plan_view","section_view"]}, "level": id("Level of a plan view")})), &["name", "view_type"]),
-        tool("set_view", "Change a view. Omit a field to keep it. `section_plane`, `section_box` and `phase` accept null to clear (a section view keeps its plane). `hide` / `unhide` add / remove elements from the view's hidden list (`unhide_all` empties it first); `hidden_tags` replaces the tags hidden in the view. Deleting an element removes it from every view.",
-            view_props(json!({"view": id("View id"), "name": {"type":"string"}, "hide": ids("Elements to hide in the view"), "unhide": ids("Elements to show again"), "unhide_all": {"type":"boolean"}, "hidden_tags": {"type":"array","items":{"type":"string"},"description":"Tags whose elements are not shown"}})), &["view"]),
+        tool("set_view", "Change a view. Omit a field to keep it. `section_plane`, `section_box` and `phase` accept null to clear (a section view keeps its plane). `hide` / `unhide` add / remove elements from the view's hidden list (`unhide_all` empties it first); `hidden_tags` replaces the tags hidden in the view. `design_options` replaces the design option combination the view shows: at most one option per option set (stored sorted); a set not named shows its primary option, and [] shows every set's primary. Deleting an element removes it from every view; closing a design option (accept / delete) removes it from every view's list. `work_plane` sets the view's work plane (a work plane id; null clears it, ferro.model.wrong_type for another element); deleting the work plane clears it from every view. Fails with ferro.model.invalid_view (a design_options id that is not an open design option, or two options of one set).",
+            view_props(json!({"view": id("View id"), "work_plane": {"type":["integer","null"],"description":"Work plane id for this view (null clears it)"}, "name": {"type":"string"}, "hide": ids("Elements to hide in the view"), "unhide": ids("Elements to show again"), "unhide_all": {"type":"boolean"}, "hidden_tags": {"type":"array","items":{"type":"string"},"description":"Tags whose elements are not shown"}, "design_options": ids("Design option ids shown in the view, at most one per option set ([] = primaries)")})), &["view"]),
         tool("delete_view", "Delete a view (deleting a level also deletes its plan views).",
             json!({"view": id("View id")}), &["view"]),
+        // Work planes (ADR 0037).
+        tool("create_work_plane", "Create a work plane (Revit Set Work Plane / SketchPlane): the plane new elements are drawn on. `host` is exactly one of {level: id}, {reference_plane: id}, {face: {element, face}} (a planar face; it follows the face), {plane: {origin, x_axis, y_axis}} (an explicit frame) or {points: [a, b, c]} (through three points, x along a to b). `offset` moves it along its normal. With `view`, it also becomes that view's work plane in the same undo step. Without `name` it takes the host's name, made unique (L1, then L1 2); a blank name fails with ferro.model.invalid_name. Returns {element, plane {origin, x_axis, y_axis}}. Fails with ferro.work_plane.degenerate (collinear points, a zero or parallel axis), ferro.work_plane.host_not_planar (a curved face), ferro.work_plane.name_taken, ferro.model.invalid_name, ferro.reference.invalid (a face not in the element), ferro.model.not_found, ferro.model.not_a_level, ferro.model.wrong_type, ferro.model.not_a_view.",
+            json!({"host": work_plane_host(), "offset": length(), "name": {"type":"string"}, "view": id("Optional view: make this its work plane")}), &["host"]),
+        tool("set_work_plane", "Change a work plane: name, host (as create_work_plane) or offset; omitted fields keep their value. The plane is resolved again from the host (a face host becomes exact again). Returns {element, plane}. Fails as create_work_plane (a blank name: ferro.model.invalid_name), and with ferro.model.wrong_type when work_plane is not a work plane.",
+            json!({"work_plane": id("Work plane id"), "name": {"type":"string"}, "host": work_plane_host(), "offset": length()}), &["work_plane"]),
         tool("load_family", "Load a loadable family (ADR 0013) into the project, or reload one with the same uid. `family` is the .ffa content: {family: definition, types: catalog}; hosts that read files also take `path` (an .ffa file) or `library` (a library id) instead. `types` picks catalog types (default all). A reload keeps instance uids; `values`: keep (default, the project's type values) or overwrite (the file's). Values of removed parameters are dropped with warning ferro.family.parameter_dropped; if any instance fails to regenerate the load is rolled back. Doors, windows, furniture and generic models can be placed. Fails with ferro.family.category_not_loadable, invalid_definition, name_conflict (use as_name), duplicate_type_name, unknown_reference and the regeneration codes (formula_syntax, formula_units, formula_invalid, parameter_cycle, plane_cycle, invalid_profile, empty_form, value_out_of_range). Returns {family, types, reloaded}.",
             json!({"family": {"type":"object","description":"The .ffa content: {family: {uid, name, category, host, version, parameters, reference_planes, forms, host_cut}, types: [{name, values}]}"}, "path": {"type":"string","description":"An .ffa file (hosts that read files)"}, "library": {"type":"string","description":"A library id, e.g. standard/doors/basic_door (hosts that read files)"}, "types": {"type":"array","items":{"type":"string"},"description":"Catalog type names to load (default all)"}, "values": {"type":"string","enum":["keep","overwrite"]}, "as_name": {"type":"string","description":"Load under another name"}}), &[]),
         tool("create_family_type", "Create a type of a loaded family (Revit Duplicate): from `from_type` when given, else the catalog type of that name, else the defaults; then `values` by parameter name (lengths in mm or with units like \"0.9m\", angles in degrees). Fails with ferro.family.not_a_family, duplicate_type_name, unknown_reference, ferro.model.read_only_parameter (a parameter with a formula). Returns {element}.",
@@ -1025,6 +1076,7 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     m.insert("hidden_tags".into(), json!(v.hidden_tags));
                     m.insert("phase".into(), json!(v.phase));
                     m.insert("phase_filter".into(), json!(v.phase_filter));
+                    m.insert("design_options".into(), json!(v.design_options));
                     m.insert("scale".into(), json!(v.scale));
                     m.insert("detail_level".into(), json!(v.detail_level));
                     m.insert("hidden_categories".into(), json!(v.hidden_categories));
@@ -1092,6 +1144,12 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                 | ElementBody::ReferencePlane(_)
                 | ElementBody::ReferenceLine(_)
                 | ElementBody::ReferencePoint(_) => structure::summarize(doc, e, &mut m),
+                // Work planes (ADR 0037): host, offset and resolved plane.
+                ElementBody::WorkPlane(w) => {
+                    m.insert("host".into(), json!(w.host));
+                    m.insert("offset_mm".into(), json!(w.offset.mm()));
+                    m.insert("plane".into(), json!(w.plane));
+                }
                 ElementBody::RoofType(t) => {
                     m.insert("thickness_mm".into(), json!(t.structure.thickness()));
                     m.insert("layers".into(), json!(t.structure.layers));
@@ -1414,6 +1472,35 @@ pub fn call(
                 norm["position"] = p.clone();
             }
         }
+        if name == "imprint_face" {
+            if let Err(f) = model_curve::imprint_curves(&mut norm) {
+                return Some(Err(
+                    json!({"error": "command failed; nothing was changed", "failures": failures_json(&[f])}),
+                ));
+            }
+        }
+        if matches!(name, "create_work_plane" | "set_work_plane") {
+            if let Some(h) = norm.get_mut("host") {
+                if let Err(m) = work_plane_host_to_mm(h) {
+                    return Some(err(m));
+                }
+            }
+        }
+        // `axis` of `rotate_geometry` is a direction; `mirror_elements` uses
+        // the same key for a line.
+        if name == "rotate_geometry" {
+            if let Some(a) = args.get("axis") {
+                match parse_point(a, "axis") {
+                    Ok(v) => norm["axis"] = v,
+                    Err(m) => return Some(err(m)),
+                }
+            }
+        }
+        if matches!(name, "create_roof" | "set_roof") {
+            if let Err(m) = envelope::roof_edges_to_core(&mut norm) {
+                return Some(err(m));
+            }
+        }
         if let Err(m) = family_values_to_core(session.doc(), name, &mut norm) {
             return Some(err(m));
         }
@@ -1633,7 +1720,10 @@ mod tests {
         let user = tempfile::tempdir().unwrap();
         let mut door: Value =
             serde_json::from_str(ferro_core::model::family::BASIC_DOOR_FFA).unwrap();
-        door["family"]["version"] = json!(4);
+        let bundled = door["family"]["version"]
+            .as_u64()
+            .expect("bundled door version");
+        door["family"]["version"] = json!(bundled + 1);
         door["family"]["name"] = json!("My Door");
         std::fs::create_dir_all(user.path().join("doors")).unwrap();
         std::fs::write(user.path().join("doors/my_door.ffa"), door.to_string()).unwrap();
@@ -1645,8 +1735,15 @@ mod tests {
         let mut s = session();
         let r = list_library_families(s.doc(), &json!({"category": "doors"}), &roots).unwrap();
         let fams = r["families"].as_array().unwrap();
-        assert_eq!(fams.len(), 1, "{r}");
-        let d = &fams[0];
+        let doors = ferro_core::model::family::BUILTIN_DOORS_WINDOWS
+            .iter()
+            .filter(|(folder, _, _)| *folder == "doors")
+            .count();
+        assert_eq!(fams.len(), doors, "the user door replaces Basic Door: {r}");
+        let d = fams
+            .iter()
+            .find(|f| f["id"] == "doors/my_door")
+            .expect("the user door is listed");
         assert_eq!(
             (&d["name"], &d["source"], &d["id"], &d["update_available"]),
             (
@@ -1668,7 +1765,7 @@ mod tests {
         let d = &r["families"][0];
         assert_eq!(
             (&d["version"], &d["project_version"]),
-            (&json!(4), &json!(1))
+            (&json!(bundled + 1), &json!(bundled))
         );
         assert_eq!(d["update_available"], true);
         assert_eq!(s.doc().version(), version, "listing never reloads");
@@ -1908,6 +2005,489 @@ mod tests {
         .expect("handled")
         .unwrap_err();
         assert_eq!(r["failures"][0]["code"], "ferro.model.wrong_type", "{r}");
+    }
+
+    /// `imprint_face` `curves` as {start, end, mid?}: the arc splits the top
+    /// face and stays one curve edge; a gap or both inputs fail cleanly.
+    #[test]
+    fn imprint_face_takes_curves_by_points() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "4m", "depth": "3m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let top = ok(&mut s, "get_element", json!({"element": id}))["faces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["normal"][2].as_f64() == Some(1.0))
+            .unwrap()["face"]
+            .clone();
+        let arc =
+            json!([{"start": ["1m", 0, "1m"], "mid": ["2m", "1m", "1m"], "end": ["3m", 0, "1m"]}]);
+        let r = ok(
+            &mut s,
+            "imprint_face",
+            json!({"element": id, "face": top, "curves": arc}),
+        );
+        assert_eq!(r["result"]["new_faces"].as_array().unwrap().len(), 1, "{r}");
+        assert_eq!(
+            r["result"]["curve_edges"].as_array().unwrap().len(),
+            1,
+            "{r}"
+        );
+
+        let fail = |s: &mut Session, args: Value| {
+            call(s, &ExecContext::user(), "imprint_face", &args)
+                .expect("handled")
+                .unwrap_err()
+        };
+        let gap = json!([{"start": ["1m", 0, "1m"], "end": ["2m", "1m", "1m"]},
+                         {"start": ["2m", "1.1m", "1m"], "end": ["3m", 0, "1m"]}]);
+        let e = fail(&mut s, json!({"element": id, "face": top, "curves": gap}));
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.geom.loop_not_connected",
+            "{e}"
+        );
+        let e = fail(
+            &mut s,
+            json!({"element": id, "face": top, "curves": [{"start": [0, 0, 0]}]}),
+        );
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.invalid_curve_input",
+            "{e}"
+        );
+        let both = json!({"element": id, "face": top, "curves": arc, "points": [[0, 0, "1m"], ["1m", "1m", "1m"]]});
+        assert!(fail(&mut s, both)["error"].as_str().is_some());
+    }
+
+    /// `outer_shell` on one Form needs no kernel: a plain box keeps its
+    /// faces; the same Form twice fails.
+    #[test]
+    fn outer_shell_cleans_one_form_without_a_kernel() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "2m", "depth": "2m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let r = ok(&mut s, "outer_shell", json!({"target": id}));
+        assert_eq!(r["result"]["element"], id, "{r}");
+        assert_eq!(r["result"]["other_deleted"], false, "{r}");
+        assert_eq!(
+            r["result"]["lineage"]["kept"].as_array().map(Vec::len),
+            Some(6),
+            "{r}"
+        );
+        let e = call(
+            &mut s,
+            &ExecContext::user(),
+            "outer_shell",
+            &json!({"target": id, "other": id}),
+        )
+        .expect("handled")
+        .unwrap_err();
+        assert_eq!(e["failures"][0]["code"], "ferro.ops.same_element", "{e}");
+    }
+
+    /// `rotate_geometry` (degrees, optional axis) tilts the top of a box;
+    /// `scale_geometry` shrinks it to a frustum; bad input fails cleanly.
+    #[test]
+    fn rotate_and_scale_geometry_reshape_a_top_face() {
+        let mut s = session();
+        let make = |s: &mut Session| {
+            let b = ok(
+                s,
+                "create_box",
+                json!({"origin": [0, 0, 0], "width": "4m", "depth": "3m", "height": "1m"}),
+            );
+            let id = b["result"]["element"].clone();
+            let top = ok(s, "get_element", json!({"element": id}))["faces"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|f| f["normal"][2].as_f64() == Some(1.0))
+                .unwrap()["face"]
+                .clone();
+            (id, top)
+        };
+        let volume = |s: &mut Session, id: &Value| {
+            ok(s, "get_element", json!({"element": id}))["volume_m3"]
+                .as_f64()
+                .unwrap()
+        };
+        let (a, top) = make(&mut s);
+        let r = ok(
+            &mut s,
+            "rotate_geometry",
+            json!({"element": a, "faces": [top], "center": ["2m", "1.5m", "1m"], "axis": [1, 0, 0], "angle": 10}),
+        );
+        assert_eq!(r["result"]["moved_vertices"], 4, "{r}");
+        let want = 4.0 * 1.5 * (1.0 + 10f64.to_radians().cos());
+        assert!(
+            (volume(&mut s, &a) - want).abs() < 0.01,
+            "{}",
+            volume(&mut s, &a)
+        );
+        ok(
+            &mut s,
+            "rotate_geometry",
+            json!({"element": a, "faces": [top], "center": ["2m", "1.5m", "1m"], "angle": "-10deg"}),
+        );
+
+        let (b, top) = make(&mut s);
+        ok(
+            &mut s,
+            "scale_geometry",
+            json!({"element": b, "faces": [top], "center": ["2m", "1.5m", "1m"], "factor": 0.5}),
+        );
+        assert!(
+            (volume(&mut s, &b) - 7.0).abs() < 0.01,
+            "{}",
+            volume(&mut s, &b)
+        );
+
+        let fail = |s: &mut Session, name: &str, args: Value| {
+            call(s, &ExecContext::user(), name, &args)
+                .expect("handled")
+                .unwrap_err()
+        };
+        let e = fail(
+            &mut s,
+            "scale_geometry",
+            json!({"element": b, "faces": [top], "center": [0, 0, 0]}),
+        );
+        assert_eq!(e["failures"][0]["code"], "ferro.ops.invalid_scale", "{e}");
+        let e = fail(
+            &mut s,
+            "rotate_geometry",
+            json!({"element": b, "faces": [top], "center": [0, 0, 0], "axis": [0, 0, 0], "angle": 5}),
+        );
+        assert_eq!(e["failures"][0]["code"], "ferro.geom.degenerate", "{e}");
+        let e = fail(
+            &mut s,
+            "rotate_geometry",
+            json!({"element": b, "center": [0, 0, 0], "angle": 5}),
+        );
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.ops.nothing_selected",
+            "{e}"
+        );
+    }
+
+    /// `split_forms` needs the kernel: without one it fails cleanly, and the
+    /// same Form twice is refused first.
+    #[test]
+    fn split_forms_refuses_the_same_form_and_needs_a_kernel() {
+        let mut s = session();
+        let make = |s: &mut Session, x: &str| {
+            ok(
+                s,
+                "create_box",
+                json!({"origin": [x, 0, 0], "width": "2m", "depth": "2m", "height": "1m"}),
+            )["result"]["element"]
+                .clone()
+        };
+        let a = make(&mut s, "0");
+        let b = make(&mut s, "1m");
+        let fail = |s: &mut Session, args: Value| {
+            call(s, &ExecContext::user(), "split_forms", &args)
+                .expect("handled")
+                .unwrap_err()
+        };
+        let e = fail(&mut s, json!({"target": a, "other": a}));
+        assert_eq!(e["failures"][0]["code"], "ferro.ops.same_element", "{e}");
+        let e = fail(&mut s, json!({"target": a, "other": b}));
+        assert_eq!(e["failures"][0]["code"], "ferro.kernel.unavailable", "{e}");
+    }
+
+    /// Edge ids reach the Form edit tools: `edges` is not read as roof edge
+    /// settings unless its items are objects.
+    #[test]
+    fn edge_id_tools_take_edges() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let body = s
+            .doc()
+            .get(serde_json::from_value(id.clone()).unwrap())
+            .and_then(|e| e.as_form())
+            .map(|f| f.body.clone())
+            .unwrap();
+        let top = body
+            .edges()
+            .find(|(_, a, b)| a.z > 999.0 && b.z > 999.0)
+            .map(|(e, _, _)| e)
+            .unwrap();
+        let r = ok(
+            &mut s,
+            "move_geometry",
+            json!({"element": id, "edges": [top], "vector": [0, 0, 100]}),
+        );
+        assert_eq!(r["result"]["moved_vertices"], 2, "{r}");
+        ok(
+            &mut s,
+            "erase_edges",
+            json!({"element": id, "edges": [top]}),
+        );
+    }
+
+    /// `chamfer_edges` checks its arguments before the kernel: no edges or a
+    /// zero distance fail with invalid_parameter_value; valid ones need a
+    /// kernel.
+    #[test]
+    fn chamfer_edges_checks_arguments_and_needs_a_kernel() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let fail = |s: &mut Session, args: Value| {
+            call(s, &ExecContext::user(), "chamfer_edges", &args)
+                .expect("handled")
+                .unwrap_err()
+        };
+        let e = fail(
+            &mut s,
+            json!({"element": id, "edges": [], "distance": "5cm"}),
+        );
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.invalid_parameter_value",
+            "{e}"
+        );
+        let e = fail(&mut s, json!({"element": id, "edges": [5], "distance": 0}));
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.invalid_parameter_value",
+            "{e}"
+        );
+        let e = fail(
+            &mut s,
+            json!({"element": id, "edges": [5], "distance": "5cm"}),
+        );
+        assert_eq!(e["failures"][0]["code"], "ferro.kernel.unavailable", "{e}");
+    }
+
+    /// `intersect_faces` needs the kernel: without one it fails cleanly, and
+    /// the same Form twice is refused first.
+    #[test]
+    fn intersect_faces_refuses_the_same_form_and_needs_a_kernel() {
+        let mut s = session();
+        let make = |s: &mut Session, x: &str| {
+            ok(
+                s,
+                "create_box",
+                json!({"origin": [x, 0, 0], "width": "2m", "depth": "2m", "height": "1m"}),
+            )["result"]["element"]
+                .clone()
+        };
+        let a = make(&mut s, "0");
+        let b = make(&mut s, "1m");
+        let fail = |s: &mut Session, args: Value| {
+            call(s, &ExecContext::user(), "intersect_faces", &args)
+                .expect("handled")
+                .unwrap_err()
+        };
+        let e = fail(&mut s, json!({"target": a, "other": a}));
+        assert_eq!(e["failures"][0]["code"], "ferro.ops.same_element", "{e}");
+        let e = fail(&mut s, json!({"target": a, "other": b}));
+        assert_eq!(e["failures"][0]["code"], "ferro.kernel.unavailable", "{e}");
+    }
+
+    /// `fillet_edges` checks its arguments before the kernel: no edges or a
+    /// zero radius fail with invalid_parameter_value; valid ones need a
+    /// kernel.
+    #[test]
+    fn fillet_edges_checks_arguments_and_needs_a_kernel() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let fail = |s: &mut Session, args: Value| {
+            call(s, &ExecContext::user(), "fillet_edges", &args)
+                .expect("handled")
+                .unwrap_err()
+        };
+        let e = fail(&mut s, json!({"element": id, "edges": [], "radius": "5cm"}));
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.invalid_parameter_value",
+            "{e}"
+        );
+        let e = fail(&mut s, json!({"element": id, "edges": [5], "radius": 0}));
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.invalid_parameter_value",
+            "{e}"
+        );
+        let e = fail(
+            &mut s,
+            json!({"element": id, "edges": [5], "radius": "5cm"}),
+        );
+        assert_eq!(e["failures"][0]["code"], "ferro.kernel.unavailable", "{e}");
+    }
+
+    /// `thicken_faces` checks its arguments before the kernel: no faces or a
+    /// zero distance fail with invalid_parameter_value; a negative distance
+    /// is valid and needs a kernel.
+    #[test]
+    fn thicken_faces_checks_arguments_and_needs_a_kernel() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let fail = |s: &mut Session, args: Value| {
+            call(s, &ExecContext::user(), "thicken_faces", &args)
+                .expect("handled")
+                .unwrap_err()
+        };
+        let e = fail(
+            &mut s,
+            json!({"element": id, "faces": [], "distance": "5cm"}),
+        );
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.invalid_parameter_value",
+            "{e}"
+        );
+        let e = fail(&mut s, json!({"element": id, "faces": [1], "distance": 0}));
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.invalid_parameter_value",
+            "{e}"
+        );
+        let e = fail(
+            &mut s,
+            json!({"element": id, "faces": [1], "distance": "-5cm"}),
+        );
+        assert_eq!(e["failures"][0]["code"], "ferro.kernel.unavailable", "{e}");
+    }
+
+    /// `follow_me` refuses bad paths before the kernel and takes both path
+    /// shapes; a valid edge path needs a kernel.
+    #[test]
+    fn follow_me_checks_paths_and_needs_a_kernel() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let wall = ok(
+            &mut s,
+            "create_wall",
+            json!({"start": [0, "5m"], "end": ["3m", "5m"], "height": "3m"}),
+        )["result"]["element"]
+            .clone();
+        let body = s
+            .doc()
+            .get(serde_json::from_value(id.clone()).unwrap())
+            .and_then(|e| e.as_form())
+            .map(|f| f.body.clone())
+            .unwrap();
+        let face = body.face_ids().next().unwrap();
+        let (edge, _, _) = body.edges().next().unwrap();
+        let fail = |s: &mut Session, path: Value| {
+            call(
+                s,
+                &ExecContext::user(),
+                "follow_me",
+                &json!({"element": id, "face": face, "path": path}),
+            )
+            .expect("handled")
+            .unwrap_err()["failures"][0]["code"]
+                .clone()
+        };
+        assert_eq!(
+            fail(&mut s, json!({"edges": []})),
+            "ferro.model.invalid_parameter_value"
+        );
+        assert_eq!(
+            fail(&mut s, json!({"curve": wall})),
+            "ferro.model.wrong_type"
+        );
+        assert_eq!(
+            fail(&mut s, json!({"edges": [edge]})),
+            "ferro.kernel.unavailable"
+        );
+    }
+
+    /// Work planes through the tool surface: hosted by a level (offset in
+    /// metres), by three points, moved with `set_work_plane`, set on a view
+    /// and cleared; a degenerate host fails cleanly.
+    #[test]
+    fn work_plane_tools_create_set_and_attach_to_a_view() {
+        let mut s = session();
+        let l1 = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": "3m"}),
+        )["result"]["element"]
+            .clone();
+        let r = ok(
+            &mut s,
+            "create_work_plane",
+            json!({"host": {"level": l1}, "offset": "1m"}),
+        );
+        let wp = r["result"]["element"].clone();
+        assert_eq!(
+            r["result"]["plane"]["origin"]["z"].as_f64(),
+            Some(4000.0),
+            "{r}"
+        );
+        let r = ok(
+            &mut s,
+            "create_work_plane",
+            json!({"host": {"points": [[0, 0, 0], ["1m", 0, 0], [0, 0, "1m"]]}, "name": "Front"}),
+        );
+        assert_eq!(
+            r["result"]["plane"]["y_axis"]["z"].as_f64(),
+            Some(1.0),
+            "{r}"
+        );
+        let r = ok(
+            &mut s,
+            "set_work_plane",
+            json!({"work_plane": wp, "host": {"plane": {"origin": [0, 0, "2m"], "x_axis": [1, 0, 0], "y_axis": [0, 1, 0]}}, "offset": 0}),
+        );
+        assert_eq!(
+            r["result"]["plane"]["origin"]["z"].as_f64(),
+            Some(2000.0),
+            "{r}"
+        );
+        let summary = ok(&mut s, "get_element", json!({"element": wp}));
+        assert_eq!(summary["offset_mm"].as_f64(), Some(0.0), "{summary}");
+        let v = ok(
+            &mut s,
+            "create_view",
+            json!({"name": "3D", "view_type": "view_3d"}),
+        )["result"]["element"]
+            .clone();
+        ok(&mut s, "set_view", json!({"view": v, "work_plane": wp}));
+        ok(&mut s, "set_view", json!({"view": v, "work_plane": null}));
+        let e = call(
+            &mut s,
+            &ExecContext::user(),
+            "create_work_plane",
+            &json!({"host": {"points": [[0, 0, 0], ["1m", 0, 0], ["2m", 0, 0]]}}),
+        )
+        .expect("handled")
+        .unwrap_err();
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.work_plane.degenerate",
+            "{e}"
+        );
     }
 
     /// ADR 0008 through the tool surface: pins show in summaries, block
@@ -2298,6 +2878,59 @@ mod tests {
             d["parameters_display"]["acme.energy.u"],
             json!("0.25 W/(m²·K)")
         );
+    }
+
+    /// `set_view` takes the view's design option combination and
+    /// `get_element` shows it; two options of one set are refused.
+    #[test]
+    fn set_view_design_options_round_trip() {
+        let tools = list();
+        let schema = |n: &str| {
+            tools.iter().find(|t| t["name"] == n).unwrap()["inputSchema"]["properties"]
+                ["design_options"]
+                .clone()
+        };
+        assert_eq!(schema("set_view")["items"]["type"], "integer");
+        assert!(schema("create_view").is_null());
+        let mut s = session();
+        let set = ok(&mut s, "create_option_set", json!({"name": "Roof"}))["result"]["element"]
+            .as_u64()
+            .unwrap();
+        let b = ok(&mut s, "create_design_option", json!({"set": set}))["result"]["element"]
+            .as_u64()
+            .unwrap();
+        let a = ok(&mut s, "list_design_options", json!({}))["sets"][0]["primary"]
+            .as_u64()
+            .unwrap();
+        assert_ne!(a, b);
+        let v = ok(
+            &mut s,
+            "create_view",
+            json!({"name": "3D", "view_type": "view_3d"}),
+        )["result"]["element"]
+            .as_u64()
+            .unwrap();
+        let shown =
+            |s: &mut Session| ok(s, "get_element", json!({"element": v}))["design_options"].clone();
+        assert_eq!(shown(&mut s), json!([]));
+        ok(
+            &mut s,
+            "set_view",
+            json!({"view": v, "design_options": [b]}),
+        );
+        assert_eq!(shown(&mut s), json!([b]));
+        let e = call(
+            &mut s,
+            &ExecContext::user(),
+            "set_view",
+            &json!({"view": v, "design_options": [a, b]}),
+        )
+        .expect("handled")
+        .unwrap_err();
+        assert_eq!(e["failures"][0]["code"], "ferro.model.invalid_view", "{e}");
+        assert_eq!(shown(&mut s), json!([b]), "nothing changed");
+        ok(&mut s, "set_view", json!({"view": v, "design_options": []}));
+        assert_eq!(shown(&mut s), json!([]));
     }
 
     #[test]

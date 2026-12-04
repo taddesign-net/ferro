@@ -22,7 +22,9 @@ One method. No Tab.
   (ADR 0030 amendment 1 §2).
 
 ## Typed values (VCB)
-Distance (also sets `last_push`).
+Distance (also sets `last_push`). Typed right after a push, it amends it:
+undone and pushed again by that distance as one step (ADR 0012 §5); not
+after an undo or another step.
 
 ## Modifiers
 None. Locks have no effect (ray-based).

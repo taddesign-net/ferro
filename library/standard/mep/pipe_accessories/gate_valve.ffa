@@ -1,0 +1,345 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "73e4f2a3-1092-8560-aa40-e1245c6d5557",
+    "name": "Ferro Gate Valve",
+    "category": "pipe_accessories",
+    "kind": "model",
+    "host": "work_plane",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Nominal diameter",
+        "key": "ferro.mep.diameter",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 50.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "body_coarse",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          {
+            "at": [
+              "(1.6 * [Nominal diameter] + 40mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(1.6 * [Nominal diameter] + 40mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(1.6 * [Nominal diameter] + 40mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(1.6 * [Nominal diameter] + 40mm) / 2"
+            ]
+          }
+        ],
+        "start": "-(1.2 * [Nominal diameter] + 90mm) / 2",
+        "end": "(1.2 * [Nominal diameter] + 90mm) / 2",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "end_1",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          {
+            "at": [
+              "(1.6 * [Nominal diameter] + 40mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(1.6 * [Nominal diameter] + 40mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(1.6 * [Nominal diameter] + 40mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(1.6 * [Nominal diameter] + 40mm) / 2"
+            ]
+          }
+        ],
+        "start": "-(1.2 * [Nominal diameter] + 90mm) / 2",
+        "end": "-(1.2 * [Nominal diameter] + 90mm) / 2 + max(8mm, 0.15 * [Nominal diameter])",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "end_2",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          {
+            "at": [
+              "(1.6 * [Nominal diameter] + 40mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(1.6 * [Nominal diameter] + 40mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(1.6 * [Nominal diameter] + 40mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(1.6 * [Nominal diameter] + 40mm) / 2"
+            ]
+          }
+        ],
+        "start": "(1.2 * [Nominal diameter] + 90mm) / 2 - max(8mm, 0.15 * [Nominal diameter])",
+        "end": "(1.2 * [Nominal diameter] + 90mm) / 2",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          {
+            "at": [
+              "(1.3 * [Nominal diameter] + 20mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(1.3 * [Nominal diameter] + 20mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(1.3 * [Nominal diameter] + 20mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(1.3 * [Nominal diameter] + 20mm) / 2"
+            ]
+          }
+        ],
+        "start": "-(1.2 * [Nominal diameter] + 90mm) / 2 + max(8mm, 0.15 * [Nominal diameter]) + 1mm",
+        "end": "(1.2 * [Nominal diameter] + 90mm) / 2 - max(8mm, 0.15 * [Nominal diameter]) - 1mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "bonnet",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "(0.9 * [Nominal diameter] + 16mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(0.9 * [Nominal diameter] + 16mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(0.9 * [Nominal diameter] + 16mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(0.9 * [Nominal diameter] + 16mm) / 2"
+            ]
+          }
+        ],
+        "start": "(1.3 * [Nominal diameter] + 20mm) / 2 + 1mm",
+        "end": "(1.3 * [Nominal diameter] + 20mm) / 2 + 1mm + 1.2 * [Nominal diameter] + 40mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "stem",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "(max(6mm, 0.12 * [Nominal diameter])) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(max(6mm, 0.12 * [Nominal diameter])) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(max(6mm, 0.12 * [Nominal diameter])) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(max(6mm, 0.12 * [Nominal diameter])) / 2"
+            ]
+          }
+        ],
+        "start": "(1.3 * [Nominal diameter] + 20mm) / 2 + 1mm + 1.2 * [Nominal diameter] + 40mm + 1mm",
+        "end": "(1.3 * [Nominal diameter] + 20mm) / 2 + 1mm + 1.2 * [Nominal diameter] + 40mm + 1mm + 0.5 * [Nominal diameter] + 20mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "handwheel",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "(1.4 * [Nominal diameter] + 40mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(1.4 * [Nominal diameter] + 40mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(1.4 * [Nominal diameter] + 40mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(1.4 * [Nominal diameter] + 40mm) / 2"
+            ]
+          }
+        ],
+        "start": "(1.3 * [Nominal diameter] + 20mm) / 2 + 1mm + 1.2 * [Nominal diameter] + 40mm + 1mm + 0.5 * [Nominal diameter] + 20mm + 1mm",
+        "end": "(1.3 * [Nominal diameter] + 20mm) / 2 + 1mm + 1.2 * [Nominal diameter] + 40mm + 1mm + 0.5 * [Nominal diameter] + 20mm + 1mm + max(6mm, 0.08 * [Nominal diameter])",
+        "detail": [
+          "fine"
+        ]
+      }
+    ],
+    "mep": {
+      "connectors": [
+        {
+          "name": "c1",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "-(1.2 * [Nominal diameter] + 90mm) / 2",
+            0.0,
+            0.0
+          ],
+          "direction": "-x",
+          "size": {
+            "diameter": "Nominal diameter"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c2",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "(1.2 * [Nominal diameter] + 90mm) / 2",
+            0.0,
+            0.0
+          ],
+          "direction": "+x",
+          "size": {
+            "diameter": "Nominal diameter"
+          },
+          "flow": "bidirectional"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "DN 15",
+      "values": {
+        "Nominal diameter": 15.0
+      }
+    },
+    {
+      "name": "DN 20",
+      "values": {
+        "Nominal diameter": 20.0
+      }
+    },
+    {
+      "name": "DN 25",
+      "values": {
+        "Nominal diameter": 25.0
+      }
+    },
+    {
+      "name": "DN 32",
+      "values": {
+        "Nominal diameter": 32.0
+      }
+    },
+    {
+      "name": "DN 40",
+      "values": {
+        "Nominal diameter": 40.0
+      }
+    },
+    {
+      "name": "DN 50",
+      "values": {
+        "Nominal diameter": 50.0
+      }
+    },
+    {
+      "name": "DN 65",
+      "values": {
+        "Nominal diameter": 65.0
+      }
+    },
+    {
+      "name": "DN 80",
+      "values": {
+        "Nominal diameter": 80.0
+      }
+    },
+    {
+      "name": "DN 100",
+      "values": {
+        "Nominal diameter": 100.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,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"
+}

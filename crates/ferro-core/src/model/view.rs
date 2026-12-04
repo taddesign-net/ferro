@@ -440,9 +440,9 @@ pub struct View {
     pub phase: Option<ElementId>,
     #[serde(default, skip_serializing_if = "PhaseFilter::is_default")]
     pub phase_filter: PhaseFilter,
-    /// Reserved for the design-option combination shown (one option per
-    /// option set, ADR 0006 §Design options 3; M5-23.9). Always empty until
-    /// design options land; already walked as references.
+    /// The design-option combination shown (ADR 0021 §3, ADR 0006): open
+    /// options, at most one per option set, sorted; empty = the primary of
+    /// every set. Deleting or accepting an option drops it here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub design_options: Vec<ElementId>,
     /// The *n* of the view scale 1 : *n* (Revit `View.Scale`), 1 to
@@ -476,6 +476,10 @@ pub struct View {
         skip_serializing_if = "super::workset::WorksharingDisplay::is_off"
     )]
     pub worksharing_display: super::workset::WorksharingDisplay,
+    /// The view's work plane (ADR 0037 §3): Revit-classic methods draw on
+    /// it, else on the active level. Omitted when none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work_plane: Option<ElementId>,
 }
 
 impl View {
@@ -504,6 +508,7 @@ impl View {
             hidden_categories: Vec::new(),
             workset_visibility: Vec::new(),
             worksharing_display: super::workset::WorksharingDisplay::Off,
+            work_plane: None,
         }
     }
 

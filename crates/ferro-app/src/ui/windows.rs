@@ -1,5 +1,6 @@
 //! Floating windows: command palette, problem report, project settings,
-//! About, *Connect an AI agent*, and the account and Marketplace windows.
+//! About, *Connect an AI agent*, the account and Marketplace windows, and
+//! the family edit warning.
 
 use crate::app::FerroApp;
 use eframe::egui::{self, Key, RichText, Vec2};
@@ -38,6 +39,11 @@ impl FerroApp {
     pub(crate) fn escape_closes_dialog(&mut self, ctx: &egui::Context) -> bool {
         if !ctx.input(|i| i.key_pressed(Key::Escape)) {
             return false;
+        }
+        if self.text_edit.is_some() {
+            self.cancel_text_edit();
+            ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
+            return true;
         }
         let top = ctx.memory(|m| {
             m.layer_ids()
@@ -196,7 +202,49 @@ impl FerroApp {
         }
     }
 
+    /// The modal warning before a parametric family becomes Direct (ADR 0030
+    /// amendment 3 §11): Continue converts and edits, Cancel changes nothing.
+    /// Enter and Esc are handled in the shortcuts.
+    pub(crate) fn family_warning_ui(&mut self, ctx: &egui::Context) {
+        let Some(w) = &self.family_warning else {
+            return;
+        };
+        let count = w.count_text();
+        let mut pick = None;
+        egui::Modal::new(egui::Id::unique("family_edit_warning")).show(ctx, |ui| {
+            ui.set_max_width(380.0);
+            ui.label(RichText::new("Edit family freely?").strong().size(15.0));
+            ui.add_space(4.0);
+            ui.label(
+                "Parametric parameters of this family will be lost, and every other \
+                 instance of this family and its types will change shape too.",
+            );
+            ui.add_space(4.0);
+            ui.label(RichText::new(count).strong());
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                let r = ui.button("Continue");
+                crate::ui::drawn::note(ui, "family_edit:continue", "Continue", r.rect);
+                if r.clicked() {
+                    pick = Some(true);
+                }
+                let r = ui.button("Cancel");
+                crate::ui::drawn::note(ui, "family_edit:cancel", "Cancel", r.rect);
+                if r.clicked() {
+                    pick = Some(false);
+                }
+            });
+        });
+        match pick {
+            Some(true) => self.family_edit_continue(),
+            Some(false) => self.family_edit_cancel(),
+            None => {}
+        }
+    }
+
     pub(crate) fn windows(&mut self, ctx: &egui::Context) {
+        self.family_warning_ui(ctx);
+        self.text_edit_ui(ctx);
         self.project_settings_window(ctx);
         self.manage_windows(ctx);
         self.plugins_windows(ctx);
@@ -233,7 +281,7 @@ impl FerroApp {
             None => "Ferro Link could not start; agents will work on their own copy.".into(),
         };
         centred(egui::Window::new("Connect an AI agent"), ctx).open(&mut self.show_agents).resizable(true).show(ctx, |ui| {
-            ui.label(RichText::new(&link_note).strong());
+            ui.label(RichText::new(&link_note).font(crate::theme::typography::strong()));
             ui.label("Ferro speaks MCP. Add this server to Claude Desktop, Claude Code, Cursor or any MCP client:");
             let cfg = serde_json::json!({"mcpServers": {"ferro": {"command": mcp}}});
             let mut text = serde_json::to_string_pretty(&cfg).unwrap_or_default();

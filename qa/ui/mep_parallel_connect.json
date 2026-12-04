@@ -1,0 +1,365 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_pipe",
+    "points": [
+     [
+      0,
+      0,
+      2700
+     ],
+     [
+      4000,
+      0,
+      2700
+     ],
+     [
+      4000,
+      3000,
+      2700
+     ]
+    ],
+    "size": {
+     "diameter": 100
+    }
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_pipe",
+    "points": [
+     [
+      -2000,
+      -2000,
+      0
+     ],
+     [
+      -2000,
+      -2000,
+      1000
+     ]
+    ],
+    "size": {
+     "diameter": 100
+    }
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 12
+  },
+  {
+   "do": "screenshot",
+   "name": "00-setup"
+  },
+  {
+   "do": "assert",
+   "element_count": 16
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:systems"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "pipe"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "tool_active": "pipe"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "text",
+   "text": "*3\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    780,
+    489
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "click",
+   "at": [
+    780,
+    489
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "move",
+   "at": [
+    800,
+    430
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "01-parallel-ghost"
+  },
+  {
+   "do": "text",
+   "text": "300\n"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "02-three-parallel-copies"
+  },
+  {
+   "do": "assert",
+   "element_count": 25,
+   "undo_label": "Pipe",
+   "tool_active": "pipe"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "move",
+   "at": [
+    653,
+    458
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "click",
+   "at": [
+    653,
+    458
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "move",
+   "at": [
+    479,
+    578
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "03-connect-into-ghost"
+  },
+  {
+   "do": "click",
+   "at": [
+    479,
+    578
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "04-connected-into-the-riser"
+  },
+  {
+   "do": "assert",
+   "element_count": 29,
+   "undo_label": "Pipe"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

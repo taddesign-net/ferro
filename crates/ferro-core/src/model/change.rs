@@ -75,7 +75,8 @@ impl Change {
 /// Call `f` on every place in an element's JSON that holds an element
 /// reference: the [`REF_FIELDS`], a wall's top level, the materials of a
 /// type's layers, a column or beam type's material, a view's phase,
-/// hidden elements and design options, an annotation's owner view, tagged
+/// hidden elements, design options and work plane, a work plane's host, an
+/// annotation's owner view, tagged
 /// element and dimension references, and
 /// `element_ref` parameters. Null slots are skipped.
 /// The flag passed to `f` is `true` for `element_ref` parameters: those may
@@ -176,8 +177,10 @@ pub fn visit_element_refs<E>(
         // Views (M5-22): the view phase, hidden elements, the reserved
         // design-option combination and the workset overrides.
         if body.get("kind").and_then(Value::as_str) == Some("view") {
-            if let Some(v) = body.get_mut("phase").filter(|v| !v.is_null()) {
-                f(v, false)?;
+            for k in ["phase", "work_plane"] {
+                if let Some(v) = body.get_mut(k).filter(|v| !v.is_null()) {
+                    f(v, false)?;
+                }
             }
             if let Some(items) = body
                 .get_mut("workset_visibility")
@@ -194,6 +197,23 @@ pub fn visit_element_refs<E>(
                     for v in items.iter_mut().filter(|v| !v.is_null()) {
                         f(v, false)?;
                     }
+                }
+            }
+        }
+        // Work planes (ADR 0037): a level, reference plane or face host.
+        if body.get("kind").and_then(Value::as_str) == Some("work_plane") {
+            if let Some(h) = body.get_mut("host").and_then(Value::as_object_mut) {
+                for k in ["level", "reference_plane"] {
+                    if let Some(v) = h.get_mut(k).filter(|v| !v.is_null()) {
+                        f(v, false)?;
+                    }
+                }
+                if let Some(v) = h
+                    .get_mut("face")
+                    .and_then(|r| r.get_mut("element"))
+                    .filter(|v| !v.is_null())
+                {
+                    f(v, false)?;
                 }
             }
         }
@@ -436,6 +456,34 @@ pub fn diff(a: &Document, b: &Document) -> Result<Vec<Change>, ChangeError> {
     let mut out = Vec::new();
     diff_values("", &va, &vb, &mut out);
     Ok(out)
+}
+
+/// [`diff`] without derived data ([`is_derived_path`]): the results a
+/// change set or an option layer carries (ADR 0020 §5, D-34). Applying
+/// them with `apply_changes` regenerates the derived data.
+pub fn diff_results(a: &Document, b: &Document) -> Result<Vec<Change>, ChangeError> {
+    let mut out = diff(a, b)?;
+    out.retain(|c| !is_derived_path(c.path()));
+    Ok(out)
+}
+
+/// `true` for a path of derived data inside an element: regenerated
+/// geometry (`body/geometry` of walls, floors, openings…), a Form's
+/// `body/cut_body`, and computed (read-only) parameters.
+pub fn is_derived_path(path: &str) -> bool {
+    let Some(rest) = path.strip_prefix("/elements/") else {
+        return false;
+    };
+    let mut parts = rest.split('/');
+    if parts.next().is_none_or(str::is_empty) {
+        return false;
+    }
+    let rest: Vec<&str> = parts.collect();
+    match rest.as_slice() {
+        ["body", "geometry", ..] | ["body", "cut_body", ..] => true,
+        ["params", key, ..] => super::keys::is_read_only(&unescape(key)),
+        _ => false,
+    }
 }
 
 fn apply_value(root: &mut Value, change: &Change) -> Result<(), ChangeError> {

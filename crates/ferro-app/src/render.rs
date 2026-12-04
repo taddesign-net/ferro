@@ -17,6 +17,25 @@ pub struct Vertex {
     pub color: [f32; 4],
 }
 
+/// A vertex of scene text: position (camera-relative mm), glyph atlas
+/// coordinates (0..1) and colour.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct TextVertex {
+    pub pos: [f32; 3],
+    pub uv: [f32; 2],
+    pub color: [f32; 4],
+}
+
+/// The glyph atlas scene text samples: size in texels and RGBA8 pixels
+/// (premultiplied, coverage in alpha), with a version that changes when
+/// they do.
+pub struct GlyphAtlas<'a> {
+    pub version: u64,
+    pub size: [u32; 2],
+    pub rgba: &'a [u8],
+}
+
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct Globals {
@@ -26,11 +45,13 @@ struct Globals {
     eye: [f32; 4],
     /// Section plane (normal, offset): fragments with n·p > offset are cut.
     clip: [f32; 4],
-    /// x: 1 for flat white faces (Hidden line style).
+    /// x: 1 for flat white faces (Hidden line style); y: 1 with a crop.
     style: [f32; 4],
     /// Section box corners (w = 1 when on): fragments outside are cut.
     box_min: [f32; 4],
     box_max: [f32; 4],
+    /// Crop region planes (normal, offset), used when `style[1]` is 1.
+    crop: [[f32; 4]; 4],
 }
 
 /// Geometry for one frame. `scene_*` change rarely (keyed by `scene_version`);
@@ -49,9 +70,17 @@ pub struct FrameData<'a> {
     pub clip: Option<[f32; 4]>,
     /// Section box for scene geometry (min, max), relative coords.
     pub clip_box: Option<([f32; 3], [f32; 3])>,
+    /// Crop region planes for scene geometry (normal, offset), relative
+    /// coords: a fragment beyond any of them is cut.
+    pub crop: Option<[[f32; 4]; 4]>,
     /// Hidden line style.
     pub hidden_line: bool,
     pub overlay_lines: &'a [Vertex],
+    /// Scene text (ADR 0016 §8 wave 2): glyph quads painted on their plane,
+    /// depth tested and cut like the model.
+    pub text_tris: &'a [TextVertex],
+    /// The atlas `text_tris` sample; `None` keeps the last one.
+    pub glyphs: Option<GlyphAtlas<'a>>,
     pub clear: [f64; 3],
 }
 
@@ -72,6 +101,11 @@ pub struct Renderer {
     /// they win against the model faces they lie on.
     overlay_pipeline: wgpu::RenderPipeline,
     line_pipeline: wgpu::RenderPipeline,
+    text_pipeline: wgpu::RenderPipeline,
+    glyph_layout: wgpu::BindGroupLayout,
+    glyph_sampler: wgpu::Sampler,
+    /// Atlas version, texture (kept alive) and its bind group.
+    glyphs: Option<(u64, wgpu::Texture, wgpu::BindGroup)>,
     globals: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
     /// Globals for overlays: never cut by the section plane.
@@ -183,7 +217,86 @@ impl Renderer {
                 cache: None,
             })
         };
+        let glyph_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("glyphs"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+        let text_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("text layout"),
+            bind_group_layouts: &[Some(&bgl), Some(&glyph_layout)],
+            immediate_size: 0,
+        });
+        let text_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Float32x4];
+        let text_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("scene text"),
+            layout: Some(&text_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_text"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<TextVertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &text_attrs,
+                })],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: wgpu::MultisampleState {
+                count: samples,
+                ..Default::default()
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_text"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: COLOR_FORMAT,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let glyph_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("glyphs"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
         Renderer {
+            text_pipeline,
+            glyph_layout,
+            glyph_sampler,
+            glyphs: None,
             mesh_pipeline: pipeline(
                 "vs_mesh",
                 "fs_mesh",
@@ -303,13 +416,22 @@ impl Renderer {
         }
         let overlay_tris = upload(device, f.overlay_tris, "overlay tris");
         let overlay_lines = upload(device, f.overlay_lines, "overlay lines");
+        if let Some(a) = &f.glyphs {
+            self.upload_glyphs(device, queue, a);
+        }
+        let text_tris = upload_text(device, f.text_tris);
         let g = Globals {
             view_proj: f.view_proj.to_cols_array_2d(),
             light_dir: [0.35, -0.55, 0.75, 0.0],
             eye: [f.eye[0], f.eye[1], f.eye[2], 1.0],
             // n = 0, offset 1: nothing is cut.
             clip: f.clip.unwrap_or([0.0, 0.0, 0.0, 1.0]),
-            style: [if f.hidden_line { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
+            style: [
+                if f.hidden_line { 1.0 } else { 0.0 },
+                if f.crop.is_some() { 1.0 } else { 0.0 },
+                0.0,
+                0.0,
+            ],
             box_min: f
                 .clip_box
                 .map(|(a, _)| [a[0], a[1], a[2], 1.0])
@@ -318,6 +440,7 @@ impl Renderer {
                 .clip_box
                 .map(|(_, b)| [b[0], b[1], b[2], 1.0])
                 .unwrap_or([0.0; 4]),
+            crop: f.crop.unwrap_or([[0.0; 4]; 4]),
         };
         queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&g));
         let og = Globals {
@@ -377,6 +500,12 @@ impl Renderer {
                 pass.set_vertex_buffer(0, buf.slice(..));
                 pass.draw(0..*n, 0..1);
             }
+            if let (Some((buf, n)), Some((_, _, glyphs))) = (&text_tris, &self.glyphs) {
+                pass.set_pipeline(&self.text_pipeline);
+                pass.set_bind_group(1, glyphs, &[]);
+                pass.set_vertex_buffer(0, buf.slice(..));
+                pass.draw(0..*n, 0..1);
+            }
             pass.set_bind_group(0, &self.overlay_bind_group, &[]);
             // Overlay faces are translucent highlights: depth-tested, but
             // they never hide the overlay lines drawn after them.
@@ -398,6 +527,64 @@ impl Renderer {
     pub fn output_view(&self) -> Option<&wgpu::TextureView> {
         self.targets.as_ref().map(|t| &t.resolve_view)
     }
+
+    /// Replace the glyph atlas texture when its version changed.
+    fn upload_glyphs(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, a: &GlyphAtlas) {
+        if self.glyphs.as_ref().is_some_and(|g| g.0 == a.version) {
+            return;
+        }
+        let [w, h] = a.size;
+        if w == 0 || h == 0 || a.rgba.len() != (w as usize) * (h as usize) * 4 {
+            return;
+        }
+        let tex = device.create_texture_with_data(
+            queue,
+            &wgpu::TextureDescriptor {
+                label: Some("glyph atlas"),
+                size: wgpu::Extent3d {
+                    width: w,
+                    height: h,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            },
+            wgpu::util::TextureDataOrder::LayerMajor,
+            a.rgba,
+        );
+        let view = tex.create_view(&Default::default());
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("glyphs"),
+            layout: &self.glyph_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.glyph_sampler),
+                },
+            ],
+        });
+        self.glyphs = Some((a.version, tex, bind));
+    }
+}
+
+fn upload_text(device: &wgpu::Device, v: &[TextVertex]) -> Option<(wgpu::Buffer, u32)> {
+    if v.is_empty() {
+        return None;
+    }
+    let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("scene text"),
+        contents: bytemuck::cast_slice(v),
+        usage: wgpu::BufferUsages::VERTEX,
+    });
+    Some((buf, v.len() as u32))
 }
 
 fn upload(device: &wgpu::Device, v: &[Vertex], label: &str) -> Option<(wgpu::Buffer, u32)> {

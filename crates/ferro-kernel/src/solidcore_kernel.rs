@@ -2,12 +2,12 @@
 
 use crate::record::{body_to_record, record_faces};
 use ferro_core::algo::{
-    assemble_kernel_result, snap_body_to_body, BooleanOp, FaceSource, Kernel, KernelError,
-    KernelFace, KernelResult,
+    assemble_imprint_result, assemble_kernel_result, snap_body_to_body, BooleanOp, FaceSource,
+    Kernel, KernelError, KernelFace, KernelResult,
 };
 use ferro_core::geom::{Curve, Profile};
 use ferro_core::math::{Angle, Point3, UnitVec3, Vec3};
-use ferro_core::topo::{Body, FaceId};
+use ferro_core::topo::{Body, EdgeId, FaceId};
 use solidcore_ops::history::{recorded_into, FaceOrigin, History, Made};
 use solidcore_ops::Error as ScError;
 use std::sync::OnceLock;
@@ -54,7 +54,7 @@ pub(crate) fn failed(e: impl std::fmt::Display) -> KernelError {
     KernelError::new(KernelError::FAILED, format!("solidcore: {e}"))
 }
 
-fn from_solidcore(e: ScError) -> KernelError {
+pub(crate) fn from_solidcore(e: ScError) -> KernelError {
     match e {
         ScError::Empty => KernelError::new(KernelError::EMPTY_RESULT, "the result is empty"),
         e => failed(e),
@@ -89,7 +89,11 @@ pub(crate) fn on_kernel_thread<T: Send + 'static>(
 }
 
 /// Origins of each result face in one operand's history, as Ferro faces.
-fn sources(h: &History, ids: &[FaceId], wrap: fn(FaceId) -> FaceSource) -> Vec<Vec<FaceSource>> {
+pub(crate) fn sources(
+    h: &History,
+    ids: &[FaceId],
+    wrap: fn(FaceId) -> FaceSource,
+) -> Vec<Vec<FaceSource>> {
     h.faces
         .iter()
         .map(|f| {
@@ -143,6 +147,32 @@ fn run_boolean(
         .collect())
 }
 
+/// `tool`'s face crossings imprinted on `body` on solidcore: the result
+/// faces with their sources in `body` (as `FromA`).
+fn run_imprint(
+    body: solidcore_record::brep::Brep,
+    tool: solidcore_record::brep::Brep,
+    ids: Vec<FaceId>,
+) -> Result<Vec<KernelFace>, KernelError> {
+    use solidcore_ops::Body as ScBody;
+    let (sb, ob) = ScBody::from_record(&body, false).map_err(|e| failed(format!("body: {e}")))?;
+    let (st, _) = ScBody::from_record(&tool, false).map_err(|e| failed(format!("tool: {e}")))?;
+    let run = || -> solidcore_ops::Result<ScBody> {
+        solidcore_ops::boolean::imprint(sb.copy()?, st.copy()?).map(|(b, _)| b)
+    };
+    let (out, h) = recorded_into(&sb, &ob, Made::Plain, run).map_err(from_solidcore)?;
+    let (rec, _) = out.to_record().map_err(from_solidcore)?;
+    if h.faces.len() != rec.faces.len() {
+        return Err(failed("the imprint history does not match its result"));
+    }
+    let loops = record_faces(&rec)?;
+    Ok(loops
+        .into_iter()
+        .zip(sources(&h, &ids, FaceSource::FromA))
+        .map(|(loops, sources)| KernelFace { loops, sources })
+        .collect())
+}
+
 impl Kernel for SolidcoreKernel {
     fn name(&self) -> &'static str {
         "solidcore"
@@ -161,6 +191,56 @@ impl Kernel for SolidcoreKernel {
         let mut result = assemble_kernel_result(a, &faces)?;
         result.keep_tool_curve_edges(b, &snapped);
         Ok(result)
+    }
+
+    fn intersect_faces(&self, a: &Body, b: &Body) -> Result<[KernelResult; 2], KernelError> {
+        if let Err(e) = fixes() {
+            return Err(failed(format!("upstream fixes refused: {e}")));
+        }
+        let snapped = snap_body_to_body(b, a)
+            .map_err(|e| KernelError::new(KernelError::NOT_SOLID, e.to_string()))?;
+        let ra = body_to_record(a)?;
+        let rb = body_to_record(&snapped)?;
+        let (fa, fb) = on_kernel_thread(move || {
+            let fa = run_imprint(ra.brep.clone(), rb.brep.clone(), ra.faces)?;
+            let fb = run_imprint(rb.brep, ra.brep, rb.faces)?;
+            Ok((fa, fb))
+        })?;
+        Ok([
+            assemble_imprint_result(a, &fa)?,
+            assemble_imprint_result(&snapped, &fb)?,
+        ])
+    }
+
+    fn chamfer_edges(
+        &self,
+        body: &Body,
+        edges: &[EdgeId],
+        distance: f64,
+    ) -> Result<KernelResult, KernelError> {
+        crate::blend::chamfer_edges(body, edges, distance)
+    }
+
+    fn fillet_edges(
+        &self,
+        body: &Body,
+        edges: &[EdgeId],
+        radius: f64,
+    ) -> Result<KernelResult, KernelError> {
+        crate::blend::fillet_edges(body, edges, radius)
+    }
+
+    fn thicken_faces(
+        &self,
+        body: &Body,
+        faces: &[FaceId],
+        distance: f64,
+    ) -> Result<KernelResult, KernelError> {
+        crate::offset::thicken_faces(body, faces, distance)
+    }
+
+    fn follow_me(&self, profile: &Profile, path: &[Curve]) -> Result<KernelResult, KernelError> {
+        crate::follow::follow_me(profile, path)
     }
 
     fn sweep_profile_rail(

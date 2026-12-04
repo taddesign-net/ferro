@@ -4,7 +4,8 @@
 use crate::app::FerroApp;
 use crate::material_editor::{DraftAction, MaterialDraft};
 use crate::tools::ToolKind;
-use eframe::egui::{self, Color32, Sense, Vec2};
+use crate::ui::panel;
+use eframe::egui::{self, Color32};
 use ferro_core::model::ElementBody;
 use ferro_core::ops::commands::*;
 use ferro_core::ElementId;
@@ -20,50 +21,69 @@ impl FerroApp {
                 _ => None,
             })
             .collect();
-        for (id, name, [r, g, b]) in &mats {
-            ui.horizontal(|ui| {
+        let mut pick = None;
+        let mut edit = None;
+        let count = mats.len().to_string();
+        panel::section(ui, "materials", "Materials", Some(&count), true, |ui| {
+            if mats.is_empty() {
+                panel::empty(ui, "No materials yet.", Some("Add one below."));
+            }
+            for (id, name, [r, g, b]) in &mats {
                 let c = Color32::from_rgb((r * 255.0) as u8, (g * 255.0) as u8, (b * 255.0) as u8);
-                let (rect, _) = ui.allocate_exact_size(Vec2::new(18.0, 18.0), Sense::hover());
-                ui.painter().rect_filled(rect, 3.0, c);
-                if ui
-                    .selectable_label(self.material == Some(*id), name)
-                    .clicked()
-                {
-                    self.material = Some(*id);
-                    self.set_tool(ToolKind::Paint);
-                }
-                if ui
-                    .small_button("Edit")
-                    .on_hover_text("Edit material")
-                    .clicked()
-                {
-                    self.open_material_editor(*id);
-                }
-            });
-        }
-        self.material_editor_ui(ui);
-        ui.horizontal(|ui| {
-            ui.color_edit_button_rgb(&mut self.new_material_color);
-            ui.add(egui::TextEdit::singleline(&mut self.new_material_name).desired_width(110.0));
-            if ui.button("+ Add").clicked() {
-                let [r, g, b] = self.new_material_color.map(|c| (c * 255.0).round() as u8);
-                let name = self.new_material_name.trim().to_string();
-                if !name.is_empty()
-                    && self.run(
-                        ferro_core::ops::bim_commands::CreateMaterial {
-                            name,
-                            color: format!("#{r:02x}{g:02x}{b:02x}"),
-                            ..Default::default()
+                let row = panel::list_row(
+                    ui,
+                    ("material", *id),
+                    panel::ListRow {
+                        swatch: Some(c),
+                        label: name,
+                        selected: self.material == Some(*id),
+                        ..Default::default()
+                    },
+                    |ui| {
+                        if panel::icon_button(ui, "Edit", "Edit material").clicked() {
+                            edit = Some(*id);
                         }
-                        .into(),
-                    )
-                {
-                    self.material = self.selection.iter().next().copied();
-                    self.selection.clear();
-                    self.set_tool(ToolKind::Paint);
-                    self.new_material_name = format!("Material {}", mats.len() + 2);
+                    },
+                );
+                if row.on_hover_text("Paint with this material").clicked() {
+                    pick = Some(*id);
                 }
             }
+        });
+        if let Some(id) = pick {
+            self.material = Some(id);
+            self.set_tool(ToolKind::Paint);
+        }
+        if let Some(id) = edit {
+            self.open_material_editor(id);
+        }
+        self.material_editor_ui(ui);
+        panel::section(ui, "new_material", "New material", None, true, |ui| {
+            panel::toolbar(ui, |ui| {
+                ui.color_edit_button_rgb(&mut self.new_material_color);
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.new_material_name).desired_width(110.0),
+                );
+                if ui.button("+ Add").clicked() {
+                    let [r, g, b] = self.new_material_color.map(|c| (c * 255.0).round() as u8);
+                    let name = self.new_material_name.trim().to_string();
+                    if !name.is_empty()
+                        && self.run(
+                            ferro_core::ops::bim_commands::CreateMaterial {
+                                name,
+                                color: format!("#{r:02x}{g:02x}{b:02x}"),
+                                ..Default::default()
+                            }
+                            .into(),
+                        )
+                    {
+                        self.material = self.selection.iter().next().copied();
+                        self.selection.clear();
+                        self.set_tool(ToolKind::Paint);
+                        self.new_material_name = format!("Material {}", mats.len() + 2);
+                    }
+                }
+            });
         });
     }
 
@@ -82,7 +102,6 @@ impl FerroApp {
         if !self.doc().contains(draft.material) {
             return; // deleted (or undone) meanwhile
         }
-        ui.separator();
         match draft.ui(ui) {
             DraftAction::Close => return,
             DraftAction::Apply => match draft.to_command() {

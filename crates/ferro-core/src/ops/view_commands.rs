@@ -176,12 +176,24 @@ pub struct ViewSettings {
     pub workset_visibility: Option<Vec<WorksetVisibility>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worksharing_display: Option<WorksharingDisplay>,
+    /// The design options shown (one open option per set; empty = the
+    /// primary of every set). Replaces the view's list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub design_options: Option<Vec<ElementId>>,
+    /// The view's work plane (ADR 0037 §3); `null` clears it.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub work_plane: Option<Option<ElementId>>,
 }
 
 impl ViewSettings {
     /// Apply to `view`, validating against its view type. Fails with
     /// `ferro.model.invalid_view`, `ferro.model.not_hideable`,
-    /// `ferro.model.invalid_workset`.
+    /// `ferro.model.invalid_workset`, `ferro.model.wrong_type` (a
+    /// `work_plane` that is not one).
     fn apply(&self, tx: &Transaction, view: &mut View) -> Result<(), CommandError> {
         let kind = view.view_type.as_str();
         let no = |what: &str| invalid(format!("a {kind} has no {what}"));
@@ -233,6 +245,37 @@ impl ViewSettings {
         if let Some(w) = self.worksharing_display {
             view.worksharing_display = w;
         }
+        if let Some(list) = &self.design_options {
+            let mut list = list.clone();
+            list.sort();
+            list.dedup();
+            crate::model::design_option::Combination {
+                options: list.clone(),
+            }
+            .chosen(tx.doc())
+            .map_err(|e| {
+                let at = e.option;
+                let err = invalid(e.message);
+                match at {
+                    Some(o) => err.on(o),
+                    None => err,
+                }
+            })?;
+            view.design_options = list;
+        }
+        if let Some(w) = self.work_plane {
+            if let Some(id) = w {
+                let e = tx.element(id)?;
+                if !crate::model::work_plane::is_work_plane(e) {
+                    return Err(CommandError::new(
+                        "ferro.model.wrong_type",
+                        format!("{} is not a work plane", e.label()),
+                    )
+                    .on(id));
+                }
+            }
+            view.work_plane = w;
+        }
         Ok(())
     }
 }
@@ -273,8 +316,9 @@ pub enum ViewTypeName {
 ///
 /// Optional `display_style`, `phase`, `phase_filter` for every kind, and
 /// the [`ViewSettings`] fields (`scale` 1 to 100 000, `detail_level`,
-/// `hide_categories`, `worksharing_display`, `workset_visibility`; crop
-/// fields for plan and section views; `section_box_active` for 3D views).
+/// `hide_categories`, `worksharing_display`, `workset_visibility`,
+/// `design_options`; crop fields for plan and section views;
+/// `section_box_active` for 3D views).
 ///
 /// Fails with `ferro.model.invalid_name`, `ferro.model.duplicate_name`,
 /// `ferro.model.invalid_view` (missing or degenerate camera / cut / range,
@@ -459,7 +503,8 @@ impl Command for CreateView {
 ///   `unhide_all` empties it first; `hidden_tags` replaces the hidden tags.
 /// * [`ViewSettings`]: `scale`, `detail_level`, `hide_categories` /
 ///   `unhide_categories`, `worksharing_display`, `workset_visibility`
-///   (replaces the overrides) on any view; `crop_region` (`null` clears),
+///   (replaces the overrides), `design_options` (the combination shown:
+///   open options, at most one per option set; empty = primary) on any view; `crop_region` (`null` clears),
 ///   `crop_view`, `show_crop_region` on plan and section views (crop on
 ///   needs a region); `section_box_active` on 3D views (off keeps the box).
 ///

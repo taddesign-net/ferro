@@ -15,11 +15,11 @@ use super::text_note::{
     TextFormatOverride, TextSizeBasis, DEFAULT_FONT,
 };
 use super::{Category, Document, Element, ElementBody, ElementId};
-use crate::math::{tol, Length, Point3, Transform, Vec3};
+use crate::math::{tol, Length, Point2, Point3, Transform, Vec3};
 use serde::{Deserialize, Serialize};
 
 /// Anchors of a wall: location curve ends, finish faces and core faces
-/// (points on the wall's start section, at its base).
+/// (face points stay where they were along the wall, at its base).
 pub const WALL_ANCHORS: [&str; 6] = [
     "location_start",
     "location_end",
@@ -370,7 +370,7 @@ pub fn resolve_anchor(
                     Some(Point3::new(s.x, s.y, z))
                 }
                 _ => {
-                    let (s, _, n) = lay.frame()?;
+                    let (s, d, n) = lay.frame()?;
                     let off = match anchor {
                         "face_exterior" => lay.ext,
                         "face_interior" => lay.int,
@@ -380,7 +380,12 @@ pub fn resolve_anchor(
                         }
                         _ => return None,
                     };
-                    let q = s + n * off;
+                    // The witness point stays where it was along the
+                    // wall (on the wall), only its face moves.
+                    let e2 = lay.curve.end();
+                    let len = (Point2::new(e2.x, e2.y) - s).length();
+                    let u = (Point2::new(last.x, last.y) - s).dot(d).clamp(0.0, len);
+                    let q = s + d * u + n * off;
                     Some(Point3::new(q.x, q.y, z))
                 }
             }

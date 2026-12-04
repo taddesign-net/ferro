@@ -126,10 +126,15 @@ reason in the hint.
   **create or configure elements with BIM data** (Wall, Floor, Door, Column, Roof, Form
   by type…) and project / view commands.
 - The **Tool Strip** (SketchUp's toolbar) holds the freeform tools that **edit shape
-  after creation**: Select, Line, Arc ▸, Rectangle ▸, Circle, Polygon, Freehand, Push/Pull,
-  Follow Me, Offset, Move, Rotate, Scale, Flip, Tape, Protractor, Dimension, Text,
-  Axes, Section Plane, Eraser, Paint, Solid tools ▸, Intersect Faces. Drawing on empty
-  space with a Tool Strip tool creates a Form (generic model), as today.
+  after creation**: Line, Freehand, Arc, Shapes ▸ (Rectangle, Circle, Polygon), Push/Pull
+  Tools ▸ (Push/Pull, Thicken Faces), Follow Me, Offset, Move, Rotate, Scale, Flip
+  Along ▸ (red, green, blue), Construction ▸ (Tape, Dimension, Protractor, Text, Axes,
+  Reset Axes), Section Plane, Eraser, Paint, Solid Tools ▸ (Subtract, Unite, Intersect,
+  Trim, Split, Outer Shell, Intersect Faces). A flyout (▸) button runs the member used
+  last; its corner arrow lists the members. The flyouts keep the strip to 16 buttons, so
+  it fits a 900 px high window. There is no Select button (ADR 0010 §4): the Ribbon's
+  Modify button selects. Drawing on empty space with a Tool Strip tool creates a Form
+  (generic model), as today.
 - The Ribbon's *Modify* tab keeps Revit's modify commands (Align, Mirror, Trim, Join,
   Cut, Split…). A function appears in one place per area; the command registry test
   (ADR 0022) checks that no Tool Strip shape tool sits in a Ribbon create panel.

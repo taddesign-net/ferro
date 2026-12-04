@@ -4,12 +4,15 @@
 //! each `NAME` is also the MCP tool name.
 
 use super::commands::{Command, CommandOutput};
+use super::family_commands::{LoadFamily, ReloadValues};
 use super::{CommandError, Transaction};
 use crate::geom::{Curve, Line};
 use crate::math::{tol, Length, Point2, Point3};
 use crate::model::bim::{Floor, LocationLine, Wall, WallTop};
+use crate::model::family::{self, FamilyPackage};
 use crate::model::generate::level_elevation;
 use crate::model::opening::opening_kind;
+use crate::model::{family_instance, family_type};
 use crate::model::{
     Category, Document, Element, ElementBody, ElementId, Form, GeometrySource, RelationshipKind,
 };
@@ -28,7 +31,11 @@ fn err(code: &'static str, msg: impl Into<String>) -> CommandError {
 ///   editable geometry (its category, type and parameters stay; quantities
 ///   then come from the solid). Elements whose shape is generated from the
 ///   host (openings and wall foundations of a wall, railings of a stair or
-///   floor) are frozen with it. Family instances and MEP curves are refused.
+///   floor) are frozen with it. For a family instance its family becomes
+///   Direct (family freeform editing, ADR 0030 §1): the instance's shape is
+///   kept, geometry-driving parameters are dropped, every instance of the
+///   family takes the shape and stays a `FamilyInstance` of it. MEP curves
+///   are refused.
 /// * `parametric`: a directly edited wall or floor whose shape is a plain
 ///   wall (rectangular, vertical sides) or floor (horizontal prism) becomes
 ///   parametric again, using its type or a type of the same thickness.
@@ -43,14 +50,7 @@ pub struct SetGeometrySource {
 impl Command for SetGeometrySource {
     const NAME: &'static str = "set_geometry_source";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
-        let e = tx.element(self.element)?;
-        let Some(current) = e.geometry_source() else {
-            return Err(err(
-                "ferro.model.no_geometry",
-                format!("{} has no geometry", e.label()),
-            )
-            .on(e.id));
-        };
+        let current = source_of(tx.doc(), self.element)?;
         if current == self.source {
             return Ok(json!({ "element": self.element, "changed": [] }));
         }
@@ -65,11 +65,41 @@ impl Command for SetGeometrySource {
     }
 }
 
-/// Parametric → direct. Returns the elements changed (the element and the
-/// openings it hosts).
-fn freeze(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, CommandError> {
-    let e = tx.element(id)?;
-    if opening_kind(tx.doc(), e).is_some() {
+/// Whether the element can convert to direct geometry (`set_geometry_source` direct).
+///
+/// `Ok` when the command would convert it (or it is already direct),
+/// otherwise the failure the command would report (`ferro.model.not_found`,
+/// `ferro.model.no_geometry`, `ferro.model.hosted_opening`, or the family
+/// codes of an instance without a family). A family instance is `Ok`: its
+/// family becomes Direct (ADR 0030 §1). Regenerating that family can still
+/// fail when the command runs (`ferro.kernel.unavailable` for a family with
+/// voids in a session without a kernel).
+pub fn can_convert_to_direct(doc: &Document, id: ElementId) -> Result<(), CommandError> {
+    match source_of(doc, id)? {
+        GeometrySource::Direct => Ok(()),
+        GeometrySource::Parametric => freeze_check(doc, id),
+    }
+}
+
+/// The element's current geometry source, or the command's failure.
+fn source_of(doc: &Document, id: ElementId) -> Result<GeometrySource, CommandError> {
+    let e = doc.get(id).ok_or_else(|| CommandError::not_found(id))?;
+    e.geometry_source().ok_or_else(|| {
+        err(
+            "ferro.model.no_geometry",
+            format!("{} has no geometry", e.label()),
+        )
+        .on(id)
+    })
+}
+
+/// The refusals of parametric → direct, judged before anything changes.
+fn freeze_check(doc: &Document, id: ElementId) -> Result<(), CommandError> {
+    let e = doc.get(id).ok_or_else(|| CommandError::not_found(id))?;
+    if matches!(e.body, ElementBody::FamilyInstance(_)) {
+        return family_of_instance(doc, id).map(|_| ());
+    }
+    if opening_kind(doc, e).is_some() {
         return Err(err(
             "ferro.model.hosted_opening",
             "an opening is frozen with its host wall; freeze the wall",
@@ -90,6 +120,17 @@ fn freeze(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, Command
         )
         .on(id));
     }
+    Ok(())
+}
+
+/// Parametric → direct. Returns the elements changed (the element and the
+/// openings it hosts).
+fn freeze(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, CommandError> {
+    if matches!(tx.element(id)?.body, ElementBody::FamilyInstance(_)) {
+        return family_direct(tx, id);
+    }
+    freeze_check(tx.doc(), id)?;
+    let e = tx.element(id)?;
     let mut ids = vec![id];
     let mut hosted: Vec<ElementId> = tx
         .doc()
@@ -132,6 +173,54 @@ fn freeze(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, Command
             Ok(())
         })?;
     }
+    Ok(ids)
+}
+
+/// The family of instance `id`, or the failure of freezing it.
+fn family_of_instance(doc: &Document, id: ElementId) -> Result<ElementId, CommandError> {
+    let e = doc.get(id).ok_or_else(|| CommandError::not_found(id))?;
+    let fid = family_type::family_of(doc, e).ok_or_else(|| {
+        err(
+            family::codes::NOT_A_FAMILY,
+            format!("{} has no family", e.label()),
+        )
+        .on(id)
+    })?;
+    if doc.get(fid).and_then(|f| f.as_family()).is_none() {
+        return Err(err(family::codes::NOT_A_FAMILY, "not a family").on(fid));
+    }
+    Ok(fid)
+}
+
+/// A family instance's family → Direct, through a reload of the family in
+/// this transaction. Returns the family and its instances when it changed.
+fn family_direct(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, CommandError> {
+    let fid = family_of_instance(tx.doc(), id)?;
+    let doc = tx.doc();
+    let e = tx.element(id)?;
+    let fam = tx
+        .element(fid)?
+        .as_family()
+        .cloned()
+        .ok_or_else(|| err(family::codes::NOT_A_FAMILY, "not a family").on(fid))?;
+    if fam.family.is_direct() {
+        return Ok(Vec::new());
+    }
+    let inputs = family_type::inputs_of(doc, e);
+    let direct = family::make_direct(&fam, &inputs, tx.kernel().ok())
+        .map_err(|x| CommandError::new(x.code, x.message).on(fid))?;
+    LoadFamily {
+        family: Box::new(FamilyPackage {
+            family: direct.family.family,
+            types: direct.family.catalog,
+        }),
+        types: Some(Vec::new()),
+        values: ReloadValues::Keep,
+        as_name: None,
+    }
+    .execute(tx)?;
+    let mut ids = vec![fid];
+    ids.extend(family_instance::instances_of(tx.doc(), fid));
     Ok(ids)
 }
 

@@ -73,7 +73,9 @@ a GPU, so the viewport shows its fallback and no pixels are produced.
    `pinch factor at [frames]` sends `frames` trackpad zoom events.
 9. **Result.** One line per step in `log.txt`, then `PASS` or `FAIL`. The
    process exits 0 only when every step and assert passed.
-10. **Tooling.** `scripts/ui-run` builds the app, runs a script with a scratch
+10. **Tooling.** `scripts/ui-run` builds the app (debug by default;
+   `--release`, or a top-level `"profile": "release"` in the script, as the
+   `perf_*` scripts have, for a release build), runs a script with a scratch
    `FERRO_HOME` and prints the out folder. Example scripts live in `qa/ui/`,
    fixtures in `qa/ui/fixtures/`.
 

@@ -445,7 +445,7 @@ fn sidebar(app: &FerroApp, ui: &mut egui::Ui) -> Option<Action> {
         ui.add_space(6.0);
         ui.vertical(|ui| {
             ui.add_space(4.0);
-            ui.label(RichText::new("Ferro").size(30.0).strong());
+            ui.label(RichText::new("Ferro").font(crate::theme::typography::display()));
             ui.label(RichText::new("BIM-grade 3D design").weak());
         });
     });
@@ -476,14 +476,22 @@ fn sidebar(app: &FerroApp, ui: &mut egui::Ui) -> Option<Action> {
         action = Some(Action::ConnectAgent);
     }
     ui.add_space(24.0);
-    ui.label(RichText::new("TIPS").size(11.0).strong().weak());
+    ui.label(
+        RichText::new("TIPS")
+            .font(crate::theme::typography::caption_strong())
+            .weak(),
+    );
     ui.add_space(2.0);
     for tip in [
         "Double-click an element to edit it or its type.",
         "Drag any panel tab to dock it anywhere.",
         "Ctrl+K opens the command palette.",
     ] {
-        ui.label(RichText::new(tip).size(11.5).weak());
+        ui.label(
+            RichText::new(tip)
+                .font(crate::theme::typography::caption())
+                .weak(),
+        );
     }
     action
 }
@@ -528,14 +536,14 @@ fn side_button(
         Pos2::new(rect.min.x + 40.0, rect.center().y),
         Align2::LEFT_CENTER,
         label,
-        FontId::proportional(14.0),
+        crate::theme::typography::heading(),
         fg,
     );
     p.text(
         Pos2::new(rect.max.x - 10.0, rect.center().y),
         Align2::RIGHT_CENTER,
         hint,
-        FontId::proportional(11.0),
+        crate::theme::typography::caption(),
         fg.gamma_multiply(0.6),
     );
     resp
@@ -553,7 +561,7 @@ fn main_area(app: &FerroApp, ui: &mut egui::Ui) -> Option<Action> {
                     ui.add_space(8.0);
                 }
             }
-            ui.label(RichText::new("New from template").size(20.0).strong());
+            ui.label(crate::theme::typography::title_text("New from template"));
             ui.label(RichText::new("Each template sets up levels, materials and types.").weak());
             ui.add_space(12.0);
             ui.horizontal_wrapped(|ui| {
@@ -566,7 +574,7 @@ fn main_area(app: &FerroApp, ui: &mut egui::Ui) -> Option<Action> {
             });
             ui.add_space(30.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Recent projects").size(20.0).strong());
+                ui.label(crate::theme::typography::title_text("Recent projects"));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui
                         .add(egui::Button::new("Open…").min_size(Vec2::new(84.0, 26.0)))
@@ -634,12 +642,12 @@ fn template_card(ui: &mut egui::Ui, t: ProjectTemplate) -> egui::Response {
         Pos2::new(rect.min.x + 10.0, thumb.max.y + 10.0),
         Align2::LEFT_TOP,
         t.label(),
-        FontId::proportional(14.5),
+        crate::theme::typography::heading(),
         v.strong_text_color(),
     );
     let galley = p.layout(
         t.description().to_string(),
-        FontId::proportional(11.5),
+        crate::theme::typography::caption(),
         v.weak_text_color(),
         CARD.x - 20.0,
     );
@@ -833,7 +841,7 @@ fn recent_row(ui: &mut egui::Ui, path: &std::path::Path, when: &str) -> Option<A
         Pos2::new(x, rect.center().y - 8.0),
         Align2::LEFT_CENTER,
         &name,
-        FontId::proportional(14.0),
+        crate::theme::typography::heading(),
         v.strong_text_color().gamma_multiply(alpha),
     );
     let sub = if missing {
@@ -845,14 +853,14 @@ fn recent_row(ui: &mut egui::Ui, path: &std::path::Path, when: &str) -> Option<A
         Pos2::new(x, rect.center().y + 9.0),
         Align2::LEFT_CENTER,
         sub,
-        FontId::proportional(11.0),
+        crate::theme::typography::caption(),
         v.weak_text_color().gamma_multiply(alpha),
     );
     p.text(
         Pos2::new(close.min.x - 12.0, rect.center().y),
         Align2::RIGHT_CENTER,
         when,
-        FontId::proportional(11.5),
+        crate::theme::typography::caption(),
         v.weak_text_color().gamma_multiply(alpha),
     );
     if hovered || missing {
@@ -900,15 +908,21 @@ fn footer_row(ui: &mut egui::Ui) -> Option<Action> {
                 "Ferro {} · MPL-2.0 · open source",
                 env!("CARGO_PKG_VERSION")
             ))
-            .size(11.5)
+            .font(crate::theme::typography::caption())
             .weak(),
         );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if ui.small_button("Report a problem…").clicked() {
                 action = Some(Action::Report);
             }
-            ui.hyperlink_to(RichText::new("Documentation").size(11.5), DOCS_URL);
-            ui.hyperlink_to(RichText::new("GitHub").size(11.5), REPO_URL);
+            ui.hyperlink_to(
+                RichText::new("Documentation").font(crate::theme::typography::caption()),
+                DOCS_URL,
+            );
+            ui.hyperlink_to(
+                RichText::new("GitHub").font(crate::theme::typography::caption()),
+                REPO_URL,
+            );
         });
     });
     action

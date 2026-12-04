@@ -134,7 +134,7 @@ pub fn polygons_touch_boundary(a: &[Point2], b: &[Point2]) -> bool {
 }
 
 /// Exact point-in-triangle test in 2D, boundary included.
-fn point_in_triangle(p: Point2, t: [Point2; 3]) -> bool {
+pub fn point_in_triangle(p: Point2, t: [Point2; 3]) -> bool {
     let s = [
         sign(orient2d(t[0], t[1], p)),
         sign(orient2d(t[1], t[2], p)),
@@ -190,7 +190,7 @@ fn coplanar_triangles_intersect(t: [Point3; 3], u: [Point3; 3]) -> bool {
 }
 
 /// Exact: does the closed segment `p q` meet the closed triangle `t`?
-fn segment_meets_triangle(p: Point3, q: Point3, t: [Point3; 3]) -> bool {
+pub fn segment_meets_triangle(p: Point3, q: Point3, t: [Point3; 3]) -> bool {
     let sp = sign(orient3d(t[0], t[1], t[2], p));
     let sq = sign(orient3d(t[0], t[1], t[2], q));
     if sp == sq && sp != 0 {
@@ -210,6 +210,17 @@ fn segment_meets_triangle(p: Point3, q: Point3, t: [Point3; 3]) -> bool {
         sign(orient3d(p, q, t[2], t[0])),
     ];
     !(s.contains(&1) && s.contains(&-1))
+}
+
+/// Exact: are `u, v, a, c` coplanar with `a` and `c` strictly on the same
+/// side of the line `u v` (`u, v, a` not collinear)?
+pub fn coplanar_same_side(u: Point3, v: Point3, a: Point3, c: Point3) -> bool {
+    if sign(orient3d(u, v, a, c)) != 0 {
+        return false;
+    }
+    let pr = projector([u, v, a]);
+    let (pu, pv) = (pr(u), pr(v));
+    sign(orient2d(pu, pv, pr(a))) * sign(orient2d(pu, pv, pr(c))) > 0
 }
 
 /// Exact triangle–triangle intersection test (D-53): `true` when the two

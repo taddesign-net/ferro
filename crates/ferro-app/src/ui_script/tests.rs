@@ -535,3 +535,107 @@ fn time_never_goes_back_after_the_last_step() {
     assert!(after >= during, "{after} < {during}");
     assert_eq!(during, 13.0);
 }
+
+#[test]
+fn held_keys_reach_every_later_step_until_unhold() {
+    use super::hold::Hold;
+    use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2};
+    let b = PointerButton::Primary;
+    let p = Pos2::new(10.0, 20.0);
+    let mut h = Hold::default();
+    assert!(h.unhold_keys().unwrap_err().contains("no keys"));
+    assert!(h.hold_keys(1, Modifiers::NONE).is_err());
+    let f = h.hold_keys(2, Modifiers::SHIFT).unwrap();
+    assert_eq!(f, vec![vec![Event::ModifiersChanged(Modifiers::SHIFT)]]);
+    assert!(h
+        .hold_keys(3, Modifiers::ALT)
+        .unwrap_err()
+        .contains("step 2"));
+    // A plain click and a click with its own Alt both keep Shift down.
+    let c = h.with_keys(step::click(p, b, Modifiers::NONE));
+    assert!(c.iter().flatten().all(|e| match e {
+        Event::PointerButton { modifiers, .. } => modifiers.shift,
+        _ => true,
+    }));
+    let c = h.with_keys(step::click(p, b, Modifiers::ALT));
+    assert!(c.iter().flatten().any(|e| matches!(
+        e,
+        Event::PointerButton { modifiers, .. } if modifiers.shift && modifiers.alt
+    )));
+    // A key with Cmd ends with Shift still down, not with no modifiers.
+    let k = h.with_keys(step::key_press(Key::A, Modifiers::COMMAND));
+    let last_mods = k
+        .iter()
+        .flatten()
+        .filter_map(|e| match e {
+            Event::ModifiersChanged(m) => Some(*m),
+            _ => None,
+        })
+        .next_back();
+    assert_eq!(last_mods, Some(Modifiers::SHIFT));
+    // A button pressed and released while Shift is held: release keeps Shift.
+    let f = h.press(5, p, b, Modifiers::NONE).unwrap();
+    h.note(&f);
+    let f = h.with_keys(f);
+    assert!(f.iter().flatten().any(|e| matches!(
+        e,
+        Event::PointerButton { pressed: true, modifiers, .. } if modifiers.shift
+    )));
+    let r = h.release(b, None).unwrap();
+    let r = h.with_keys(r);
+    assert!(!r
+        .iter()
+        .flatten()
+        .any(|e| matches!(e, Event::ModifiersChanged(m) if !m.shift)));
+    let (end, at) = h.left_keys().unwrap();
+    assert!(at == 2 && end.contains("still held"), "{end}");
+    assert_eq!(
+        h.unhold_keys().unwrap(),
+        vec![vec![Event::ModifiersChanged(Modifiers::NONE)]]
+    );
+    assert!(h.left_keys().is_none());
+    // Unhold while a button with Ctrl is held goes back to the button's Ctrl.
+    h.hold_keys(9, Modifiers::SHIFT).unwrap();
+    h.press(10, p, b, Modifiers::CTRL).unwrap();
+    assert_eq!(
+        h.unhold_keys().unwrap(),
+        vec![vec![Event::ModifiersChanged(Modifiers::CTRL)]]
+    );
+}
+
+#[test]
+fn hold_and_unhold_parse() {
+    let s = step::parse(r#"[{"do":"hold","mods":["shift"]},{"do":"unhold"}]"#).unwrap();
+    assert_eq!(s.len(), 2);
+    assert_eq!((s[0].kind(), s[1].kind()), ("hold", "unhold"));
+    assert!(step::parse(r#"[{"do":"hold"}]"#).is_err());
+    assert!(step::parse(r#"[{"do":"unhold","mods":["shift"]}]"#).is_err());
+}
+
+#[test]
+fn a_top_level_profile_is_for_ui_run_and_the_driver_ignores_it() {
+    let steps = step::parse(r#"{"profile": "release", "steps": [{"do": "quit"}]}"#).unwrap();
+    assert_eq!(steps, vec![Step::Quit]);
+}
+
+#[test]
+fn click_registry_parses_unless_shown() {
+    let steps = step::parse(
+        r#"[{"do": "click_registry", "id": "group:datum", "unless_shown": "ribbon:grid"},
+            {"do": "click_registry", "id": "ribbon:grid"}]"#,
+    )
+    .unwrap();
+    assert_eq!(
+        steps,
+        vec![
+            Step::ClickRegistry {
+                id: "group:datum".into(),
+                unless_shown: Some("ribbon:grid".into()),
+            },
+            Step::ClickRegistry {
+                id: "ribbon:grid".into(),
+                unless_shown: None,
+            },
+        ]
+    );
+}

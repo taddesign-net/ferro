@@ -6,7 +6,7 @@ use crate::tools::ToolKind;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Most `Elsewhere::Gap` rows allowed: the gap list may only shrink.
-const MAX_GAPS: usize = 3;
+const MAX_GAPS: usize = 2;
 
 /// Every entry id placed on the Ribbon (tabs, Select group, tab row, Quick
 /// Access, File menu) or the View Control Bar, with how many times.
@@ -24,6 +24,7 @@ fn placed() -> BTreeMap<&'static str, usize> {
         s.ids().into_iter().for_each(&mut add);
     }
     QUICK_ACCESS.iter().flatten().copied().for_each(&mut add);
+    TOOL_STRIP.iter().flat_map(|i| i.ids()).for_each(&mut add);
     TAB_ROW.iter().copied().for_each(&mut add);
     VIEW_CONTROL_BAR.iter().copied().for_each(&mut add);
     for m in FILE_MENU {
@@ -138,8 +139,7 @@ fn every_entry_has_a_ribbon_placement_and_every_placement_an_entry() {
             e.id
         );
     }
-    let strip = TOOL_STRIP.iter().flatten().copied();
-    for id in placed.keys().copied().chain(strip) {
+    for id in placed.keys().copied() {
         assert!(get(id).is_some(), "placement {id} names no entry");
     }
 }
@@ -155,6 +155,7 @@ fn every_tool_is_on_a_ribbon_tab() {
         }
     }
     on_tabs.extend(SELECT_GROUP.slots.iter().flat_map(|s| s.ids()));
+    on_tabs.extend(TOOL_STRIP.iter().flat_map(|i| i.ids()));
     for k in ToolKind::ALL {
         let Some(e) = of_target(Target::from_tool(k)) else {
             panic!("{k:?} has no entry");
@@ -247,8 +248,8 @@ fn menus_and_slots_are_well_formed() {
     }
 }
 
-/// Every pending entry says why (team rule) and is placed on a tab or the
-/// View Control Bar, never hidden away (ADR 0022 amendment 2). The live disabled reasons are
+/// Every pending entry says why (team rule) and is placed on a tab, the
+/// Tool Strip or the View Control Bar, never hidden away (ADR 0022 amendment 2). The live disabled reasons are
 /// checked on screen by `ui::tests::viewport_does_not_move_with_the_ribbon`.
 #[test]
 fn disabled_items_carry_a_reason_and_are_on_a_tab() {
@@ -261,6 +262,7 @@ fn disabled_items_carry_a_reason_and_are_on_a_tab() {
         }
     }
     on_tabs.extend(VIEW_CONTROL_BAR.iter().copied());
+    on_tabs.extend(TOOL_STRIP.iter().flat_map(|i| i.ids()));
     for e in ENTRIES {
         if let Run::Pending(why) = e.run {
             assert!(why.len() > 10, "{}: a pending entry says why", e.id);
@@ -521,4 +523,89 @@ fn the_view_control_bar_draws_every_bar_entry_and_only_those() {
 fn the_tab_row_has_only_the_ai_button() {
     assert_eq!(TAB_ROW, ["ai_console"]);
     assert!(!RibbonTab::FIXED.iter().any(|t| t.label() == "AI"));
+}
+
+#[test]
+fn edit_free_is_enabled_on_a_column_and_disabled_with_a_reason_on_a_pipe() {
+    use crate::ui::type_edit::edit_free_state;
+    use ferro_core::model::Document;
+    use ferro_core::ops::{ExecContext, SequentialIds};
+    use ferro_core::{AnyCommand, ElementId, Session};
+    use serde_json::{json, Value};
+    let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+    let mut run = |tool: &str, args: Value| -> Value {
+        let c = AnyCommand::from_tool(tool, &args).expect(tool);
+        s.execute(c, &ExecContext::user()).expect(tool).output
+    };
+    let id = |v: &Value| -> ElementId { serde_json::from_value(v.clone()).expect("id") };
+    let l1 = id(&run("create_level", json!({"name": "L1", "elevation": 0}))["element"]);
+    let l2 = id(&run("create_level", json!({"name": "L2", "elevation": 3000}))["element"]);
+    let column = id(&run(
+        "create_column",
+        json!({"location": {"x": 0, "y": 0, "z": 0}, "level": l1, "top_level": l2}),
+    )["element"]);
+    let pipe = id(&run(
+        "create_pipe",
+        json!({"level": l1, "points": [{"x": 0, "y": 0, "z": 2500}, {"x": 4000, "y": 0, "z": 2500}]}),
+    )["curves"][0]);
+    assert_eq!(edit_free_state(s.doc(), column), Ok(()));
+    let reason = edit_free_state(s.doc(), pipe).expect_err("a pipe cannot convert");
+    assert_eq!(reason, "Pipes can't be edited freely");
+    let entry = ENTRIES
+        .iter()
+        .find(|e| e.mcp.contains(&"set_geometry_source"));
+    let place = ELSEWHERE.iter().find(|(t, _)| *t == "set_geometry_source");
+    assert!(
+        entry.is_some() || place.is_some(),
+        "Edit free has its registry place"
+    );
+}
+
+#[test]
+fn each_flip_axis_keeps_its_own_searchable_entry_under_the_split() {
+    for id in ["flip_red", "flip_green", "flip_blue"] {
+        let e = get(id);
+        assert!(e.is_some_and(|e| e.action().is_some()), "{id} searchable");
+    }
+    assert!(
+        get("flip_along").is_some_and(|e| e.action().is_none()),
+        "the split head runs nothing"
+    );
+}
+
+#[test]
+fn no_shape_tool_sits_in_a_ribbon_create_panel() {
+    let mut create = BTreeSet::new();
+    for t in RIBBON.iter().filter(|t| CREATE_TABS.contains(&t.tab)) {
+        for g in t.groups {
+            for s in g.slots {
+                create.extend(s.ids());
+            }
+        }
+    }
+    let strip: Vec<&str> = TOOL_STRIP.iter().flat_map(|i| i.ids()).collect();
+    assert!(strip.len() > 20, "the strip carries the shape tools");
+    for id in strip {
+        if STRIP_ANNOTATION.contains(&id) {
+            assert!(create.contains(id), "{id} is created from the Annotate tab");
+            continue;
+        }
+        assert!(
+            !create.contains(id),
+            "shape tool {id} sits in a Ribbon create panel (ADR 0030 §7)"
+        );
+    }
+}
+
+#[test]
+fn every_strip_flyout_is_headed_by_a_menu_entry() {
+    for item in TOOL_STRIP {
+        if let StripItem::Flyout(head, ids) = *item {
+            assert!(
+                get(head).is_some_and(|e| e.action().is_none()),
+                "{head} runs nothing"
+            );
+            assert!(ids.len() > 1, "{head} folds several tools");
+        }
+    }
 }

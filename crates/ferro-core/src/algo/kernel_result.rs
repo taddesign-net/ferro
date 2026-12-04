@@ -362,6 +362,27 @@ fn drop_collinear(pts: &[Point3], faces: &mut [Work]) {
 /// faces; `ferro.kernel.invalid_result` for non-finite points, loops the
 /// merge cannot close, or a body that fails [`Body::validate_solid`].
 pub fn assemble_kernel_result(a: &Body, faces: &[KernelFace]) -> Result<KernelResult, KernelError> {
+    assemble(a, faces, true)
+}
+
+/// [`assemble_kernel_result`] for an imprint (`Kernel::intersect_faces`):
+/// coplanar neighbouring faces stay separate, so the imprinted lines stay
+/// edges; everything else is the same.
+///
+/// # Errors
+/// As [`assemble_kernel_result`].
+pub fn assemble_imprint_result(
+    a: &Body,
+    faces: &[KernelFace],
+) -> Result<KernelResult, KernelError> {
+    assemble(a, faces, false)
+}
+
+fn assemble(
+    a: &Body,
+    faces: &[KernelFace],
+    merge_coplanar: bool,
+) -> Result<KernelResult, KernelError> {
     let mut points = Points {
         pts: Vec::new(),
         grid: HashMap::new(),
@@ -410,23 +431,25 @@ pub fn assemble_kernel_result(a: &Body, faces: &[KernelFace]) -> Result<KernelRe
         }
     }
     let mut uf = UnionFind((0..work.len()).collect());
-    for (fi, w) in work.iter().enumerate() {
-        for l in &w.loops {
-            for i in 0..l.len() {
-                let Some(&gi) = owner.get(&(l[(i + 1) % l.len()], l[i])) else {
-                    continue;
-                };
-                if gi <= fi {
-                    continue;
-                }
-                let (Some(pf), Some(pg)) = (&planes[fi], &planes[gi]) else {
-                    continue;
-                };
-                if pf.normal().dot(pg.normal()) > 0.0
-                    && on_plane(pf, &pts, &work[gi].loops)
-                    && on_plane(pg, &pts, &work[fi].loops)
-                {
-                    uf.union(fi, gi);
+    if merge_coplanar {
+        for (fi, w) in work.iter().enumerate() {
+            for l in &w.loops {
+                for i in 0..l.len() {
+                    let Some(&gi) = owner.get(&(l[(i + 1) % l.len()], l[i])) else {
+                        continue;
+                    };
+                    if gi <= fi {
+                        continue;
+                    }
+                    let (Some(pf), Some(pg)) = (&planes[fi], &planes[gi]) else {
+                        continue;
+                    };
+                    if pf.normal().dot(pg.normal()) > 0.0
+                        && on_plane(pf, &pts, &work[gi].loops)
+                        && on_plane(pg, &pts, &work[fi].loops)
+                    {
+                        uf.union(fi, gi);
+                    }
                 }
             }
         }
@@ -627,6 +650,214 @@ impl KernelResult {
     }
 }
 
+/// The faces of `body` grouped into shells (faces connected across edges),
+/// each sorted, in order of their smallest face id.
+fn shells(body: &Body) -> Vec<Vec<FaceId>> {
+    let ids: Vec<FaceId> = body.face_ids().collect();
+    let index: BTreeMap<FaceId, usize> = ids.iter().enumerate().map(|(i, f)| (*f, i)).collect();
+    let mut uf = UnionFind((0..ids.len()).collect());
+    for (i, f) in ids.iter().enumerate() {
+        for g in body.neighbors(*f).unwrap_or_default().into_iter().flatten() {
+            if let Some(&j) = index.get(&g) {
+                uf.union(i, j);
+            }
+        }
+    }
+    let mut groups: BTreeMap<usize, Vec<FaceId>> = BTreeMap::new();
+    for (i, f) in ids.iter().enumerate() {
+        let r = uf.find(i);
+        groups.entry(r).or_default().push(*f);
+    }
+    let mut out: Vec<Vec<FaceId>> = groups.into_values().collect();
+    out.sort_by_key(|s| s.first().copied());
+    out
+}
+
+/// Signed volume (mm³) enclosed by the faces `shell` of `body`: positive for
+/// a solid, negative for a void (faces facing inward).
+fn shell_volume(body: &Body, shell: &[FaceId]) -> f64 {
+    // Measured from a point of the shell, not the origin: no cancellation
+    // 5 km away.
+    let Some(o) = shell
+        .first()
+        .and_then(|f| body.face_points(*f).ok())
+        .and_then(|pts| pts.first().copied())
+    else {
+        return 0.0;
+    };
+    shell
+        .iter()
+        .filter_map(|f| {
+            let p = *body.face_points(*f).ok()?.first()?;
+            Some((p - o).dot(body.face_area_vector(*f).ok()?))
+        })
+        .sum::<f64>()
+        / 3.0
+}
+
+/// How many times the closed `shell` of `body` winds around `p` (solid
+/// angle of its triangles over 4π): about ±1 inside, about 0 outside.
+fn winding(body: &Body, shell: &[FaceId], p: Point3) -> f64 {
+    let mut sum = 0.0;
+    for f in shell {
+        for t in body.face_triangles(*f).unwrap_or_default() {
+            let [Some(a), Some(b), Some(c)] = t.map(|v| body.point(v)) else {
+                continue;
+            };
+            let (a, b, c) = (a - p, b - p, c - p);
+            let (la, lb, lc) = (a.length(), b.length(), c.length());
+            let num = a.dot(b.cross(c));
+            let den = la * lb * lc + a.dot(b) * lc + a.dot(c) * lb + b.dot(c) * la;
+            sum += 2.0 * num.atan2(den);
+        }
+    }
+    sum / (4.0 * std::f64::consts::PI)
+}
+
+/// One shell of a body and where it sits (see [`shell_nesting`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct NestedShell {
+    /// The shell's faces (connected across edges), sorted.
+    pub faces: Vec<FaceId>,
+    /// Signed volume in mm³: negative for a void (faces facing inward).
+    pub volume: f64,
+    /// Index of the smallest shell around this one; `None` at the top level.
+    pub parent: Option<usize>,
+}
+
+/// The shells of `body`, in order of their smallest face id, with their
+/// volumes and how they nest. Deterministic.
+pub fn shell_nesting(body: &Body) -> Vec<NestedShell> {
+    let all = shells(body);
+    let volume: Vec<f64> = all.iter().map(|s| shell_volume(body, s)).collect();
+    // A point on the shell and on no other shell of a valid body: inside one
+    // of its faces, else one of its corners.
+    let sample = |s: &[FaceId]| -> Option<Point3> {
+        let inside = s.iter().find_map(|f| {
+            let t = body.face_triangles(*f).ok()?.into_iter().next()?;
+            let [a, b, c] = t.map(|v| body.point(v));
+            Point3::centroid(&[a?, b?, c?])
+        });
+        inside.or_else(|| {
+            s.iter()
+                .find_map(|f| body.face_points(*f).ok()?.first().copied())
+        })
+    };
+    all.iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let parent = sample(s).and_then(|p| {
+                (0..all.len())
+                    .filter(|j| *j != i && winding(body, &all[*j], p).abs() >= 0.5)
+                    .min_by(|x, y| volume[*x].abs().total_cmp(&volume[*y].abs()).then(x.cmp(y)))
+            });
+            NestedShell {
+                faces: s.clone(),
+                volume: volume[i],
+                parent,
+            }
+        })
+        .collect()
+}
+
+impl KernelResult {
+    /// Keep only the outer shells of `body` (SketchUp Outer Shell): void
+    /// shells (facing inward) and solids that sit inside a void are dropped,
+    /// with their faces and curve edges. Faces of `a` dropped here move from
+    /// `lineage.kept` to `lineage.deleted`; dropped new faces leave
+    /// `lineage.created` and `faces`. Deterministic.
+    ///
+    /// # Errors
+    /// `ferro.kernel.invalid_result` when no outer shell is left or the
+    /// rebuilt body fails `Body::validate_solid`.
+    pub fn keep_outer_shells(&mut self) -> Result<(), KernelError> {
+        let all = shells(&self.body);
+        let solid: Vec<bool> = all
+            .iter()
+            .map(|s| shell_volume(&self.body, s) > 0.0)
+            .collect();
+        let mut drop: BTreeSet<FaceId> = BTreeSet::new();
+        for (i, s) in all.iter().enumerate() {
+            let sample = s
+                .first()
+                .and_then(|f| self.body.face_points(*f).ok())
+                .and_then(|pts| pts.first().copied());
+            let outer = solid[i]
+                && sample.is_some_and(|p| {
+                    (0..all.len())
+                        .filter(|j| *j != i && solid[*j])
+                        .all(|j| winding(&self.body, &all[j], p).abs() < 0.5)
+                });
+            if !outer {
+                drop.extend(s.iter().copied());
+            }
+        }
+        if drop.is_empty() {
+            return Ok(());
+        }
+        if drop.len() == self.body.face_count() {
+            return Err(invalid("the result has no outer shell"));
+        }
+        let ce_before: Vec<_> = self.body.curve_edges().map(|(id, _)| id).collect();
+        let specs = self
+            .body
+            .face_specs()
+            .into_iter()
+            .filter(|s| s.id.is_none_or(|f| !drop.contains(&f)))
+            .collect();
+        let vmap = self.body.vertex_map();
+        self.body.rebuild(vmap, specs).map_err(from_topo)?;
+        self.body.validate_solid().map_err(from_topo)?;
+        self.faces.retain(|f, _| !drop.contains(f));
+        let l = &mut self.lineage;
+        let (gone, kept): (Vec<FaceId>, Vec<FaceId>) =
+            l.kept.iter().partition(|f| drop.contains(f));
+        l.kept = kept;
+        l.deleted.extend(gone);
+        l.deleted.sort();
+        l.created.retain(|(f, _)| !drop.contains(f));
+        for id in ce_before {
+            if self.body.curve_edge(id).is_ok() {
+                continue;
+            }
+            let before = l.curve_edges_created.len();
+            l.curve_edges_created.retain(|(c, _)| *c != id);
+            if before == l.curve_edges_created.len() && !l.curve_edges_deleted.contains(&id) {
+                l.curve_edges_deleted.push(id);
+            }
+        }
+        l.curve_edges_deleted.sort();
+        Ok(())
+    }
+}
+
+/// The outer shells of one body (SketchUp Outer Shell on a single solid):
+/// every face of `a` kept with its id, then
+/// [`KernelResult::keep_outer_shells`]. Needs no kernel: `a` is already one
+/// body, so nothing is computed but which shells to drop.
+///
+/// # Errors
+/// `ferro.kernel.not_solid` when `a` is not a closed valid solid;
+/// otherwise as [`KernelResult::keep_outer_shells`].
+pub fn outer_shell_of(a: &Body) -> Result<KernelResult, KernelError> {
+    a.validate_solid()
+        .map_err(|e| KernelError::new(KernelError::NOT_SOLID, e.to_string()))?;
+    let ids: Vec<FaceId> = a.face_ids().collect();
+    let mut r = KernelResult {
+        body: a.clone(),
+        faces: ids
+            .iter()
+            .map(|f| (*f, vec![FaceSource::FromA(*f)]))
+            .collect(),
+        lineage: Lineage {
+            kept: ids,
+            ..Lineage::default()
+        },
+    };
+    r.keep_outer_shells()?;
+    Ok(r)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -691,6 +922,23 @@ mod tests {
     }
 
     #[test]
+    fn assemble_imprint_result_keeps_coplanar_pieces_apart() {
+        // The same faces as the union above: the imprint assembly keeps the
+        // four split faces in two pieces each (10 faces), every face of A
+        // but its east face keeping its id, the volume unchanged.
+        let (a, _, faces) = union_faces(0.0);
+        let r = assemble_imprint_result(&a, &faces).unwrap();
+        r.body.validate_solid().unwrap();
+        assert_eq!(r.body.face_count(), 10);
+        assert!((r.body.volume() - 2e9).abs() < 1e-3);
+        let (_, fa) = box_body(1000.0, 1000.0, 1000.0);
+        assert_eq!(r.lineage.deleted, vec![fa[3]]);
+        assert_eq!(r.lineage.kept.len(), 5);
+        assert_eq!(r.lineage.created.len(), 5);
+        assert_eq!(r, assemble_imprint_result(&a, &faces).unwrap());
+    }
+
+    #[test]
     fn assemble_merges_points_within_vertex_tolerance() {
         // B 0.004 mm away: its points snap onto A's, the result is one box.
         let (a, _, faces) = union_faces(0.004);
@@ -741,5 +989,188 @@ mod tests {
         let r1 = assemble_kernel_result(&a, &faces).unwrap();
         let r2 = assemble_kernel_result(&a, &faces).unwrap();
         assert_eq!(r1, r2);
+    }
+
+    /// One shell per `(lo, hi, void)` box (a void faces inward), in one
+    /// body, turned `deg` about Z and moved to `at`; with each shell's face
+    /// ids.
+    fn shells_body(
+        boxes: &[([f64; 3], [f64; 3], bool)],
+        deg: f64,
+        at: [f64; 3],
+    ) -> (Body, Vec<Vec<FaceId>>) {
+        let mut pts = Vec::new();
+        let mut faces = Vec::new();
+        for (lo, hi, void) in boxes {
+            let n = pts.len();
+            for z in [lo[2], hi[2]] {
+                for (x, y) in [
+                    (lo[0], lo[1]),
+                    (hi[0], lo[1]),
+                    (hi[0], hi[1]),
+                    (lo[0], hi[1]),
+                ] {
+                    pts.push(Point3::new(x, y, z));
+                }
+            }
+            for f in [
+                [0, 3, 2, 1],
+                [4, 5, 6, 7],
+                [0, 1, 5, 4],
+                [1, 2, 6, 5],
+                [2, 3, 7, 6],
+                [3, 0, 4, 7],
+            ] {
+                let mut l: Vec<usize> = f.iter().map(|i| n + i).collect();
+                if *void {
+                    l.reverse();
+                }
+                faces.push(l);
+            }
+        }
+        let (mut b, ids) = Body::from_polygons(&pts, &faces).unwrap();
+        b.transform(&Transform::rotation(
+            Point3::new(0.0, 0.0, 0.0),
+            UnitVec3::Z,
+            crate::math::Angle::from_deg(deg),
+        ));
+        b.transform(&Transform::translation(Vec3::new(at[0], at[1], at[2])));
+        (b, ids.chunks(6).map(<[FaceId]>::to_vec).collect())
+    }
+
+    /// 0°, 30°, 45°, and each of them 5 km from the origin.
+    fn places() -> Vec<(f64, [f64; 3])> {
+        [[0.0; 3], [5.0e6, 5.0e6, 0.0]]
+            .into_iter()
+            .flat_map(|at| [0.0, 30.0, 45.0].map(|d| (d, at)))
+            .collect()
+    }
+
+    const CUBE: ([f64; 3], [f64; 3], bool) = ([0.0; 3], [1000.0; 3], false);
+
+    fn rel_eq(a: f64, b: f64) -> bool {
+        ((a - b) / b).abs() < 1e-9
+    }
+
+    #[test]
+    fn outer_shell_of_one_solid_changes_nothing() {
+        for (deg, at) in places() {
+            let (a, _) = shells_body(&[CUBE], deg, at);
+            let r = outer_shell_of(&a).unwrap();
+            assert_eq!(r.body, a, "{deg} {at:?}");
+            assert_eq!(r.lineage.kept.len(), 6);
+            assert!(r.lineage.deleted.is_empty() && r.lineage.created.is_empty());
+        }
+    }
+
+    #[test]
+    fn outer_shell_drops_a_void_and_a_solid_inside_it() {
+        for (deg, at) in places() {
+            let what = format!("{deg} {at:?}");
+            let (a, ids) = shells_body(
+                &[
+                    CUBE,
+                    ([100.0; 3], [900.0; 3], true),
+                    ([300.0; 3], [700.0; 3], false),
+                    ([2000.0, 0.0, 0.0], [3000.0, 1000.0, 1000.0], false),
+                ],
+                deg,
+                at,
+            );
+            a.validate_solid().unwrap();
+            let r = outer_shell_of(&a).unwrap();
+            r.body.validate_solid().unwrap();
+            assert!(rel_eq(r.body.volume(), 2e9), "{what}: {}", r.body.volume());
+            assert_eq!(r.body.face_count(), 12, "{what}");
+            let kept: Vec<FaceId> = ids[0].iter().chain(&ids[3]).copied().collect();
+            let mut want_kept = kept.clone();
+            want_kept.sort();
+            let mut got = r.lineage.kept.clone();
+            got.sort();
+            assert_eq!(got, want_kept, "{what}");
+            let mut gone: Vec<FaceId> = ids[1].iter().chain(&ids[2]).copied().collect();
+            gone.sort();
+            assert_eq!(r.lineage.deleted, gone, "{what}");
+            assert_eq!(r.faces.len(), 12, "{what}");
+            for f in kept {
+                assert_eq!(r.faces[&f], vec![FaceSource::FromA(f)], "{what}");
+            }
+        }
+    }
+
+    #[test]
+    fn shell_nesting_finds_each_shells_parent() {
+        for (deg, at) in places() {
+            let what = format!("{deg} {at:?}");
+            let (a, ids) = shells_body(
+                &[
+                    CUBE,
+                    ([100.0; 3], [900.0; 3], true),
+                    ([300.0; 3], [700.0; 3], false),
+                    ([2000.0, 0.0, 0.0], [3000.0, 1000.0, 1000.0], false),
+                ],
+                deg,
+                at,
+            );
+            let n = shell_nesting(&a);
+            assert_eq!(n.len(), 4, "{what}");
+            for (k, s) in n.iter().enumerate() {
+                let mut want = ids[k].clone();
+                want.sort();
+                assert_eq!(s.faces, want, "{what}: shell {k}");
+            }
+            let parents: Vec<Option<usize>> = n.iter().map(|s| s.parent).collect();
+            assert_eq!(parents, [None, Some(0), Some(1), None], "{what}");
+            assert!(rel_eq(n[1].volume, -(800.0_f64.powi(3))), "{what}");
+            assert!(rel_eq(n[2].volume, 400.0_f64.powi(3)), "{what}");
+        }
+    }
+
+    #[test]
+    fn outer_shell_keeps_disjoint_solids() {
+        let (a, _) = shells_body(
+            &[CUBE, ([1000.02, 0.0, 0.0], [2000.0, 1000.0, 1000.0], false)],
+            30.0,
+            [0.0; 3],
+        );
+        let r = outer_shell_of(&a).unwrap();
+        assert_eq!(r.body, a);
+    }
+
+    #[test]
+    fn outer_shell_drops_voids_at_tolerance_walls() {
+        // A void 0.02 mm and 0.01 mm inside the outer faces is still a void.
+        for gap in [0.02, 0.01] {
+            for (deg, at) in places() {
+                let (a, ids) = shells_body(&[CUBE, ([gap; 3], [1000.0 - gap; 3], true)], deg, at);
+                let r = outer_shell_of(&a).unwrap();
+                assert_eq!(r.body.face_count(), 6, "{gap} {deg} {at:?}");
+                assert!(rel_eq(r.body.volume(), 1e9), "{gap} {deg} {at:?}");
+                assert_eq!(r.lineage.deleted.len(), 6);
+                assert!(ids[0].iter().all(|f| r.body.face(*f).is_ok()));
+            }
+        }
+    }
+
+    #[test]
+    fn outer_shell_of_an_invalid_body_is_not_solid() {
+        let (a, _) = shells_body(&[([0.0; 3], [1000.0; 3], true)], 0.0, [0.0; 3]);
+        let e = outer_shell_of(&a).unwrap_err();
+        assert_eq!(e.code, KernelError::NOT_SOLID);
+        assert!(outer_shell_of(&Body::default()).is_err());
+    }
+
+    #[test]
+    fn outer_shell_is_deterministic() {
+        let (a, _) = shells_body(
+            &[
+                CUBE,
+                ([100.0; 3], [900.0; 3], true),
+                ([300.0; 3], [700.0; 3], false),
+            ],
+            45.0,
+            [5.0e6, 5.0e6, 0.0],
+        );
+        assert_eq!(outer_shell_of(&a).unwrap(), outer_shell_of(&a).unwrap());
     }
 }

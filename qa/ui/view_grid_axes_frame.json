@@ -1,0 +1,205 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1400,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_project_name",
+    "name": "Axes"
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_reference_line",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "direction": {
+     "x": 0,
+     "y": 1,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "00-model-axes-grid"
+  },
+  {
+   "do": "click_registry",
+   "id": "construction:arrow"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "tool_strip:axes"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "assert",
+   "tool_active": "axes"
+  },
+  {
+   "do": "move",
+   "at": [
+    592,
+    452
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "click",
+   "at": [
+    592,
+    452
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "move",
+   "at": [
+    850,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "click",
+   "at": [
+    850,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "move",
+   "at": [
+    700,
+    380
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    700,
+    380
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "tool_active": "Modify"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "01-grid-on-turned-axes"
+  },
+  {
+   "do": "click_registry",
+   "id": "construction:arrow"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "tool_strip:reset_axes"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "02-grid-back-on-model-axes"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

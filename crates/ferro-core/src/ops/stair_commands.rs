@@ -569,6 +569,9 @@ impl Command for CreateStair {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetStair {
     pub stair: ElementId,
+    /// Move to this level (Revit Base Constraint / Level); offsets are kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<ElementId>,
     #[serde(default)]
     pub runs: Option<Vec<RunInput>>,
     #[serde(default)]
@@ -643,6 +646,9 @@ impl Command for SetStair {
             }
             _ => Err(err("ferro.model.not_a_stair", "element is not a stair").on(e.id)),
         })?;
+        if let Some(l) = self.level {
+            tx.set_level(self.stair, l)?;
+        }
         Ok(summary(tx, self.stair))
     }
 }

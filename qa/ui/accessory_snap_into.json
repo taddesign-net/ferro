@@ -1,0 +1,258 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "load_family",
+    "family": {
+     "format": "ferro-family",
+     "format_version": 1,
+     "app_version": "0.1.0",
+     "family": {
+      "uid": "01934d2c-0000-7000-8000-0000000a1b2c",
+      "name": "Valve",
+      "category": "pipe_accessories",
+      "kind": "model",
+      "host": "level",
+      "version": 1,
+      "parameters": [
+       {
+        "name": "Nominal diameter",
+        "key": "ferro.mep.diameter",
+        "scope": "instance",
+        "data_type": {
+         "quantity": "length"
+        },
+        "default": 50.0
+       }
+      ],
+      "forms": [
+       {
+        "name": "collar",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+         {
+          "at": [
+           "[Nominal diameter] * 0.6",
+           0.0
+          ],
+          "through": [
+           0.0,
+           "[Nominal diameter] * 0.6"
+          ]
+         },
+         {
+          "at": [
+           "-[Nominal diameter] * 0.6",
+           0.0
+          ],
+          "through": [
+           0.0,
+           "-[Nominal diameter] * 0.6"
+          ]
+         }
+        ],
+        "start": "-[Nominal diameter] / 4",
+        "end": "[Nominal diameter] / 4"
+       }
+      ],
+      "mep": {
+       "connectors": [
+        {
+         "name": "c1",
+         "domain": "piping",
+         "shape": "round",
+         "origin": [
+          -150.0,
+          0.0,
+          0.0
+         ],
+         "direction": "-x",
+         "size": {
+          "diameter": "Nominal diameter"
+         },
+         "flow": "bidirectional"
+        },
+        {
+         "name": "c2",
+         "domain": "piping",
+         "shape": "round",
+         "origin": [
+          150.0,
+          0.0,
+          0.0
+         ],
+         "direction": "+x",
+         "size": {
+          "diameter": "Nominal diameter"
+         },
+         "flow": "bidirectional"
+        }
+       ]
+      }
+     },
+     "types": [
+      {
+       "name": "Standard"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_pipe",
+    "points": [
+     [
+      0,
+      0,
+      1000
+     ],
+     [
+      6000,
+      0,
+      1000
+     ]
+    ],
+    "size": {
+     "diameter": 50
+    }
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "assert",
+   "element_count": 5
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "00-pipe"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "components"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "family_place"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "tool_active": "family_place"
+  },
+  {
+   "do": "move",
+   "at": [
+    727,
+    549
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "01-hover"
+  },
+  {
+   "do": "click",
+   "at": [
+    727,
+    549
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Component"
+  },
+  {
+   "do": "assert",
+   "element_count": 7
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "02-valve-split"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

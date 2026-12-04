@@ -9,11 +9,18 @@
 //!   arrow or the grip selects it (the Properties panel then shows Flip /
 //!   Clear / Hide); dragging the centre grip moves it along its normal,
 //!   live, and writes it to the view on release (one `set_view` step).
-//! - **Section box** (Revit): its 12 edges in the scene, faint translucent
-//!   faces, and a triangle grip on each of the 6 faces. Dragging a grip
-//!   moves that face, live; release writes one `set_view`.
+//! - **Section box** (Revit): it always clips; its 12 edges in the scene,
+//!   faint translucent faces, and a triangle grip on each of the 6 faces
+//!   are drawn only while it is selected (click where an edge runs; the
+//!   edges show on hover; turning the box on selects it) or the Section
+//!   tool is active. Dragging a grip moves that face, live; release writes
+//!   one `set_view`.
+//! - **Crop region** (Revit, plan and section views): clipped when the
+//!   view's `crop_view` is on; its frame and four edge grips drawn when
+//!   `show_crop_region` is on. Dragging a grip moves that edge, live;
+//!   release writes one `set_view { crop_region }`.
 //!
-//! Esc cancels a drag or clears the plane's selection.
+//! Esc cancels a drag or clears the plane's and the box's selection.
 
 use crate::app::FerroApp;
 use crate::scene;
@@ -21,7 +28,9 @@ use crate::tools::{SectionPlane, ToolKind};
 use eframe::egui::{self, Color32, CursorIcon, Pos2, Rect, Sense, Shape, Stroke, Vec2};
 use ferro_core::math::tol::VERTEX_TOL;
 use ferro_core::math::BoundingBox3;
+use ferro_core::model::view::CropRegion;
 use ferro_core::{Document, Point3, UnitVec3, Vec3};
+use ferro_scene::crop::{crop_edge_at, crop_edge_handle, crop_with_edge, CropEdge, CropFrame};
 use ferro_snap::{Projector, Ray};
 
 /// Pick distance to the outline, points.
@@ -44,6 +53,11 @@ pub struct SectionGripState {
     pub(crate) drag: Option<SectionDrag>,
     /// A section box face grip being dragged.
     pub(crate) box_drag: Option<BoxDrag>,
+    /// The section box was clicked (or just turned on): its frame and
+    /// grips are drawn until Esc or a click elsewhere.
+    pub(crate) box_selected: bool,
+    /// A crop region edge grip being dragged.
+    pub(crate) crop_drag: Option<CropDrag>,
     /// Ignore the pointer until the button is released (after Esc in a drag).
     swallow: bool,
     /// Model bounds of the last document seen.
@@ -53,6 +67,85 @@ pub struct SectionGripState {
     pub(crate) scene_tris: Vec<([Point3; 3], [f32; 4])>,
     /// Lines to draw in the scene this frame (model mm, RGBA 0..1).
     pub(crate) scene_lines: Vec<(Point3, Point3, [f32; 4])>,
+}
+
+/// A crop region edge drag in progress.
+pub(crate) struct CropDrag {
+    /// The region when the drag started.
+    start: CropRegion,
+    edge: CropEdge,
+    /// Pointer position along the edge's outward direction at the start.
+    t0: f64,
+    /// The region now (drawn and clipped live).
+    now: CropRegion,
+}
+
+/// The active plan or section view's crop region (ADR 0021 §3.1).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ViewCrop {
+    /// The plane the region is measured in.
+    pub frame: CropFrame,
+    /// The stored region, `None` before first use.
+    pub region: Option<CropRegion>,
+    /// `crop_view`: clip to the region.
+    pub clip: bool,
+    /// `show_crop_region`: draw the frame and grips.
+    pub shown: bool,
+}
+
+/// The region after a crop grip drag from `start` to `now`: `Some` (one
+/// `set_view`) only when an edge moved.
+pub fn crop_release(start: &CropRegion, now: &CropRegion) -> Option<CropRegion> {
+    let moved = (0..2).any(|k| {
+        (now.min[k] - start.min[k]).abs() > VERTEX_TOL
+            || (now.max[k] - start.max[k]).abs() > VERTEX_TOL
+    });
+    moved.then_some(*now)
+}
+
+/// Crop planes (normal, offset) relative to `origin`, for the renderer.
+pub fn crop_clip(frame: &CropFrame, r: &CropRegion, origin: Point3) -> [[f32; 4]; 4] {
+    frame.clip_planes(r).map(|(n, w)| {
+        let v = n.as_vec();
+        let w = w - v.dot(origin - Point3::ORIGIN);
+        [v.x as f32, v.y as f32, v.z as f32, w as f32]
+    })
+}
+
+/// Line-list vertices (pairs) clipped to the keep side of `planes`
+/// (normal, offset; cut where `n · p > offset`), as [`crop_clip`] gives
+/// them. Cut outlines go through the unclipped overlay pass, so the crop
+/// trims them here.
+pub fn clip_lines(
+    v: &[crate::render::Vertex],
+    planes: &[[f32; 4]; 4],
+) -> Vec<crate::render::Vertex> {
+    let side = |c: &[f32; 4], p: [f32; 3]| c[0] * p[0] + c[1] * p[1] + c[2] * p[2] - c[3];
+    let mut out = Vec::with_capacity(v.len());
+    for pair in v.chunks_exact(2) {
+        let (mut a, mut b) = (pair[0], pair[1]);
+        let kept = planes.iter().all(|c| {
+            let (da, db) = (side(c, a.pos), side(c, b.pos));
+            if da > 0.0 && db > 0.0 {
+                return false;
+            }
+            if da > 0.0 || db > 0.0 {
+                let t = da / (da - db);
+                let at = std::array::from_fn(|k| a.pos[k] + (b.pos[k] - a.pos[k]) * t);
+                if da > 0.0 {
+                    a.pos = at;
+                } else {
+                    b.pos = at;
+                }
+            }
+            true
+        });
+        if kept {
+            out.push(a);
+            out.push(b);
+        }
+    }
+    out
 }
 
 /// A section box face drag in progress.
@@ -304,6 +397,33 @@ impl FerroApp {
         self.section_grip.drag.as_ref().map(|d| d.now)
     }
 
+    /// The active plan or section view's crop region and flags; `None`
+    /// in a 3D view.
+    pub(crate) fn view_crop(&self) -> Option<ViewCrop> {
+        let doc = self.session.doc();
+        let e = doc.get(self.active_view()?)?;
+        let v = e.as_view()?;
+        let elevation = ferro_core::model::generate::level_elevation(doc, e.level_id);
+        Some(ViewCrop {
+            frame: CropFrame::of(v, elevation)?,
+            region: v.crop_region,
+            clip: v.crop_view,
+            shown: v.show_crop_region,
+        })
+    }
+
+    /// The crop region being dragged, which clips the view live.
+    pub(crate) fn crop_preview(&self) -> Option<CropRegion> {
+        self.section_grip.crop_drag.as_ref().map(|d| d.now)
+    }
+
+    /// The crop to clip the scene with: the active view's region while
+    /// `crop_view` is on (the dragged one during a drag).
+    pub(crate) fn shown_crop(&self) -> Option<(CropFrame, CropRegion)> {
+        let c = self.view_crop().filter(|c| c.clip)?;
+        Some((c.frame, self.crop_preview().or(c.region)?))
+    }
+
     /// The section box being resized, which cuts the view live.
     pub(crate) fn section_box_preview(&self) -> Option<BoundingBox3> {
         self.section_grip.box_drag.as_ref().map(|d| d.now)
@@ -336,6 +456,7 @@ impl FerroApp {
         }
         if self.parked_section_box().is_some() {
             if self.set_section_box_active(true) {
+                self.section_grip.box_selected = true;
                 self.say("Section box on where it was", false);
             }
             return;
@@ -362,6 +483,7 @@ impl FerroApp {
             return;
         };
         if self.set_view_section_box(Some(fit_box(&b, 0.05))) {
+            self.section_grip.box_selected = true;
             self.say(
                 "Section box on: drag its arrows to resize; Section Box again removes it",
                 false,
@@ -401,9 +523,15 @@ pub fn section_grip(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, others_bu
         && app.tool.kind == ToolKind::Select
         && !app.tool.is_active()
         && app.editing.is_none();
+    // The Section tool shows the box with live grips while it is idle.
+    let box_tool = !others_busy
+        && app.tool.kind == ToolKind::Section
+        && !app.tool.is_active()
+        && app.editing.is_none();
     let plane_busy = plane_part(app, ui, rect, interactive);
-    let box_busy = box_part(app, ui, rect, interactive && !plane_busy);
-    plane_busy || box_busy
+    let box_busy = box_part(app, ui, rect, (interactive || box_tool) && !plane_busy);
+    let crop_busy = crop_part(app, ui, rect, interactive && !plane_busy && !box_busy);
+    plane_busy || box_busy || crop_busy
 }
 
 /// The section plane: rectangle, corner arrows, grip. See the module docs.
@@ -628,13 +756,16 @@ fn plane_part(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, interactive: bo
 /// The section box: edges, faint faces and the 6 face grips.
 fn box_part(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, interactive: bool) -> bool {
     let ctx = ui.ctx().clone();
-    let (pointer, down, esc) = ctx.input(|i| {
+    let (pointer, down, clicked, esc) = ctx.input(|i| {
         (
             i.pointer.latest_pos(),
             i.pointer.primary_down(),
+            i.pointer.primary_clicked(),
             i.key_pressed(egui::Key::Escape),
         )
     });
+    // No box yet keeps `box_selected`: turning the box on selects it a
+    // frame before the view sync shows it.
     let Some(stored) = app.shown_section_box() else {
         app.section_grip.box_drag = None;
         return false;
@@ -673,6 +804,42 @@ fn box_part(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, interactive: bool
     }
     let dragging = app.section_grip.box_drag.as_ref().map(|d| d.face);
     let shown = app.section_box_preview().unwrap_or(stored);
+
+    // Hover over where an edge runs shows the box; a click selects it.
+    let screen_edges: Vec<(Pos2, Pos2)> = box_edges(&shown)
+        .iter()
+        .filter_map(|(a, b)| {
+            let (a, b) = (fc.project(*a)?, fc.project(*b)?);
+            Some((Pos2::new(a[0], a[1]), Pos2::new(b[0], b[1])))
+        })
+        .collect();
+    let edge_hot = interactive
+        && dragging.is_none()
+        && pointer.is_some_and(|p| {
+            rect.contains(p)
+                && screen_edges
+                    .iter()
+                    .any(|(a, b)| segment_distance(p, *a, *b) <= EDGE_PICK_PX)
+        });
+    if edge_hot && clicked {
+        app.section_grip.box_selected = true;
+        app.selection.clear();
+    }
+    if esc && dragging.is_none() {
+        app.section_grip.box_selected = false;
+    }
+    let show =
+        app.section_grip.box_selected || dragging.is_some() || app.tool.kind == ToolKind::Section;
+    if !show {
+        if edge_hot {
+            let hover = Stroke::new(1.0, accent.gamma_multiply(0.6));
+            for (a, b) in &screen_edges {
+                painter.line_segment([*a, *b], hover);
+            }
+            ctx.set_cursor_icon(CursorIcon::PointingHand);
+        }
+        return edge_hot;
+    }
 
     // In the scene: the 12 edges. On top: faint faces.
     let edge = rgba(accent, 1.0);
@@ -747,6 +914,149 @@ fn box_part(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, interactive: bool
                         });
                     }
                     None => app.say("Turn the view to drag this face", false),
+                }
+            }
+        }
+        busy |= hot;
+        let fill = if hot {
+            accent
+        } else {
+            accent.gamma_multiply(0.85)
+        };
+        painter.add(Shape::convex_polygon(
+            tri,
+            fill,
+            Stroke::new(1.0, theme.surface),
+        ));
+    }
+    // A click away from the box and its grips drops its selection.
+    if interactive
+        && clicked
+        && !busy
+        && !edge_hot
+        && app.tool.kind == ToolKind::Select
+        && pointer.is_some_and(|p| rect.contains(p))
+    {
+        app.section_grip.box_selected = false;
+    }
+    busy || edge_hot
+}
+
+/// The crop region of a plan or section view: its frame and 4 edge grips
+/// while `show_crop_region` is on.
+fn crop_part(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, interactive: bool) -> bool {
+    let ctx = ui.ctx().clone();
+    let (pointer, down, esc) = ctx.input(|i| {
+        (
+            i.pointer.latest_pos(),
+            i.pointer.primary_down(),
+            i.key_pressed(egui::Key::Escape),
+        )
+    });
+    let Some((crop, stored)) = app
+        .view_crop()
+        .filter(|c| c.shown)
+        .and_then(|c| Some((c, c.region?)))
+    else {
+        app.section_grip.crop_drag = None;
+        return false;
+    };
+    let frame = crop.frame;
+    let fc = app.frame_camera(rect);
+    let painter = ui.painter_at(rect);
+    let theme = crate::theme::of_painter(&painter);
+    let accent = theme.accent;
+
+    if let Some(d) = &mut app.section_grip.crop_drag {
+        ctx.set_cursor_icon(CursorIcon::Grabbing);
+        let (c, n) = crop_edge_handle(&frame, &d.start, d.edge);
+        if let Some(t) = pointer
+            .map(|p| fc.ray([p.x, p.y]))
+            .and_then(|r| along_normal(c, n, &r))
+        {
+            // Outward is +axis on the right and top edges, -axis on the others.
+            let sign = match d.edge {
+                CropEdge::Right | CropEdge::Top => 1.0,
+                CropEdge::Left | CropEdge::Bottom => -1.0,
+            };
+            let at = crop_edge_at(&d.start, d.edge) + sign * (t - d.t0);
+            d.now = crop_with_edge(&d.start, d.edge, at);
+        }
+        if esc {
+            app.section_grip.crop_drag = None;
+            app.section_grip.swallow = down;
+        } else if !down {
+            if let Some(d) = app.section_grip.crop_drag.take() {
+                if let Some(r) = crop_release(&d.start, &d.now) {
+                    if app.edit_view(|c| c.settings.crop_region = Some(Some(r))) {
+                        app.say("Crop region resized (Undo puts it back)", false);
+                    }
+                }
+            }
+        }
+        ctx.request_repaint();
+    }
+    let dragging = app.section_grip.crop_drag.as_ref().map(|d| d.edge);
+    let shown = app.crop_preview().unwrap_or(stored);
+
+    // The frame, in the scene so it sits on the view's plane.
+    let edge = rgba(accent, 1.0);
+    let c = frame.corners(&shown);
+    for i in 0..4 {
+        app.section_grip
+            .scene_lines
+            .push((c[i], c[(i + 1) % 4], edge));
+    }
+    // Edge grips: a triangle at each edge's middle, pointing out.
+    let reach = (app.camera.distance * 0.05).max(100.0);
+    let mut busy = dragging.is_some();
+    for e in CropEdge::ALL {
+        let (m, n) = crop_edge_handle(&frame, &shown, e);
+        let (Some(a), Some(b)) = (fc.project(m), fc.project(m + n.as_vec() * reach)) else {
+            continue;
+        };
+        let a = Pos2::new(a[0], a[1]);
+        let Some(dir) = unit(Pos2::new(b[0], b[1]) - a) else {
+            continue;
+        };
+        if !rect.shrink(4.0).contains(a) {
+            continue;
+        }
+        let tip = a + dir * (BOX_GRIP_PX + 6.0);
+        let base = a + dir * 4.0;
+        let side = Vec2::new(-dir.y, dir.x) * (BOX_GRIP_PX * 0.6);
+        let tri = vec![tip, base + side, base - side];
+        // UI script key (ADR 0023): `crop:grip:right`.
+        let grip = Rect::from_center_size(a + dir * (BOX_GRIP_PX * 0.5 + 4.0), Vec2::splat(4.0));
+        super::drawn::note(ui, &format!("crop:grip:{}", e.name()), "", grip);
+        let mut hot = dragging == Some(e);
+        if interactive && dragging.is_none() {
+            let area = Rect::from_points(&tri).expand(4.0);
+            let resp = ui
+                .interact(
+                    area,
+                    ui.scope_id().with(("crop_grip", e.name())),
+                    Sense::drag(),
+                )
+                .on_hover_cursor(CursorIcon::Grab)
+                .on_hover_text("Crop region: drag to move this edge");
+            hot |= resp.hovered() || resp.dragged();
+            if resp.drag_started() {
+                let t0 = resp
+                    .interact_pointer_pos()
+                    .or(pointer)
+                    .map(|p| fc.ray([p.x, p.y]))
+                    .and_then(|r| along_normal(m, n, &r));
+                match t0 {
+                    Some(t0) => {
+                        app.section_grip.crop_drag = Some(CropDrag {
+                            start: stored,
+                            edge: e,
+                            t0,
+                            now: stored,
+                        });
+                    }
+                    None => app.say("Turn the view to drag this edge", false),
                 }
             }
         }
@@ -963,5 +1273,126 @@ mod tests {
         assert!((f.max.z - 100.0).abs() < 1e-9 && (f.min.z + 100.0).abs() < 1e-9);
         let p = fit_box(&bb([5.0, 5.0, 5.0], [5.0, 5.0, 5.0]), 0.05);
         assert!(ferro_core::model::view::validate_section_box(&p).is_ok());
+    }
+
+    fn session() -> ferro_core::Session {
+        ferro_core::Session::new(
+            Document::new("t"),
+            Box::new(ferro_core::ops::SequentialIds::new(1)),
+        )
+    }
+
+    fn run(s: &mut ferro_core::Session, tool: &str, args: serde_json::Value) -> serde_json::Value {
+        let cmd = ferro_core::AnyCommand::from_tool(tool, &args).unwrap();
+        s.execute(cmd, &ferro_core::ExecContext::user())
+            .unwrap()
+            .output
+    }
+
+    fn view_of(s: &ferro_core::Session, v: ferro_core::ElementId) -> ferro_core::model::View {
+        s.doc().get(v).and_then(|e| e.as_view()).cloned().unwrap()
+    }
+
+    #[test]
+    fn crop_region_grip_release_is_one_set_view_only_when_an_edge_moved() {
+        use serde_json::json;
+        let mut s = session();
+        let l = run(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        );
+        let v = run(
+            &mut s,
+            "create_view",
+            json!({"name": "Plan", "view_type": "plan_view", "level": l["element"],
+                   "crop_region": {"min": [0, 0], "max": [8000, 6000]},
+                   "crop_view": true, "show_crop_region": true}),
+        );
+        let v: ferro_core::ElementId = serde_json::from_value(v["element"].clone()).unwrap();
+        let start = view_of(&s, v).crop_region.unwrap();
+        let f = CropFrame::of(&view_of(&s, v), 0.0).unwrap();
+        assert!(crop_release(&start, &start).is_none(), "a click is no step");
+        // Drag the right edge 1 m out.
+        let now = crop_with_edge(&start, CropEdge::Right, 9000.0);
+        let r = crop_release(&start, &now).expect("moved");
+        let depth = s.undo_depth();
+        let mut cmd = ferro_core::ops::view_commands::SetView::new(v);
+        cmd.settings.crop_region = Some(Some(r));
+        s.execute(cmd.into(), &ferro_core::ExecContext::user())
+            .unwrap();
+        assert_eq!(s.undo_depth(), depth + 1);
+        assert_eq!(s.undo_name(), Some("set_view"));
+        assert_eq!(view_of(&s, v).crop_region, Some(now));
+        // The clip keeps a point inside the new strip and cuts one beyond.
+        let o = Point3::new(1000.0, 1000.0, 0.0);
+        let planes = crop_clip(&f, &now, o);
+        let cut = |p: Point3| {
+            let q = p - o;
+            planes
+                .iter()
+                .any(|c| (c[0] as f64 * q.x + c[1] as f64 * q.y + c[2] as f64 * q.z) > c[3] as f64)
+        };
+        assert!(!cut(Point3::new(8500.0, 3000.0, 2000.0)));
+        assert!(cut(Point3::new(9100.0, 3000.0, 0.0)));
+        assert!(cut(Point3::new(4000.0, 6100.0, 0.0)));
+    }
+
+    #[test]
+    fn section_box_toggle_off_and_on_restores_the_same_extents() {
+        use serde_json::json;
+        let mut s = session();
+        let v = run(
+            &mut s,
+            "create_view",
+            json!({"name": "3D", "view_type": "view_3d",
+                   "section_box": {"min": {"x": -200, "y": -200, "z": 0},
+                                   "max": {"x": 4200, "y": 4200, "z": 3150}}}),
+        );
+        let v: ferro_core::ElementId = serde_json::from_value(v["element"].clone()).unwrap();
+        let boxed = |s: &ferro_core::Session| match view_of(s, v).view_type {
+            ferro_core::model::view::ViewType::View3D { section_box, .. } => section_box,
+            _ => None,
+        };
+        let before = boxed(&s).unwrap();
+        for on in [false, true] {
+            let mut cmd = ferro_core::ops::view_commands::SetView::new(v);
+            cmd.settings.section_box_active = Some(on);
+            s.execute(cmd.into(), &ferro_core::ExecContext::user())
+                .unwrap();
+            assert_eq!(view_of(&s, v).section_box_active, on);
+            assert_eq!(boxed(&s), Some(before), "the box is kept");
+        }
+    }
+
+    #[test]
+    fn crop_region_trims_cut_outlines_at_its_edges() {
+        let v = |x: f32, y: f32| scene::line_vertex([x, y, 0.0], [0.0, 0.0, 0.0, 1.0]);
+        let f = CropFrame {
+            origin: Point3::new(0.0, 0.0, 1200.0),
+            right: UnitVec3::X,
+            up: UnitVec3::Y,
+        };
+        let r = CropRegion {
+            min: [0.0, 0.0],
+            max: [6000.0, 6000.0],
+        };
+        let planes = crop_clip(&f, &r, Point3::ORIGIN);
+        let lines = [
+            v(1000.0, 1000.0),
+            v(2000.0, 1000.0),
+            v(5000.0, 3000.0),
+            v(9000.0, 3000.0),
+            v(7000.0, 0.0),
+            v(8000.0, 0.0),
+        ];
+        let out = clip_lines(&lines, &planes);
+        assert_eq!(
+            out.len(),
+            4,
+            "inside kept, crossing trimmed, outside dropped"
+        );
+        assert_eq!(out[1].pos, [2000.0, 1000.0, 0.0]);
+        assert!((out[3].pos[0] - 6000.0).abs() < 1e-3, "{:?}", out[3].pos);
     }
 }

@@ -958,6 +958,7 @@ dependencies = [
  "eframe",
  "egui_dock",
  "ferro-core",
+ "ferro-interaction",
  "ferro-io",
  "ferro-kernel",
  "ferro-mcp",
@@ -1005,6 +1006,16 @@ dependencies = [
  "ferro-core",
  "ferro-io",
  "ferro-revit",
+ "serde_json",
+]
+
+[[package]]
+name = "ferro-interaction"
+version = "0.2.0"
+dependencies = [
+ "ferro-core",
+ "ferro-kernel",
+ "ferro-snap",
  "serde_json",
 ]
 
@@ -1098,6 +1109,18 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "ferro-worksharing"
+version = "0.2.0"
+dependencies = [
+ "ferro-core",
+ "ferro-io",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "uuid",
 ]
 
 [[package]]

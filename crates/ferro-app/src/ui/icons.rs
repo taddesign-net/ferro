@@ -73,6 +73,16 @@ pub enum Icon {
     Subtract,
     Unite,
     Intersect,
+    /// Intersect Faces: lines imprinted where two Forms' faces cross.
+    IntersectFaces,
+    /// Chamfer Edges: a solid edge cut back to a flat face.
+    EdgeChamfer,
+    /// Fillet Edges: a solid edge rounded to a radius.
+    EdgeFillet,
+    /// Thicken Faces: joined faces offset together, their neighbours following.
+    FaceThicken,
+    /// Follow Me: a flat profile swept along a curved path.
+    FollowMe,
     Cut,
     Join,
     Unjoin,
@@ -217,6 +227,13 @@ pub enum Icon {
     CurveDivide,
     FlexPipe,
     FlexDuct,
+    /// Camera tools (ADR 0030 §8): a dashed window with a magnifier, a
+    /// camera stepping back, a person with a view arrow, footprints, an eye.
+    ZoomWindow,
+    PreviousView,
+    PositionCamera,
+    Walk,
+    LookAround,
 }
 
 impl Icon {
@@ -251,15 +268,25 @@ impl Icon {
             ToolKind::Subtract => Icon::Subtract,
             ToolKind::Unite => Icon::Unite,
             ToolKind::Intersect => Icon::Intersect,
+            ToolKind::OuterShell => Icon::Unite,
+            ToolKind::IntersectFaces => Icon::IntersectFaces,
+            ToolKind::ChamferEdges => Icon::EdgeChamfer,
+            ToolKind::FilletEdges => Icon::EdgeFillet,
+            ToolKind::ThickenFaces => Icon::FaceThicken,
+            ToolKind::FollowMe => Icon::FollowMe,
+            ToolKind::Trim => Icon::Subtract,
+            ToolKind::Split => Icon::Split,
             ToolKind::CutGeometry => Icon::Cut,
             ToolKind::JoinGeometry => Icon::Join,
             ToolKind::UnjoinGeometry => Icon::Unjoin,
             ToolKind::SwitchJoinOrder => Icon::SwitchJoin,
             ToolKind::Level => Icon::Level,
             ToolKind::Column => Icon::Column,
+            ToolKind::Foundation => Icon::Foundation,
             ToolKind::Beam => Icon::Beam,
             ToolKind::Grid => Icon::Grid,
             ToolKind::ReferencePlane => Icon::ReferencePlane,
+            ToolKind::WorkPlane => Icon::WorkPlane,
             ToolKind::Roof => Icon::Roof,
             ToolKind::Ceiling => Icon::Ceiling,
             ToolKind::Stair => Icon::Stair,
@@ -267,6 +294,7 @@ impl Icon {
             ToolKind::Room => Icon::Room,
             ToolKind::TextNote => Icon::TextNote,
             ToolKind::Dimension => Icon::Dimension,
+            ToolKind::AnnotationTag => Icon::Tag,
             ToolKind::ModelCurve => Icon::ModelLine,
             ToolKind::CurveTrim => Icon::CurveTrim,
             ToolKind::CurveSplit => Icon::CurveSplit,
@@ -284,6 +312,7 @@ impl Icon {
             ToolKind::Conduit => Icon::Conduit,
             ToolKind::FlexPipe => Icon::FlexPipe,
             ToolKind::FlexDuct => Icon::FlexDuct,
+            ToolKind::FamilyPlace => Icon::FamilyPlace,
         }
     }
 }
@@ -828,6 +857,130 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
                     pen.box_lines(o, [t0, t0, h + 1.5], [t1, t1, th + 1.5], 1.4, md);
                 }
             }
+        }
+        Icon::IntersectFaces => {
+            let o = Pen::fit((12.0, 12.5), 12.0, 12.0, 10.0);
+            pen.box_lines(o, [0.0, 0.0, 3.0], [12.0, 12.0, 6.0], 1.0, ln);
+            pen.box_lines(o, [4.5, 0.0, 0.0], [7.5, 12.0, 10.0], 1.0, ln);
+            for x in [4.5, 7.5] {
+                pen.edges(o, &[[x, 0.0, 6.0], [x, 12.0, 6.0]], 2.0, md);
+                pen.edges(o, &[[x, 0.0, 3.0], [x, 0.0, 6.0]], 2.0, md);
+            }
+        }
+        Icon::EdgeChamfer => {
+            let o = Pen::fit((12.0, 12.5), 12.0, 12.0, 8.0);
+            let [top, left, right] = pen.faces();
+            let lid = [
+                [0.0, 0.0, 8.0],
+                [9.0, 0.0, 8.0],
+                [9.0, 12.0, 8.0],
+                [0.0, 12.0, 8.0],
+            ];
+            let back = [
+                [0.0, 12.0, 0.0],
+                [12.0, 12.0, 0.0],
+                [12.0, 12.0, 5.0],
+                [9.0, 12.0, 8.0],
+                [0.0, 12.0, 8.0],
+            ];
+            let side = [
+                [12.0, 0.0, 0.0],
+                [12.0, 12.0, 0.0],
+                [12.0, 12.0, 5.0],
+                [12.0, 0.0, 5.0],
+            ];
+            let bevel = [
+                [9.0, 0.0, 8.0],
+                [12.0, 0.0, 5.0],
+                [12.0, 12.0, 5.0],
+                [9.0, 12.0, 8.0],
+            ];
+            pen.face(o, &lid, top);
+            pen.face(o, &back, left);
+            pen.face(o, &side, right);
+            pen.face(o, &bevel, md);
+            for f in [&lid[..], &back[..], &side[..]] {
+                let mut ring = f.to_vec();
+                ring.push(f[0]);
+                pen.edges(o, &ring, 1.0, ln);
+            }
+            let mut ring = bevel.to_vec();
+            ring.push(bevel[0]);
+            pen.edges(o, &ring, 1.4, md);
+        }
+        Icon::EdgeFillet => {
+            let o = Pen::fit((12.0, 12.5), 12.0, 12.0, 8.0);
+            let [top, left, right] = pen.faces();
+            // A quarter round of radius 4 about (8, ·, 4), from the lid to the side.
+            let arc = |y: f32| -> Vec<[f32; 3]> {
+                (0..=6)
+                    .map(|i| {
+                        let a = std::f32::consts::FRAC_PI_2 * i as f32 / 6.0;
+                        [8.0 + 4.0 * a.sin(), y, 4.0 + 4.0 * a.cos()]
+                    })
+                    .collect()
+            };
+            let lid = [
+                [0.0, 0.0, 8.0],
+                [8.0, 0.0, 8.0],
+                [8.0, 12.0, 8.0],
+                [0.0, 12.0, 8.0],
+            ];
+            let mut back = vec![[0.0, 12.0, 0.0], [12.0, 12.0, 0.0]];
+            back.extend(arc(12.0).into_iter().rev());
+            back.push([0.0, 12.0, 8.0]);
+            let side = [
+                [12.0, 0.0, 0.0],
+                [12.0, 12.0, 0.0],
+                [12.0, 12.0, 4.0],
+                [12.0, 0.0, 4.0],
+            ];
+            let (front, rear) = (arc(0.0), arc(12.0));
+            pen.face(o, &lid, top);
+            pen.face(o, &back, left);
+            pen.face(o, &side, right);
+            for i in 0..front.len() - 1 {
+                let strip = [front[i], front[i + 1], rear[i + 1], rear[i]];
+                pen.face(o, &strip, md);
+            }
+            for f in [&lid[..], &back[..], &side[..]] {
+                let mut ring = f.to_vec();
+                ring.push(f[0]);
+                pen.edges(o, &ring, 1.0, ln);
+            }
+            pen.edges(o, &front, 1.4, md);
+        }
+        Icon::FaceThicken => {
+            let o = Pen::fit((12.0, 14.0), 12.0, 12.0, 9.0);
+            pen.block(o, [0.0; 3], [12.0, 12.0, 2.5]);
+            pen.block(o, [0.0, 0.0, 2.5], [2.5, 12.0, 9.0]);
+            let t = iso(o, [7.5, 6.0, 2.5]);
+            pen.arrow(t, (t.0, t.1 - 7.0), 2.0, 3.0, md);
+        }
+        Icon::FollowMe => {
+            let o = Pen::fit((12.0, 13.0), 14.0, 14.0, 6.0);
+            let [top, left, _] = pen.faces();
+            // The path: a quarter arc on the ground from the profile's foot.
+            let path: Vec<[f32; 3]> = (0..=8)
+                .map(|i| {
+                    let a = std::f32::consts::FRAC_PI_2 * i as f32 / 8.0;
+                    [14.0 - 12.0 * a.sin(), 14.0 - 12.0 * a.cos(), 0.0]
+                })
+                .collect();
+            let tube: Vec<[f32; 3]> = path.iter().map(|p| [p[0], p[1], 6.0]).collect();
+            for i in 0..path.len() - 1 {
+                let band = [tube[i], tube[i + 1], path[i + 1], path[i]];
+                pen.face(o, &band, top);
+            }
+            let profile = [
+                [14.0, 2.0, 0.0],
+                [14.0, 2.0, 6.0],
+                [14.0, 0.0, 6.0],
+                [14.0, 0.0, 0.0],
+            ];
+            pen.face(o, &profile, left);
+            pen.edges(o, &tube, 1.0, ln);
+            pen.edges(o, &path, 1.4, md);
         }
         Icon::Cut => {
             let o = Pen::fit((12.0, 12.0), 14.0, 7.0, 10.0);
@@ -2044,6 +2197,67 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
             pen.dot((13.0, 5.5), 2.2, ln);
             pen.dot((6.0, 11.0), 1.2, new);
         }
+        Icon::ZoomWindow => {
+            pen.dashed(
+                &[
+                    (3.0, 3.0),
+                    (15.0, 3.0),
+                    (15.0, 13.0),
+                    (3.0, 13.0),
+                    (3.0, 3.0),
+                ],
+                1.2,
+                ln,
+            );
+            pen.circle((14.0, 14.0), 4.5, 1.6, new);
+            pen.line(&[(17.3, 17.3), (21.5, 21.5)], 2.2, new);
+        }
+        Icon::PreviousView => {
+            pen.rect_fill(9.0, 9.0, 21.0, 19.0, top);
+            pen.rect(9.0, 9.0, 21.0, 19.0, 1.3, ln);
+            pen.dot((13.0, 6.5), 2.0, ln);
+            pen.dot((17.5, 6.5), 2.0, ln);
+            pen.arc((8.0, 12.0), 5.0, 3.6, 5.8, 1.6, new);
+            pen.head((3.5, 10.0), (0.0, 1.0), 3.0, new);
+        }
+        Icon::PositionCamera => {
+            pen.line(&[(3.0, 20.0), (21.0, 20.0)], 1.2, ln);
+            pen.dot((10.0, 5.0), 2.6, ln);
+            pen.line(&[(10.0, 8.5), (10.0, 14.0)], 2.0, ln);
+            pen.line(&[(7.0, 20.0), (10.0, 14.0), (13.0, 20.0)], 1.6, ln);
+            pen.arrow((13.0, 5.0), (21.5, 5.0), 1.4, 2.6, new);
+        }
+        Icon::Walk => {
+            for (x, y) in [(7.5, 15.0), (15.5, 7.0)] {
+                let sole = [
+                    (x - 2.2, y + 2.0),
+                    (x - 2.4, y - 2.5),
+                    (x, y - 4.5),
+                    (x + 2.4, y - 2.5),
+                    (x + 2.2, y + 2.0),
+                ];
+                pen.fill(&sole, left);
+                pen.closed(&sole, 1.1, ln);
+                pen.dot((x, y + 4.5), 1.8, ln);
+            }
+        }
+        Icon::LookAround => {
+            let eye = [
+                (2.5, 14.0),
+                (7.0, 10.0),
+                (12.0, 8.5),
+                (17.0, 10.0),
+                (21.5, 14.0),
+                (17.0, 18.0),
+                (12.0, 19.5),
+                (7.0, 18.0),
+            ];
+            pen.fill(&eye, top);
+            pen.closed(&eye, 1.3, ln);
+            pen.dot((12.0, 14.0), 3.0, new);
+            pen.arc((12.0, 12.0), 9.5, 3.8, 5.6, 1.3, ln);
+            pen.head((19.6, 6.4), (1.0, 0.8), 2.2, ln);
+        }
         Icon::Callout => {
             pen.rect(2.5, 3.0, 21.5, 21.0, 1.0, ln);
             pen.line(&[(5.0, 9.0), (13.0, 9.0), (13.0, 17.0)], 1.0, ln);
@@ -2274,7 +2488,7 @@ fn curve_shapes(pen: &Pen<'_>, icon: Icon) {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 173] = [
+pub(crate) const ALL: [Icon; 183] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
@@ -2308,6 +2522,11 @@ pub(crate) const ALL: [Icon; 173] = [
     Icon::Subtract,
     Icon::Unite,
     Icon::Intersect,
+    Icon::IntersectFaces,
+    Icon::EdgeChamfer,
+    Icon::EdgeFillet,
+    Icon::FaceThicken,
+    Icon::FollowMe,
     Icon::Cut,
     Icon::Join,
     Icon::Unjoin,
@@ -2448,6 +2667,11 @@ pub(crate) const ALL: [Icon; 173] = [
     Icon::CurveDivide,
     Icon::FlexPipe,
     Icon::FlexDuct,
+    Icon::ZoomWindow,
+    Icon::PreviousView,
+    Icon::PositionCamera,
+    Icon::Walk,
+    Icon::LookAround,
 ];
 
 #[cfg(test)]

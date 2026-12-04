@@ -33,7 +33,8 @@ use ferro_core::model::generate;
 use ferro_core::ops::bim_commands::{SetFloor, SetWall};
 use ferro_core::ops::commands::MoveElements;
 use ferro_core::ops::curve_commands::{CurvePoints, SetModelCurve};
-use ferro_core::ops::form_commands::ScaleElements;
+use ferro_core::ops::form_commands::{geometry_vertices, MoveGeometry};
+use ferro_core::topo::{Body, FaceId};
 use ferro_core::{
     AnyCommand, BoundingBox3, Document, Element, ElementBody, ElementId, Point2, Point3, Vec3,
 };
@@ -47,8 +48,6 @@ const ITEM_R: f32 = 15.0;
 const GRIP: f32 = 4.5;
 /// Screen distance within which an edge is picked in *Add point on edge*.
 const EDGE_PICK_PX: f32 = 10.0;
-/// Smallest size a Form face drag may leave on its axis (mm).
-const MIN_FORM_SIZE: f64 = 1.0;
 
 /// What a drag grip changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -62,12 +61,32 @@ enum GripKind {
     /// Floor edge `i` (from vertex `i` to `i + 1`): dragging inserts a
     /// vertex on it (`set_floor`).
     FloorEdge(usize),
-    /// A Form bounding-box face on `axis` (0 = X, 1 = Y, 2 = Z), on the
-    /// max side when `positive` (`scale_elements`).
-    FormFace { axis: usize, positive: bool },
+    /// The shape handle of a planar face of a Form body: moves the face
+    /// along its normal (`move_geometry`), adjacent faces stretch.
+    ShapeFace(FaceId),
     /// Point `i` of a model line ([`curve_grip_points`]; `set_model_curve`).
     CurvePoint(usize),
+    /// An end of a pipe, duct, cable tray or conduit (`set_<noun>`;
+    /// connected fittings follow, ADR 0019 §12.4).
+    MepEnd { at_start: bool },
+    /// The `+` of an open connector of an MEP curve: dragging it draws on
+    /// from there (`<tool>.from_connector`).
+    MepPlus(u32),
+    /// A text note's origin: moves the text, its leaders keep their ends
+    /// (`set_text_note`).
+    NoteMove,
+    /// The end of a text note's leader `i` (`set_text_note`).
+    NoteLeaderEnd(usize),
+    /// The right edge of a wrapped note lying in a plane: its width
+    /// (`set_text_note`).
+    NoteWidth,
+    /// A dimension's line: its offset from the witness points
+    /// (`set_dimension`).
+    DimensionLine,
 }
+
+/// How far beyond an open end its `+` glyph sits on screen, points.
+const PLUS_OUT: f32 = 24.0;
 
 /// One grip of an element: what it changes and where it is (model mm).
 #[derive(Debug, Clone, Copy)]
@@ -89,6 +108,8 @@ struct Drag {
     /// Where the button went down, screen points: until the pointer leaves
     /// [`CLICK_SLOP`] around it the grip stays where it was.
     from: Option<Pos2>,
+    /// What a shape handle drag snapped to this frame.
+    snapped: Option<ferro_snap::SnapKind>,
 }
 
 /// A grip press that moves less than this, points, is a click: it changes
@@ -108,6 +129,8 @@ pub struct HandleState {
     /// click that closed the menu), so the press does not reach the
     /// viewport.
     swallow: bool,
+    /// The text being typed in the in-place editor of a text note.
+    note: Option<String>,
 }
 
 impl HandleState {
@@ -115,12 +138,23 @@ impl HandleState {
     pub fn dragging(&self) -> bool {
         self.drag.is_some()
     }
+    /// The text typed so far in the in-place editor of a text note.
+    #[cfg(test)]
+    pub fn note_draft(&self) -> Option<&str> {
+        self.note.as_deref()
+    }
 }
 
 /// Cancel what the edit handles are doing (a drag, the radial menu, *Add
 /// point on edge*). Returns `true` when something was cancelled: the
 /// caller then does not treat Esc as "clear the selection".
 pub fn cancel(app: &mut FerroApp) -> bool {
+    if app.tool.awaits_text() {
+        app.tool.cancel_note();
+        app.handles.note = None;
+        app.vcb.clear();
+        return true;
+    }
     let h = &mut app.handles;
     let any = h.drag.is_some() || h.menu_for.is_some() || h.add_point.is_some();
     if h.drag.is_some() {
@@ -184,6 +218,22 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
         }
         return true;
     }
+    app.tool.view = app.active_view();
+    if app.tool.work_plane_set {
+        if let Some(host) = app.tool.work_plane_pending.take() {
+            app.set_work_plane_host(host);
+        }
+        app.set_tool(ToolKind::Select);
+        // A work plane is not drawn: selecting it would only switch tabs.
+        let doc = app.session.doc();
+        app.selection.retain(|id| {
+            !doc.get(*id)
+                .is_some_and(ferro_core::model::work_plane::is_work_plane)
+        });
+    }
+    if note_editor(app, ui, viewport_rect) {
+        return true;
+    }
     let ids = handled_selection(app);
     let idle =
         app.tool.kind == ToolKind::Select && !app.tool.is_active() && app.editing_form().is_none();
@@ -223,6 +273,7 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
             if let Some(dir) = (d.current - d.grip.at).normalize() {
                 d.current = d.grip.at + dir.as_vec() * len;
             }
+            d.snapped = None;
         }
         if down {
             paint_drag(app, &painter, &fc, pointer);
@@ -259,9 +310,17 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
             if !show_grips && !matches!(g.kind, GripKind::FloorVertex(_)) {
                 continue;
             }
-            let Some(q) = fc.project(g.at) else { continue };
-            let c = Pos2::new(q[0], q[1]);
+            let Some(c) = grip_screen(app.doc(), &fc, g) else {
+                continue;
+            };
             if !viewport_rect.shrink(2.0).contains(c) {
+                continue;
+            }
+            // A face turned away from the eye hides its handle: it would sit
+            // over the front face's handle.
+            if shape_normal(app.doc(), g)
+                .is_some_and(|n| fc.ray([c.x, c.y]).dir.as_vec().dot(n) >= 0.0)
+            {
                 continue;
             }
             let rect = Rect::from_center_size(c, Vec2::splat(GRIP * 2.0 + 6.0));
@@ -269,13 +328,21 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
                 .interact(
                     rect,
                     ui.scope_id().with(("edit_grip", id, n)),
-                    Sense::drag(),
+                    if matches!(g.kind, GripKind::MepPlus(_)) {
+                        Sense::click_and_drag()
+                    } else {
+                        Sense::drag()
+                    },
                 )
                 .on_hover_cursor(CursorIcon::Grab)
                 .on_hover_text(grip_tip(g.kind));
             let hot = resp.hovered() || resp.dragged();
             paint_grip(&painter, &fc, app.doc(), g, c, hot);
             busy |= hot;
+            if let (true, GripKind::MepPlus(i)) = (resp.drag_started() || resp.clicked(), g.kind) {
+                draw_on_from(app, g.element, i);
+                return true;
+            }
             if resp.drag_started() && show_grips {
                 start_drag(app, *g, false);
                 if let Some(d) = app.handles.drag.as_mut() {
@@ -480,10 +547,115 @@ fn handled_selection(app: &FerroApp) -> Vec<ElementId> {
         .iter()
         .copied()
         .filter(|id| !app.scene.hidden.contains(id))
-        .filter(|id| doc.get(*id).is_some_and(|e| e.geometry().is_some()))
+        .filter(|id| {
+            doc.get(*id).is_some_and(|e| {
+                e.geometry().is_some()
+                    || matches!(e.body, ElementBody::TextNote(_) | ElementBody::Dimension(_))
+            })
+        })
         .collect();
     ids.sort();
     ids
+}
+
+/// Width of the in-place text editor (points).
+const NOTE_WIDTH: f32 = 240.0;
+
+/// The in-place editor of a text note waiting for its text (ADR 0016 §9):
+/// Enter is a new line; Ctrl / Cmd + Enter, ✓ or a click outside commits
+/// one `create_text_note`; Esc drops the note; Ctrl / Cmd + B, I, U toggle
+/// the format. `true` while it is open: the viewport does not pick.
+fn note_editor(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) -> bool {
+    let Some(anchor) = app.tool.text_anchor() else {
+        app.handles.note = None;
+        return false;
+    };
+    let ctx = ui.ctx().clone();
+    let fresh = app.handles.note.is_none();
+    if fresh {
+        app.handles.note = Some(std::mem::take(&mut app.vcb));
+    }
+    let at = app
+        .frame_camera(viewport_rect)
+        .project(anchor)
+        .map(|q| Pos2::new(q[0], q[1]))
+        .unwrap_or(viewport_rect.center());
+    let at = (at + Vec2::new(8.0, -8.0)).clamp(
+        viewport_rect.min,
+        viewport_rect.max - Vec2::new(NOTE_WIDTH + 40.0, 60.0),
+    );
+    let (commit_key, esc) = ctx.input_mut(|i| {
+        (
+            i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter),
+            i.key_pressed(egui::Key::Escape),
+        )
+    });
+    for (key, flag) in [(egui::Key::B, 0), (egui::Key::I, 1), (egui::Key::U, 2)] {
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, key)) {
+            let f = app.tool.note_format_mut();
+            let v = match flag {
+                0 => &mut f.bold,
+                1 => &mut f.italic,
+                _ => &mut f.underline,
+            };
+            *v = if v.unwrap_or(false) { None } else { Some(true) };
+        }
+    }
+    let format = *app.tool.note_format_mut();
+    let id = egui::Id::unique("text_note_in_place_editor");
+    let mut ok = false;
+    let area = egui::Area::new(id.with("area"))
+        .fixed_pos(at)
+        .order(egui::Order::Foreground)
+        .show(&ctx, |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.horizontal_top(|ui| {
+                    let draft = app.handles.note.get_or_insert_with(String::new);
+                    let mut font = egui::TextStyle::Body.resolve(ui.style());
+                    font.size *= if format.bold == Some(true) { 1.05 } else { 1.0 };
+                    let edit = egui::TextEdit::multiline(draft)
+                        .id(id)
+                        .desired_rows(1)
+                        .desired_width(NOTE_WIDTH)
+                        .font(font)
+                        .hint_text("Type the text");
+                    let resp = ui.add(edit);
+                    let nothing_focused = ui.ctx().memory(|m| m.focused().is_none());
+                    if fresh || nothing_focused {
+                        resp.request_focus();
+                    }
+                    ok = ui
+                        .button("✓")
+                        .on_hover_text("Place the text (Ctrl+Enter)")
+                        .clicked();
+                });
+            });
+        });
+    let outside = ctx.input(|i| {
+        i.pointer.primary_pressed()
+            && i.pointer
+                .interact_pos()
+                .is_some_and(|p| viewport_rect.contains(p) && !area.response.rect.contains(p))
+    });
+    if esc {
+        app.tool.cancel_note();
+        app.handles.note = None;
+        app.vcb.clear();
+        return true;
+    }
+    if commit_key || ok || (outside && !fresh) {
+        let text = app.handles.note.take().unwrap_or_default();
+        if text.trim().is_empty() {
+            app.tool.cancel_note();
+        } else {
+            app.vcb = text;
+            app.apply_vcb();
+        }
+        if outside {
+            app.handles.swallow = true;
+        }
+    }
+    true
 }
 
 /// Screen and model position of the selection's top corner (of the union
@@ -693,6 +865,7 @@ fn apply(app: &mut FerroApp, a: MenuAction, corner: Point3) {
 /// `set_wall` changing nothing yet.
 fn set_wall(wall: ElementId) -> SetWall {
     SetWall {
+        level: None,
         wall,
         start: None,
         end: None,
@@ -724,7 +897,7 @@ fn flip_wall(e: &Element) -> Option<SetWall> {
 }
 
 /// Grips of an element (model mm): wall ends and mid, floor vertices and
-/// edge midpoints (at the floor's top), Form face centres.
+/// edge midpoints (at the floor's top), one shape handle per planar Form face.
 fn grips_of(doc: &Document, e: &Element) -> Vec<Grip> {
     let grip = |kind, at| Grip {
         element: e.id,
@@ -766,17 +939,100 @@ fn grips_of(doc: &Document, e: &Element) -> Vec<Grip> {
             .enumerate()
             .map(|(i, p)| grip(GripKind::CurvePoint(i), p))
             .collect(),
-        ElementBody::Form(_) => e
-            .bounding_box()
-            .map(|bb| {
-                face_centers(&bb)
+        ElementBody::Form(f) => shape_faces(&f.body)
+            .into_iter()
+            .map(|(face, at, _)| grip(GripKind::ShapeFace(face), at))
+            .collect(),
+        ElementBody::MepCurve(_) => {
+            let Some((a, b)) = crate::tools::mep::curve_ends(doc, e.id) else {
+                return Vec::new();
+            };
+            let mut v = vec![
+                grip(GripKind::MepEnd { at_start: true }, a),
+                grip(GripKind::MepEnd { at_start: false }, b),
+            ];
+            v.extend(
+                crate::tools::mep::open_ends(doc, e.id)
                     .into_iter()
-                    .map(|(axis, positive, p)| grip(GripKind::FormFace { axis, positive }, p))
-                    .collect()
-            })
-            .unwrap_or_default(),
+                    .map(|(i, at, _)| grip(GripKind::MepPlus(i), at)),
+            );
+            v
+        }
+        ElementBody::TextNote(n) => {
+            let mut v = vec![grip(GripKind::NoteMove, n.origin)];
+            v.extend(
+                n.leaders
+                    .iter()
+                    .enumerate()
+                    .map(|(i, l)| grip(GripKind::NoteLeaderEnd(i), l.end)),
+            );
+            if let (Some(w), Some(x)) = (n.width, note_x(n)) {
+                v.push(grip(GripKind::NoteWidth, n.origin + x * w.mm()));
+            }
+            v
+        }
+        ElementBody::Dimension(d) => match (d.segments().first(), d.segments().last()) {
+            (Some(a), Some(b)) => vec![grip(GripKind::DimensionLine, a[0] + (b[1] - a[0]) * 0.5)],
+            _ => Vec::new(),
+        },
         _ => Vec::new(),
     }
+}
+
+/// The text direction of a note lying in a plane (`None`: camera-facing).
+fn note_x(n: &ferro_core::model::text_note::TextNote) -> Option<Vec3> {
+    match n.facing {
+        ferro_core::model::text_note::TextFacing::Plane { x_dir, .. } => {
+            x_dir.normalize().map(|u| u.as_vec())
+        }
+        _ => None,
+    }
+}
+
+/// The unit direction a positive offset moves a dimension line: the plane
+/// normal × the measured direction (as `Dimension::segments`).
+fn dimension_side(d: &ferro_core::model::dimension::Dimension) -> Option<Vec3> {
+    let p = d.points();
+    let n = d.unit_normal()?;
+    let raw = match (d.kind, d.direction) {
+        (ferro_core::model::dimension::DimensionKind::Linear, Some(v)) => v,
+        _ => *p.last()? - *p.first()?,
+    };
+    let a = (raw - n * raw.dot(n)).normalize()?.as_vec();
+    Some(n.cross(a))
+}
+
+/// A text note's command after its grip `k` moved to `to`.
+fn note_moved(
+    id: ElementId,
+    n: &ferro_core::model::text_note::TextNote,
+    k: GripKind,
+    to: Point3,
+) -> Option<AnyCommand> {
+    let mut args = serde_json::json!({ "text_note": id });
+    match k {
+        GripKind::NoteMove => args["origin"] = serde_json::json!(to),
+        GripKind::NoteLeaderEnd(i) => {
+            let mut leaders = n.leaders.clone();
+            leaders.get_mut(i)?.end = to;
+            args["leaders"] = serde_json::to_value(leaders).ok()?;
+        }
+        GripKind::NoteWidth => {
+            let w = (to - n.origin).dot(note_x(n)?);
+            if w <= SHORT_CURVE_TOL {
+                return None;
+            }
+            args["width"] = serde_json::json!(w);
+        }
+        _ => return None,
+    }
+    AnyCommand::from_tool("set_text_note", &args).ok()
+}
+
+/// A dimension's offset after its line grip moved by `delta`, mm.
+fn dimension_offset(d: &ferro_core::model::dimension::Dimension, delta: Vec3) -> Option<f64> {
+    let t = delta.dot(dimension_side(d)?);
+    (t.abs() > VERTEX_TOL).then(|| d.offset.mm() + t)
 }
 
 /// Tooltip of a grip.
@@ -786,17 +1042,62 @@ fn grip_tip(k: GripKind) -> &'static str {
         GripKind::WallMove => "Drag to move the wall",
         GripKind::FloorVertex(_) => "Drag the floor corner",
         GripKind::FloorEdge(_) => "Drag to add a corner on this edge",
-        GripKind::FormFace { .. } => "Drag to stretch the Form",
+        GripKind::ShapeFace(_) => "Drag to move the face (adjacent faces stretch)",
         GripKind::CurvePoint(_) => "Drag the model line's point (snaps)",
+        GripKind::MepEnd { .. } => "Drag the end (snaps; connected fittings follow)",
+        GripKind::MepPlus(_) => "Drag to draw on from this open end",
+        GripKind::NoteMove => "Drag to move the text (leaders keep their ends)",
+        GripKind::NoteLeaderEnd(_) => "Drag the leader's end (snaps)",
+        GripKind::NoteWidth => "Drag to change the text width",
+        GripKind::DimensionLine => "Drag to move the dimension line",
     }
+}
+
+/// Where grip `g` is drawn: its projection; an MEP `+` sits
+/// [`PLUS_OUT`] beyond the open end along the curve on screen.
+fn grip_screen(doc: &Document, fc: &dyn Projector, g: &Grip) -> Option<Pos2> {
+    let q = fc.project(g.at)?;
+    let c = Pos2::new(q[0], q[1]);
+    let GripKind::MepPlus(_) = g.kind else {
+        return Some(c);
+    };
+    let (a, b) = crate::tools::mep::curve_ends(doc, g.element)?;
+    let other = if a.distance_to(g.at) < b.distance_to(g.at) {
+        b
+    } else {
+        a
+    };
+    let o = fc.project(other)?;
+    let d = c - Pos2::new(o[0], o[1]);
+    Some(if d.length() > 0.5 {
+        c + d.normalized() * PLUS_OUT
+    } else {
+        c + Vec2::new(PLUS_OUT, 0.0)
+    })
+}
+
+/// Start the element's MEP tool on `<tool>.from_connector` with open
+/// connector `index` of `element` picked (the `+` glyph).
+fn draw_on_from(app: &mut FerroApp, element: ElementId, index: u32) {
+    let Some((kind, key, pick)) = crate::tools::mep::from_open_end(app.doc(), element, index)
+    else {
+        return;
+    };
+    app.selection.clear();
+    app.handles = HandleState::default();
+    app.set_tool(kind);
+    app.tool.set_method_key(&key);
+    app.tool.seed_pick(pick);
 }
 
 /// Begin dragging `g`.
 fn start_drag(app: &mut FerroApp, g: Grip, ends_add_point: bool) {
-    let scene = match g.kind {
-        GripKind::FormFace { .. } => None,
-        _ => Some(SnapScene::from_document(app.doc(), &[g.element])),
+    // A shape handle snaps to the element's own other corners too.
+    let skip: &[ElementId] = match g.kind {
+        GripKind::ShapeFace(_) => &[],
+        _ => &[g.element],
     };
+    let scene = Some(SnapScene::from_document(app.doc(), skip));
     app.handles.menu_for = None;
     app.handles.drag = Some(Drag {
         grip: g,
@@ -804,6 +1105,7 @@ fn start_drag(app: &mut FerroApp, g: Grip, ends_add_point: bool) {
         scene,
         ends_add_point,
         from: None,
+        snapped: None,
     });
 }
 
@@ -841,26 +1143,60 @@ fn update_drag(app: &mut FerroApp, fc: &crate::camera::FrameCamera, pointer: Opt
                 };
                 Point3::new(o.x, o.y, d.grip.at.z)
             }),
+        GripKind::MepEnd { at_start } => crate::tools::mep::curve_ends(app.doc(), d.grip.element)
+            .map(|(a, b)| if at_start { b } else { a }),
         _ => Some(d.grip.at),
     });
     let frame = app.axis_frame();
+    let normal = app
+        .handles
+        .drag
+        .as_ref()
+        .and_then(|d| shape_normal(app.doc(), &d.grip));
+    let riser = app.handles.drag.as_ref().and_then(|d| match d.grip.kind {
+        GripKind::MepEnd { at_start } => {
+            crate::tools::mep::riser_axis(app.doc(), d.grip.element, at_start)
+        }
+        _ => None,
+    });
     let Some(d) = app.handles.drag.as_mut() else {
         return;
     };
     let z = d.grip.at.z;
+    let settings = SnapSettings {
+        ground_z: z,
+        frame,
+        ..Default::default()
+    };
+    if let Some(u) = riser {
+        let s = d
+            .scene
+            .as_ref()
+            .and_then(|sc| snap(sc, &ray, [p.x, p.y], fc, None, &settings));
+        if let Some(t) = crate::tools::distance_along(d.grip.at, u, s, &ray) {
+            d.current = d.grip.at + u.as_vec() * t;
+        }
+        return;
+    }
     match d.grip.kind {
-        GripKind::FormFace { axis, .. } => {
-            let dir = axis_vec(axis);
-            if let Some(t) = closest_on_line(&ray, d.grip.at, dir) {
-                d.current = d.grip.at + dir * t;
+        GripKind::ShapeFace(_) => {
+            let Some(n) = normal.and_then(|n| n.normalize()) else {
+                return;
+            };
+            let s = d
+                .scene
+                .as_ref()
+                .and_then(|sc| snap(sc, &ray, [p.x, p.y], fc, None, &settings));
+            let t = crate::tools::distance_along(d.grip.at, n, s, &ray);
+            if let Some(t) = t {
+                d.current = d.grip.at + n.as_vec() * t;
+                let along = |q: Point3| (q - d.grip.at).dot(n.as_vec());
+                d.snapped = s
+                    .filter(|s| s.kind.is_point() && (along(s.point) - t).abs() < VERTEX_TOL)
+                    .map(|s| s.kind);
             }
         }
         _ => {
-            let settings = SnapSettings {
-                ground_z: z,
-                frame,
-                ..Default::default()
-            };
             let snapped = d
                 .scene
                 .as_ref()
@@ -917,21 +1253,31 @@ fn drag_command(doc: &Document, d: &Drag) -> Option<AnyCommand> {
             let points = insert_vertex(&f.outer, i, flat2(d.current))?;
             Some(set_floor(e.id, points))
         }
+        (ElementBody::MepCurve(_), GripKind::MepEnd { at_start }) if moved => {
+            crate::tools::mep::end_moved(doc, e.id, at_start, d.current)
+        }
         (ElementBody::ModelCurve(m), GripKind::CurvePoint(i)) if moved => {
             curve_point_moved(e.id, m, i, d.current).map(|(c, _)| c.into())
         }
-        (ElementBody::Form(_), GripKind::FormFace { axis, positive }) if moved => {
-            let bb = e.bounding_box()?;
-            let (factors, center) = face_scale(&bb, axis, positive, outward(d, axis, positive))?;
-            Some(
-                ScaleElements {
-                    elements: vec![e.id],
-                    center,
-                    factor: None,
-                    factors: Some(factors),
+        (ElementBody::TextNote(n), k) if moved => note_moved(e.id, n, k, d.current),
+        (ElementBody::Dimension(dim), GripKind::DimensionLine) => {
+            let offset = dimension_offset(dim, delta)?;
+            let args = serde_json::json!({"dimension": e.id, "offset": offset});
+            AnyCommand::from_tool("set_dimension", &args).ok()
+        }
+        (ElementBody::Form(_), GripKind::ShapeFace(face)) => {
+            let n = shape_normal(doc, &d.grip)?;
+            let t = delta.dot(n);
+            (t.abs() > VERTEX_TOL).then(|| {
+                MoveGeometry {
+                    element: e.id,
+                    vertices: Vec::new(),
+                    edges: Vec::new(),
+                    faces: vec![face],
+                    vector: n * t,
                 }
-                .into(),
-            )
+                .into()
+            })
         }
         _ => None,
     }
@@ -1013,6 +1359,7 @@ fn curve_point_moved(
 /// `set_floor` with a new outline.
 fn set_floor(floor: ElementId, points: Vec<Point2>) -> AnyCommand {
     SetFloor {
+        level: None,
         floor,
         points: Some(points),
         holes: None,
@@ -1022,14 +1369,19 @@ fn set_floor(floor: ElementId, points: Vec<Point2>) -> AnyCommand {
     .into()
 }
 
-/// Signed drag distance of a face grip, positive outward (mm).
-fn outward(d: &Drag, axis: usize, positive: bool) -> f64 {
-    let v = (d.current - d.grip.at).dot(axis_vec(axis));
-    if positive {
-        v
-    } else {
-        -v
-    }
+/// Outward unit normal of a shape handle's face; `None` for other grips.
+fn shape_normal(doc: &Document, g: &Grip) -> Option<Vec3> {
+    let GripKind::ShapeFace(f) = g.kind else {
+        return None;
+    };
+    let body = &doc.get(g.element)?.as_form()?.body;
+    body.face_normal(f).ok().map(|n| n.as_vec())
+}
+
+/// Signed drag distance of a shape handle along its face normal, positive
+/// outward (mm).
+fn outward(doc: &Document, d: &Drag) -> Option<f64> {
+    Some((d.current - d.grip.at).dot(shape_normal(doc, &d.grip)?))
 }
 
 /// Model segments of the dragged element's ghost: what it would look like
@@ -1097,26 +1449,40 @@ fn preview_segments(doc: &Document, d: &Drag) -> Vec<(Point3, Point3)> {
                 .map(|(_, after)| after.polyline().windows(2).map(|w| (w[0], w[1])).collect())
                 .unwrap_or_default()
         }
-        (ElementBody::Form(_), GripKind::FormFace { axis, positive }) => {
-            let Some(bb) = e.bounding_box() else {
+        (ElementBody::MepCurve(_), GripKind::MepEnd { at_start }) => {
+            crate::tools::mep::curve_ends(doc, e.id)
+                .map(|(a, b)| {
+                    let to = crate::tools::mep::end_moved_to(doc, e.id, at_start, d.current)
+                        .unwrap_or(d.grip.at);
+                    vec![if at_start { (to, b) } else { (a, to) }]
+                })
+                .unwrap_or_default()
+        }
+        (ElementBody::TextNote(n), GripKind::NoteMove) => {
+            let mut v = vec![(d.grip.at, d.current)];
+            v.extend(n.leaders.iter().map(|l| (d.current, l.end)));
+            v
+        }
+        (ElementBody::TextNote(n), GripKind::NoteLeaderEnd(_) | GripKind::NoteWidth) => {
+            vec![(n.origin, d.current)]
+        }
+        (ElementBody::Dimension(dim), GripKind::DimensionLine) => {
+            let shift = dimension_side(dim).map_or(Vec3::ZERO, |s| s * delta.dot(s));
+            let segs: Vec<[Point3; 2]> = dim
+                .segments()
+                .iter()
+                .map(|s| [s[0] + shift, s[1] + shift])
+                .collect();
+            let ends = segs.iter().map(|s| s[0]).chain(segs.last().map(|s| s[1]));
+            let mut v: Vec<(Point3, Point3)> = segs.iter().map(|s| (s[0], s[1])).collect();
+            v.extend(dim.points().into_iter().zip(ends));
+            v
+        }
+        (ElementBody::Form(f), GripKind::ShapeFace(face)) => {
+            let (Some(n), Some(t)) = (shape_normal(doc, &d.grip), outward(doc, d)) else {
                 return Vec::new();
             };
-            let mut nb = bb;
-            let o = outward(d, axis, positive);
-            let set = |p: &mut Point3, v: f64| match axis {
-                0 => p.x = v,
-                1 => p.y = v,
-                _ => p.z = v,
-            };
-            if positive {
-                set(&mut nb.max, coord(bb.max, axis) + o);
-            } else {
-                set(&mut nb.min, coord(bb.min, axis) - o);
-            }
-            if coord(nb.max, axis) - coord(nb.min, axis) < MIN_FORM_SIZE {
-                return Vec::new();
-            }
-            box_edges(&nb)
+            face_moved_edges(&f.body, face, n * t)
         }
         _ => Vec::new(),
     }
@@ -1158,13 +1524,13 @@ fn paint_drag(
     );
     let u = &doc.project().settings.units;
     let dist = match d.grip.kind {
-        GripKind::FormFace { axis, positive } => {
-            let o = outward(d, axis, positive);
+        GripKind::ShapeFace(_) => {
+            let o = outward(doc, d).unwrap_or(0.0);
             let s = units::length(u, o.abs());
-            if o < 0.0 {
-                format!("−{s}")
-            } else {
-                format!("+{s}")
+            let sign = if o < 0.0 { "−" } else { "+" };
+            match d.snapped {
+                Some(k) => format!("{sign}{s} · {}", k.label()),
+                None => format!("{sign}{s}"),
             }
         }
         GripKind::FloorEdge(_) if (d.current - d.grip.at).length() <= VERTEX_TOL => {
@@ -1193,17 +1559,30 @@ fn paint_grip(
     let outline = Stroke::new(1.5, Color32::WHITE);
     let grow = if hot { 1.5 } else { 0.0 };
     match g.kind {
-        GripKind::WallEnd { .. } | GripKind::FloorVertex(_) | GripKind::CurvePoint(_) => {
+        GripKind::WallEnd { .. }
+        | GripKind::FloorVertex(_)
+        | GripKind::CurvePoint(_)
+        | GripKind::MepEnd { .. }
+        | GripKind::NoteLeaderEnd(_)
+        | GripKind::DimensionLine => {
             let r = Rect::from_center_size(c, Vec2::splat((GRIP + grow) * 2.0));
             painter.rect_filled(r, 1.0, fill);
             painter.rect_stroke(r, 1.0, outline, egui::StrokeKind::Outside);
         }
-        GripKind::FloorEdge(_) => {
+        GripKind::MepPlus(_) => {
+            let r = 7.0 + grow;
+            painter.circle_filled(c, r, fill);
+            painter.circle_stroke(c, r, outline);
+            let w = Stroke::new(2.0, Color32::WHITE);
+            painter.line_segment([c - Vec2::new(4.0, 0.0), c + Vec2::new(4.0, 0.0)], w);
+            painter.line_segment([c - Vec2::new(0.0, 4.0), c + Vec2::new(0.0, 4.0)], w);
+        }
+        GripKind::FloorEdge(_) | GripKind::NoteWidth => {
             let r = 3.5 + grow;
             painter.circle_filled(c, r, Color32::WHITE);
             painter.circle_stroke(c, r, Stroke::new(1.5, fill));
         }
-        GripKind::WallMove => {
+        GripKind::WallMove | GripKind::NoteMove => {
             let r = 9.0 + grow;
             painter.circle_filled(c, r, fill);
             painter.circle_stroke(c, r, outline);
@@ -1214,7 +1593,7 @@ fn paint_grip(
                 Color32::WHITE,
             );
         }
-        GripKind::FormFace { axis, positive } => {
+        GripKind::ShapeFace(_) => {
             // A triangle pointing out of the face, in screen space.
             let size = doc
                 .get(g.element)
@@ -1222,9 +1601,8 @@ fn paint_grip(
                 .map(|b| (b.max - b.min).length() * 0.1)
                 .unwrap_or(100.0)
                 .max(1.0);
-            let sign = if positive { 1.0 } else { -1.0 };
-            let tip = fc.project(g.at + axis_vec(axis) * (size * sign));
-            let dir = tip
+            let dir = shape_normal(doc, g)
+                .and_then(|n| fc.project(g.at + n * size))
                 .map(|q| Vec2::new(q[0] - c.x, q[1] - c.y))
                 .filter(|v| v.length() > 0.5)
                 .map(|v| v.normalized());
@@ -1292,24 +1670,6 @@ fn edge_under(
 /// `p` without its height.
 fn flat2(p: Point3) -> Point2 {
     Point2::new(p.x, p.y)
-}
-
-/// Unit vector of `axis` (0 = X, 1 = Y, otherwise Z).
-fn axis_vec(axis: usize) -> Vec3 {
-    match axis {
-        0 => Vec3::X,
-        1 => Vec3::Y,
-        _ => Vec3::Z,
-    }
-}
-
-/// Coordinate `axis` of `p`.
-fn coord(p: Point3, axis: usize) -> f64 {
-    match axis {
-        0 => p.x,
-        1 => p.y,
-        _ => p.z,
-    }
 }
 
 /// Midpoint of a segment.
@@ -1381,81 +1741,49 @@ fn box_corners(bb: &BoundingBox3) -> [Point3; 8] {
     ]
 }
 
-/// The 12 edges of a box.
-fn box_edges(bb: &BoundingBox3) -> Vec<(Point3, Point3)> {
-    let c = box_corners(bb);
-    let mut v = Vec::with_capacity(12);
-    for i in 0..4 {
-        v.push((c[i], c[(i + 1) % 4]));
-        v.push((c[4 + i], c[4 + (i + 1) % 4]));
-        v.push((c[i], c[4 + i]));
-    }
-    v
-}
-
-/// Centres of the faces of a box: `(axis, positive, centre)`. Axes on
-/// which the box is flat have no face grips.
-fn face_centers(bb: &BoundingBox3) -> Vec<(usize, bool, Point3)> {
-    let mid = Point3::new(
-        (bb.min.x + bb.max.x) * 0.5,
-        (bb.min.y + bb.max.y) * 0.5,
-        (bb.min.z + bb.max.z) * 0.5,
-    );
-    let mut v = Vec::new();
-    for axis in 0..3 {
-        if coord(bb.max, axis) - coord(bb.min, axis) <= VERTEX_TOL {
-            continue;
-        }
-        for positive in [true, false] {
-            let at = if positive {
-                coord(bb.max, axis)
-            } else {
-                coord(bb.min, axis)
-            };
-            let mut p = mid;
-            match axis {
-                0 => p.x = at,
-                1 => p.y = at,
-                _ => p.z = at,
+/// The planar faces of `body` that get a shape handle (facets of a curved
+/// surface do not): `(face, centroid, outward unit normal)`.
+fn shape_faces(body: &Body) -> Vec<(FaceId, Point3, Vec3)> {
+    body.face_ids()
+        .filter_map(|f| {
+            let face = body.face(f).ok()?;
+            if !face.surface.is_planar() || face.smooth_group.is_some() {
+                return None;
             }
-            v.push((axis, positive, p));
-        }
-    }
-    v
+            let n = body.face_normal(f).ok()?.as_vec();
+            let at = polygon_centroid(&body.face_points(f).ok()?, n)?;
+            Some((f, at, n))
+        })
+        .collect()
 }
 
-/// Per-axis scale factors and centre that move one face of `bb` outward
-/// by `delta` mm (negative = inward) and keep the opposite face. `None`
-/// when the box is flat on that axis or the new size would be under
-/// [`MIN_FORM_SIZE`].
-fn face_scale(
-    bb: &BoundingBox3,
-    axis: usize,
-    positive: bool,
-    delta: f64,
-) -> Option<([f64; 3], Point3)> {
-    let size = coord(bb.max, axis) - coord(bb.min, axis);
-    if size <= VERTEX_TOL || size + delta < MIN_FORM_SIZE {
-        return None;
+/// Area centroid of a planar polygon with normal `n`; `None` when it has
+/// no area.
+fn polygon_centroid(pts: &[Point3], n: Vec3) -> Option<Point3> {
+    let o = *pts.first()?;
+    let (mut area, mut moment) = (0.0, Vec3::ZERO);
+    for w in pts.get(1..)?.windows(2) {
+        let (a, b) = (w[0] - o, w[1] - o);
+        let t = a.cross(b).dot(n) * 0.5;
+        area += t;
+        moment += (a + b) * (t / 3.0);
     }
-    let mut factors = [1.0; 3];
-    factors[axis.min(2)] = (size + delta) / size;
-    let keep = if positive {
-        coord(bb.min, axis)
-    } else {
-        coord(bb.max, axis)
+    (area.abs() > VERTEX_TOL * VERTEX_TOL).then(|| o + moment * (1.0 / area))
+}
+
+/// The edges of `body` with the vertices of `face` moved by `v`: the
+/// ghost of a shape handle drag.
+fn face_moved_edges(body: &Body, face: FaceId, v: Vec3) -> Vec<(Point3, Point3)> {
+    let Ok(moved) = geometry_vertices(body, &[], &[], &[face]) else {
+        return Vec::new();
     };
-    let mut center = Point3::new(
-        (bb.min.x + bb.max.x) * 0.5,
-        (bb.min.y + bb.max.y) * 0.5,
-        (bb.min.z + bb.max.z) * 0.5,
-    );
-    match axis {
-        0 => center.x = keep,
-        1 => center.y = keep,
-        _ => center.z = keep,
-    }
-    Some((factors, center))
+    let at = |id, p: Point3| if moved.contains(&id) { p + v } else { p };
+    body.edges()
+        .filter_map(|(e, a, b)| {
+            let (va, vb) = body.edge_vertices(e)?;
+            Some((at(va, a), at(vb, b)))
+        })
+        .collect()
 }
 
 /// Index of the top screen point (smallest y, then smallest x): where the
@@ -1493,19 +1821,6 @@ fn ray_at_z(ray: &Ray, z: f64) -> Option<Point3> {
     }
     let t = (z - ray.origin.z) / d.z;
     (t >= 0.0).then(|| ray.origin + d * t)
-}
-
-/// Parameter on the line `origin + dir * t` (unit `dir`) of the point
-/// closest to `ray`; `None` when they are parallel.
-fn closest_on_line(ray: &Ray, origin: Point3, dir: Vec3) -> Option<f64> {
-    let r = ray.dir.as_vec();
-    let w = ray.origin - origin;
-    let (dr, rr, dw, rw) = (dir.dot(r), r.dot(r), dir.dot(w), r.dot(w));
-    let den = rr - dr * dr;
-    if den.abs() < 1e-9 {
-        return None;
-    }
-    Some((rr * dw - dr * rw) / den)
 }
 
 /// Closest point to `p` on segment `a`–`b`, with its parameter in 0..1;
@@ -1664,42 +1979,32 @@ mod tests {
     }
 
     #[test]
-    fn face_scale_keeps_the_opposite_face() {
-        let bb = BoundingBox3 {
-            min: Point3::new(0.0, 0.0, 0.0),
-            max: Point3::new(2000.0, 1000.0, 3000.0),
-        };
-        let (f, c) = face_scale(&bb, 0, true, 500.0).unwrap();
-        assert!(tol::eq_param(f[0], 1.25) && tol::eq_param(f[1], 1.0));
-        assert!(c.is_almost_equal(Point3::new(0.0, 500.0, 1500.0)));
-        let (f, c) = face_scale(&bb, 2, false, -1000.0).unwrap();
-        assert!(tol::eq_param(f[2], 2.0 / 3.0));
-        assert!(tol::eq_len(c.z, 3000.0));
-        // Collapsing (or inverting) the box is refused; just above the
-        // limit is fine.
-        assert!(face_scale(&bb, 1, true, -1000.0).is_none());
-        assert!(face_scale(&bb, 1, true, -1000.0 + MIN_FORM_SIZE * 0.5).is_none());
-        assert!(face_scale(&bb, 1, true, -1000.0 + MIN_FORM_SIZE * 2.0).is_some());
-    }
-
-    #[test]
-    fn flat_boxes_have_no_face_on_their_flat_axis() {
-        let bb = BoundingBox3 {
-            min: Point3::new(0.0, 0.0, 0.0),
-            max: Point3::new(1000.0, 1000.0, 0.0),
-        };
-        let f = face_centers(&bb);
-        assert_eq!(f.len(), 4);
-        assert!(f.iter().all(|(axis, _, _)| *axis != 2));
-        assert!(face_scale(&bb, 2, true, 100.0).is_none());
-        let cube = BoundingBox3 {
-            min: Point3::new(0.0, 0.0, 0.0),
-            max: Point3::new(1000.0, 1000.0, 1000.0),
-        };
-        let f = face_centers(&cube);
-        assert_eq!(f.len(), 6);
-        assert!(f[0].2.is_almost_equal(Point3::new(1000.0, 500.0, 500.0)));
-        assert_eq!(box_edges(&cube).len(), 12);
+    fn polygon_centroid_of_square_l_shape_and_degenerate() {
+        let n = Vec3::Z;
+        let sq = [
+            Point3::new(0.0, 0.0, 5.0),
+            Point3::new(2000.0, 0.0, 5.0),
+            Point3::new(2000.0, 1000.0, 5.0),
+            Point3::new(0.0, 1000.0, 5.0),
+        ];
+        let c = polygon_centroid(&sq, n).unwrap();
+        assert!(c.is_almost_equal(Point3::new(1000.0, 500.0, 5.0)));
+        // L: 2×1 bar plus a 1×1 square on top of its left end, area 3.
+        let l = [
+            Point3::new(0.0, 0.0, 0.0),
+            Point3::new(2000.0, 0.0, 0.0),
+            Point3::new(2000.0, 1000.0, 0.0),
+            Point3::new(1000.0, 1000.0, 0.0),
+            Point3::new(1000.0, 2000.0, 0.0),
+            Point3::new(0.0, 2000.0, 0.0),
+        ];
+        let c = polygon_centroid(&l, n).unwrap();
+        assert!(c.is_almost_equal(Point3::new(2500.0 / 3.0, 2500.0 / 3.0, 0.0)));
+        // Collinear points and too few points have no centroid.
+        let line = [sq[0], sq[1], Point3::new(4000.0, 0.0, 5.0)];
+        assert!(polygon_centroid(&line, n).is_none());
+        assert!(polygon_centroid(&sq[..1], n).is_none());
+        assert!(polygon_centroid(&[], n).is_none());
     }
 
     #[test]
@@ -1760,11 +2065,6 @@ mod tests {
             dir: ferro_core::UnitVec3::X,
         };
         assert!(ray_at_z(&flat, 10.0).is_none());
-        // Closest point on the vertical line through (100, 200) to the
-        // flat ray along X at y = 0 is at z = 0.
-        let t = closest_on_line(&flat, Point3::new(100.0, 200.0, 500.0), Vec3::Z).unwrap();
-        assert!(tol::eq_len(t, -500.0));
-        assert!(closest_on_line(&flat, Point3::ORIGIN, Vec3::X).is_none());
     }
 
     #[test]
@@ -1801,6 +2101,7 @@ mod tests {
             scene: None,
             ends_add_point: false,
             from: None,
+            snapped: None,
         };
         assert!(matches!(
             drag_command(s.doc(), &drag(Point3::new(5000.0, 0.0, g[1].at.z))),
@@ -1808,6 +2109,139 @@ mod tests {
         ));
         assert!(drag_command(s.doc(), &drag(g[0].at)).is_none());
         assert!(drag_command(s.doc(), &drag(g[1].at)).is_none());
+    }
+
+    fn session() -> ferro_core::Session {
+        ferro_core::Session::new(
+            Document::new("t"),
+            Box::new(ferro_core::ops::SequentialIds::new(1)),
+        )
+    }
+
+    fn exec(s: &mut ferro_core::Session, c: AnyCommand) -> serde_json::Value {
+        s.execute(c, &ferro_core::ops::ExecContext::user())
+            .expect("runs")
+            .output
+    }
+
+    fn make(s: &mut ferro_core::Session, tool: &str, args: serde_json::Value) -> ElementId {
+        let o = exec(s, AnyCommand::from_tool(tool, &args).expect("args"));
+        serde_json::from_value(o["element"].clone()).expect("element")
+    }
+
+    fn dragged(grip: Grip, current: Point3) -> Drag {
+        Drag {
+            grip,
+            current,
+            scene: None,
+            ends_add_point: false,
+            from: None,
+            snapped: None,
+        }
+    }
+
+    fn xyz(x: f64, y: f64, z: f64) -> serde_json::Value {
+        serde_json::json!({"x": x, "y": y, "z": z})
+    }
+
+    #[test]
+    fn text_note_grips() {
+        let mut s = session();
+        let note = make(
+            &mut s,
+            "create_text_note",
+            serde_json::json!({
+                "content": "Hello", "scope": "model", "origin": xyz(1000.0, 1000.0, 0.0),
+                "facing": {"kind": "plane", "x_dir": xyz(1.0, 0.0, 0.0), "up": xyz(0.0, 1.0, 0.0)},
+                "width": 2000, "leaders": [{"end": xyz(0.0, 0.0, 0.0)}],
+            }),
+        );
+        let g = grips_of(s.doc(), s.doc().get(note).expect("note"));
+        let kinds: Vec<GripKind> = g.iter().map(|g| g.kind).collect();
+        assert!(matches!(
+            kinds[..],
+            [
+                GripKind::NoteMove,
+                GripKind::NoteLeaderEnd(0),
+                GripKind::NoteWidth
+            ]
+        ));
+        assert!(
+            g[2].at.is_almost_equal(Point3::new(3000.0, 1000.0, 0.0)),
+            "right edge"
+        );
+        let n = |s: &ferro_core::Session| match &s.doc().get(note).expect("note").body {
+            ElementBody::TextNote(n) => n.clone(),
+            _ => panic!("not a note"),
+        };
+        // Move: the origin moves, the leader keeps its end.
+        let c = drag_command(s.doc(), &dragged(g[0], Point3::new(1500.0, 2000.0, 0.0)));
+        exec(&mut s, c.expect("set_text_note"));
+        assert!(n(&s)
+            .origin
+            .is_almost_equal(Point3::new(1500.0, 2000.0, 0.0)));
+        assert!(n(&s).leaders[0].end.is_almost_equal(Point3::ORIGIN));
+        // Leader end.
+        let g = grips_of(s.doc(), s.doc().get(note).expect("note"));
+        let c = drag_command(s.doc(), &dragged(g[1], Point3::new(-500.0, 300.0, 0.0)));
+        exec(&mut s, c.expect("set_text_note"));
+        assert!(n(&s).leaders[0]
+            .end
+            .is_almost_equal(Point3::new(-500.0, 300.0, 0.0)));
+        // Width: along the text direction; zero or negative is no command.
+        let g = grips_of(s.doc(), s.doc().get(note).expect("note"));
+        let c = drag_command(s.doc(), &dragged(g[2], Point3::new(2700.0, 2600.0, 0.0)));
+        exec(&mut s, c.expect("set_text_note"));
+        assert!(tol::eq_len(n(&s).width.expect("width").mm(), 1200.0));
+        let g = grips_of(s.doc(), s.doc().get(note).expect("note"));
+        assert!(drag_command(s.doc(), &dragged(g[2], Point3::new(1000.0, 2000.0, 0.0))).is_none());
+        // No move, no command; a camera-facing note has no width grip.
+        assert!(drag_command(s.doc(), &dragged(g[0], g[0].at)).is_none());
+        let cam = make(
+            &mut s,
+            "create_text_note",
+            serde_json::json!({"content": "A", "scope": "model", "origin": xyz(0.0, 0.0, 0.0), "width": 1000}),
+        );
+        assert_eq!(grips_of(s.doc(), s.doc().get(cam).expect("note")).len(), 1);
+    }
+
+    #[test]
+    fn dimension_grips() {
+        let mut s = session();
+        let dim = make(
+            &mut s,
+            "create_dimension",
+            serde_json::json!({
+                "references": [{"kind": "point", "at": xyz(0.0, 0.0, 0.0)}, {"kind": "point", "at": xyz(4000.0, 0.0, 0.0)}],
+                "scope": "model", "offset": 500,
+            }),
+        );
+        let g = grips_of(s.doc(), s.doc().get(dim).expect("dim"));
+        assert_eq!(g.len(), 1);
+        assert!(matches!(g[0].kind, GripKind::DimensionLine));
+        let off = |s: &ferro_core::Session| match &s.doc().get(dim).expect("dim").body {
+            ElementBody::Dimension(d) => d.offset.mm(),
+            _ => panic!("not a dimension"),
+        };
+        let line_y = g[0].at.y;
+        assert!(tol::eq_len(line_y.abs(), 500.0), "{line_y}");
+        // Dragging the line 700 mm further out (and along it) sets the offset.
+        let out = Point3::new(g[0].at.x + 900.0, line_y + line_y.signum() * 700.0, 0.0);
+        let d = dragged(g[0], out);
+        assert_eq!(preview_segments(s.doc(), &d).len(), 3, "line + 2 witnesses");
+        let c = drag_command(s.doc(), &d).expect("set_dimension");
+        exec(&mut s, c);
+        assert!(tol::eq_len(off(&s), 1200.0), "{}", off(&s));
+        // Back across the witness points: a negative offset.
+        let g = grips_of(s.doc(), s.doc().get(dim).expect("dim"));
+        let to = Point3::new(g[0].at.x, -line_y.signum() * 300.0, 0.0);
+        let c = drag_command(s.doc(), &dragged(g[0], to)).expect("set_dimension");
+        exec(&mut s, c);
+        assert!(tol::eq_len(off(&s), -300.0), "{}", off(&s));
+        // Along the line only: no command.
+        let g = grips_of(s.doc(), s.doc().get(dim).expect("dim"));
+        let along = g[0].at + Vec3::new(1000.0, 0.0, 0.0);
+        assert!(drag_command(s.doc(), &dragged(g[0], along)).is_none());
     }
 
     #[test]
@@ -1836,6 +2270,7 @@ mod tests {
             scene: None,
             ends_add_point: false,
             from: None,
+            snapped: None,
         };
         let points = |c: Option<AnyCommand>| match c {
             Some(AnyCommand::SetFloor(f)) => f.points.unwrap_or_default().len(),
@@ -1850,31 +2285,45 @@ mod tests {
         assert_eq!(points(drag_command(doc, &drag(g[2], pulled))), 4);
         assert!(drag_command(doc, &drag(g[2], g[2].at)).is_none());
         assert_eq!(preview_segments(doc, &drag(mid, pulled)).len(), 5);
-        // Form: +X face 500 mm out = scale 1.5 about the -X face.
+        // Form: one shape handle per face; the +X face 500 mm out moves
+        // that face only, along its normal.
         let g = grips_of(doc, doc.get(form).unwrap());
         assert_eq!(g.len(), 6);
-        let px = g[0];
-        assert!(matches!(
-            px.kind,
-            GripKind::FormFace {
-                axis: 0,
-                positive: true
-            }
-        ));
-        match drag_command(doc, &drag(px, px.at + Vec3::new(500.0, 0.0, 0.0))) {
-            Some(AnyCommand::ScaleElements(c)) => {
-                let f = c.factors.unwrap();
-                assert!(tol::eq_param(f[0], 1.5) && tol::eq_param(f[1], 1.0));
-                assert!(tol::eq_len(c.center.x, 0.0));
+        let px = *g
+            .iter()
+            .find(|g| shape_normal(doc, g).is_some_and(|n| n.dot(Vec3::X) > 0.999))
+            .unwrap();
+        assert!(px.at.is_almost_equal(Point3::new(1000.0, 500.0, 500.0)));
+        let out = drag(px, px.at + Vec3::new(500.0, 0.0, 0.0));
+        let cmd = match drag_command(doc, &out) {
+            Some(AnyCommand::MoveGeometry(c)) => {
+                let GripKind::ShapeFace(f) = px.kind else {
+                    panic!("{:?}", px.kind)
+                };
+                assert_eq!(c.faces, vec![f]);
+                assert!(c.vector.is_almost_equal(Vec3::new(500.0, 0.0, 0.0)));
+                c
             }
             other => panic!("{other:?}"),
-        }
-        // Pushed through the opposite face: nothing.
-        assert!(drag_command(doc, &drag(px, px.at + Vec3::new(-1000.0, 0.0, 0.0))).is_none());
-        assert_eq!(
-            preview_segments(doc, &drag(px, px.at + Vec3::new(500.0, 0.0, 0.0))).len(),
-            12
-        );
+        };
+        // Only the normal component counts; a drag across the face or
+        // within tolerance changes nothing.
+        let across = drag(px, px.at + Vec3::new(0.0, 300.0, 0.0));
+        assert!(drag_command(doc, &across).is_none());
+        let tiny = drag(px, px.at + Vec3::new(VERTEX_TOL * 0.5, 0.0, 0.0));
+        assert!(drag_command(doc, &tiny).is_none());
+        let ghost = preview_segments(doc, &out);
+        assert_eq!(ghost.len(), 12);
+        assert!(ghost.iter().any(|(a, _)| tol::eq_len(a.x, 1500.0)));
+        let faces = doc
+            .get(form)
+            .and_then(|e| e.geometry())
+            .unwrap()
+            .face_count();
+        s.execute(cmd.into(), &ExecContext::user()).unwrap();
+        let e = s.doc().get(form).unwrap();
+        assert_eq!(e.geometry().unwrap().face_count(), faces);
+        assert!(tol::eq_len(e.bounding_box().unwrap().max.x, 1500.0));
     }
 
     /// Headless frames: drag a wall end grip, open the radial menu, flip.

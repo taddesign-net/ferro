@@ -1,0 +1,177 @@
+[
+ {
+  "id": "l1",
+  "tool": "create_level",
+  "args": {
+   "name": "Ground",
+   "elevation": 0
+  }
+ },
+ {
+  "id": "fam",
+  "tool": "load_family",
+  "args": {
+   "family": {
+    "family": {
+     "uid": "01934d2c-0000-7000-8000-00000000f1a0",
+     "name": "Basin",
+     "category": "generic_models",
+     "host": "level",
+     "version": 1,
+     "parameters": [
+      {
+       "name": "Outlet",
+       "key": "ferro.mep.diameter",
+       "scope": "type",
+       "data_type": {
+        "quantity": "length"
+       },
+       "default": 50
+      }
+     ],
+     "forms": [
+      {
+       "name": "bowl",
+       "kind": "extrusion",
+       "normal": "z",
+       "profile": [
+        [
+         -200,
+         -200
+        ],
+        [
+         200,
+         -200
+        ],
+        [
+         200,
+         200
+        ],
+        [
+         -200,
+         200
+        ]
+       ],
+       "start": 100,
+       "end": 500
+      }
+     ],
+     "mep": {
+      "connectors": [
+       {
+        "name": "outlet",
+        "domain": "piping",
+        "shape": "round",
+        "origin": [
+         0,
+         0,
+         0
+        ],
+        "direction": "-z",
+        "size": {
+         "diameter": "Outlet"
+        },
+        "flow": "out",
+        "classification": "sanitary"
+       }
+      ]
+     }
+    },
+    "types": [
+     {
+      "name": "Standard"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": "sink",
+  "tool": "place_family_instance",
+  "args": {
+   "type": {
+    "$ref": "fam.result.types.0"
+   },
+   "point": [
+    0,
+    0,
+    0
+   ],
+   "level": {
+    "$ref": "l1.result.element"
+   }
+  }
+ },
+ {
+  "id": "wc",
+  "tool": "place_family_instance",
+  "args": {
+   "type": {
+    "$ref": "fam.result.types.0"
+   },
+   "point": [
+    3000,
+    0,
+    0
+   ],
+   "level": {
+    "$ref": "l1.result.element"
+   }
+  }
+ },
+ {
+  "id": "pipe",
+  "tool": "create_pipe",
+  "args": {
+   "level": {
+    "$ref": "l1.result.element"
+   },
+   "points": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     -1000
+    ],
+    [
+     3000,
+     0,
+     -1000
+    ],
+    [
+     3000,
+     0,
+     0
+    ]
+   ],
+   "start": {
+    "element": {
+     "$ref": "sink.result.element"
+    }
+   },
+   "end": {
+    "element": {
+     "$ref": "wc.result.element"
+    }
+   }
+  }
+ },
+ {
+  "tool": "create_mep_system_type",
+  "args": {
+   "name": "Sanitary",
+   "classification": "sanitary"
+  }
+ },
+ {
+  "tool": "create_view",
+  "args": {
+   "name": "3D",
+   "view_type": "view_3d"
+  }
+ }
+]

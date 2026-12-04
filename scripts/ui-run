@@ -1,9 +1,17 @@
 #!/usr/bin/env bash
 # Run a UI script (ADR 0023) in the real windowed app and print the out dir.
 #
-#   scripts/ui-run qa/ui/smoke.json            # release build
-#   scripts/ui-run --debug qa/ui/zoom.json
+#   scripts/ui-run qa/ui/smoke.json            # debug build (the default)
+#   scripts/ui-run --release qa/ui/zoom.json   # release build
 #   scripts/ui-run --bin path/to/ferro --out /tmp/ui qa/ui/undo_redo.json
+#
+# A script that needs release timings asks for it with a top-level
+# `"profile": "release"` (the perf_* scripts); --debug / --release override it.
+# A long script sets its own limit with a top-level `"timeout_s": N`;
+# FERRO_UI_TIMEOUT overrides it, and a debug run without either gets 1500 s.
+# Debug is the default so each team keeps one target, not a second ~4 GB one.
+# A missing gitignored fixture with a generator (qa/ui/fixtures/gen_<name>.py)
+# is built with ferro-cli first (stress.fro for perf_stress).
 #
 # Uses a scratch FERRO_HOME and a scratch HOME (APPDATA, LOCALAPPDATA, XDG_CONFIG_HOME),
 # so your settings, recent files and agent configs (Claude Desktop, Claude Code,
@@ -12,7 +20,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-profile=release
+profile=""
 bin=""
 out=""
 while [[ $# -gt 1 ]]; do
@@ -27,8 +35,21 @@ done
 script="${1:?usage: scripts/ui-run [--debug|--release] [--bin FILE] [--out DIR] SCRIPT.json}"
 script="$(cd "$(dirname "$script")" && pwd)/$(basename "$script")"
 name="$(basename "$script" .json)"
+# Top-level script keys for this runner (the app ignores them): "profile"
+# and "timeout_s" (a whole-run limit for a long script).
+read -r script_profile script_timeout < <(python3 -I -c 'import json,sys
+d=json.load(open(sys.argv[1]))
+d=d if isinstance(d,dict) else {}
+print(d.get("profile","debug"), d.get("timeout_s","-"))' "$script")
+[[ -z "$profile" ]] && profile="$script_profile"
+case "$profile" in
+  debug|release) ;;
+  *) echo "ui-run: $script: profile must be \"debug\" or \"release\", not \"$profile\"" >&2; exit 2 ;;
+esac
 
+built=0
 if [[ -z "$bin" ]]; then
+  built=1
   flag=""
   [[ "$profile" == release ]] && flag="--release"
   (cd "$root" && cargo build -p ferro-app $flag >&2)
@@ -36,11 +57,38 @@ if [[ -z "$bin" ]]; then
   bin="$target/$profile/ferro"
 fi
 
+# A gitignored fixture with a generator (qa/ui/fixtures/gen_<name>.py, which
+# prints a ferro-cli script) is built on first use.
+while read -r fx; do
+  gen="$root/qa/ui/fixtures/gen_${fx%.fro}.py"
+  dest="$root/qa/ui/fixtures/$fx"
+  [[ -f "$dest" || ! -f "$gen" ]] && continue
+  echo "ui-run: building qa/ui/fixtures/$fx with $(basename "$gen")" >&2
+  tmp_script="$(mktemp "${TMPDIR:-/tmp}/ferro-fixture.XXXXXX")"
+  python3 -I "$gen" > "$tmp_script"
+  (cd "$root" && cargo run -q -p ferro-cli -- run "$tmp_script" --out "$dest" >/dev/null) ||
+    { rm -f "$tmp_script" "$dest"; echo "ui-run: could not build $fx" >&2; exit 2; }
+  rm -f "$tmp_script"
+done < <(python3 -I -c 'import json,sys
+d=json.load(open(sys.argv[1]))
+st=d.get("steps",[]) if isinstance(d,dict) else d
+for s in st:
+    p=s.get("path","") if isinstance(s,dict) and s.get("do")=="open" else ""
+    if p.startswith("fixtures/") and p.endswith(".fro") and p.count("/")==1:
+        print(p.split("/",1)[1])' "$script")
+
 out="${out:-$root/ui-out/$name}"
 rm -rf "$out"
 mkdir -p "$out"
 home="$(mktemp -d "${TMPDIR:-/tmp}/ferro-ui-home.XXXXXX")"
-trap 'rm -rf "$home"' EXIT
+# A process the app started may still write into the scratch home for a moment
+# after it quits; a failed cleanup must never turn a passing run into exit 1.
+cleanup() {
+  rm -rf "$home" 2>/dev/null || { sleep 1; rm -rf "$home" 2>/dev/null; } ||
+    echo "ui-run: could not remove $home: $(find "$home" 2>/dev/null | head -5 | tr '\n' ' ')" >&2
+  return 0
+}
+trap cleanup EXIT
 mkdir -p "$home/ferro" "$home/user/AppData/Roaming" "$home/user/AppData/Local" "$home/user/.config"
 
 # The real agent configs the app may register Ferro in (Claude Desktop, Claude Code, Codex).
@@ -63,6 +111,17 @@ checksums() {
   done
 }
 before="$(checksums)"
+
+# A debug app runs the long draw scripts several times slower (qa-release lesson M7-20.1).
+# FERRO_UI_TIMEOUT from the caller wins, then the script's "timeout_s".
+if [[ -z "${FERRO_UI_TIMEOUT:-}" ]]; then
+  if [[ "$script_timeout" != "-" ]]; then
+    [[ "$script_timeout" =~ ^[1-9][0-9]*$ ]] || { echo "ui-run: $script: timeout_s must be a whole number of seconds, not $script_timeout" >&2; exit 2; }
+    export FERRO_UI_TIMEOUT="$script_timeout"
+  elif [[ "$profile" == debug && "$built" == 1 ]]; then
+    export FERRO_UI_TIMEOUT=1500
+  fi
+fi
 
 status=0
 HOME="$home/user" APPDATA="$home/user/AppData/Roaming" LOCALAPPDATA="$home/user/AppData/Local" \

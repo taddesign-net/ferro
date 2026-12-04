@@ -19,7 +19,8 @@ One method: SketchUp 2-point arc. No Tab.
 a D-72 violation. Fix: chord length, then bulge, then `12s`.
 
 ## Modifiers
-None; no anchor, no locks.
+None; no anchor, no locks. Shift held on a face before the first pick freezes that
+face's plane until released (ADR 0012 §3 rule 2).
 
 ## Snaps / inference
 Shared snap, projected onto the plane.

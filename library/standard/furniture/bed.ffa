@@ -1,0 +1,254 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "318899dc-cd50-8cf6-8e69-84e830eb783c",
+    "name": "Bed",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1600.0,
+        "min": 900.0,
+        "max": 2200.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 2000.0,
+        "min": 1900.0,
+        "max": 2200.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1000.0,
+        "min": 800.0,
+        "max": 1400.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "500mm",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "headboard",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "60mm"
+          ],
+          [
+            "-Width / 2",
+            "60mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "base",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "61mm"
+          ],
+          [
+            "Width / 2",
+            "61mm"
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "300mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "mattress",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 20mm",
+            "81mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "81mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "Depth - 20mm"
+          ],
+          [
+            "-Width / 2 + 20mm",
+            "Depth - 20mm"
+          ]
+        ],
+        "start": "301mm",
+        "end": "500mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "pillow_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 30mm",
+            "101mm"
+          ],
+          [
+            "-10mm",
+            "101mm"
+          ],
+          [
+            "-10mm",
+            "501mm"
+          ],
+          [
+            "-Width / 2 + 30mm",
+            "501mm"
+          ]
+        ],
+        "start": "501mm",
+        "end": "621mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "pillow_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "10mm",
+            "101mm"
+          ],
+          [
+            "Width / 2 - 30mm",
+            "101mm"
+          ],
+          [
+            "Width / 2 - 30mm",
+            "501mm"
+          ],
+          [
+            "10mm",
+            "501mm"
+          ]
+        ],
+        "start": "501mm",
+        "end": "621mm",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "1200 × 2000",
+      "values": {
+        "Depth": 2000.0,
+        "Width": 1200.0
+      }
+    },
+    {
+      "name": "1600 × 2000",
+      "values": {
+        "Depth": 2000.0,
+        "Width": 1600.0
+      }
+    },
+    {
+      "name": "1800 × 2000",
+      "values": {
+        "Depth": 2000.0,
+        "Width": 1800.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEG0lEQVR42u3cS27DIBAG4N6sOw6RfVaRuEKkSjkAG98gZ8iyqxyjZ3Hj2I5fGM/gAQ8wg1SpUhvl/5wAxthfX1JSUlJSUlJSUlJSUlJSbEp9q19Vq2up8a+qPte3WtWFIjQADcG9VAR1NfWjNuUiNAB/71YowgBQKMIUoECEJUBhCHaAMcL99TNjhHWAQhDcAAPCLVeEbYAeQeWJAAPIGAEOkCkCDiBDBDyABeFXfRcGkBGCP0AmCPsAEkfoFsPqvQQNwiU1BHVtwt/qZ3fCsx/hkQ5CuwzWhO8bNcKboE4k/IBwJkTQHAHWw/ftToJgXvErbgDb4ekQ2AHAw9Mg8ANAxt+LwBCgn6zEQWAIMJ6xhUdgCuCL0E1sEAiMAbAIffhhYdSkBfCa7b9HgMtreoJFGIfHfR2YALSnOsOxwyDYwsMRGAAM4adve47Qz92fi/MCe3gYwsEAy/BwBEj4OcKDE8B6+OkRtiPAw7tJDwKAhHchmC6+3zxh/GoHAGDCryGY9+/9osYehMgA7VB3Rr/pOYLpurX263D2RogK4HPk1xDMqF/3Q2i70GgAFOHnQ59ZdIzQ129e4VT/xAKgDO9aEoMhtOGb0FUMgBDhXYujboT+yFddCwwQMjweYR6+BWhGkiAAMcLDEWzh9WcyRQ4QM/w2grKE//lE19QAbfhb1PDuCyZqEf70Oe4VLUAf/nlgWyKo1fCkABzC209/1SfqPDwZAKfwSwQ16vCm4UkAOIZfLpDaw+8G4By+b+fRvI8UYLhiz7fZRv/KMhyiAfBX73iGP/lMhPIK3/yVhgPkF77tBUAArw4vw/AYANZH/+4ZHgVgrBcmuIz2fuGRANPtZamE1ytnhJ4AfztWYvmF9wQ4HoEq/A6A4xAw4bUz+m6A+Ai4I1+BGhTg12zstgyNQPmxnwNs7hTd3nUTFqENr8nDN+0E2SytPsuLbgQTAKEPXwUIr6E7xdVkjdUAbl28Mw//Aw8/3rn1AH4SKL4OmPAaGf6EvUdAWVfbwyHgwldhwy/37oVFYBfeBhAK4cYx/BrA0O/TINwAsQ4J7wIYb1jaMzpsh5+u4EUNvw0wRrhYduK5EdiHhwFMEaCfhODhqW6WVsg7M2Ffh9BHPtgWdhqEi/N8jcHHfn4u8CBGMKvRmIUfrgLSItgBGIanQnhsAjAOT4Mw/b8pwLBw7dfbR7z5mQphAHCt2kcc6mIjtAAJhqdCaIbBZMNPrxn6IiQffi9CFuH9EQyqv9cpPCsQhwAH0Ck9KBGOYIAXrhJ8SiQMYRtAp/yIzG0EN4DO4fmg7bYagwbQOT0cdR3BDqBzfDKsHWEJ0F2syvOJsEuEKYBO/Ul/eIQBoIjwS4QWoKjwU4RLvHUctgilhpeSkpKSkpKSkpKSkpJiWv+YS7lxPuEURwAAAABJRU5ErkJggg=="
+}

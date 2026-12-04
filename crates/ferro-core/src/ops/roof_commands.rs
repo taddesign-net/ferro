@@ -275,6 +275,9 @@ impl Command for CreateRoof {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetRoof {
     pub roof: ElementId,
+    /// Move to this level (Revit Base Constraint / Level); offsets are kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<ElementId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub points: Option<Vec<Point2>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -408,6 +411,9 @@ impl Command for SetRoof {
             ElementBody::Roof(r) => self.apply(r).map_err(|x| x.on(e.id)),
             _ => Err(err("ferro.model.not_a_roof", "element is not a roof").on(e.id)),
         })?;
+        if let Some(l) = self.level {
+            tx.set_level(self.roof, l)?;
+        }
         Ok(json!({ "element": self.roof }))
     }
 }

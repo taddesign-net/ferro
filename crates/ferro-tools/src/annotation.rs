@@ -67,9 +67,9 @@ fn nullable_point(desc: &str) -> Value {
 }
 
 fn references() -> Value {
-    json!({"type": "array", "description": "Witness points in order: {\"kind\": \"point\", \"at\": [x, y, z]} or an associative {\"kind\": \"element\", \"element\": id, \"anchor\": name}. Anchors: wall location_start, location_end, face_exterior, face_interior, core_exterior, core_interior; level / grid datum; door / window center, edge_left, edge_right. Aligned / linear: 2 or more (a chain); angular: 3 (vertex, then one point on each arm).", "items": {"type": "object", "properties": {
+    json!({"type": "array", "description": "Witness points in order: {\"kind\": \"point\", \"at\": [x, y, z]} or an associative {\"kind\": \"element\", \"element\": id, \"anchor\": name, \"at\"?: [x, y, z]}. Wall face anchors measure at `at` projected onto the wall, clamped to it (default the wall's start): give `at` for a place along the wall. Anchors: wall location_start, location_end, face_exterior, face_interior, core_exterior, core_interior; level / grid datum; door / window center, edge_left, edge_right. Aligned / linear: 2 or more (a chain); angular: 3 (vertex, then one point on each arm).", "items": {"type": "object", "properties": {
         "kind": {"type": "string", "enum": ["point", "element"]},
-        "at": point("Witness point"),
+        "at": point("Witness point (point), or where along the wall a wall face anchor measures (element)"),
         "element": id("Referenced element"),
         "anchor": {"type": "string"}}, "required": ["kind"]}})
 }
@@ -117,7 +117,7 @@ pub(super) fn set_text_note_type() -> Value {
 
 /// `create_dimension`.
 pub(super) fn create_dimension() -> Value {
-    tool("create_dimension", "Create a dimension: either references (points or associative element anchors that follow the element) or start + end points. kind aligned (default: true distance), linear (along direction), angular. scope defaults to \"model\"; normal (the dimension plane) to +Z; offset moves the dimension line off the witness points. The value is always measured; text_override replaces it. When an anchor disappears later the dimension keeps its last points and warns ferro.annotation.dimension_reference_lost; deleting a referenced element turns its reference into a point. Returns {element, values} (mm, radians for angular). Fails with ferro.annotation.invalid_dimension (too few references, coincident points within 0.01 mm, zero normal, linear without direction, unknown anchor), invalid_text_height, ferro.model.not_a_view, not_found, wrong_type, out_of_extent.",
+    tool("create_dimension", "Create a dimension: either references (points or associative element anchors that follow the element) or start + end points. kind aligned (default: true distance), linear (along direction), angular. scope defaults to \"model\"; normal (the dimension plane) to +Z; offset moves the dimension line off the witness points. The value is always measured; text_override replaces it. When an anchor disappears later the dimension keeps its last points and warns ferro.annotation.dimension_reference_lost; deleting a referenced element turns its reference into a point. Wall face anchors measure at the reference's `at` projected onto the wall, clamped to it; give `at` for a place along the wall. Returns {element, values} (mm, radians for angular). Fails with ferro.annotation.invalid_dimension (too few references, coincident points within 0.01 mm, zero normal, linear without direction, unknown anchor), invalid_text_height, ferro.model.not_a_view, not_found, wrong_type, out_of_extent.",
         json!({"kind": {"type": "string", "enum": ["aligned", "linear", "angular"]}, "references": references(), "start": point("First witness point"), "end": point("Second witness point"), "scope": scope(), "normal": point("Dimension plane normal"), "direction": point("Measured direction (linear)"), "offset": length(), "dimension_type": id("Dimension type id"), "text_override": {"type": "string"}, "prefix": {"type": "string"}, "suffix": {"type": "string"}, "format": format(false), "height": length(), "name": {"type": "string"}}),
         &[])
 }
@@ -277,6 +277,34 @@ mod tests {
         .expect("normalised");
         assert_eq!(d["references"][0]["at"]["x"], 1000.0);
         assert_eq!(d["witness_gap"], 20.0);
+    }
+
+    /// A wall face anchor measures where `at` falls along the wall: from
+    /// the face at x = 3 m to a point 5 m north it is about 5 m, not the
+    /// diagonal from the wall's start.
+    #[test]
+    fn dimension_face_anchor_measures_at_at() {
+        let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+        let call = |s: &mut Session, name: &str, args: serde_json::Value| {
+            crate::call(s, &ExecContext::user(), name, &args)
+                .expect("handled")
+                .unwrap_or_else(|e| panic!("{name}: {e}"))
+        };
+        let wall = call(
+            &mut s,
+            "create_wall",
+            json!({"start": [0, 0], "end": ["6m", 0], "height": "3m"}),
+        )["result"]["element"]
+            .clone();
+        let d = call(
+            &mut s,
+            "create_dimension",
+            json!({"references": [
+                {"kind": "element", "element": wall, "anchor": "face_exterior", "at": ["3m", 0, 0]},
+                {"kind": "point", "at": ["3m", "5m", 0]}]}),
+        );
+        let v = d["result"]["values"][0].as_f64().expect("value");
+        assert!((4500.0..5500.0).contains(&v), "{v}");
     }
 
     #[test]

@@ -48,6 +48,7 @@ pub mod room;
 pub mod slab;
 pub mod stair;
 pub mod text_note;
+pub mod work_plane;
 
 pub use category::Category;
 pub use design_option::{Combination, DesignOption, OptionSet, OptionStatus};

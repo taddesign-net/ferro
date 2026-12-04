@@ -1,0 +1,24 @@
+{
+ "steps": [
+  {"do": "resize", "size": [1440, 900]},
+  {"do": "open", "path": "fixtures/layered_walls.fro"},
+  {"do": "wait_idle"},
+  {"do": "click_registry", "id": "tab:view"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "click_registry", "id": "zoom_extents"},
+  {"do": "wait_idle"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "00-coarse-one-outline"},
+  {"do": "run_command", "command": {"command": "set_view", "view": 7, "detail_level": "medium"}},
+  {"do": "wait_idle"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "01-medium-layers"},
+  {"do": "assert", "undo_label": "Set view"},
+  {"do": "run_command", "command": {"command": "set_view", "view": 7, "detail_level": "coarse"}},
+  {"do": "wait_idle"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "02-coarse-again"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
+ ]
+}

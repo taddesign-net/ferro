@@ -81,6 +81,8 @@ struct Fx {
     /// Worksets "Workset1" (default, holds the model) and "Shell" (empty).
     ws: ElementId,
     ws2: ElementId,
+    /// A work plane on `l1` (ADR 0037).
+    wp: ElementId,
     /// Text note "Note" in `view` (default "2.5 mm" type).
     text: ElementId,
     /// Model dimension from `wall`'s location start to its end.
@@ -412,6 +414,11 @@ impl Fx {
         ));
         let ws = id(&run(&mut s, "create_workset", json!({"name": "Workset1"})));
         let ws2 = id(&run(&mut s, "create_workset", json!({"name": "Shell"})));
+        let wp = id(&run(
+            &mut s,
+            "create_work_plane",
+            json!({"host": {"level": l1}, "name": "L1 deck"}),
+        ));
         check_document(s.doc()).expect("fixture is valid");
         Fx {
             s,
@@ -475,6 +482,7 @@ impl Fx {
             flex_duct,
             ws,
             ws2,
+            wp,
         }
     }
 
@@ -499,7 +507,7 @@ impl Fx {
 #[test]
 fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
     let mut f = Fx::new();
-    let (wall, door, floor, bx, sheet, arc) = (f.wall, f.door, f.floor, f.bx, f.sheet, f.arc);
+    let (wall, floor, bx, sheet, arc) = (f.wall, f.floor, f.bx, f.sheet, f.arc);
     let (l1, l2, mat, wt, ft) = (f.l1, f.l2, f.mat, f.wt, f.ft);
     let bx_top = f.top(bx);
     let floor_side = f.side(floor, Vec3::X);
@@ -798,11 +806,6 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "set_geometry_source",
             json!({"element": l1, "source": "direct"}),
             "ferro.model.no_geometry",
-        ),
-        (
-            "set_geometry_source",
-            json!({"element": door, "source": "direct"}),
-            "ferro.model.hosted_opening",
         ),
         (
             "set_geometry_source",
@@ -1302,6 +1305,26 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "ferro.model.not_a_form",
         ),
         (
+            "rotate_geometry",
+            json!({"element": bx, "faces": [bx_top], "center": p(0.0,0.0,0.0), "axis": p(0.0,0.0,0.0), "angle": 0.5}),
+            "ferro.geom.degenerate",
+        ),
+        (
+            "rotate_geometry",
+            json!({"element": bx, "center": p(0.0,0.0,0.0), "angle": 0.5}),
+            "ferro.ops.nothing_selected",
+        ),
+        (
+            "scale_geometry",
+            json!({"element": bx, "faces": [bx_top], "center": p(0.0,0.0,0.0), "factor": 0.0}),
+            "ferro.ops.invalid_scale",
+        ),
+        (
+            "scale_geometry",
+            json!({"element": bx, "faces": [bx_top], "center": p(0.0,0.0,0.0)}),
+            "ferro.ops.invalid_scale",
+        ),
+        (
             "scale_elements",
             json!({"elements": [bx], "center": p(0.0,0.0,0.0)}),
             "ferro.ops.invalid_scale",
@@ -1439,6 +1462,141 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "ferro.model.not_found",
         ),
         (
+            "split_forms",
+            json!({"target": bx, "other": bx}),
+            "ferro.ops.same_element",
+        ),
+        (
+            "split_forms",
+            json!({"target": bx, "other": wall}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "split_forms",
+            json!({"target": bx, "other": sheet}),
+            "ferro.kernel.not_solid",
+        ),
+        (
+            "intersect_faces",
+            json!({"target": bx, "other": bx}),
+            "ferro.ops.same_element",
+        ),
+        (
+            "intersect_faces",
+            json!({"target": bx, "other": wall}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "intersect_faces",
+            json!({"target": bx, "other": sheet}),
+            "ferro.kernel.not_solid",
+        ),
+        (
+            "chamfer_edges",
+            json!({"element": bx, "edges": [], "distance": 50}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "chamfer_edges",
+            json!({"element": bx, "edges": [53], "distance": 0}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "chamfer_edges",
+            json!({"element": wall, "edges": [53], "distance": 50}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "chamfer_edges",
+            json!({"element": bx, "edges": [99999], "distance": 50}),
+            "ferro.kernel.failed",
+        ),
+        (
+            "fillet_edges",
+            json!({"element": bx, "edges": [], "radius": 50}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "fillet_edges",
+            json!({"element": bx, "edges": [53], "radius": 0}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "fillet_edges",
+            json!({"element": wall, "edges": [53], "radius": 50}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "fillet_edges",
+            json!({"element": bx, "edges": [99999], "radius": 50}),
+            "ferro.kernel.failed",
+        ),
+        (
+            "thicken_faces",
+            json!({"element": bx, "faces": [], "distance": 50}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "thicken_faces",
+            json!({"element": bx, "faces": [5], "distance": 0}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "thicken_faces",
+            json!({"element": wall, "faces": [5], "distance": 50}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "thicken_faces",
+            json!({"element": bx, "faces": [99999], "distance": 50}),
+            "ferro.kernel.failed",
+        ),
+        (
+            "follow_me",
+            json!({"element": bx, "face": 99999, "path": {"edges": [53]}}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "follow_me",
+            json!({"element": bx, "face": 29, "path": {"edges": []}}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "follow_me",
+            json!({"element": bx, "face": 29, "path": {"edges": [99999]}}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "follow_me",
+            json!({"element": bx, "face": 29, "path": {"curve": wall}}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "follow_me",
+            json!({"element": wall, "face": 29, "path": {"edges": [53]}}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "outer_shell",
+            json!({"target": bx, "other": bx}),
+            "ferro.ops.same_element",
+        ),
+        (
+            "outer_shell",
+            json!({"target": wall}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "outer_shell",
+            json!({"target": bx, "other": sheet}),
+            "ferro.kernel.not_solid",
+        ),
+        (
+            "outer_shell",
+            json!({"target": sheet}),
+            "ferro.kernel.not_solid",
+        ),
+        (
             "unite_forms",
             json!({"target": bx, "other": bx}),
             "ferro.ops.same_element",
@@ -1538,6 +1696,31 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
         (
             "regenerate_mep_fittings",
             json!({"elements": [bx]}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "create_work_plane",
+            json!({"host": {"points": [p(0.0, 0.0, 0.0), p(1.0, 0.0, 0.0), p(2.0, 0.0, 0.0)]}}),
+            "ferro.work_plane.degenerate",
+        ),
+        (
+            "create_work_plane",
+            json!({"host": {"level": bx}}),
+            "ferro.model.not_a_level",
+        ),
+        (
+            "create_work_plane",
+            json!({"host": {"level": f.l1}, "name": "l1 deck"}),
+            "ferro.work_plane.name_taken",
+        ),
+        (
+            "set_work_plane",
+            json!({"work_plane": bx, "offset": 10}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "set_view",
+            json!({"view": f.view, "work_plane": bx}),
             "ferro.model.wrong_type",
         ),
     ];
@@ -1881,6 +2064,13 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
     let bx_top = f.top(f.bx);
     let wall_top = f.top(f.wall);
     let bx_edge = geometry(&f.s, f.bx).edges().next().expect("edge").0;
+    let top_pts = geometry(&f.s, f.bx).face_points(bx_top).expect("top");
+    let n = top_pts.len() as f64;
+    let top_mid = p(
+        top_pts.iter().map(|q| q.x).sum::<f64>() / n,
+        top_pts.iter().map(|q| q.y).sum::<f64>() / n,
+        top_pts[0].z,
+    );
     let (stair_t, railing_t) = (type_of(f, f.stair), type_of(f, f.railing));
     vec![
         (
@@ -2011,6 +2201,14 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             json!({"element": f.bx, "faces": [bx_top], "vector": p(0.0, 0.0, 100.0)}),
         ),
         (
+            "rotate_geometry",
+            json!({"element": f.bx, "faces": [bx_top], "center": top_mid, "angle": 0.1}),
+        ),
+        (
+            "scale_geometry",
+            json!({"element": f.bx, "faces": [bx_top], "center": top_mid, "factor": 1.1}),
+        ),
+        (
             "scale_elements",
             json!({"elements": [f.bx, f.sheet], "center": p(0.0, 0.0, 0.0), "factors": [1.5, 1.0, 0.5]}),
         ),
@@ -2027,6 +2225,32 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         (
             "intersect_forms",
             json!({"target": f.bx, "other": f.inner, "keep_other": true}),
+        ),
+        (
+            "outer_shell",
+            json!({"target": f.bx, "other": f.cut, "keep_other": true}),
+        ),
+        ("split_forms", json!({"target": f.bx, "other": f.inner})),
+        ("intersect_faces", json!({"target": f.bx, "other": f.cut})),
+        (
+            "chamfer_edges",
+            json!({"element": f.bx, "edges": [53], "distance": 50}),
+        ),
+        (
+            "fillet_edges",
+            json!({"element": f.bx, "edges": [53], "radius": 50}),
+        ),
+        (
+            "thicken_faces",
+            json!({"element": f.bx, "faces": [5], "distance": 50}),
+        ),
+        (
+            "follow_me",
+            json!({"element": f.bx, "face": 29, "path": {"edges": [54]}}),
+        ),
+        (
+            "follow_me",
+            json!({"element": f.bx, "face": 29, "path": {"curve": f.mc}}),
         ),
         (
             "set_geometry_source",
@@ -2089,9 +2313,18 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         ),
         (
             "set_view",
-            json!({"view": f.view, "hide": [f.bx], "display_style": "wireframe", "phase": f.ph_new}),
+            json!({"view": f.view, "hide": [f.bx], "display_style": "wireframe", "phase": f.ph_new, "work_plane": f.wp}),
         ),
         ("delete_view", json!({"view": f.view})),
+        // work planes (ADR 0037)
+        (
+            "create_work_plane",
+            json!({"host": {"reference_plane": f.rp}, "offset": 100, "view": f.view}),
+        ),
+        (
+            "set_work_plane",
+            json!({"work_plane": f.wp, "name": "Deck", "offset": 300}),
+        ),
         // design options (M5-23.9) and change lists (M5-26.2)
         ("create_option_set", json!({"name": "Facade"})),
         (
@@ -2619,7 +2852,8 @@ fn pinned_fixture_refuses_moves_and_deletes_only() {
 /// `valid_calls` (parameters, types, phases, shape edits, copies, option
 /// layers that do not move or delete) passes.
 /// (`erase_faces` erases the sheet's only face, which deletes it;
-/// `subtract_forms` deletes its cutter; this `set_wall` drags an end;
+/// `subtract_forms` deletes its cutter; `split_forms` deletes the inner box,
+/// whose own piece comes out empty; this `set_wall` drags an end;
 /// `regenerate_mep_fittings` replaces the pinned elbow.)
 const PINNED_REFUSED: &[&str] = &[
     "align_elements",
@@ -2637,6 +2871,7 @@ const PINNED_REFUSED: &[&str] = &[
     "rotate_elements",
     "set_level_elevation",
     "set_wall",
+    "split_forms",
     "subtract_forms",
 ];
 

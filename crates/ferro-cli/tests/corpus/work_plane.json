@@ -1,0 +1,21 @@
+[
+  {"id": "l1", "tool": "create_level", "args": {"name": "L1", "elevation": 0}},
+  {"id": "v1", "tool": "create_view", "args": {"name": "WP plan", "view_type": "plan_view", "level": {"$ref": "l1.result.element"}}},
+  {"id": "v2", "tool": "create_view", "args": {"name": "WP free", "view_type": "plan_view", "level": {"$ref": "l1.result.element"}}},
+  {"id": "wl", "tool": "create_work_plane", "args": {"host": {"level": {"$ref": "l1.result.element"}}, "offset": 1200, "name": "On level", "view": {"$ref": "v1.result.element"}}},
+  {"id": "rp", "tool": "create_reference_plane", "args": {"origin": [0, 0, 0], "normal": [0, 1, 0], "name": "RP"}},
+  {"id": "wr", "tool": "create_work_plane", "args": {"host": {"reference_plane": {"$ref": "rp.result.element"}}, "offset": 300, "name": "On RP"}},
+  {"id": "bx", "tool": "create_box", "args": {"origin": [5000, 0, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "Host box"}},
+  {"id": "wf", "tool": "create_work_plane", "args": {"host": {"face": {"element": {"$ref": "bx.result.element"}, "face": 5}}, "name": "On box top"}},
+  {"id": "wp", "tool": "create_work_plane", "args": {"host": {"points": [[0, 0, 0], [1000, 0, 500], [0, 1000, 0]]}, "name": "Free tilted"}},
+  {"id": "bk", "tool": "create_box", "args": {"origin": [9000, 0, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "Kept box"}},
+  {"id": "wk", "tool": "create_work_plane", "args": {"host": {"face": {"element": {"$ref": "bk.result.element"}, "face": 34}}, "offset": 100, "name": "On kept box side"}},
+  {"tool": "set_view", "args": {"view": {"$ref": "v2.result.element"}, "work_plane": {"$ref": "wp.result.element"}}},
+  {"tool": "set_level_elevation", "args": {"level": {"$ref": "l1.result.element"}, "elevation": 3000}},
+  {"tool": "set_work_plane", "args": {"work_plane": {"$ref": "wl.result.element"}, "offset": 600}},
+  {"tool": "move_elements", "args": {"elements": [{"$ref": "rp.result.element"}], "vector": [0, 500, 0]}},
+  {"tool": "move_elements", "args": {"elements": [{"$ref": "bx.result.element"}], "vector": [0, 0, 200]}},
+  {"tool": "delete_elements", "args": {"elements": [{"$ref": "rp.result.element"}]}},
+  {"tool": "delete_elements", "args": {"elements": [{"$ref": "bx.result.element"}]}},
+  {"tool": "move_elements", "args": {"elements": [{"$ref": "bk.result.element"}], "vector": [500, 0, 0]}}
+]

@@ -1,5 +1,6 @@
 //! Ferro → Revit: the operations that make a Revit model match a document.
 
+use crate::parameters::PARAMETER_UID_PREFIX;
 use crate::{ft, signature};
 use ferro_core::algo::body_mesh;
 use ferro_core::geom::Curve;
@@ -86,6 +87,24 @@ pub enum RevitOp {
         thermal: Option<ThermalAsset>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         physical: Option<PhysicalAsset>,
+    },
+    /// Create or update a project shared parameter (GUID `guid`, named
+    /// `name`) and bind it to `categories` (`BuiltInCategory` names) under
+    /// the `GroupTypeId` member `group` (`"Phasing"`, `"Construction"`,
+    /// `"Graphics"`, `"Text"`, `"Mechanical"`…). `spec` is the `SpecTypeId`
+    /// member, nested classes dotted (`"Length"`, `"String.Text"`);
+    /// `binding` is `"instance"` or `"type"`. Never deleted by a plan.
+    ParameterDefinition {
+        uid: String,
+        signature: String,
+        guid: String,
+        name: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        description: String,
+        spec: String,
+        group: String,
+        binding: String,
+        categories: Vec<String>,
     },
     Level {
         uid: String,
@@ -443,6 +462,22 @@ pub enum RevitOp {
     MepConnection(crate::mep::OpMepConnection),
     /// An MEP system (ADR 0019 §11).
     MepSystem(crate::mep::OpMepSystem),
+    /// A user workset of a workshared Revit document (ADR 0020 §10).
+    Workset(crate::worksets::OpWorkset),
+    /// The workset of each sent element (ADR 0020 §10).
+    WorksetAssignments(crate::worksets::OpWorksetAssignments),
+    /// A work plane as a Revit `SketchPlane` (ADR 0037 §6).
+    SketchPlane(crate::work_plane::OpSketchPlane),
+    /// A text note type (ADR 0016 §7).
+    TextNoteType(crate::annotation::OpTextNoteType),
+    /// A text note in the plan view of its level (ADR 0016 §7).
+    TextNote(crate::annotation::OpTextNote),
+    /// A dimension type (ADR 0016 §7).
+    DimensionType(crate::annotation::OpDimensionType),
+    /// A dimension from element references (ADR 0016 §7).
+    Dimension(crate::annotation::OpDimension),
+    /// A tag of a sent element (ADR 0016 §7).
+    AnnotationTag(crate::annotation::OpAnnotationTag),
 }
 
 impl RevitOp {
@@ -451,6 +486,7 @@ impl RevitOp {
             RevitOp::Delete { ferro_uid, .. } => ferro_uid,
             RevitOp::Warning { .. } => "",
             RevitOp::Material { uid, .. }
+            | RevitOp::ParameterDefinition { uid, .. }
             | RevitOp::Level { uid, .. }
             | RevitOp::WallType { uid, .. }
             | RevitOp::FloorType { uid, .. }
@@ -475,6 +511,14 @@ impl RevitOp {
             RevitOp::MepFitting(o) => &o.uid,
             RevitOp::MepConnection(o) => &o.uid,
             RevitOp::MepSystem(o) => &o.uid,
+            RevitOp::Workset(o) => &o.uid,
+            RevitOp::WorksetAssignments(o) => &o.uid,
+            RevitOp::SketchPlane(o) => &o.uid,
+            RevitOp::TextNoteType(o) => &o.uid,
+            RevitOp::TextNote(o) => &o.uid,
+            RevitOp::DimensionType(o) => &o.uid,
+            RevitOp::Dimension(o) => &o.uid,
+            RevitOp::AnnotationTag(o) => &o.uid,
         }
     }
 
@@ -482,6 +526,7 @@ impl RevitOp {
         match self {
             RevitOp::Delete { .. } | RevitOp::Warning { .. } => None,
             RevitOp::Material { signature, .. }
+            | RevitOp::ParameterDefinition { signature, .. }
             | RevitOp::Level { signature, .. }
             | RevitOp::WallType { signature, .. }
             | RevitOp::FloorType { signature, .. }
@@ -506,6 +551,14 @@ impl RevitOp {
             RevitOp::MepFitting(o) => Some(&mut o.signature),
             RevitOp::MepConnection(o) => Some(&mut o.signature),
             RevitOp::MepSystem(o) => Some(&mut o.signature),
+            RevitOp::Workset(o) => Some(&mut o.signature),
+            RevitOp::WorksetAssignments(o) => Some(&mut o.signature),
+            RevitOp::SketchPlane(o) => Some(&mut o.signature),
+            RevitOp::TextNoteType(o) => Some(&mut o.signature),
+            RevitOp::TextNote(o) => Some(&mut o.signature),
+            RevitOp::DimensionType(o) => Some(&mut o.signature),
+            RevitOp::Dimension(o) => Some(&mut o.signature),
+            RevitOp::AnnotationTag(o) => Some(&mut o.signature),
         }
     }
 
@@ -521,10 +574,11 @@ impl RevitOp {
         self
     }
 
-    fn signature(&self) -> &str {
+    pub(crate) fn signature(&self) -> &str {
         match self {
             RevitOp::Delete { .. } | RevitOp::Warning { .. } => "",
             RevitOp::Material { signature, .. }
+            | RevitOp::ParameterDefinition { signature, .. }
             | RevitOp::Level { signature, .. }
             | RevitOp::WallType { signature, .. }
             | RevitOp::FloorType { signature, .. }
@@ -549,6 +603,14 @@ impl RevitOp {
             RevitOp::MepFitting(o) => &o.signature,
             RevitOp::MepConnection(o) => &o.signature,
             RevitOp::MepSystem(o) => &o.signature,
+            RevitOp::Workset(o) => &o.signature,
+            RevitOp::WorksetAssignments(o) => &o.signature,
+            RevitOp::SketchPlane(o) => &o.signature,
+            RevitOp::TextNoteType(o) => &o.signature,
+            RevitOp::TextNote(o) => &o.signature,
+            RevitOp::DimensionType(o) => &o.signature,
+            RevitOp::Dimension(o) => &o.signature,
+            RevitOp::AnnotationTag(o) => &o.signature,
         }
     }
 }
@@ -776,6 +838,7 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
     };
 
     let mut groups: [Vec<RevitOp>; 8] = Default::default();
+    let mut categories = crate::parameters::CategoriesByKey::new();
     groups[0].extend(site_location_op(doc));
     if needs_default_level {
         groups[1].push(RevitOp::Level {
@@ -796,6 +859,9 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
             // Worksets are mapped by the worksharing export (ADR 0020 §10),
             // not as Revit elements.
             ElementBody::Workset(_) => continue,
+            // Sent by `sketch_plane_ops` once every level and reference
+            // plane is in.
+            ElementBody::WorkPlane(_) => continue,
             ElementBody::Material(m) => (
                 0,
                 RevitOp::Material {
@@ -1259,7 +1325,7 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                     },
                 )
             }
-            // Annotation has no Revit operation yet (ADR 0016 §7).
+            // Planned by `annotation::annotation_ops` (ADR 0016 §7).
             ElementBody::TextNote(_)
             | ElementBody::TextNoteType(_)
             | ElementBody::Dimension(_)
@@ -1297,13 +1363,34 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                 )
             }
         };
+        for key in e.params.keys() {
+            categories
+                .entry(key.clone())
+                .or_default()
+                .insert(e.category.revit_builtin());
+        }
         groups[group].push(op);
     }
+    groups[1].extend(crate::work_plane::sketch_plane_ops(doc));
+    // Shared parameters before the elements that carry their values.
+    groups[0].extend(crate::parameters::parameter_ops(doc, &categories));
     // Join rows (M5-5.2), after every element they name.
     let (joins, join_not_sent) = join_ops(doc);
     groups[7] = joins;
     // MEP after every element its rows name (ADR 0019 §11).
     groups[7].extend(crate::mep::mep_ops(doc, &level_uid));
+    // Worksets before every element; assignments after all of them.
+    let sent: std::collections::HashSet<String> = groups
+        .iter()
+        .flatten()
+        .map(|op| op.uid().to_string())
+        .collect();
+    groups[0].extend(crate::worksets::workset_ops(doc));
+    groups[7].extend(crate::worksets::assignment_op(doc, &sent));
+    let (annotation_types, annotation, annotation_warnings) =
+        crate::annotation::annotation_ops(doc, &sent);
+    groups[0].extend(annotation_types);
+    groups[7].extend(annotation);
 
     let records: HashMap<&str, &RevitRecord> = state
         .elements
@@ -1326,7 +1413,10 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
         }
     }
     for rec in &state.elements {
-        if !present.contains(&rec.ferro_uid) && rec.ferro_uid != SITE_LOCATION_UID {
+        if !present.contains(&rec.ferro_uid)
+            && rec.ferro_uid != SITE_LOCATION_UID
+            && !rec.ferro_uid.starts_with(PARAMETER_UID_PREFIX)
+        {
             out.push(RevitOp::Delete {
                 ferro_uid: rec.ferro_uid.clone(),
                 unique_id: rec.unique_id.clone(),
@@ -1359,6 +1449,9 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                 ),
             },
         );
+    }
+    for (i, w) in annotation_warnings.into_iter().enumerate() {
+        out.insert(i, w);
     }
     if natively_cut > 0 {
         out.insert(
@@ -1729,7 +1822,7 @@ mod tests {
         let kinds: Vec<&str> = ops
             .iter()
             .map(|o| match o {
-                RevitOp::Material { .. } => "material",
+                RevitOp::Material { .. } | RevitOp::ParameterDefinition { .. } => "material",
                 RevitOp::Level { .. } => "level",
                 RevitOp::WallType { .. } => "wall_type",
                 RevitOp::FloorType { .. } => "floor_type",
@@ -1754,7 +1847,15 @@ mod tests {
                 | RevitOp::MepCurve(_)
                 | RevitOp::MepFitting(_)
                 | RevitOp::MepConnection(_)
-                | RevitOp::MepSystem(_) => "direct_shape",
+                | RevitOp::MepSystem(_)
+                | RevitOp::TextNote(_)
+                | RevitOp::Dimension(_)
+                | RevitOp::AnnotationTag(_) => "direct_shape",
+                RevitOp::TextNoteType(_) | RevitOp::DimensionType(_) | RevitOp::Workset(_) => {
+                    "material"
+                }
+                RevitOp::WorksetAssignments(_) => "direct_shape",
+                RevitOp::SketchPlane(_) => "reference_plane",
             })
             .collect();
         let mut sorted = kinds.clone();

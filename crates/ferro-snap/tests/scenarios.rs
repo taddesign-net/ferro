@@ -478,6 +478,7 @@ fn free_3d_pick_on_a_box_top_infers_its_plane_and_level() {
         shift_face: None,
         rule: PlaneRule::Horizontal,
         work_plane: Plane::horizontal(0.0),
+        level_z: 0.0,
         face: Some(face),
         picks: &first,
         axis: None,
@@ -509,4 +510,41 @@ fn free_3d_pick_on_a_box_top_infers_its_plane_and_level() {
     ];
     let b = base(&lv, p.z).expect("a level");
     assert_eq!((b.level, b.offset), (ElementId(11), 0.0));
+}
+
+#[test]
+fn reference_planes_snap_along_their_line_and_cross_edges() {
+    let mut s = Session::new(Document::new("snap"), Box::new(SequentialIds::new(1)));
+    let args = serde_json::json!({"origin": {"x": 0, "y": 2000, "z": 0},
+        "normal": {"x": 0, "y": 1, "z": 0}, "x_dir": {"x": 1, "y": 0, "z": 0}});
+    s.execute(
+        AnyCommand::from_tool("create_reference_plane", &args).expect("args"),
+        &ExecContext::user(),
+    )
+    .expect("reference plane");
+    let rp = s
+        .doc()
+        .elements()
+        .find(|e| matches!(e.body, ferro_core::model::ElementBody::ReferencePlane(_)))
+        .map(|e| e.id)
+        .expect("plane");
+    let mut sc = SnapScene::from_document(s.doc(), &[]);
+    let set = SnapSettings::default();
+    // Far beyond its drawn rectangle: the plane's line is infinite.
+    let r = snap_top(&sc, 60_000.0, 2030.0, None, &set);
+    assert_eq!(r.kind, SnapKind::OnReferenceLine, "{r:?}");
+    assert_eq!(r.element, Some(rp));
+    assert!((r.point.y - 2000.0).abs() < 1e-6);
+    // A wall edge crossing it gives an intersection.
+    sc.edges.push(SnapEdge {
+        a: Point3::new(5000.0, -5000.0, 0.0),
+        b: Point3::new(5000.0, 9000.0, 0.0),
+        element: ElementId(99),
+    });
+    let r = snap_top(&sc, 5030.0, 2040.0, None, &set);
+    assert_eq!(r.kind, SnapKind::Intersection, "{r:?}");
+    assert!(r.point.distance_to(Point3::new(5000.0, 2000.0, 0.0)) < 1e-6);
+    // Away from it: no reference snap.
+    let r = snap_top(&sc, 60_000.0, 8000.0, None, &set);
+    assert_ne!(r.element, Some(rp));
 }

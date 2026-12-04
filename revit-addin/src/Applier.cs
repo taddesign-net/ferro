@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json.Nodes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Structure;
@@ -21,11 +22,13 @@ namespace Ferro.Revit
             (Problems.Count == 0 ? "" : $"\n{Problems.Count} problem(s):\n- " + string.Join("\n- ", Problems.Take(12)));
     }
 
-    internal sealed class Applier
+    internal sealed partial class Applier
     {
         private readonly Document _doc;
         private readonly Dictionary<string, Element> _byUid;
         private readonly ApplyReport _report = new();
+        private Dictionary<string, int>? _worksetIds;
+        private bool _worksetsWarned;
 
         public Applier(Document doc)
         {
@@ -50,6 +53,7 @@ namespace Ferro.Revit
                     {
                         case "delete": Delete(op); break;
                         case "material": Material(op); break;
+                        case "parameter_definition": ParameterDefinitionOp(op); break;
                         case "level": Level(op); break;
                         case "wall_type": HostType(op, floor: false); break;
                         case "floor_type": HostType(op, floor: true); break;
@@ -59,11 +63,19 @@ namespace Ferro.Revit
                         case "direct_shape": DirectShape(op); break;
                         case "grid": GridOp(op); break;
                         case "reference_plane": ReferencePlaneOp(op); break;
+                        case "sketch_plane": SketchPlaneOp(op); break;
                         case "site_location": SiteLocationOf(op); break;
                         case "phase": PhaseOp(op); break;
                         case "join_geometry": JoinGeometry(op); break;
                         case "room": RoomOp(op); break;
                         case "room_separation_line": RoomSeparationLineOp(op); break;
+                        case "workset": WorksetOp(op); break;
+                        case "workset_assignments": WorksetAssignmentsOp(op); break;
+                        case "text_note_type": TextNoteTypeOp(op); break;
+                        case "text_note": TextNoteOp(op); break;
+                        case "dimension_type": DimensionTypeOp(op); break;
+                        case "dimension": DimensionOp(op); break;
+                        case "annotation_tag": AnnotationTagOp(op); break;
                         case "warning": _report.Problems.Add(Str(op, "message")); break;
                         default: _report.Problems.Add($"unknown operation {kind}"); break;
                     }
@@ -74,6 +86,7 @@ namespace Ferro.Revit
                 }
             }
             Tags.SaveKnownUids(_doc);
+            if (_worksetIds != null) Tags.SaveWorksetIds(_doc, _worksetIds);
             tx.Commit();
             return _report;
         }
@@ -136,6 +149,11 @@ namespace Ferro.Revit
         {
             var e = _doc.GetElement(Str(op, "unique_id"));
             if (e == null) return;
+            if (e is SketchPlane sp && !RetireSketchPlane(sp))
+            {
+                _byUid.Remove(Str(op, "ferro_uid"));
+                return;
+            }
             Unpin(e);
             _doc.Delete(e.Id);
             _byUid.Remove(Str(op, "ferro_uid"));
@@ -160,6 +178,80 @@ namespace Ferro.Revit
             {
                 // Values are applied; without the tag the op is just re-sent.
                 _report.Problems.Add($"site location: not tagged ({ex.Message})");
+            }
+        }
+
+        /// <summary>A static `ForgeTypeId` member by name, nested classes dotted:
+        /// `GroupTypeId.Phasing`, `SpecTypeId.String.Text`. Null if absent.</summary>
+        private static ForgeTypeId? TypeIdMember(Type owner, string dotted)
+        {
+            var parts = dotted.Split('.');
+            Type? t = owner;
+            foreach (var p in parts[..^1]) t = t?.GetNestedType(p);
+            return t?.GetProperty(parts[^1], BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as ForgeTypeId;
+        }
+
+        /// <summary>A project shared parameter: GUID, name, spec and
+        /// `GroupTypeId` from the op, bound to its categories. A new one is
+        /// made through a temporary shared parameter file. Revit cannot change
+        /// a parameter's spec, so a mismatch is reported.</summary>
+        private void ParameterDefinitionOp(JsonObject op)
+        {
+            var guid = Guid.Parse(Str(op, "guid"));
+            var name = Str(op, "name");
+            var group = TypeIdMember(typeof(GroupTypeId), Str(op, "group"))
+                ?? throw new InvalidOperationException($"Revit has no GroupTypeId.{Str(op, "group")}");
+            var spec = TypeIdMember(typeof(SpecTypeId), Str(op, "spec"))
+                ?? throw new InvalidOperationException($"Revit has no SpecTypeId.{Str(op, "spec")}");
+            var cats = new CategorySet();
+            foreach (var c in op["categories"]!.AsArray())
+            {
+                var n = c!.GetValue<string>();
+                var cat = Enum.TryParse<BuiltInCategory>(n, out var bic) ? Category.GetCategory(_doc, bic) : null;
+                if (cat != null && cat.AllowsBoundParameters) cats.Insert(cat);
+                else _report.Problems.Add($"parameter {name}: {n} takes no project parameters");
+            }
+            if (cats.IsEmpty) return;
+            var create = _doc.Application.Create;
+            Binding binding = Str(op, "binding") == "type" ? create.NewTypeBinding(cats) : create.NewInstanceBinding(cats);
+            var existing = SharedParameterElement.Lookup(_doc, guid);
+            if (existing != null)
+            {
+                var def = existing.GetDefinition();
+                if (!def.GetDataType().Equals(spec))
+                    _report.Problems.Add($"parameter {name}: Revit cannot change a parameter's type; delete it in Revit to send it again");
+                if (!def.GetGroupTypeId().Equals(group)) def.SetGroupTypeId(group);
+                if (!_doc.ParameterBindings.ReInsert(def, binding, group))
+                    _doc.ParameterBindings.Insert(def, binding, group);
+            }
+            else
+            {
+                BindNewShared(guid, name, Str(op, "description"), spec, group, binding);
+            }
+            var element = SharedParameterElement.Lookup(_doc, guid)
+                ?? throw new InvalidOperationException("the shared parameter was not created");
+            Tag(element, op, created: existing == null);
+        }
+
+        private void BindNewShared(Guid guid, string name, string description, ForgeTypeId spec, ForgeTypeId group, Binding binding)
+        {
+            var app = _doc.Application;
+            var previous = app.SharedParametersFilename;
+            var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"ferro-shared-{guid:N}.txt");
+            System.IO.File.WriteAllText(path, "");
+            try
+            {
+                app.SharedParametersFilename = path;
+                var file = app.OpenSharedParameterFile() ?? throw new InvalidOperationException("cannot open a shared parameter file");
+                var options = new ExternalDefinitionCreationOptions(name, spec) { GUID = guid, Description = description };
+                var def = file.Groups.Create("Ferro").Definitions.Create(options);
+                if (!_doc.ParameterBindings.Insert(def, binding, group))
+                    throw new InvalidOperationException($"a parameter named {name} already exists with another GUID");
+            }
+            finally
+            {
+                app.SharedParametersFilename = previous ?? "";
+                try { System.IO.File.Delete(path); } catch (System.IO.IOException) { }
             }
         }
 
@@ -247,6 +339,73 @@ namespace Ferro.Revit
 
         /// <summary>The Revit API cannot create phases: find the phase by name,
         /// else rename the phase at the same position, else report.</summary>
+        /// <summary>Worksets are sent only to a workshared model; otherwise one
+        /// warning (ADR 0020 §10).</summary>
+        private bool WorksetsOff()
+        {
+            if (_doc.IsWorkshared) return false;
+            if (!_worksetsWarned)
+                _report.Problems.Add("ferro.revit.worksets_not_sent: this Revit model is not workshared, so Ferro worksets and element worksets are not sent");
+            _worksetsWarned = true;
+            return true;
+        }
+
+        /// <summary>A user workset: the one sent before (by uid), else one with
+        /// the same name, else a new one; renamed and its visibility set.</summary>
+        private void WorksetOp(JsonObject op)
+        {
+            if (WorksetsOff()) return;
+            _worksetIds ??= Tags.WorksetIds(_doc);
+            var uid = Str(op, "uid");
+            var name = Str(op, "name");
+            var user = new FilteredWorksetCollector(_doc).OfKind(WorksetKind.UserWorkset).ToList();
+            var ws = _worksetIds.TryGetValue(uid, out var known) ? user.FirstOrDefault(w => w.Id.IntegerValue == known) : null;
+            ws ??= user.FirstOrDefault(w => w.Name == name);
+            if (ws == null)
+            {
+                ws = Workset.Create(_doc, name);
+                _report.Created++;
+            }
+            else if (ws.Name != name)
+            {
+                if (WorksetTable.IsWorksetNameUnique(_doc, name))
+                {
+                    WorksetTable.RenameWorkset(_doc, ws.Id, name);
+                    _report.Updated++;
+                }
+                else _report.Problems.Add($"workset {name}: another workset has this name; kept {ws.Name}");
+            }
+            var visible = op["visible_by_default"] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : true;
+            var defaults = WorksetDefaultVisibilitySettings.GetWorksetDefaultVisibilitySettings(_doc);
+            if (defaults.IsWorksetVisible(ws.Id) != visible) defaults.SetWorksetVisibility(ws.Id, visible);
+            _worksetIds[uid] = ws.Id.IntegerValue;
+        }
+
+        /// <summary>Each element's workset (`ELEM_PARTITION_PARAM`); elements
+        /// that Revit will not move are counted in one problem.</summary>
+        private void WorksetAssignmentsOp(JsonObject op)
+        {
+            if (WorksetsOff()) return;
+            _worksetIds ??= Tags.WorksetIds(_doc);
+            var kept = 0;
+            foreach (var a in op["assignments"]?.AsArray().OfType<JsonObject>() ?? Enumerable.Empty<JsonObject>())
+            {
+                if (!_byUid.TryGetValue(Str(a, "element"), out var e) || !e.IsValidObject) continue;
+                if (!_worksetIds.TryGetValue(Str(a, "workset"), out var ws)) { kept++; continue; }
+                if (e.WorksetId.IntegerValue == ws) continue;
+                var p = e.get_Parameter(BuiltInParameter.ELEM_PARTITION_PARAM);
+                try
+                {
+                    if (p == null || p.IsReadOnly) { kept++; continue; }
+                    p.Set(ws);
+                    _report.Updated++;
+                }
+                catch (Exception) { kept++; }
+            }
+            if (kept > 0)
+                _report.Problems.Add($"worksets: {kept} element(s) kept their Revit workset (read-only, owned by someone else, or the workset was not created)");
+        }
+
         private void PhaseOp(JsonObject op)
         {
             var name = Str(op, "name");
@@ -548,6 +707,54 @@ namespace Ferro.Revit
             var name = OptStr(op, "name");
             if (!string.IsNullOrEmpty(name)) rp.Name = name;
             Tag(rp, op, old == null);
+        }
+
+        /// <summary>A work plane (ADR 0037 §6): a `SketchPlane` from the op's
+        /// plane, then `View.SketchPlane` on each named view. Revit cannot move
+        /// a sketch plane, so a changed plane makes a new one and retires the
+        /// old.</summary>
+        private void SketchPlaneOp(JsonObject op)
+        {
+            var plane = Plane.CreateByOriginAndBasis(Xyz(op["origin"]), Xyz(op["x_axis"]), Xyz(op["y_axis"]));
+            var old = Existing(op) as SketchPlane;
+            var sp = old != null && SamePlane(old.GetPlane(), plane) ? old : SketchPlane.Create(_doc, plane);
+            if (old != null && sp.Id != old.Id) RetireSketchPlane(old);
+            var name = Name(op);
+            if (sp.Name != name)
+            {
+                try { sp.Name = UniqueName<SketchPlane>(name, sp); }
+                catch (Autodesk.Revit.Exceptions.ArgumentException ex) { _report.Problems.Add($"work plane {name}: not renamed ({ex.Message})"); }
+            }
+            foreach (var v in op["views"]?.AsArray() ?? new JsonArray())
+            {
+                var vname = v!["name"]!.GetValue<string>();
+                var vtype = Enum.TryParse<ViewType>(v["view_type"]!.GetValue<string>(), out var t) ? t : ViewType.Undefined;
+                var view = new FilteredElementCollector(_doc).OfClass(typeof(View)).Cast<View>()
+                    .FirstOrDefault(x => !x.IsTemplate && x.ViewType == vtype && x.Name == vname);
+                if (view == null) { _report.Problems.Add($"work plane {name}: no {vtype} view named {vname}"); continue; }
+                try { view.SketchPlane = sp; }
+                catch (Autodesk.Revit.Exceptions.ArgumentException ex) { _report.Problems.Add($"work plane {name}: not set in {vname} ({ex.Message})"); }
+            }
+            Tag(sp, op, created: old == null);
+        }
+
+        private static bool SamePlane(Plane a, Plane b) =>
+            a.Origin.IsAlmostEqualTo(b.Origin) && a.XVec.IsAlmostEqualTo(b.XVec) && a.YVec.IsAlmostEqualTo(b.YVec);
+
+        /// <summary>Deletes a sketch plane nothing is drawn on; otherwise keeps
+        /// it (deleting it would delete what Revit users drew on it) and says
+        /// so. True when deleted.</summary>
+        private bool RetireSketchPlane(SketchPlane sp)
+        {
+            if (sp.GetDependentElements(null).Any(id => id != sp.Id))
+            {
+                _report.Problems.Add($"work plane {sp.Name}: kept in Revit, elements are drawn on it");
+                Tags.Clear(sp);
+                return false;
+            }
+            Unpin(sp);
+            _doc.Delete(sp.Id);
+            return true;
         }
 
         private void DirectShape(JsonObject op)

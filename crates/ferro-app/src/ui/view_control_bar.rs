@@ -16,8 +16,8 @@ use crate::theme;
 use crate::ui::icons::{self, Icon};
 use crate::ui::registry::{self, RegistryEntry};
 use eframe::egui::{
-    self, Align, Align2, Color32, CornerRadius, FontId, Layout, PopupCloseBehavior, Rect, Sense,
-    Stroke, Vec2,
+    self, Align, Align2, Color32, CornerRadius, Layout, PopupCloseBehavior, Rect, Sense, Stroke,
+    Vec2,
 };
 use ferro_core::model::{DetailLevel, DisplayStyle, PhaseFilter, ViewType, WorksharingDisplay};
 use ferro_core::ElementId;
@@ -147,7 +147,7 @@ fn paint_button(ui: &egui::Ui, resp: &egui::Response, rect: Rect, on: bool) {
 
 /// A text button (the scale, the pickers); `dim` draws it weak.
 fn text_button(ui: &mut egui::Ui, text: &str, dim: bool, enabled: bool) -> egui::Response {
-    let font = FontId::proportional(12.0);
+    let font = crate::theme::typography::body();
     let c = if dim || !enabled {
         ui.visuals().weak_text_color()
     } else {
@@ -468,7 +468,7 @@ fn pickers(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
         let r = text_button(ui, &label, false, true).on_hover_text(bar("design_option_picker").tip);
         menu(&r, |ui| {
             for s in &sets {
-                ui.label(egui::RichText::new(s.label()).strong());
+                ui.label(egui::RichText::new(s.label()).font(crate::theme::typography::strong()));
                 for o in doc.design_options(s.id) {
                     let open = o
                         .as_design_option()
@@ -572,7 +572,7 @@ pub fn frames(app: &FerroApp, ui: &egui::Ui, rect: Rect) {
             Stroke::new(2.0, *c),
             egui::StrokeKind::Inside,
         );
-        let font = FontId::proportional(11.5);
+        let font = crate::theme::typography::caption();
         let galley = painter.layout_no_wrap(label.to_string(), font, FRAME_TEXT);
         let chip = Rect::from_min_size(
             egui::pos2(chip_x, rect.top() + 6.0),
@@ -583,7 +583,7 @@ pub fn frames(app: &FerroApp, ui: &egui::Ui, rect: Rect) {
             chip.center(),
             Align2::CENTER_CENTER,
             *label,
-            FontId::proportional(11.5),
+            crate::theme::typography::caption(),
             FRAME_TEXT,
         );
         chip_x = chip.right() + 6.0;

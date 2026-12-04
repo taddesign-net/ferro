@@ -1,0 +1,345 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "b82922ce-c1ef-8527-aa42-d4441539f1dc",
+    "name": "Bookcase",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 800.0,
+        "min": 400.0,
+        "max": 1600.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 300.0,
+        "min": 250.0,
+        "max": 450.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1800.0,
+        "min": 800.0,
+        "max": 2400.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "side_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "-Width / 2 + 18mm",
+            0.0
+          ],
+          [
+            "-Width / 2 + 18mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "side_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 18mm",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 18mm",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "bottom",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "18mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "top",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": "Height - 18mm",
+        "end": "Height",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "shelf_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": "Height * 1 / 4 - 9mm",
+        "end": "Height * 1 / 4 + 9mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "shelf_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": "Height * 2 / 4 - 9mm",
+        "end": "Height * 2 / 4 + 9mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "shelf_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": "Height * 3 / 4 - 9mm",
+        "end": "Height * 3 / 4 + 9mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "back_panel",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 18mm + 1mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "6mm"
+          ],
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "6mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "600 × 300 × 1200",
+      "values": {
+        "Depth": 300.0,
+        "Height": 1200.0,
+        "Width": 600.0
+      }
+    },
+    {
+      "name": "800 × 300 × 1800",
+      "values": {
+        "Depth": 300.0,
+        "Height": 1800.0,
+        "Width": 800.0
+      }
+    },
+    {
+      "name": "1000 × 350 × 2000",
+      "values": {
+        "Depth": 350.0,
+        "Height": 2000.0,
+        "Width": 1000.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADEUlEQVR42u3dvW3DMBAF4GzmzkO4d2WAKwgQoAHUeAPPkFKVx9AsjAT9WLTI458V+N7xBKRIEeR9iWXymU5+fsqUKVOmTJkyx8/5dO6Gq5IbXq9XJTT8VT90IwvBDP+cLyEI9vBCEOjwL4QrIkJY+OV6YCHEhQdDSAsPhJAeHgRhAWiSAZgjbFZ6MhHGb7nWF7kI47d7Hy6xCAvAUQjnEyOAgxC6r0Z4BxCHYAM4CoEVwKcQ1vjDxQ4gF2HdPGs1fCWmAOOlEhZLZvg7d4BW/+pbMMI+PGuA6eff6j4IwR6eLYAyStEJoXUiuMOzBFDWUnRE6C0IdHhmAPUuvA/BF54RwPS0R5eiNgQ6PBMAf3hzebNFUN7nki8HCA+/Rxg/sgaID/++0GUOkFuKCgd4IgDk7fhA7gHpCOwBcre9EAA5CDAAqQhQACkIcACxCJAAMQiwAKEI0AAhpagAALoUhQcYHwQ9UYpCAyy//rchvgsBFkBtYjYbhPdSFBJAWR7tLoTxs1AAinjSsyMAAaiAtZ8NAQJARWyBtggQ9wCVUIwtrxCwB1AZrWCD0QrnHYKBKEVzemGYVjgVAeAmqLIQQFaC6QhAS+E0BLC9QDwC4GYoDgF0OxyOAFyIqLUSpRDAK7HaiyCiFb5p99urRABQ50RFPAR6ohcGBliOT13JXhgUYArfGOfB7AiAAGb4pxcBqhW2h6cRYADo8C4EEICw8DYEiELkktAMLggQlVje2+JKK4xQijZyAXLfHwpwE6w39UcjtRW+JyNALYVTEOD2ArG9MPARmTAE8ENSfgQRx+QoBBEHJSkEEaVoSyCIKUVdCEJK0daJAF6KPnYFyDuCyFJ0iwAGEF6Kxvz1ANhStMVphUWXonUpRUspKrYU7YSXouZ/EWgkAuQjAADMCJXAUnTHUAkrRX0ID4kAJgJ4KfoJBFiAUIQQAMUVIASBBphfd+y+/o9spyO4AeZzxtzD+xDsAGDhKYQ9AGh4F4IJAB7ehvACALnhxSOMpaiQnzyFIC78BqETG75MmTJlypT57/kDCcY/nlS6ri8AAAAASUVORK5CYII="
+}

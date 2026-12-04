@@ -28,6 +28,7 @@ Check, corpus, CI, toolchain, packaging, the API map.
 - Corpus fingerprints are re-blessed (`FERRO_BLESS=1`) only when the PR states why the change is intended.
 - Verification is done by a non-author.
 - `ferro-cli` errors exit with status 2 and a code. Never a panic.
+- Dev builds carry `debug = "line-tables-only"` (root `Cargo.toml`): backtraces keep file:line, but a debugger shows no variables. For one debugging session: `CARGO_PROFILE_DEV_DEBUG=true cargo build -p <crate>`; never commit full debug back.
 - The comment rule (AGENTS.md Hard rules) is enforced in review. A future comment lint (`TODO`, `M\d-`) may only warn.
 
 ## Verifying UI (ADR 0023)
@@ -36,9 +37,16 @@ Screen Recording permission is needed, because the input is injected inside
 the app and screenshots come from the GPU frame.
 
 ```
-scripts/ui-run qa/ui/smoke.json          # builds release, runs, prints the out dir
-scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
+scripts/ui-run qa/ui/smoke.json          # builds debug, runs, prints the out dir
+scripts/ui-run --release --out /tmp/ui qa/ui/zoom.json
 ```
+
+- Debug is the default build: one target per team, not a second ~4 GB release one.
+  A script that needs release timings asks for it with a top-level
+  `"profile": "release"` (`perf_house.json`, `perf_stress.json`); `--debug` / `--release`
+  override the script. A long script sets its own whole-run limit with a top-level
+  `"timeout_s": N` (`ribbon_exercise.json`: 900); `FERRO_UI_TIMEOUT` overrides it, and a
+  debug run with neither gets 1500.
 
 - The out dir (default `ui-out/<script>/`) holds `log.txt` (one line per step,
   then `PASS` or `FAIL`) and one PNG per `screenshot` step. Exit status 0 means
@@ -48,7 +56,7 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   scratch `FERRO_HOME` and a scratch `HOME` (`APPDATA`, `LOCALAPPDATA`, `XDG_CONFIG_HOME`),
   so no agent config is written; the log ends with the checksums of the real Claude Desktop,
   Claude Code and Codex configs before and after. Never run the app for a test without
-  `ui-run` (or the same scratch variables). `FERRO_UI_TIMEOUT` (s, default 180) fails a hung run.
+  `ui-run` (or the same scratch variables). `FERRO_UI_TIMEOUT` (s, default 180; `ui-run` sets 1500 for debug) fails a hung run.
 - A script is `{"steps": [{"do": "<kind>", ...}]}`. Kinds: `wait_frames n`,
   `wait_idle [timeout_s]` (until no script, AI request, AI setup job, drag,
   scroll or View Cube animation runs, a drag the script holds excepted;
@@ -58,14 +66,19 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   at` drags there first; `key` / `text` / `assert` / `screenshot` run while
   held; a click, drag, hover or open fails; a script that ends held fails at
   the `press` step; `button` `primary` / `secondary` / `middle` or `left` /
-  `right`; check that nothing commits while held with `undo_label`), `click at [button] [mods]`, `double_click at`,
+  `right`; check that nothing commits while held with `undo_label`),
+  `hold mods` / `unhold` (modifier keys held across steps: every later click,
+  press, key and move carries them, a step's own `mods` add to them; a script
+  that ends with keys held fails at the `hold` step; example
+  `qa/ui/hold_keys.json`), `click at [button] [mods]`, `double_click at`,
   `drag from to [button] [mods]`, `scroll dy [dx] at [settle] [trackpad] [frames]`
   (`trackpad: true`: two-finger scrolling split over `frames` frames),
   `pinch factor at [frames] [settle]` (trackpad pinch, > 1 zooms in), `key name [mods]`,
   `text "..."` (`\n` is Enter), `click_registry id` (a registry id such as
   `wall`, a place-prefixed copy `ribbon:wall` / `tool_strip:move` /
   `quick_access:undo`, a split head `walls` or its arrow `walls:arrow`, a
-  collapsed group `group:curves`, or a Ribbon tab `tab:structure`; fails when
+  collapsed group `group:curves`, or a Ribbon tab `tab:structure`; with
+  `unless_shown id2` it does nothing when `id2` is drawn and not covered; fails when
   a window covers it), `click_label label`, `hover id` (rests for the tooltip
   delay in real time), `select category` (every placed element of a stable
   category name, `""` clears), `resize size [w, h]`, `exercise place [skip]
@@ -87,7 +100,8 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   wall preview, delete + undo; p95 build budget 50 ms, on the stress model
   80 ms for the wall preview and 100 ms for delete + undo). The stress
   fixture (2000 walls, 500 pipe segments, 48 MB) is not committed: build it
-  with the commands in `qa/ui/fixtures/gen_stress.py` first.
+  with the commands in `qa/ui/fixtures/gen_stress.py` first. Both scripts carry
+  `"profile": "release"`: frame budgets mean nothing on a debug build.
 - Positions are window points `[x, y]`, `{"viewport": [fx, fy]}` (fractions of
   the viewport) or `{"drawn": id, "offset": [dx, dy]}` (the centre of a drawn
   widget such as `section:box_grip:z_max`, moved by `offset` points). Mods: `cmd` (Command on macOS, Ctrl elsewhere), `ctrl`,
@@ -138,6 +152,10 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
 - M7-24.18: ADR 0023 amendment 2 was rewritten after the first build (`modifiers`, `release at`, no new asserts): re-read the leaf and the ADR on the coordinator branch right before marking a leaf done. Wall grips record no drawn id, so `hold_grip.json` presses window points at the default window size (it resizes to 1440 × 900 first). A value typed while a grip is held goes to type-to-search until the tool takes typed values (M7-24.5).
 - M7-24.23: every `--debug` ui-run exited 101 right after `PASS`: `raw_input` returned before adding the script's click clock once the script was finished, so egui's time jumped back ("Time shouldn't move backwards", a debug assert). The clock now applies after the end too, tested by `time_never_goes_back_after_the_last_step`. A non-zero exit after `PASS` means a panic after `quit`: read stderr. Release-only runs hide debug asserts, so run a `--debug` smoke after driver changes.
 - PR #38 (Windows CI): CRLF checkouts broke byte-for-byte tests one at a time (brand SVGs, then `ffa::tests::every_library_family_reads_and_writes_back_byte_identical` on `basic_door.ffa`), because only a few generated files had `eol=lf`. The root `.gitattributes` now sets `* text=auto eol=lf` and marks binaries (png, ttf, icns, fro, ...); `brand/.gitattributes` was folded into it. Fix line endings repo-wide, not per failing file. To check without Windows: `git -c core.autocrlf=true -c core.eol=crlf checkout-index -a --prefix=<tmp>/`, then `grep -rlI $'\r' <tmp>` must find nothing. Python generators write with `newline="\n"`. Add new binary types to `.gitattributes`.
+- M7-20.15 (disk): on macOS, dev builds leave their debug info in loose `debug/deps/*.rcgu.o` (split-debuginfo `unpacked`), and each rebuild adds a new set, up to 17.6 of 20 GB in one team's target. Deleting them keeps builds passing but loses file:line in backtraces until the next rebuild. `debug = "line-tables-only"` on a clean `cargo build -p ferro-app`: `.rcgu.o` 0.99 → 0.53 GiB, target 4.18 → 3.34 GiB, cargo time 2 min 26 s → 1 min 38 s. `packed` (dsymutil after every link) and `off` (no file:line on macOS) were rejected.
+- 2026-12-03 disk alerts: `ui-run` built release by default, so every team kept a second ~4 GB target next to its debug one and the shared disk fell under 15 GB again. Debug is now the default; only scripts that measure time (`perf_*`) ask for release with `"profile": "release"`. A new build profile or target in a shared script costs every team's disk: default to the one the team already builds.
+- 2026-12-03 app-ui `ribbon_exercise.json`: in debug it was cut at the 180 s default (step 711 of 745), and it failed now and then with "`ribbon:grid` is not on screen" right after Level. A folded Ribbon group's button toggles its slide-out; when the slide-out was still open after the previous entry, the driver's group click closed it. The exercise now clicks a folded group with `unless_shown` (skipped when the entry is already drawn), and long scripts carry `"timeout_s"`. A step that toggles UI state must check that state first, not assume it.
+- M7-20.14 (full qa/ui run, 26 failing): (1) `qa/ui/fixtures/house.fro` had saved its 3D View with wall 3 hidden, so its door looked unhosted and scripts that clicked "the box" at (760, 415) went through the hidden wall; once the app honoured the view's hidden list those clicks hit the wall. A fixture's view state (hidden elements, isolate, crop) is part of the fixture: check it with `ferro-cli fingerprint` when a click lands somewhere else. (2) `unless_shown` counted a slide-out that was fading out after Escape as shown (egui keeps drawing a closing popup), so the next click found nothing; it now also requires the id not to be covered. (3) My ui-run debug default (`FERRO_UI_TIMEOUT=1500`) was guarded by `-z "$bin"` after the build had set `$bin`, so debug runs kept the driver's 180 s; test a runner default by reading the timeout the app actually reports. (4) `stress.fro` is gitignored and nothing built it, so `perf_stress` failed on every fresh checkout; ui-run now builds a missing fixture from `qa/ui/fixtures/gen_<name>.py`. (5) At 1440 × 900 the Ribbon folds groups (Modify, View, Solid, Tools, Edit): click entries in them after a guarded `{"do": "click_registry", "id": "group:<caption>", "unless_shown": "<entry>"}`, never by window point.
 
 ## Interfaces
 - Every team: the gate, the corpus scripts, CI.
@@ -157,3 +175,4 @@ cargo test -p ferro-app ui_script
 scripts/ui-run qa/ui/smoke.json
 python3 scripts/api_tree.py --check
 ```
+- `hold` / `unhold` (drawing-tools' ADR 0012 rule 2, Shift held over a face): egui keeps `i.modifiers` from the last `ModifiersChanged`, so a held key is one event at `hold`, one at `unhold`, and the held modifiers merged into every injected button, key and modifier event in between (`Hold::with_keys` in `push`); a key step's own `ModifiersChanged(NONE)` would otherwise let go of Shift. Unit variants of the internally tagged `Step` enum accept unknown fields despite `deny_unknown_fields`: write a new field-less kind as `Unhold {}`. The first `hold_keys.json` run passed but `ui-run` exited 1: under `set -e` a failed `rm -rf` of the scratch home in the EXIT trap ("Directory not empty", something still writing right after quit) replaced the app's status. The trap now retries once and warns, never changing the status.

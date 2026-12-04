@@ -323,6 +323,7 @@ impl ScriptRun {
         if press {
             self.clock += CLICK_GAP;
         }
+        let frames = self.hold.with_keys(frames);
         self.hold.note(&frames);
         self.input.extend(frames);
         self.settle = settle;
@@ -421,8 +422,23 @@ impl ScriptRun {
             Step::Key { name, mods: m } => {
                 step::key(name).and_then(|k| Ok(self.hold.keep_mods(step::key_press(k, mods(m)?))))
             }
+            Step::Hold { mods: m } => mods(m).and_then(|m| self.hold.hold_keys(i, m)),
+            Step::Unhold {} => self.hold.unhold_keys(),
             Step::Text { text } => Ok(step::text(text)),
-            Step::ClickRegistry { id } => {
+            Step::ClickRegistry { id, unless_shown } => {
+                let shown = unless_shown
+                    .as_deref()
+                    // A slide-out fading out after a close is still drawn, but
+                    // clicks reach the layer under it.
+                    .filter(|u| {
+                        crate::ui::drawn::rect_of(ctx, u).is_some()
+                            && crate::ui::drawn::covered_by(ctx, u).is_none()
+                    })
+                    .map(str::to_string);
+                if let Some(u) = shown {
+                    self.result(i, kind, Ok(format!("{id} skipped: `{u}` is shown")));
+                    return true;
+                }
                 self.invoked = None;
                 match crate::ui::drawn::covered_by(ctx, id) {
                     Some(over) => Err(format!("`{id}` is covered by window {over:?}")),
@@ -683,6 +699,17 @@ impl ScriptRun {
                 s.clone(),
                 self.invoked.clone().unwrap_or_default(),
             ),
+            Check::AnnotationText(s) => {
+                let texts: Vec<String> = ferro_scene::annotation::annotation_records(app.doc())
+                    .into_iter()
+                    .flat_map(|r| r.texts.into_iter().flat_map(|t| t.lines))
+                    .collect();
+                if texts.iter().any(|t| t == s) {
+                    Ok(format!("annotation_text = {s}"))
+                } else {
+                    Err(format!("annotation_text: no {s:?} in {texts:?}"))
+                }
+            }
             Check::NoPanic => {
                 let now = crate::report::pending_crashes().len();
                 if now > self.crashes_at_start {
@@ -701,6 +728,9 @@ impl ScriptRun {
         if let Some(m) = self.hold.left_held() {
             let i = self.hold.held().map_or(0, |h| h.step);
             self.result(i, "press", Err(m));
+        }
+        if let Some((m, i)) = self.hold.left_keys() {
+            self.result(i, "hold", Err(m));
         }
         self.finished = true;
         self.input.clear();
@@ -737,8 +767,9 @@ fn describe(s: &Step) -> String {
     match s {
         Step::Key { name, mods } if !mods.is_empty() => format!("{}+{name}", mods.join("+")),
         Step::Key { name, .. } => name.clone(),
+        Step::Hold { mods } => mods.join("+"),
         Step::Text { text } => format!("{text:?}"),
-        Step::ClickRegistry { id } | Step::Hover { id } => id.clone(),
+        Step::ClickRegistry { id, .. } | Step::Hover { id } => id.clone(),
         Step::ClickLabel { label } => label.clone(),
         _ => String::new(),
     }

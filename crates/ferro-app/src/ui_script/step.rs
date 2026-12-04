@@ -85,6 +85,9 @@ pub enum Check {
     /// The registry entry the latest click ran (`""`: none since the
     /// latest `click_registry` or `click_label`).
     Invoked(String),
+    /// Some annotation in the document shows exactly this text (a
+    /// dimension value, a note line, a tag).
+    AnnotationText(String),
     /// No crash report was written since the script started.
     NoPanic,
 }
@@ -100,6 +103,7 @@ pub struct Checks {
     pub tool_active: Option<String>,
     pub edit_state: Option<String>,
     pub invoked: Option<String>,
+    pub annotation_text: Option<String>,
     /// `true` checks that nothing panicked.
     #[serde(default)]
     pub no_panic: bool,
@@ -129,6 +133,9 @@ impl Checks {
         }
         if let Some(s) = &self.invoked {
             v.push(Check::Invoked(s.clone()));
+        }
+        if let Some(s) = &self.annotation_text {
+            v.push(Check::AnnotationText(s.clone()));
         }
         if self.no_panic {
             v.push(Check::NoPanic);
@@ -238,6 +245,12 @@ pub enum Step {
         #[serde(default)]
         max_ms: Option<f32>,
     },
+    /// Hold modifier keys `mods` down until `unhold`: every later step's
+    /// clicks, keys and moves carry them (ADR 0012 rule 2: Shift held over
+    /// a face). A script that ends with keys held fails.
+    Hold { mods: Vec<String> },
+    /// Let go of the keys of `hold`.
+    Unhold {},
     /// Press and release key `name` (egui names: `Z`, `Enter`, `Escape`…).
     Key {
         name: String,
@@ -248,7 +261,13 @@ pub enum Step {
     Text { text: String },
     /// Click the drawn button of registry entry `id`, or Ribbon tab `tab:<name>`.
     /// Fails when a window or popup is drawn over it (the click would land there).
-    ClickRegistry { id: String },
+    /// With `unless_shown`, does nothing when that drawn id is on screen and
+    /// not covered (a folded Ribbon group whose slide-out is still open).
+    ClickRegistry {
+        id: String,
+        #[serde(default)]
+        unless_shown: Option<String>,
+    },
     /// Click the one drawn registry button or Ribbon tab labelled `label`.
     ClickLabel { label: String },
     /// Move the pointer over registry entry `id` and keep it there for its
@@ -307,6 +326,8 @@ impl Step {
             Step::Pinch { .. } => "pinch",
             Step::PerfStart => "perf_start",
             Step::PerfReport { .. } => "perf_report",
+            Step::Hold { .. } => "hold",
+            Step::Unhold {} => "unhold",
             Step::Key { .. } => "key",
             Step::Text { .. } => "text",
             Step::ClickRegistry { .. } => "click_registry",

@@ -220,6 +220,13 @@ fn dimension_record(doc: &Document, e: &Element, d: &Dimension) -> AnnotationRec
         }
         _ => {
             let segs = d.segments();
+            if let Some(x) = segs.first().and_then(|s| (s[1] - s[0]).normalize()) {
+                let x_dir = x.as_vec();
+                r.facing = TextFacing::Plane {
+                    x_dir,
+                    up: n.cross(x_dir),
+                };
+            }
             for (i, s) in segs.iter().enumerate() {
                 let dir = s[1] - s[0];
                 r.polylines.push(vec![s[0], s[1]]);
@@ -250,6 +257,26 @@ fn dimension_record(doc: &Document, e: &Element, d: &Dimension) -> AnnotationRec
         }
     }
     r
+}
+
+/// Scale a view without a `View` element (the default 3D view) draws at:
+/// 1 : 100, the `View.scale` default.
+pub const DEFAULT_VIEW_SCALE: u32 = 100;
+
+/// Whether `r`'s text is scene text (ADR 0016 §8 wave 2): `plane` facing
+/// with `model` basis is painted on its plane in the 3D pass, depth tested;
+/// everything else is overlay text.
+pub fn is_scene_text(r: &AnnotationRecord) -> bool {
+    matches!(r.facing, TextFacing::Plane { .. }) && r.basis == TextSizeBasis::Model
+}
+
+/// Model mm per paper mm for paper-basis annotation in a view (ADR 0021
+/// §3, ADR 0016 §3.3): the view's scale *n* in a parallel view (plan,
+/// section, parallel 3D), `None` in a perspective view, which keeps paper
+/// text at a constant screen size. `view_scale` is `None` for the default
+/// 3D view.
+pub fn paper_scale(view_scale: Option<u32>, parallel: bool) -> Option<f64> {
+    parallel.then(|| f64::from(view_scale.unwrap_or(DEFAULT_VIEW_SCALE)))
 }
 
 #[cfg(test)]
@@ -340,5 +367,48 @@ mod tests {
         assert_eq!(g.polylines[0].len(), 25);
         assert!(g.texts[0].lines[0].contains("30"), "{:?}", g.texts);
         assert!(annotation_record(&doc, doc.get(bx).expect("box")).is_none());
+    }
+
+    #[test]
+    fn scene_text_is_plane_facing_model_text_only() {
+        let mut r = AnnotationRecord {
+            element: ElementId(1),
+            category: Category::TextNotes,
+            view: None,
+            facing: TextFacing::Plane {
+                x_dir: Vec3::X,
+                up: Vec3::Z,
+            },
+            texts: Vec::new(),
+            format: TextFormat::default(),
+            height: 400.0,
+            basis: TextSizeBasis::Model,
+            width: None,
+            font: DEFAULT_FONT.into(),
+            polylines: Vec::new(),
+            marks: Vec::new(),
+            frame: TagFrame::None,
+        };
+        assert!(is_scene_text(&r));
+        r.basis = TextSizeBasis::Paper;
+        assert!(!is_scene_text(&r), "paper text stays overlay");
+        r.basis = TextSizeBasis::Model;
+        r.facing = TextFacing::Camera;
+        assert!(!is_scene_text(&r), "camera facing stays overlay");
+    }
+
+    #[test]
+    fn paper_scale_is_the_view_scale_in_parallel_views_only() {
+        assert_eq!(paper_scale(Some(100), true), Some(100.0));
+        assert_eq!(paper_scale(Some(50), true), Some(50.0));
+        assert_eq!(paper_scale(None, true), Some(100.0), "the default 3D view");
+        assert_eq!(
+            paper_scale(Some(50), false),
+            None,
+            "perspective: screen size"
+        );
+        // 2.5 mm paper text at 1 : 100 is 250 mm in the model, at 1 : 50 125 mm.
+        assert!((2.5 * paper_scale(Some(100), true).unwrap() - 250.0).abs() < 1e-12);
+        assert!((2.5 * paper_scale(Some(50), true).unwrap() - 125.0).abs() < 1e-12);
     }
 }

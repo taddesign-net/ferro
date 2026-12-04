@@ -573,7 +573,14 @@ fn resolve_host(
 /// `point`, `offset` above the base), `floor` / `ceiling` / `roof`
 /// (`host`). Fails with `ferro.family.not_a_family`,
 /// `category_not_loadable`, `host_required`, `wrong_host`, the
-/// regeneration codes and, for host cuts, `ferro.opening.*`.
+/// regeneration codes and, for host cuts, `ferro.opening.*`. `connect`
+/// joins its connectors to others by the `connect_mep` rules in the same
+/// transaction (ADR 0019 §12.3), failing with its `ferro.mep.*` codes; two
+/// connectors on the body of a line curve (no target connector) split it
+/// and drop the piece between (amendment 6). `up` tilts a hostless
+/// work-plane instance (local Z, normalised; regeneration keeps it,
+/// amendment 7; +Z is stored as no `up`, so it follows its level); zero, not finite, with a `host`, or on another host kind:
+/// `ferro.model.invalid_parameter_value`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlaceFamilyInstance {
     #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
@@ -599,6 +606,21 @@ pub struct PlaceFamilyInstance {
     pub flip_hand: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub connect: Vec<PlaceConnect>,
+    /// Local Z of a hostless work-plane instance (model coordinates, any
+    /// length but zero); kept on regeneration (ADR 0019 amendment 7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub up: Option<Vec3>,
+}
+
+/// One connection made by `place_family_instance` (ADR 0019 §12.3): the new
+/// instance's connector `connector` joined to `target` by the
+/// `connect_mep` rules.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PlaceConnect {
+    pub connector: u32,
+    pub target: super::mep_commands::ConnectorRef,
 }
 
 fn type_for(
@@ -659,6 +681,21 @@ impl Command for PlaceFamilyInstance {
             .on(t));
         }
         let (host, host_id) = resolve_host(tx, &def, self.host.as_ref(), self.point)?;
+        let up = match self.up {
+            None => None,
+            Some(u) => {
+                let bad = |m: &str| err("ferro.model.invalid_parameter_value", m.to_string());
+                if def.host != FamilyHost::WorkPlane || host.is_some() {
+                    return Err(bad("`up` is for a work-plane family placed without a host"));
+                }
+                let n = u
+                    .normalize()
+                    .filter(|_| u.x.is_finite() && u.y.is_finite() && u.z.is_finite())
+                    .ok_or_else(|| bad("`up` must be a finite, non-zero direction"))?;
+                // Upright is the default: stored as none, it keeps following its level.
+                (!n.as_vec().is_almost_equal(Vec3::Z)).then(|| n.as_vec())
+            }
+        };
         let mut level = self.level;
         if let Some(h) = host_id {
             level = level.or(tx.element(h)?.level_id);
@@ -698,7 +735,7 @@ impl Command for PlaceFamilyInstance {
             ElementBody::FamilyInstance(FamilyInstance {
                 point: self.point,
                 rotation: self.rotation.unwrap_or_default(),
-                up: None,
+                up,
                 flip_facing: self.flip_facing,
                 flip_hand: self.flip_hand,
                 host,
@@ -711,6 +748,48 @@ impl Command for PlaceFamilyInstance {
             Ok(())
         })?;
         apply_params(tx, id, params)?;
+        let points: BTreeMap<u32, Point3> = {
+            let e = tx.element(id)?;
+            crate::model::mep::fitting::instance_connectors(tx.doc(), e)
+                .into_iter()
+                .map(|c| (c.index, c.origin))
+                .collect()
+        };
+        let mut inline: BTreeMap<ElementId, Vec<(f64, u32)>> = BTreeMap::new();
+        let mut direct = Vec::new();
+        for c in &self.connect {
+            let hit = points
+                .get(&c.connector)
+                .and_then(|p| super::mep_commands::inline_param(tx.doc(), &c.target, *p));
+            match hit {
+                Some(t) => inline
+                    .entry(c.target.element)
+                    .or_default()
+                    .push((t?, c.connector)),
+                None => direct.push(*c),
+            }
+        }
+        for (curve, mut at) in inline {
+            at.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let [a, b] = at[..] else {
+                return Err(err(
+                    "ferro.mep.cannot_connect",
+                    "an inline split takes two connectors on the curve",
+                )
+                .on(curve));
+            };
+            super::mep_commands::split_inline(tx, curve, id, [a, b])?;
+        }
+        for c in &direct {
+            super::mep_commands::ConnectMep {
+                a: super::mep_commands::ConnectorRef {
+                    element: id,
+                    connector: Some(c.connector),
+                },
+                b: c.target,
+            }
+            .execute(tx)?;
+        }
         Ok(json!({ "element": id, "type": t }))
     }
 }
@@ -953,6 +1032,8 @@ pub fn builtin_placement(
             flip_facing: false,
             flip_hand: false,
             name: None,
+            connect: Vec::new(),
+            up: None,
         }
         .into(),
     )

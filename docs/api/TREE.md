@@ -101,6 +101,8 @@ Undo and redo in the app (ADR 0010, 2026-11-25 amendment "Undo and redo", Revit 
 - fn `history_key` — The undo / redo shortcut among `events`, if one was pressed: Z with the
 - fn `take_history_key` — Take the undo / redo shortcut of this frame out of the input, unless a
 - fn `step_label` — The name of an undo step as people read it: the label of the Ribbon
+- fn `create_view_label` — The step name of a new view of type `kind`: "New 3D view", "New Plan",
+- fn `command_step_label` — The step name `cmd`'s arguments give when its name alone would mislead
 - fn `tool_step_label` — The step name for command `name` run by drawing tool `tool` on drawing
 - struct `EditBase` — Undo and redo depths when editing started: undo stops there.
 - struct `SelectionSteps` — The selection before and after each undo step, by undo depth, so undo
@@ -188,7 +190,7 @@ State behind the View Control Bar (ADR 0021): the app state of each View tab (te
 - fn `is_hideable` — `true` for elements a view can hide (`set_view` `hide`): drawn in the
 - enum `HiddenBy` — Why an element is hidden in a view (reveal mode's label and actions).
 - struct `ViewControlState` — The View Control Bar's app state.
-- fn `auto_crop` — The crop region the app proposes: the view's elements plus 5 % per
+- fn `auto_crop` — The crop region the app proposes for `view`: what it draws plus 5 % per
 
 ### `ferro_app::app::views`
 
@@ -197,6 +199,7 @@ Views in the app (D-33, M5-22): the screen shows the *active view*, an element o
 - struct `ViewState` — View state of the app (not saved itself: views are elements).
 - struct `SectionState` — What the section indicator shows for the active 3D view: its
 - struct `ViewTab` — One View tab: the view, its label and its short type label.
+- const `ORTHOGRAPHIC_ONLY` — Why plan and section views have no perspective (ADR 0028 §4).
 - fn `camera_to_view` — The app's orbit camera as a view camera (eye / target / up, mm).
 - fn `camera_from_view` — A view camera as the app's orbit camera. Pitch is limited to ±1.55 rad
 - fn `same_camera` — `true` if two cameras are the same within the tolerances (VERTEX_TOL on
@@ -212,6 +215,7 @@ App settings (ADR 0010): the dock layout, recent projects and the `OrbitStyle`, 
 - fn `OrbitStyle::label` — UI label.
 - struct `RecentProject` — A project opened or saved recently (Start screen list).
 - struct `AppSettings` — The app's own settings (`app` key of `settings.json`).
+- struct `ViewCubeSettings` — The View Cube's preferences (ADR 0028 §2): compass and redefined fronts.
 - struct `HomeView` — A saved camera pose: the View Cube's Home view.
 - fn `settings_path` — `~/.ferro/settings.json` (or `$FERRO_HOME/settings.json`).
 - fn `write_key` — Replace one top-level key of `settings.json`, keeping the others.
@@ -224,17 +228,35 @@ App settings (ADR 0010): the dock layout, recent projects and the `OrbitStyle`, 
 
 Orbit camera (Z up). Rendering is camera-relative (D-05): GPU positions are `f32` offsets from `origin`, picking and snapping stay in `f64`.
 
+- const `TOP_PITCH_DEG` — Pitch of Top / Bottom views, degrees (as the Ribbon's Top view).
+- const `VERTICAL_DEG` — Views this close to straight down / up (degrees) count as Top / Bottom.
 - struct `OrbitCamera`
 - fn `OrbitCamera::eye`
+- fn `OrbitCamera::axes` — Unit screen right, screen up and eye direction (from the target
+- fn `OrbitCamera::roll_for_up` — The roll (radians) that makes `up` the screen up for this yaw and
+- fn `OrbitCamera::look_along` — Turn so the eye lies along `eye_dir` from the target (the view looks
 - fn `OrbitCamera::orbit`
 - fn `OrbitCamera::pan` — Pan by screen pixels.
 - fn `OrbitCamera::zoom` — Zoom by a factor (> 1 = closer), moving towards `focus` when given.
 - fn `OrbitCamera::zoom_extents`
-- fn `OrbitCamera::set_view`
+- fn `OrbitCamera::set_view` — Turn to a yaw / pitch (degrees), upright (roll 0).
+- fn `OrbitCamera::far` — Far clip distance from the eye, mm; a parallel view also reaches
+- fn `OrbitCamera::zoom_window` — Zoom Window: the screen rectangle `a`–`b` (points) of viewport
+- fn `OrbitCamera::look_around` — Look Around: turn the view about the eye by a screen drag (points),
+- fn `OrbitCamera::walk` — Walk: move the eye `ahead` mm along the level view direction,
+- fn `OrbitCamera::position` — Position Camera: the eye at `eye`, looking at `look_at` when given,
+- fn `OrbitCamera::same_view` — The same view: yaw, pitch, roll, target, distance and projection.
 - fn `OrbitCamera::view_proj` — View-projection relative to `origin`, for a viewport aspect.
+- const `EYE_HEIGHT` — Eye height above the picked point for Position Camera, mm (ADR 0035 §5).
+- enum `CameraTool` — A SketchUp camera tool; while one runs it takes the viewport's primary
+- fn `CameraTool::prompt` — The prompt shown while the tool runs.
+- struct `CameraTools` — The running camera tool and the views Previous goes back to.
+- fn `CameraTools::observe` — Note the camera at time `now` (seconds): a view held for
+- fn `CameraTools::has_previous` — Is there a view to go back to?
+- fn `CameraTools::previous` — Previous view: put `cam` back in the view before the last change
 - struct `FrameCamera` — Camera snapshot for one frame: projection and picking in a viewport rect.
 - fn `FrameCamera::new`
-- fn `FrameCamera::ray` — Picking ray through a screen position (egui points).
+- fn `FrameCamera::ray` — Picking ray through a screen position (egui points), in `f64` from
 - fn `FrameCamera::mm_per_point` — Model length (mm) one screen point spans at `p`, measured across
 - fn `FrameCamera::toward_eye` — Unit direction from `p` towards the eye (in parallel projection,
 - fn `FrameCamera::clip_segment` — The visible part of model segment `a`–`b` on screen (egui points):
@@ -394,6 +416,8 @@ Offscreen wgpu renderer for the viewport (D-48). Draws into its own colour (4× 
 
 - const `COLOR_FORMAT`
 - struct `Vertex`
+- struct `TextVertex` — A vertex of scene text: position (camera-relative mm), glyph atlas
+- struct `GlyphAtlas` — The glyph atlas scene text samples: size in texels and RGBA8 pixels
 - struct `FrameData` — Geometry for one frame. `scene_*` change rarely (keyed by `scene_version`);
 - struct `Renderer`
 - fn `Renderer::new`
@@ -426,6 +450,7 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - const `EMPHASIS_OUTLINE` — Thick outline of the element being edited, depth-tested like the model
 - const `EMPHASIS_OUTLINE_WIDTH` — Width of the emphasis outline, screen points.
 - const `CUT` — Section cut lines.
+- const `CUT_LAYER` — Layer boundary lines inside a cut (medium and fine detail): lighter than
 - const `DEMOLISHED` — Demolished / temporary faces (translucent) and their dashed edges (M5-23).
 - const `DEMOLISHED_EDGE`
 - const `EXISTING_GREY` — Existing elements: faces blended towards this grey, lighter edges.
@@ -443,7 +468,9 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - fn `clip_to_kept` — The part of segment `a`–`b` on the kept side of every cut (within
 - fn `line_vertex` — An edge vertex (drawn over its faces).
 - fn `guide_vertex` — A grid / guide vertex: pushed slightly away from the camera, so faces
-- fn `grid_lines` — Ground grid (major every 5 cells) and the red / green / blue axes.
+- const `WORK_PLANE_GRID` — Colour of the work plane grid: light, so the model reads over it.
+- fn `work_plane_lines` — The *Show Work Plane* grid of `plane` for this frame, relative to
+- fn `grid_lines` — Grid (major every 5 cells) in the XY plane of `frame` (the active
 - fn `face_triangles` — Triangles of one face, for hover highlighting.
 - fn `doc_bounds` — Bounds of everything drawn (bodies, datums, annotation), mm: what Zoom
 
@@ -476,7 +503,51 @@ The app's brand colours (ADR 0011): one [`Theme`] for light mode and one for dar
 - fn `for_mode` — The theme for `dark_mode`.
 - fn `of` — The theme `ui` is drawn with.
 - fn `of_painter` — The theme a painter's context is drawn with (icons, viewport overlays).
-- fn `install` — Give `ctx` the Ferro visuals for both light and dark mode and start in
+- fn `install` — Give `ctx` the Ferro fonts, type scale, grid and visuals for both light
+
+### `ferro_app::theme::spacing`
+
+The layout grid (`brand/README.md`, Type and grid): gaps, paddings, row heights and corner radii, in points, on a 4-point grid (2-point half steps inside rows).
+
+- const `GRID` — The grid step (points).
+- const `ROW` — Height of a control row: buttons, fields, tree and list rows (points).
+- const `TAB_BAR` — Height of a dock tab bar and of the view tab bar (points).
+- const `STATUS_BAR` — Height of the status bar (points).
+- const `GAP_X` — Horizontal gap between controls in a row (points).
+- const `GAP_Y` — Vertical gap between rows (points).
+- const `PANEL_PAD` — Inner margin of a dock panel's body (points).
+- const `GRID_GAP` — Column and row gap of a property grid: rows sit close, as in Revit's
+- const `RADIUS` — Corner radius of controls (points).
+- const `RADIUS_POPUP` — Corner radius of menus, popups and windows (points).
+- fn `apply` — Put the grid on `style`'s spacing.
+
+### `ferro_app::theme::typography`
+
+The app's fonts and type scale (`brand/README.md`, Type and grid): one UI face (Noto Sans) in a regular and a semibold weight, one monospaced face, six sizes.
+
+- const `UI_REGULAR` — Name of the regular UI face in the font definitions.
+- const `UI_SEMIBOLD` — Name of the semibold UI face; also the name of its font family.
+- const `UI_MONO` — Name of the monospaced face.
+- const `CAPTION` — Captions: Ribbon group names, status bar, badges, secondary hints (points).
+- const `BODY` — Body text: labels, buttons, tabs, tree rows, fields, menus (points).
+- const `HEADING` — Panel section headings, semibold (points).
+- const `TITLE` — Dialog and page titles, semibold (points).
+- const `DISPLAY` — The Start screen's display line, semibold (points).
+- const `MONO` — Monospaced text: logs, the command line, shortcuts (points).
+- fn `semibold_family` — The semibold UI family.
+- fn `caption` — Caption font.
+- fn `body` — Body font.
+- fn `strong` — Body size in the semibold weight: selected tabs, emphasised values.
+- fn `caption_strong` — Caption size in the semibold weight: small section labels.
+- fn `heading` — Panel section heading font.
+- fn `title` — Dialog and page title font.
+- fn `display` — Start screen display font.
+- fn `mono` — Monospaced font.
+- fn `title_text` — `text` as a dialog or page title.
+- fn `strong_text` — `text` in the semibold body weight.
+- fn `caption_text` — `text` as a weak caption.
+- fn `fonts` — egui's default fonts with the Ferro faces first: Noto Sans for the
+- fn `text_styles` — egui's text styles on the scale: `Small` is a caption, `Heading` a
 
 ### `ferro_app::theme::visuals`
 
@@ -485,231 +556,13 @@ egui [`Visuals`] built from a [`Theme`].
 
 ### `ferro_app::tools`
 
-Drawing tools (D-72): app-side state machines. Each tool previews by evaluating a command on a copy of the document, and commits exactly one named command, so a human and an AI agent produce identical history.
+The app side of the drawing tools (ADR 0038 §5): the state machines live in `ferro_interaction::tools`; this module applies them to `FerroApp`.
 
-- fn `entry_method` — The tool and drawing method that a Ribbon create entry starts, by the
-- enum `ToolKind`
-- fn `ToolKind::is_chain` — Tools that draw a chain of clicked points, or run drawing methods
-- fn `ToolKind::variants` — The Tab variants of a tool without drawing methods (SketchUp
-- fn `ToolKind::tab_cycles` — Whether Tab cycles something in this tool (methods or variants).
-- fn `ToolKind::methods` — The tool's drawing methods in Tab order (ADR 0012 §2); index 0 is
-- fn `ToolKind::has_methods` — Whether the tool runs drawing methods.
-- fn `ToolKind::is_solid` — The solid tools: pick a target, then the other element.
-- fn `ToolKind::is_bim`
-- fn `ToolKind::is_curve` — The Model Line tool and the curve edit tools (ADR 0014 §8).
-- fn `ToolKind::label`
-- enum `ToolOption` — One control a command shows in the Options Bar (Revit Options Bar).
-- fn `ToolOption::label` — Label shown in the Options Bar.
-- struct `ToolOptions` — The values of the Options Bar, kept between commands (app state, never
-- fn `ToolKind::options` — What the Options Bar shows for this command (empty for the idle
-- fn `ToolKind::stays_active` — Whether the command stays after one finished use (its Chain or
-- fn `ToolKind::drags` — Tools whose press, drag and release make the two clicks of
-- fn `ToolKind::repeats`
-- struct `ToolCtx` — What the tool sees each frame.
-- enum `SubPick` — Part of a Form picked while editing it (SketchUp group editing).
-- fn `pick_sub` — The vertex, edge or face of `element` under the snap.
-- enum `SelectOp`
-- enum `ToolEvent`
-- struct `ToolState`
-- enum `RefMark` — A face, edge or point reference of Align or Mirror, to highlight.
-- fn `align_edge_normal`
-- fn `ToolState::new`
-- fn `ToolState::held` — A drag of this tool is held (press seen, release not yet).
-- fn `ToolState::set_held` — The press of a drag was taken (`true`) or its release (`false`).
-- fn `ToolState::cancel_held` — Esc while the button is held: drop the picks of this use, keep the
-- fn `ToolState::fresh` — A new state of the same tool that keeps what the user set: options,
-- fn `ToolState::variant` — The running Tab variant, for tools that have variants.
-- fn `ToolState::set_method_key` — Start on the method or variant with stable `key`; `false` if the
-- fn `ToolState::track` — Each frame with the cursor: Freehand samples its stroke.
-- fn `ToolState::is_active`
-- fn `ToolState::awaiting_confirm` — A transform, Mirror or Align result waits as a ghost for a click, Enter or FE (ADR 0017 amendments).
-- fn `ToolState::cancel_pending` — Esc on a waiting result: drop it, back one pick; `false` if none waited.
-- fn `ToolState::ghosts_preview` — The preview is drawn as a ghost beside the unchanged original (transform tools).
-- fn `ToolState::marks` — Align / Mirror references to highlight: picked (`true`) and hovered (`false`).
-- fn `ToolState::align_arrow` — Align's motion (target point → where it lands, mm), drawn as an arrow.
-- fn `ToolState::cancel` — Drop the picks in progress (keeps the last push distance and the options).
-- fn `ToolState::preset_pivot` — Rotate about `centre` (the selection's centre, Options Bar *Centre
-- fn `ToolState::backspace`
-- fn `ToolState::anchor` — Anchor for axis inference.
-- fn `ToolState::polygon_first`
-- fn `ToolState::moving` — Elements being moved (excluded from snapping).
-- fn `ToolState::start_paste` — Start a Move-copy of `elements` from `base` (paste).
-- fn `ToolState::is_paste` — A Copy or Paste is running: Move's state, placing a copy.
-- fn `ToolState::hover_face` — Face to highlight under the cursor.
-- fn `ToolState::section_preview` — Section being placed: the clicked face's plane moved to the cursor
-- fn `ToolState::preview` — Command to preview this frame, if any.
-- fn `ToolState::measurement` — Live measurement shown in the value box.
-- fn `ToolState::value_label`
-- fn `ToolState::hint`
-- fn `ToolState::prompt` — The prompt shown at the top of the viewport: what to do next, then
-- fn `ToolState::ctrl` — Ctrl held this frame, and whether a key was pressed with it: a new
-- fn `ToolState::typed_preview` — While a drag is held with a value typed: the command that value
-- fn `ToolState::double_click` — Double-click (Push/Pull repeats the last distance on the face).
-- fn `ToolState::click`
-- fn `ToolState::confirm` — Commit the waiting transform, Mirror or Align result; Align's Multiple or Ctrl keeps the reference.
-- fn `ToolState::typed` — Enter pressed with typed text (value control box).
-- fn `ToolState::rubber_band` — Lines to draw: the chain being drawn, the rubber band to the cursor,
 
-### `ferro_app::tools::arcs`
+### `ferro_app::tools::family_edit`
 
-Arcs drawn as exact curves (ADR 0030 §5, amendment 2): the Arc tool's 2-Point (bulge), 3-Point and Pie variants build a `CurveChain` that `imprint_face` keeps as one `CurveEdge`.
+Family freeform editing entry (ADR 0030 amendment 3 §11): editing an instance of a parametric family first warns once, then makes the family Direct and edits the instance; a Direct family edits without asking.
 
-- const `ARC_METHODS` — Arc: start, end, bulge (SketchUp 2-Point Arc); through 3 points; Pie
-- fn `bulge_apex` — The apex of the 2-Point arc from `a` to `b` whose bulge is set by `m`:
-- fn `two_point` — The 2-Point arc from `a` to `b` with the bulge of `m`.
-- fn `three_point` — The arc from `a` through `m` to `b`.
-- fn `pie` — The pie from centre `c`: the arc of radius |`s` − `c`| from `s`
-- fn `chain` — One arc as a chain.
-
-### `ferro_app::tools::axes`
-
-The Axes tool (SketchUp *Axes*, M7-24.10.2): sets the active view's axis frame, which red / green / blue inference, the arrow locks and the shape tools follow. App state per view, never saved; *Reset Axes* goes back to the model axes.
-
-- const `AXES_METHODS` — Axes: origin, red, green; or *Align to face* (one click on a face or
-- struct `ViewAxes` — The axis frame of each view this session (`None` key: the in-memory
-- fn `ViewAxes::get` — The frame of `view`, if set.
-- fn `ViewAxes::set` — Set the frame of `view`.
-- fn `ViewAxes::reset` — Back to the model axes in `view`; `true` when a frame was set.
-- fn `align_to_face` — *Align to face* from a click: origin at the point, blue the face's
-- fn `from_picks` — The frame of the three picks (origin, red, green), as the tool's
-
-### `ferro_app::tools::curves`
-
-Curve tools (ADR 0014 §8, M7-7.11.10 / .11): the Model Line tool with its drawing methods in Tab order (line / polyline, arcs, circles, interpolated and control-point curves) and the pick-based curve edit tools (Trim, Split, Extend, Merge, Fillet, Chamfer, Blend, Offset Curve, Rebuild, Divide). Each runs on the shared method engine (ADR 0012), so the preview is the command run on a copy and the finish ends in one named command. Values come from the Options Bar ([`CurveOptions`]); a typed number sets the tool's main value (radius, distance, length).
-
-- struct `CurveOptions` — The Options Bar values of the curve tools (app state, never saved).
-- fn `methods_of` — The methods of a curve tool; `None` for other tools.
-- fn `options` — What the Options Bar shows for a curve tool.
-- fn `value_label` — The main value a typed bare length sets, with its label.
-- fn `offset_side` — The offset plane of a model curve for a side point `side`, the signed
-- fn `ToolState::curve_marks` — The model curves to highlight for a curve edit tool: those picked
-
-### `ferro_app::tools::draw_plane`
-
-The plane a drawing tool draws on, with an in-plane frame.
-
-- struct `DrawPlane` — A plane to draw on, with an in-plane frame.
-- fn `DrawPlane::is_model_aligned` — u is model X (a horizontal plane's rectangle is `create_rectangle`).
-- fn `DrawPlane::is_horizontal`
-
-### `ferro_app::tools::elements`
-
-The drawing methods of the BIM element tools (ADR 0012 §9-§11), in Tab order, and the `build` functions that turn 3D picks into each element's existing `create_*` command, with level inference (§8).
-
-- fn `methods_of` — The methods of `kind` in Tab order (empty for tools without methods).
-- fn `walls_area` — The area bounded by walls around `p` (their faces or location lines):
-
-### `ferro_app::tools::geometry`
-
-Pure geometry helpers of the drawing tools (mm, radians).
-
-- fn `offset_polyline` — `points` (plan, mm) moved sideways by `d` mm, to the left of the drawing
-- fn `constrained` — `v` kept along its largest component only (Options Bar *Constrain*).
-
-### `ferro_app::tools::mep`
-
-The MEP routing tools (ADR 0019 §12, amendment 2): Pipe, Duct, Cable Tray, Conduit, Flex Pipe and Flex Duct. They run on the drawing-method engine (`method.rs`): the picks become one `create_<noun>` command whose preview, run on a copy of the document, shows the run with its fittings (preview = execute). This module supplies the methods, the Options Bar values, the connector and curve-body picks, the typed fields (`d=`, `w=`, `h=`, `o=`, `s=`, `t=`) and the routing rules that turn picks into run points: an approach along a family connector's axis, a drop onto a curve body in plan, collinear picks merged.
-
-- enum `MepTool` — One of the six MEP routing tools.
-- fn `MepTool::of` — The MEP tool a tool kind is, if it is one.
-- fn `MepTool::index` — Position in [`MepTool::ALL`] and in `ToolOptions::mep`.
-- fn `MepTool::category` — The category of the curves this tool draws.
-- fn `MepTool::domain` — The connector domain the tool connects to.
-- fn `MepTool::is_flex` — Flex tools draw one interpolated curve instead of a run.
-- fn `MepTool::has_system` — Pipes, ducts and flex carry a system type; trays and conduits do not.
-- fn `MepTool::has_slope` — Rigid pipes and ducts may slope (ADR 0019 §8 `ferro.mep.slope`).
-- enum `SlopeMode` — Slope of a run in the Options Bar (Revit *Slope off / up / down*).
-- struct `MepOptions` — The Options Bar values of one MEP tool (app state, never saved).
-- fn `MepOptions::for_tool` — The defaults of one tool.
-- fn `default_options` — The Options Bar values of every MEP tool, by [`MepTool::index`].
-- fn `methods_of` — The methods of an MEP tool kind; empty for other tools.
-
-### `ferro_app::tools::method`
-
-Drawing methods (ADR 0012 §2): the ways a tool gathers its picks, cycled by Tab, and the shared engine that runs them: inferred draw plane per pick, Planar mode, finish gestures, auto-close and typed values. A method supplies only its picks, plane rules and `build`.
-
-- enum `PickTarget` — What an element pick must hit.
-- enum `PickRule` — How many picks a method takes and what they must hit.
-- struct `Pick` — One pick: the point and what it hit.
-- fn `Pick::at` — A typed point (`[x,y,z]`, `<dx,dy,dz>`, a length).
-- struct `Fields` — Named fields typed in the value box (`h=3000`), the array count and a
-- fn `Fields::length` — A length field, mm.
-- fn `Fields::angle` — An angle field, radians (a bare number is read as degrees).
-- fn `Fields::count` — A count field.
-- struct `MethodInput` — What `build` sees.
-- fn `MethodInput::points` — The pick points.
-- fn `MethodInput::levels` — Every level, for level inference (§8).
-- fn `levels` — Every level of `doc` with its elevation.
-- type `Build` — The commands for the picks so far: `Ok(None)` while more picks are
-- struct `DrawingMethod` — One way to gather picks for a tool, cycled by Tab (ADR 0012).
-- fn `DrawingMethod::plane_at` — The plane rule of pick `i`.
-- fn `DrawingMethod::prompt_at` — The prompt for pick `i`.
-- struct `MethodRun` — The method state of a running tool.
-- fn `ToolState::method` — The running drawing method, for tools that declare methods.
-- fn `ToolState::picks` — The method picks so far.
-- fn `ToolState::planar` — Planar mode's fixed plane, if on.
-- fn `ToolState::set_method` — Start on method `index` (the last one used, from app settings).
-- fn `ToolState::cycle_method` — Tab / Shift+Tab: the next or previous method, keeping the picks
-- fn `ToolState::draw_plane` — The draw plane of the next pick and the rule that gave it.
-- fn `ToolState::cursor_pick` — The pick the cursor would make now.
-- fn `ToolState::method_preview` — The method's preview: its commands for the picks plus the cursor,
-- fn `ToolState::picks_preview` — The method's commands for the committed picks alone (no cursor).
-- fn `ToolState::refusal` — Why the preview cannot be committed, if it cannot.
-- fn `ToolState::can_finish` — Whether a finish gesture would commit now (the ✓ button shows).
-- fn `ToolState::finish` — Finish gesture (✓, double-click, empty Enter, click on the first
-- fn `ToolState::take_typed_fields` — Fields typed in the value box but not entered (`*3 s=1200`, `w=1000`)
-
-### `ferro_app::tools::shapes`
-
-Shape helpers of the SketchUp tool gaps (ADR 0030 §8): tool variants cycled by Tab, rotated rectangles, regular polygons, Freehand strokes, Flip Along, Paint replace-all and Tape rescale. Pure functions of their inputs; the tools in `mod.rs` turn them into one command.
-
-- struct `MethodName` — The key and label of a drawing method run by the tool's own state
-- const `RECTANGLE_METHODS` — Rectangle: two corners, or three points (rotated: an edge, then the depth).
-- const `POLYGON_METHODS` — Polygon: points, or regular with N sides inscribed in / circumscribed
-- const `DEFAULT_SIDES` — Sides of a regular polygon until `Ns` is typed (SketchUp's default).
-- const `FREEHAND_STEP` — Spacing of Freehand samples along the stroke, mm.
-- const `FREEHAND_TOL` — Freehand points closer than this to the simplified stroke are dropped, mm.
-- fn `parse_count` — `Ns` typed in the value box: a count of 3 to 360 (sides or segments).
-- fn `rotated_rectangle` — The rectangle with edge `a`→`b` and its depth through `c` (projected
-- fn `rotated_rectangle_depth` — The rectangle of [`rotated_rectangle`] with its depth set to `depth` mm
-- fn `regular_polygon` — The `sides` corners of a regular polygon centred on `c` in `plane`,
-- fn `regular_polygon_radius` — [`regular_polygon`] with the radius `r` mm and the first direction `dir`
-- fn `freehand_sample` — Add the cursor point `p` to a Freehand stroke when it is at least
-- fn `simplify` — The stroke without the points that lie within `tol` mm of the line
-- fn `bounds_centre` — The centre of the bounding box of `elements`' geometry, mm.
-- fn `flip_along` — Flip Along the red (0), green (1) or blue (2) axis of `frame` (the
-- fn `material_of` — The material assigned to `element`, if any.
-- fn `paint_replace_all` — Paint with Shift: `material` on every element that has the clicked
-- fn `rescale` — Tape rescale (SketchUp): a length typed after a measurement scales
-- fn `tape_guide` — Tape guide (SketchUp; ADR 0030 amendment 1 §8): measured from an edge
-- fn `tape_offset` — Where a Tape guide `length` mm away lands: across the edge (toward the
-- fn `protractor_angle` — Protractor: the signed angle from `reference` to `p` about `centre` in
-- fn `protractor_guide` — Protractor guide: the reference line through `centre` at `angle`
-
-### `ferro_app::tools::solid`
-
-Commands of the solid and join tools (two picks).
-
-- fn `join_command` — The command of a join tool (M5-5.2) on two picks: Join Geometry makes a
-- fn `solid_command` — The command of a solid tool: `target` picked first, then `other`.
-
-### `ferro_app::tools::sub`
-
-Sub-element editing (ADR 0030 §2): the vertex, edge and face candidates under the cursor (Tab cycles them), selection by click modifiers, box, Ctrl+A, double- and triple-click, and the marks that highlight them.
-
-- enum `SubOp` — How a click changes the sub-selection (ADR 0030 amendment 1 §3).
-- fn `SubOp::from_mods` — The operation for a click with `ctrl` (Cmd on macOS) and `shift` held.
-- fn `apply` — Apply `op` with `picks` to the sub-selection `sel`.
-- fn `face_edges` — The edges of face `f` (its outer loop and holes), by their end points.
-- fn `candidates` — The sub-element candidates under the snap, in Tab order (ADR 0030 §2):
-- fn `face_with_edges` — A face and its edges (double-click, SketchUp).
-- fn `all` — Every face and edge of the element (Ctrl+A, triple-click: one body is
-- fn `in_box` — The faces and edges in a selection box: `inside` tells whether a model
-- fn `expand` — The picks with every edge of a curve edge whose facet was picked: an
-- fn `marks` — What to highlight for sub-element `p`: every facet of its curve edge.
-- fn `mark` — What to highlight for sub-element `p`.
-- fn `name_in` — The name of a candidate for the status bar: "Arc" for a facet of a
-- fn `name` — The name of a candidate for the status bar.
 
 ### `ferro_app::ui`
 
@@ -879,7 +732,7 @@ The AI Console conversation: message bubbles (the user's on the right, Ferro AI'
 
 ### `ferro_app::ui::annotation_overlay`
 
-Annotation overlay (ADR 0016 §8, wave 1): text notes, dimensions and tags drawn with the egui painter after the 3D pass and before edit handles, always on top. Paper text keeps a constant screen size (1 paper mm = 1 mm on screen at 100 % UI scale); model text scales with the camera; `plane` facing text is rotated to its projected baseline.
+Annotation overlay (ADR 0016 §8, wave 1): text notes, dimensions and tags drawn with the egui painter after the 3D pass and before edit handles, always on top. Paper-basis sizes (text, arrowheads, ticks, tag frames) are paper mm × the view's scale in parallel views (plan, section, parallel 3D) and a constant screen size in perspective (1 paper mm = 1 mm on screen at 100 % UI scale; ADR 0021 §3); model text scales with the camera. `plane` facing `model` text is scene text, painted on its plane in the 3D pass (viewport `scene_text`); `plane` facing paper text is rotated to its projected baseline.
 
 - const `POINTS_PER_MM` — Screen points per paper millimetre at 100 % UI scale (96 dpi).
 - fn `install_fonts` — Register the bundled faces, each as its own font family (once per
@@ -888,7 +741,7 @@ Annotation overlay (ADR 0016 §8, wave 1): text notes, dimensions and tags drawn
 
 ### `ferro_app::ui::command_search`
 
-Type-to-search (AutoCAD dynamic input): typing a letter while no text field has focus opens a list next to the cursor and a command line in the status bar. ↑ / ↓ pick, Enter or Space runs, Esc closes, Backspace edits. The list comes from [`catalogue`], which the command palette (Ctrl+K) uses too: tools, ribbon commands, plugin commands, views, levels, elements and settings, matched by name, by keymap shortcut and by AutoCAD alias ([`aliases`]). Built-in entries come from the command registry (ADR 0022).
+Type-to-search (AutoCAD dynamic input): typing a letter while no text field has focus opens a list next to the cursor and a command line in the status bar. ↑ / ↓ pick, Enter runs, Esc closes, Backspace edits, Space types a space (two-word searches such as "rotated rectangle"). The list comes from [`catalogue`], which the command palette (Ctrl+K) uses too: tools, ribbon commands, plugin commands, views, levels, elements and settings, matched by name, by keymap shortcut and by AutoCAD alias ([`aliases`]). Built-in entries come from the command registry (ADR 0022).
 
 - const `MAX_RESULTS` — Most entries listed at once.
 - enum `EntryKind` — What kind of thing an entry is (shown as a tag, and orders ties).
@@ -903,6 +756,7 @@ Type-to-search (AutoCAD dynamic input): typing a letter while no text field has 
 - struct `SearchState` — The search shown now (app state).
 - fn `SearchState::is_open` — Whether the popup is open.
 - fn `SearchState::close` — Close the popup.
+- fn `SearchState::type_char` — Add a character typed at `now` (seconds) to the open search; a space
 - fn `handle_keys` — Keyboard input for the search, called by `shortcuts()` when no text
 - fn `popup` — The popup next to the cursor while a search is open; a click on a row
 
@@ -953,6 +807,7 @@ Edit handles (glossary, ADR 0010 §7): the handle button and radial menu next to
 
 - struct `HandleState` — Edit handle state kept between frames (`FerroApp::handles`): the open
 - fn `HandleState::dragging` — A grip drag is in progress.
+- fn `HandleState::note_draft` — The text typed so far in the in-place editor of a text note.
 - fn `cancel` — Cancel what the edit handles are doing (a drag, the radial menu, *Add
 - fn `edit_handles` — Draw the edit handles of the selection in `viewport_rect` and handle
 
@@ -969,6 +824,16 @@ Vector icons for the Ribbon and the Tool Strip, drawn with egui shapes (no image
 - fn `of_detail_level` — The icon of a view detail level (View Control Bar).
 - fn `of_display_style` — The icon of a display style (View Control Bar and View tab).
 
+### `ferro_app::ui::library_panel`
+
+The Library dock panel (ADR 0013 §12): the family library by category, family and type, with search, previews and *Update available*. A click loads the family unless the project has it, then arms the Component tool with the chosen type.
+
+- struct `LibraryPanel` — The panel's scanned index, filters and thumbnail cache.
+- fn `LibraryPanel::refresh` — Forget the index and thumbnails; the next show scans again.
+- fn `LibraryPanel::rows` — The families passing the search and category filter, marked against `doc`.
+- fn `load_command` — The `load_family` command for the library family `id` (also a reload).
+- fn `library_panel` — Draw the panel.
+
 ### `ferro_app::ui::manage_windows`
 
 Windows that close the M7-17 registry gaps (ADR 0022 amendment 3): *Phases* (rename, reorder, dates, delete with merge), *Project Parameters*, *Load Family* (the bundled library with thumbnails and the user's families folder) and *Tag All Not Tagged*. Every action runs one command, so it is one undo step; the windows hold only edit buffers.
@@ -978,6 +843,7 @@ Windows that close the M7-17 registry gaps (ADR 0022 amendment 3): *Phases* (ren
 - fn `ManageWindows::close_tag_all` — Close *Tag All Not Tagged* without tagging.
 - enum `Source` — Where a library family comes from.
 - struct `LibraryItem` — One family offered by *Load Family*.
+- fn `thumbnail` — Edges of `pkg` regenerated with default values, in an isometric view
 - fn `user_families_dir` — The user's families folder: `families` in the Ferro folder (honours
 - fn `scan_library` — Every family *Load Family* offers: the compiled-in standard ones, the
 - fn `load_command` — The `load_family` command for `pkg`.
@@ -1019,6 +885,27 @@ Palette default for the roof by extrusion (ADR 0015 §5): over the walls of the 
 
 - fn `extrusion_roof` — A 30° gable roof by extrusion over the walls of the level: the profile
 
+### `ferro_app::ui::panel`
+
+The dock panel template: every panel body (Properties, Type, Project Browser, Materials, Messages) is built from these parts, so they read as one product (Revit's palettes): a header, collapsible section bars, a two-column property table with a fixed label column, full-width list rows, toolbars and empty states. Panels never style these by hand.
+
+- const `LABEL_SHARE` — Share of the table width given to the label column (Revit ≈ 45 %).
+- const `LABEL_MIN` — Narrowest and widest label column (points).
+- const `LABEL_MAX` — Widest label column (points).
+- const `INDENT` — Indent of one tree level in a list (points).
+- fn `label_width` — Width of the label column of a table `w` points wide.
+- fn `header` — The panel's title block: `title` (heading) and an optional weak
+- fn `hairline` — A full-width hairline in the `line` colour.
+- fn `section` — A collapsible section bar (Revit's property groups, the Project
+- fn `table` — A property table (Revit's Properties grid): two columns, the labels in
+- fn `split_table` — A [`table`] whose label column width is kept under `split` and set by
+- fn `label` — A table label cell: body text, cut short with "…" to the label column.
+- struct `ListRow` — What a list row shows.
+- fn `list_row` — A full-width list or tree row (Revit's Project Browser rows): the whole
+- fn `icon_button` — A frameless small action (list rows, table cells): caption size in the
+- fn `toolbar` — A toolbar row at the top or bottom of a panel: controls laid out left
+- fn `empty` — An empty state: a weak line, and an optional caption hint under it.
+
 ### `ferro_app::ui::project_browser`
 
 The Project Browser (glossary): project name, levels, views, phases, design options, worksets and tags, as collapsible sections.
@@ -1026,7 +913,7 @@ The Project Browser (glossary): project name, levels, views, phases, design opti
 
 ### `ferro_app::ui::properties`
 
-The Properties panel: what the selection is and its editable parameters (name, category, type, comments, phases, pin).
+The Properties panel (Revit's Properties palette, ADR 0029): the Type Selector, the filter and *Edit Type*, and the selection's rows grouped as [`palette::entries`] lists them.
 
 
 ### `ferro_app::ui::property_grid`
@@ -1036,7 +923,9 @@ The property grid (ADR 0022 amendment 3): Properties rows generated from a schem
 - enum `RowValue` — What a row holds and how it is edited.
 - struct `Row` — One generated Properties row.
 - fn `Row::command_for` — The command setting this row to `new` (internal units), or why the
+- fn `Row::is_level` — Whether the edited argument is the element's level.
 - fn `Row::is_name` — Whether the edited argument is the type name.
+- fn `note_id` — The UI script id of a row labelled `label`: `Base Offset` → `base_offset`.
 - fn `rows` — The rows of `e`: its schema rows, then its family parameter values
 - fn `edits_name` — Whether the property grid edits this element's own name (its
 - fn `is_edited_type` — Whether `e` is a type the Type properties section edits.
@@ -1044,12 +933,34 @@ The property grid (ADR 0022 amendment 3): Properties rows generated from a schem
 - fn `unique_copy_name` — A name for a copy of type `t` not used by its siblings: `"<name> 2"`,
 - fn `duplicate` — The `create_<noun>_type` command copying type `t` under `name`
 
+### `ferro_app::ui::property_grid::palette`
+
+The Properties palette's rows in Revit's layout (ADR 0029 §1–§4): every row of a selected element (read-only values, generated grid rows and the panel's own widgets) with its group and its Revit name, in the palette's group order. Pure: the panel draws what [`entries`] lists.
+
+- enum `RowControl` — A panel control drawn in a palette row (edits that are not grid rows).
+- enum `RowContent` — What one palette row shows.
+- struct `Entry` — One palette row.
+- fn `group_rank` — Position of `g` in the palette's group order.
+- fn `entries` — The rows of `e` in palette order (groups in Revit's order, rows in
+- fn `readable_key` — A parameter key shown as a name: `acme.thermal.u_value` → `U Value`.
+- fn `type_choices` — The types `e` can switch to in the Type Selector, sorted by name, with
+- fn `filter_label` — The palette's filter text for `n` selected elements of `categories`:
+
+### `ferro_app::ui::reference_overlay`
+
+Reference overlay: reference lines and reference points (Tape and Protractor results, ADR 0003 §1) have no body, so the viewport draws them with the egui painter after the 3D pass, like the datum overlay. A reference line is infinite: a thin dashed line clipped to the viewport. A reference point is a small cross. Hovered and selected ones take the accent colour; their screen shapes feed picking and window selection.
+
+- struct `ReferenceShape` — One reference element on screen.
+- fn `reference_shape` — Where reference element `id` of `doc` shows in the viewport of `fc`;
+- fn `reference_shapes` — The reference lines and points of `doc` on screen, skipping `hidden`.
+
 ### `ferro_app::ui::registry`
 
 The command registry (ADR 0022): every user-facing function of the app is one [`RegistryEntry`] in [`ENTRIES`], with its stable id, label, icon, tooltip, keymap target, AutoCAD aliases, enabled rule and what it runs. The Ribbon ([`RIBBON`]), the Tool Strip ([`TOOL_STRIP`]), the Quick Access Toolbar ([`QUICK_ACCESS`]), the File menu ([`FILE_MENU`]), the command palette and type-to-search are all drawn from this one table.
 
 - enum `StandardView` — One of the six standard 3D view directions of the View tab.
 - fn `StandardView::yaw_pitch` — Camera yaw and pitch, degrees.
+- enum `WorkPlaneAction` — What the Work Plane panel does to the active view's work plane.
 - enum `AppCommand` — An app function that is neither a tool nor a keymap target.
 - const `DRAW_GATE` — Disabled reason of drawing tools outside a Form with a selection.
 - fn `single_selected` — The one selected element, if exactly one is selected.
@@ -1088,7 +999,11 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - const `TAB_ROW` — The right end of the tab row, on every tab: the one AI button (ADR 0010,
 - const `VIEW_CONTROL_BAR` — The View Control Bar under the viewport, in Revit's order (ADR 0021 §1);
 - const `QUICK_ACCESS` — The Quick Access Toolbar; `None` is a divider. Undo stays live while a
-- const `TOOL_STRIP` — The Tool Strip: modify tools, then drawing tools; `None` is a gap.
+- enum `StripItem` — One place of the Tool Strip.
+- fn `StripItem::ids` — The entry ids of this place: the head first, then the members.
+- const `TOOL_STRIP` — The Tool Strip: SketchUp's shape tools, which edit shape after creation
+- const `STRIP_ANNOTATION` — Tool Strip tools that create BIM annotation elements, so they are also
+- const `CREATE_TABS` — The Ribbon tabs whose panels create elements (ADR 0030 §7).
 - enum `MenuItem` — One row of the File (application) menu.
 - const `FILE_MENU` — The File (application) menu.
 - enum `Elsewhere` — Where a user-reachable MCP tool lives when it has no Ribbon entry.
@@ -1127,11 +1042,29 @@ The Ribbon (glossary, ADR 0010 §3), top to bottom as Revit: a slim row with the
 - fn `quit_widget`
 - fn `panels_menu` — *View → Panels*: a checkbox per dock panel (the viewport stays).
 
+### `ferro_app::ui::routing_editor`
+
+The routing preferences editor of an MEP curve type in the Type panel (ADR 0019 §7.3): per rule group, the ordered fitting rules with their size ranges. Every edit is one `set_<noun>_type` carrying the whole routing.
+
+- const `GROUPS` — The rule groups, as stored (`elbow`) and as shown (`Elbows`).
+- fn `group_mut` — The rules of group `key`.
+- fn `group_part` — The fitting part type a rule of group `key` places.
+- fn `target` — The MEP curve type the Type panel edits routing for: the one type of
+- fn `family_type_label` — `"Family : Type"` of a family type element.
+- fn `candidates` — The family types a rule of `part` may name for curves of `curve_cat`:
+- fn `set_routing_command` — The `set_<noun>_type` that gives curve type `t` the routing `routing`.
+- fn `routing_editor` — The routing preferences of curve type `t`, editable.
+
 ### `ferro_app::ui::section_grip`
 
 The active 3D view's section plane and section box in the viewport, drawn the way SketchUp and Revit draw them so a cut is never hidden.
 
 - struct `SectionGripState` — Viewport state of the section plane and section box (app state).
+- struct `CropDrag` — A crop region edge drag in progress.
+- struct `ViewCrop` — The active plan or section view's crop region (ADR 0021 §3.1).
+- fn `crop_release` — The region after a crop grip drag from `start` to `now`: `Some` (one
+- fn `crop_clip` — Crop planes (normal, offset) relative to `origin`, for the renderer.
+- fn `clip_lines` — Line-list vertices (pairs) clipped to the keep side of `planes`
 - struct `BoxDrag` — A section box face drag in progress.
 - struct `SectionDrag` — A grip drag in progress.
 - struct `PlaneOutline` — The outline of a section plane: a rectangle on the plane covering the
@@ -1164,8 +1097,34 @@ The status bar (messages, value box, snap) and the AI proposal bar.
 
 ### `ferro_app::ui::structure_props`
 
-Properties rows of columns, beams, foundations, their types, grids and reference planes (ADR 0015 §5): read-only sizes in display units (the editable rows come from the property grid), and the type of a column, beam or foundation (a type swap is one `set_element_type`).
+Read-only Properties rows of columns, beams, foundations, their types, grids and reference planes (ADR 0015 §5), in display units, each with its palette group (ADR 0029). The editable rows come from the property grid; the type is chosen in the palette's Type Selector.
 
+- fn `structure_info` — The read-only rows of one structure or datum element: group, Revit
+
+### `ferro_app::ui::system_browser`
+
+The System Browser dock panel (ADR 0019 §13): systems by domain and type with their members, unassigned elements, the warnings of each system, and *Create System* from the selection.
+
+- struct `SystemRow` — One system as the browser lists it.
+- struct `DomainRows` — The systems of one category (Piping Systems, Duct Systems, …).
+- struct `BrowserRows` — What the browser shows: systems by category, then the MEP elements in
+- fn `label_of` — A row label: the element's name, else its family (an instance) or
+- fn `rows` — The browser rows of `doc`, systems sorted by name.
+- fn `system_types_for` — The system types `seeds` can go in: one with a connector of the type's
+- fn `seeds_of` — The selected elements a system can start from: family instances with
+- fn `create_system_command` — *Create System* from `selection`: one `create_mep_system` on the
+- fn `create_system` — Run *Create System* on the app's selection.
+- fn `system_browser` — The System Browser panel.
+
+### `ferro_app::ui::text_edit`
+
+The in-place text editor (ADR 0016 §9): double-clicking a text note opens a multi-line editor over it at its size and alignment. Enter adds a line; Ctrl / Cmd + Enter or a click outside commits one `set_text_note` (`content`); Esc cancels with nothing changed. A commit the command refuses (empty text) keeps the editor open with the reason.
+
+- struct `TextEditState` — The open editor (app state, not saved).
+- struct `TextPlacement` — Where the edited note is drawn this frame: its text box on screen
+- fn `placement_id` — The egui memory key the annotation overlay writes the edited note and
+- fn `content_of` — The content of text note `id`, if it is one.
+- fn `commit_command` — The `set_text_note` that writes `text` into note `id`; `None` when the
 
 ### `ferro_app::ui::tool_strip`
 
@@ -1208,6 +1167,7 @@ Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form ed
 - fn `highlighted` — Elements the viewport tints with the accent colour: during Type
 - fn `emphasized` — The edited element(s) to emphasise: the Form or element, or the selected instances in Type editing.
 - fn `free_target` — The one edited parametric wall, floor, roof or ceiling that the banner's *Edit freely* would freeze.
+- fn `edit_free_state` — `Ok` when *Edit freely* can convert the element to Direct, otherwise
 - fn `edits_directly` — Tools whose first click on the edited parametric element converts it to Direct ([`auto_edit_freely`]).
 - fn `auto_edit_freely` — Before the first click of a direct-edit tool on the edited parametric
 - fn `edit_freely` — Banner *Edit freely*: `set_geometry_source` direct (D-76), then Form editing of the element.
@@ -1242,20 +1202,39 @@ The View Control Bar (ADR 0021 §1): a one-row strip at the bottom of the Viewpo
 
 ### `ferro_app::ui::view_cube`
 
-The View Cube (glossary, ADR 0010 §6), top right of the viewport, and its orbit settings (`app.settings.orbit_style`, saved with `app.settings.save()`).
+The View Cube (glossary, ADR 0010 §6, ADR 0028), top right of the viewport, and its orbit settings (`app.settings.orbit_style`, saved with `app.settings.save()`).
 
 - type `CubeDir` — A cube direction: each component −1, 0 or 1, not all 0. A face has one
-- fn `hit_test` — The face, edge or corner of the cube under a screen offset `local`
-- fn `target_view` — The camera yaw and pitch (radians) looking from cube direction `dir`
-- fn `dir_name` — Human name of a cube direction, for tooltips ("Top", "Front Right",
+- fn `target_view` — The camera yaw and pitch (radians, cube space) looking from cube
+- fn `dir_name` — Human name of a cube direction, for tooltips and the *Orient to a
+- fn `all_dirs` — The 26 cube directions: faces, then edges, then corners.
 - struct `Pose` — A camera pose the View Cube animates between.
 - fn `Pose::of` — The pose of `cam`.
 - fn `Pose::apply` — Put `cam` in this pose (projection unchanged).
 - fn `Pose::lerp` — The pose a fraction `t` ∈ [0, 1] of the way from `a` to `b`; yaw
 - fn `cancel_animation` — Stop a running View Cube animation (the user took the camera).
 - fn `animating` — Is a View Cube camera animation running? (The UI script driver's
-- fn `go_home` — Go to the Home view, animated.
-- fn `cube_box` — The screen rect the View Cube's box (cube, ring, Home and menu buttons)
+- fn `go_home` — *Go Home*: the Home view, animated.
+- fn `locked_to_selection` — Is *Lock to Selection* on?
+- fn `toggle_lock_to_selection` — *Lock to Selection*: orbiting and cube clicks centre on the selection.
+- fn `turn_to` — Click a face, edge or corner, or *Orient to a Direction*: animate to
+- enum `Side` — A side of the face-on cube on screen.
+- fn `turn_adjacent` — A face-on triangle: turn to the adjacent face on `side`.
+- fn `roll_view` — A roll arrow: roll the view 90° about the view direction.
+- fn `set_orthographic` — *Perspective* / *Orthographic*: the active view's projection.
+- fn `set_home` — *Set Current View as Home*.
+- fn `set_front` — *Set View as Front*: the cube's FRONT faces the current view direction
+- fn `reset_front` — *Reset Front*: FRONT faces −Y again in the active view.
+- fn `toggle_compass` — *Show Compass*.
+- fn `orient_to_view` — *Orient to View*: look along view `id` (plan, section or 3D), framed on
+- fn `start_orient_to_plane` — *Orient to a Plane…*: the next viewport click picks a face, a reference
+- fn `orient_pending` — Is an *Orient to a Plane* pick waiting for a viewport click?
+- fn `cancel_orient` — Stop waiting for an *Orient to a Plane* pick.
+- fn `facing_plane` — The camera looking square at the plane through `point` with normal `n`
+- fn `orient_pick` — The viewport click of an *Orient to a Plane* pick: `snap` is what lies
+- fn `start_save_view` — *Save View*: ask for a name, then create a 3D view from the screen.
+- fn `open_options` — *Options…*: the cube's options window.
+- fn `cube_box` — The screen rect the View Cube's box (cube, ring, Home and menu buttons,
 - fn `view_cube` — Draw the View Cube in the top-right corner of `viewport_rect` and
 - fn `orbit_about` — Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
 - fn `navigate` — Camera navigation by mouse drags on the viewport, per `OrbitStyle`:
@@ -1264,7 +1243,7 @@ The View Cube (glossary, ADR 0010 §6), top right of the viewport, and its orbit
 
 View tabs (glossary): a tab bar above the viewport with one tab per open View, as Revit's document tabs. A click shows the view, × closes its tab, + creates a 3D view. The open tabs are app state only.
 
-- const `HEIGHT` — Height of the View tab bar, points.
+- const `HEIGHT` — Height of the View tab bar, points (the dock tab bar's).
 - fn `frame` — The bar's frame.
 - fn `view_tabs` — Draw the View tab bar.
 
@@ -1283,12 +1262,32 @@ The viewport (Viewport dock tab): navigation, snapping, selection, tool interact
 - fn `OverlayHit::distance` — Screen distance (points) from `p` to it; 0 inside a bubble or box.
 - fn `OverlayHit::in_selection_rect` — Window (fully inside `r`) or crossing (touching `r`) selection.
 - fn `overlay_pick` — The overlay element nearest to `p` within the pick distance; the last
+- struct `SceneText` — Scene text of one frame: glyph quads (model mm, atlas uv, colour), the
+- fn `frame_outline` — The closed outline (block points) of tag frame `frame` around a block at
+- fn `plane_point` — The model point of text-block point (`u`, `v`) (points, `v` down) on a
+
+### `ferro_app::ui::visibility_graphics`
+
+Visibility/Graphics window (Revit `VG`, ADR 0021 §3, ADR 0020 §2.6) for the active view: *Model Categories* (a visibility check per category in the project) and *Worksets* (Use global setting / Show / Hide per workset). Each change is one `set_view`. Graphic overrides (lines, patterns, halftone) wait for category overrides in view state.
+
+- enum `VgTab` — The tabs of the Visibility/Graphics window.
+- struct `VgDraft` — The Visibility/Graphics window's state.
+- enum `WorksetSetting` — A workset's setting in one view (Revit's *Visibility Setting*).
+- fn `with_workset_setting` — The view's workset list with workset `w` set to `s`, sorted by workset
 
 ### `ferro_app::ui::windows`
 
-Floating windows: command palette, problem report, project settings, About, *Connect an AI agent*, and the account and Marketplace windows.
+Floating windows: command palette, problem report, project settings, About, *Connect an AI agent*, the account and Marketplace windows, and the family edit warning.
 
 - fn `centred` — `w` first opened centred over the window, as Revit opens its dialogs
+
+### `ferro_app::ui::worksets_window`
+
+Worksets window (Revit *Worksets…*, ADR 0020 §2): the active workset, one row per workset with its element count, opened state and *Visible in all views*, and New / Rename / Delete (elements moved) / Open / Close / Default. Document changes are one command each; open / closed and the active workset are this user's app state.
+
+- struct `WorksetsDraft` — The Worksets window's state while it is open.
+- fn `swatch_color` — The swatch colour of user workset `ws`: the colour the scene gives its
+- fn `display_color` — A scene colour as the viewport shows it: its channels are written to
 
 ### `ferro_app::ui_script`
 
@@ -1315,11 +1314,14 @@ The `exercise` step of a UI script (ADR 0023): click every registry entry of one
 
 ### `ferro_app::ui_script::hold`
 
-A mouse button a script holds across steps (ADR 0023 amendment 2): `press`, then `move` drags and `key` / `text` reach the tool while held, then `release`.
+A mouse button a script holds across steps (ADR 0023 amendment 2): `press`, then `move` drags and `key` / `text` reach the tool while held, then `release`. Modifier keys a script holds (`hold` ... `unhold`) stay down across steps the same way.
 
 - struct `Held` — The button held down, its modifiers and the `press` step's number.
-- struct `Hold` — The script's pointer: its last position and the held button, if any.
+- struct `Hold` — The script's pointer: its last position, the held button and the held
 - fn `Hold::held` — The held button, if any.
+- fn `Hold::hold_keys` — Step `step` holds modifiers `m` down until `unhold`.
+- fn `Hold::unhold_keys` — Let go of the held modifier keys (a held button keeps its own).
+- fn `Hold::with_keys` — `frames` with the held modifier keys added to every button, key and
 - fn `Hold::note` — Record where `frames` leave the pointer.
 - fn `Hold::press` — Step `step` presses `b` at `p` and keeps it held.
 - fn `Hold::move_to` — Move the pointer to `p` in `frames` equal steps (default: one, or
@@ -1327,6 +1329,7 @@ A mouse button a script holds across steps (ADR 0023 amendment 2): `press`, then
 - fn `Hold::blocks` — Why step kind `kind` cannot run while a button is held, if it cannot:
 - fn `Hold::keep_mods` — `frames` of a key step, with the held modifiers set again where the
 - fn `Hold::left_held` — The failure when the script ends with a button held.
+- fn `Hold::left_keys` — The failure when the script ends with modifier keys held, and the
 
 ### `ferro_app::ui_script::step`
 
@@ -1358,21 +1361,9 @@ The steps of a UI script (ADR 0023): parsing and the egui events each input step
 
 ### `ferro_app::units`
 
-Showing and reading quantities in the project's display units (M5-24.2).
+The project-unit drag box. Showing and reading quantities in the project's display units lives in `ferro_interaction::units` (ADR 0038 §5).
 
-- fn `quantity` — A stored value of `spec` in the project's display unit with its symbol,
-- fn `decimals` — Decimals used for `spec`: the project's, else [`default_decimals`].
 - fn `length_drag` — A drag box editing a length stored in mm, shown in the project's length
-- fn `length` — A length stored in mm, e.g. `"3300 mm"` or `"3.30 m"`.
-- fn `area` — An area stored in mm², e.g. `"12.00 m²"`.
-- fn `volume` — A volume stored in mm³, e.g. `"2.400 m³"`.
-- fn `angle` — An angle stored in radians, e.g. `"90.0°"`.
-- fn `lengths` — Several lengths in mm sharing one unit symbol, e.g. `"4.000 × 3.000 m"`.
-- fn `parse_length` — Read one typed length in mm. A bare number is in the project's length
-- fn `parse_lengths` — Read typed lengths separated by `,` or `;` (`"4,3"`, `"4m; 3m"`), in mm.
-- fn `parse_angle` — Read a typed angle in radians. A bare number is in the project's angle
-- fn `cost_per_m2` — A material cost per m² with its currency, e.g. `"450000 VND/m²"`.
-- fn `currency_mismatch` — `true` when [`cost_per_m2`] flags a currency mismatch.
 
 ## `ferro-cli`
 
@@ -1574,7 +1565,12 @@ A kernel's planar result turned into a Ferro [`Body`] in operand `a`'s id space,
 
 - struct `KernelFace` — One planar face of a kernel result, before merging.
 - fn `assemble_kernel_result` — Turn a kernel's planar faces into a [`KernelResult`] in `a`'s id space.
+- fn `assemble_imprint_result` — [`assemble_kernel_result`] for an imprint (`Kernel::intersect_faces`):
 - fn `KernelResult::keep_tool_curve_edges` — Add the `CurveEdge`s of the tool `b` whose edges all survive in
+- struct `NestedShell` — One shell of a body and where it sits (see [`shell_nesting`]).
+- fn `shell_nesting` — The shells of `body`, in order of their smallest face id, with their
+- fn `KernelResult::keep_outer_shells` — Keep only the outer shells of `body` (SketchUp Outer Shell): void
+- fn `outer_shell_of` — The outer shells of one body (SketchUp Outer Shell on a single solid):
 
 ### `ferro_core::algo::merge`
 
@@ -1832,7 +1828,10 @@ Exact geometric predicates (D-53). Every topological decision (left / right, ins
 - fn `points_are_collinear` — Exact: are all points on one line (or all coincident)? Such an outline
 - fn `polygons_touch` — Exact: do two closed polygons share at least one point (an edge of one
 - fn `polygons_touch_boundary` — Exact: does an edge of closed polygon `a` touch an edge of closed
+- fn `point_in_triangle` — Exact point-in-triangle test in 2D, boundary included.
 - fn `triangle_is_degenerate` — Exact: is the triangle degenerate (its three points collinear or
+- fn `segment_meets_triangle` — Exact: does the closed segment `p q` meet the closed triangle `t`?
+- fn `coplanar_same_side` — Exact: are `u, v, a, c` coplanar with `a` and `c` strictly on the same
 - fn `triangles_intersect` — Exact triangle–triangle intersection test (D-53): `true` when the two
 - fn `point_in_polygon` — Exact point-in-polygon (crossing number with exact orientation tests).
 - fn `signed_area2` — Twice the signed area of a 2D polygon (positive = counter-clockwise).
@@ -2107,6 +2106,8 @@ The change format (M5-26, F10 of the foundation review, D-34, D-55, ADR 0006): e
 - fn `escape` — RFC 6901 escaping of one path segment (`~` → `~0`, `/` → `~1`).
 - fn `unescape_segment` — RFC 6901 unescaping of one path segment (`~1` → `/`, `~0` → `~`).
 - fn `diff` — The edits that turn `a` into `b`, sorted by path. `diff(a, a)` is empty.
+- fn `diff_results` — [`diff`] without derived data ([`is_derived_path`]): the results a
+- fn `is_derived_path` — `true` for a path of derived data inside an element: regenerated
 - fn `apply` — Apply edits to `doc`. Elements keep their `ElementId`; new elements get
 - type `Partition` — Edits that apply (in order) and edits that do not, each with the reason.
 - fn `partition_applicable` — Split `changes` into those that apply to `doc` one after the other and
@@ -2179,7 +2180,6 @@ Design options (ADR 0006 §Design options, M5-23.9): option sets, options as lay
 - struct `LayerCounts` — What a layer does to the shared model: elements added, shared elements
 - fn `layer_counts` — Count what a layer adds, removes and overrides in `doc`.
 - fn `apply_layers` — Elements of `doc` as seen with the layers of `options` (each an open
-- fn `is_derived_path` — `true` for paths of derived data that a layer must not store: the
 - fn `layer_from_edit` — The layer that turns `base` into `edited` (both seen in the same
 - fn `stale_layers` — Open options whose layer no longer applies to the shared model, each
 - fn `check_design_options` — Structural rules of option sets: every option is hosted by an option
@@ -2293,6 +2293,7 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - struct `CatalogType` — A named type of the type catalog with its type parameter values, keyed
 - struct `Family` — The `Family` element body: the definition and its type catalog, so a
 - struct `FamilyPackage` — A family and its catalog as one value: the `load_family` argument and
+- fn `FamilyDefinition::varies_by_detail` — Whether some form shows at only some detail levels.
 - fn `FamilyDefinition::parameter` — The parameter with this name.
 - fn `FamilyDefinition::parameter_by_key` — The parameter stored under this key.
 - fn `FamilyDefinition::validate` — Check the schema rules that regeneration does not: unique parameter,
@@ -2315,8 +2316,23 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - fn `FamilyCache::new` — An empty cache.
 - fn `FamilyCache::regenerate` — [`regenerate_family`] through the cache.
 - fn `FamilyCache::hits` — How many calls were answered from the cache.
+- const `DIRECT_FORM` — Name of the fixed form that holds a Direct family's solids.
+- const `DIRECT_CUT_FORM` — Name of the fixed void form that holds a Direct family's `forms` host cut.
+- struct `DirectFamily` — A family whose geometry became Direct ([`make_direct`]).
+- fn `FamilyDefinition::is_direct` — `true` when the geometry is Direct: every form is a fixed body.
+- fn `FamilyDefinition::direct_opening_size` — Width (x) and height (z) of a Direct family's host cut, else of its
+- fn `FamilyDefinition::direct_body` — The solids of a Direct family (family frame, mm).
+- fn `FamilyDefinition::direct_face` — The face of the Direct form an instance face id names: instances of
+- fn `FamilyDefinition::direct_edge` — The edge of the Direct form an instance edge id names.
+- fn `FamilyDefinition::edit_direct` — Run `edit` on the Direct form's solids (family frame, mm): this
+- fn `FamilyDefinition::with_direct_body` — This Direct definition with its solids replaced by `body` (family
+- fn `make_direct` — Make a family's geometry Direct (ADR 0030 §1, family freeform editing):
 - const `BASIC_DOOR_FFA` — The built-in *Basic Door* (ADR 0013 §8), the same file as
 - const `BASIC_WINDOW_FFA` — The built-in *Basic Window*, the same file as
+- const `BUILTIN_DOORS_WINDOWS` — The bundled doors and windows compiled in, as `(folder, name, .ffa text)`
+- const `BUILTIN_FURNITURE` — The bundled furniture compiled in, as `(name, .ffa text)` of
+- const `BUILTIN_CASEWORK` — The bundled casework compiled in, as `(name, .ffa text)` of
+- const `BUILTIN_ACCESSORIES` — The bundled MEP accessories compiled in, as `(folder, name, .ffa text)`
 - fn `builtin` — A built-in family package parsed from its `.ffa` text; `None` only if
 - fn `basic_door` — The built-in Basic Door.
 - fn `basic_window` — The built-in Basic Window.
@@ -2329,16 +2345,26 @@ The `FamilyInstance` body (ADR 0013 §4): one placement of a family type (Revit 
 
 - struct `HostReference` — Where a hosted instance sits in its host's frame.
 - struct `FamilyInstance` — A placed family type. The type is `Element::type_id`; a host that
+- fn `FamilyInstance::family_to_model` — Family frame → model, from the placement last regenerated
+- fn `FamilyInstance::to_family_point` — A model point in the family frame (mm).
+- fn `FamilyInstance::to_family_vector` — A model vector in the family frame (mm).
+- fn `FamilyInstance::to_model_point` — A family-frame point in the model (mm).
+- fn `FamilyInstance::to_model_vector` — A family-frame vector in the model (mm).
+- fn `direct_family_of` — The Direct family of instance `e`, for the Form commands that edit a
 - fn `Element::as_family_instance` — The family instance body, if this is a `FamilyInstance` element.
 - fn `reference_axis` — The reference axis rotations are measured from in the plane normal to
 - fn `hand_of` — The hand direction for a rotation about `up`.
 - fn `rotation_of` — The rotation about `up` that gives `hand`.
 - struct `InstanceLocation` — A resolved placement: the derived fields and the world transform.
+- fn `instances_of` — The instances of every type of `family`, in id order (the count shown
 - fn `offset_of` — `ferro.family.offset` of an instance (mm): its own value, else the
 - fn `face_plane` — The plane of a planar face of `body`.
 - fn `resolve_placement` — Resolve where an instance sits now (ADR 0013 §4). `host_body` gives the
 - struct `InstanceRegen` — Everything regeneration derives for one instance.
 - fn `regenerate_instance` — Regenerate one instance: its family body at the instance's values,
+- fn `regenerate_instance_at` — [`regenerate_instance`] at a detail level; the model keeps Fine.
+- fn `instance_body_at` — The body of instance `e` at `detail`, placed in the model, with hosts
+- fn `varies_by_detail` — Whether instance `e`'s family shows different forms at different
 - fn `hosts_any` — `true` when one of `ids` hosts a family instance by reference (face and
 - fn `is_wall_hosted` — `true` for an instance of a wall-hosted family.
 
@@ -2980,6 +3006,21 @@ Views as elements (D-33, M5-22): `View3D`, `PlanView` and `SectionView`.
 - fn `Document::views` — The project's views, sorted by name (then id).
 - fn `Document::view_cut_plane` — The plane cutting view element `view` ([`View::cut_plane`], with a
 
+### `ferro_core::model::work_plane`
+
+Work planes (ADR 0037, D-106): the plane Revit-classic methods draw on in a view (Revit `SketchPlane`). A work plane is hosted by a level, a reference plane or a planar face, or is free; its `plane` is regenerated from the host on every commit. A view points at one through `View::work_plane`. Not drawn, not exported to IFC.
+
+- enum `ReferenceStatus` — How a stored face reference resolved (ADR 0027 §1; `unverified` comes
+- struct `FaceReference` — A stored reference to one face of one element's body (ADR 0027 §1,
+- enum `WorkPlaneHost` — What a work plane is hosted by (ADR 0037 §1).
+- struct `WorkPlane` — A work plane (category `WorkPlanes`). Its name is the element's name.
+- fn `shifted` — `p` moved by `d` mm along its normal.
+- fn `face_plane` — The plane of a planar face of an element's current geometry.
+- fn `host_frame` — The host's frame (before the offset). `Ok(None)` when the host element
+- struct `Refreshed` — What a commit changes on a work plane (ADR 0037 §4).
+- fn `refresh` — Regenerate `wp` from its host: a level or reference plane gives its
+- fn `is_work_plane` — `true` when `e` is a work plane.
+
 ### `ferro_core::model::workset`
 
 Worksets (ADR 0020 §2, phase 1): the user worksets of a project and the workset every element belongs to.
@@ -3167,6 +3208,7 @@ Family commands (ADR 0013 §7): load a family, create and edit its types, place 
 - struct `SetFamilyType` — Set type parameter values of a family type (a type edit, ADR 0018) and
 - struct `HostArgument` — A host given to a placement: an element and, for faces, a face id.
 - struct `PlaceFamilyInstance` — Place one instance of a family type at `point` (ADR 0013 §4, §7). The
+- struct `PlaceConnect` — One connection made by `place_family_instance` (ADR 0019 §12.3): the new
 - struct `SetFamilyInstance` — Change a family instance: re-host it at its current place (`host`),
 - fn `builtin_placement` — The command that puts a built-in Basic Door (`door`) or Basic Window in
 
@@ -3181,6 +3223,8 @@ SketchUp-style editing of Forms (milestone 4): drawing on faces, circles, offset
 - fn `inset_polygon` — Inset a planar polygon (counter-clockwise about `normal`) by `d`.
 - struct `MoveGeometry` — Move some vertices, edges or faces of a Form (SketchUp Move on selected
 - fn `geometry_vertices` — Vertices of the given edges and faces (plus explicit vertices).
+- struct `RotateGeometry` — Rotate some vertices, edges or faces of a Form about an axis through
+- struct `ScaleGeometry` — Scale some vertices, edges or faces of a Form about `center` by `factor`
 - struct `ScaleElements` — Scale Forms about `center` by `factor` (uniform) or per axis `factors`.
 - struct `EraseEdges` — Erase edges of a Form. An edge between two faces in the same plane merges
 - struct `EraseFaces` — Erase faces of a Form (the Form becomes open, like deleting a face in
@@ -3204,6 +3248,7 @@ Foundation commands (ADR 0015 §5): `create_foundation_type`, `set_foundation_ty
 Switching an element's geometry source (ADR 0004 §1, ADR 0030 §1): freeze a parametric element into directly edited geometry, or recognise a directly edited wall / floor shape as parametric again. Lengths in mm; each `NAME` is also the MCP tool name.
 
 - struct `SetGeometrySource` — Change where an element's geometry comes from.
+- fn `can_convert_to_direct` — Whether the element can convert to direct geometry (`set_geometry_source` direct).
 - struct `RecognisedWall` — A straight wall recognised from a solid.
 - struct `RecognisedFloor` — A floor recognised from a solid.
 - fn `recognise_wall` — Recognise a straight wall: a box with horizontal top and bottom and a
@@ -3229,6 +3274,8 @@ MEP commands (ADR 0019 §9): pipes, ducts, cable trays, conduits and flex curves
 - fn `noun` — The command noun of a curve category (`pipe`, `duct`, …).
 - struct `ConnectorRef` — A connector of an element; `connector` omitted = the nearest open one.
 - enum `SlopeDirection` — Which way a sloped run goes from its first point.
+- fn `inline_param` — Where a family connector at `p` meets the body of the curve `target`
+- fn `split_inline` — Split the line curve `target` at parameters `t[0] < t[1]`, drop the
 - struct `CreateRunArgs` — The shared body of `create_pipe`, `create_duct`, `create_cable_tray`
 - struct `SetCurveArgs` — The shared body of `set_pipe`, `set_duct`, `set_cable_tray` and
 - struct `CreateFlexArgs` — The shared body of `create_flex_pipe` and `create_flex_duct`.
@@ -3374,6 +3421,19 @@ Room commands (ADR 0015 §5): `create_room`, `set_room`, `create_room_separation
 - fn `Session::undo`
 - fn `Session::redo`
 
+### `ferro_core::ops::solid_commands`
+
+Solid tools on Forms (SketchUp Solid Tools, ADR 0030, M7-24.11): each command is one transaction through the geometry kernel. Lengths in mm; each `NAME` is also the MCP tool name.
+
+- struct `OuterShell` — Keep only the outer shell of a Form (SketchUp Outer Shell, ADR 0030).
+- struct `SplitForms` — Split two Forms into three (SketchUp Split, ADR 0030 amendment 3).
+- struct `IntersectFaces` — Imprint the lines where two Forms' faces cross on both (SketchUp
+- struct `ChamferEdges` — Chamfer solid edges of one Form (ADR 0030 amendment 3): each edge
+- struct `FilletEdges` — Round solid edges of one Form (ADR 0030 amendment 3): each edge becomes
+- struct `ThickenFaces` — Move faces of one Form together along their normals (SketchUp Joint
+- enum `FollowPath` — The path of [`FollowMe`]: edges of the same Form, or one model curve.
+- struct `FollowMe` — Sweep a face of a Form along a path and unite the result into the same
+
 ### `ferro_core::ops::stair_commands`
 
 Stair commands (ADR 0015 §5): `create_stair_type`, `set_stair_type`, `create_stair`, `set_stair`. Lengths in mm; each `NAME` is also the MCP tool name.
@@ -3427,6 +3487,7 @@ Column and beam commands (ADR 0015 §5): `create_column_type`, `set_column_type`
 - fn `Transaction::element`
 - fn `Transaction::create` — Create an element and return its id. A datum (`Category::is_datum`)
 - fn `Transaction::duplicate` — Duplicate an element with a new id and uid (Q-B7: copies get both).
+- fn `Transaction::set_level` — Move an element to another level (Revit Base Constraint / Level): its
 - fn `Transaction::modify` — Modify an element in place.
 - fn `Transaction::add_relationship` — Add a relationship row (ADR 0004 §5) with a new uid; returns it.
 - fn `Transaction::add_connection` — Add an MEP connection row (ADR 0019 §5): a `connect` row joining
@@ -3450,6 +3511,14 @@ View commands (D-33, M5-22): create, change and delete views. Each `NAME` is als
 - struct `SetView` — Change a view. Every field is optional; a missing field is left as it
 - fn `SetView::new` — A command changing nothing on `view` (set fields afterwards).
 - struct `DeleteView` — Delete a view. Same as `delete_elements` on it, but refuses other
+
+### `ferro_core::ops::work_plane_commands`
+
+Work plane commands (ADR 0037 §2): `create_work_plane` and `set_work_plane`. A view's work plane is set with `set_view`'s `work_plane` key; a work plane is deleted with `delete_elements`, which clears the views that point at it. Lengths in mm.
+
+- enum `WorkPlaneHostArgs` — What a work plane is hosted by, as given to a command: a level, a
+- struct `CreateWorkPlane` — Create a work plane (Revit `SketchPlane.Create`, ADR 0037 §2) hosted by
+- struct `SetWorkPlane` — Change a work plane (ADR 0037 §2): its name, host or offset. The plane
 
 ### `ferro_core::ops::workset_commands`
 
@@ -3521,6 +3590,11 @@ Topology layer (Foundation Spec §2.6): half-edge boundary representation.
 - enum `TopoError` — Topological failures. Codes are stable (`ferro.topo.*`).
 - fn `TopoError::code`
 
+### `ferro_core::topo::fold`
+
+- fn `Body::fold_bent_faces` — Fold every planar face whose points no longer lie in one plane into
+- fn `Body::check_faces_apart` — Exact check that the `faces` meet every other face only along shared
+
 ### `ferro_core::topo::ids`
 
 - fn `de_u64` — Ids are map keys; inside internally tagged enums serde buffers map keys as
@@ -3537,6 +3611,388 @@ Topology layer (Foundation Spec §2.6): half-edge boundary representation.
 C ABI for ferro-core.
 
 - struct `FerroDocument`
+
+## `ferro-interaction`
+
+### `ferro_interaction`
+
+Headless interaction layer (ADR 0038): the state and logic between user input and commands. Depends on `ferro-core` and `ferro-snap` only; no window, no GPU, no clock.
+
+
+### `ferro_interaction::interaction`
+
+`Interaction`: the headless state between user input and commands (ADR 0038 §1, §4).
+
+- enum `Input` — One abstract user event (ADR 0038 §3).
+- struct `Output` — What one input produced (ADR 0038 §4).
+- struct `Interaction` — The running tool with its drawing method, options and picks.
+- fn `Interaction::new` — Idle, with the Select tool.
+- fn `Interaction::tool` — The running tool.
+- fn `Interaction::input` — Apply one input against `doc`. Never mutates `doc`.
+
+### `ferro_interaction::projection`
+
+The view projection that snapping reads (ADR 0038 §3.1).
+
+- struct `Projection` — A view's projection: an origin-relative view-projection matrix and the
+
+### `ferro_interaction::tools`
+
+Drawing tools (D-72): headless state machines. Each tool previews by evaluating a command on a copy of the document, and commits exactly one named command, so a human and an AI agent produce identical history.
+
+- fn `entry_method` — The tool and drawing method that a Ribbon create entry starts, by the
+- enum `ToolKind`
+- fn `ToolKind::is_chain` — Tools that draw a chain of clicked points, or run drawing methods
+- fn `ToolKind::variants` — The Tab variants of a tool without drawing methods (SketchUp
+- fn `ToolKind::tab_cycles` — Whether Tab cycles something in this tool (methods or variants).
+- fn `ToolKind::methods` — The tool's drawing methods in Tab order (ADR 0012 §2); index 0 is
+- fn `ToolKind::has_methods` — Whether the tool runs drawing methods.
+- fn `ToolKind::is_solid` — The solid tools: pick a target, then the other element.
+- fn `ToolKind::is_bim`
+- fn `ToolKind::is_curve` — The Model Line tool and the curve edit tools (ADR 0014 §8).
+- fn `ToolKind::label`
+- enum `ToolOption` — One control a command shows in the Options Bar (Revit Options Bar).
+- fn `ToolOption::label` — Label shown in the Options Bar.
+- struct `ToolOptions` — The values of the Options Bar, kept between commands (app state, never
+- fn `ToolKind::options` — What the Options Bar shows for this command (empty for the idle
+- fn `ToolKind::stays_active` — Whether the command stays after one finished use (its Chain or
+- fn `ToolKind::drags` — Tools whose press, drag and release make the two clicks of
+- fn `ToolKind::repeats`
+- struct `ToolCtx` — What the tool sees each frame.
+- enum `SubPick` — Part of a Form picked while editing it (SketchUp group editing).
+- fn `pick_sub` — The vertex, edge or face of `element` under the snap.
+- enum `SelectOp`
+- enum `ToolEvent`
+- struct `ToolState`
+- fn `distance_along` — Signed distance along `normal` from `start` that a face drag sets (mm),
+- enum `RefMark` — A face, edge or point reference of Align or Mirror, to highlight.
+- fn `align_edge_normal`
+- fn `ToolState::new`
+- fn `ToolState::held` — A drag of this tool is held (press seen, release not yet).
+- fn `ToolState::set_held` — The press of a drag was taken (`true`) or its release (`false`).
+- fn `ToolState::cancel_held` — Esc while the button is held: drop the picks of this use, keep the
+- fn `ToolState::fresh` — A new state of the same tool that keeps what the user set: options,
+- fn `ToolState::variant` — The running Tab variant, for tools that have variants.
+- fn `ToolState::set_method_key` — Start on the method or variant with stable `key`; `false` if the
+- fn `ToolState::cycle_variant` — Tab on a tool with variants: the next or previous one, dropping the
+- fn `ToolState::track` — Each frame with the cursor: Freehand samples its stroke.
+- fn `ToolState::is_active`
+- fn `ToolState::awaiting_confirm` — A transform, Mirror or Align result waits as a ghost for a click, Enter or FE (ADR 0017 amendments).
+- fn `ToolState::cancel_pending` — Esc on a waiting result: drop it, back one pick; `false` if none waited.
+- fn `ToolState::ghosts_preview` — The preview is drawn as a ghost beside the unchanged original (transform tools).
+- fn `ToolState::marks` — Align / Mirror references to highlight: picked (`true`) and hovered (`false`).
+- fn `ToolState::align_arrow` — Align's motion (target point → where it lands, mm), drawn as an arrow.
+- fn `ToolState::cancel` — Drop the picks in progress (keeps the last push distance and the options).
+- fn `ToolState::preset_pivot` — Rotate about `centre` (the selection's centre, Options Bar *Centre
+- fn `ToolState::backspace`
+- fn `ToolState::anchor` — Anchor for axis inference.
+- fn `ToolState::polygon_first`
+- fn `ToolState::moving` — Elements being moved (excluded from snapping).
+- fn `ToolState::start_paste` — Start a Move-copy of `elements` from `base` (paste).
+- fn `ToolState::is_paste` — A Copy or Paste is running: Move's state, placing a copy.
+- fn `ToolState::hover_face` — Face to highlight under the cursor.
+- fn `ToolState::hold_shift` — Shift held (or not) this frame, with the snap under the cursor and
+- fn `ToolState::shift_face` — The face plane frozen by Shift, if any.
+- fn `ToolState::section_preview` — Section being placed: the clicked face's plane moved to the cursor
+- fn `ToolState::preview` — Command to preview this frame, if any.
+- fn `ToolState::measurement` — Live measurement shown in the value box.
+- fn `ToolState::value_label`
+- fn `ToolState::hint`
+- fn `ToolState::prompt` — The prompt shown at the top of the viewport: what to do next, then
+- fn `ToolState::ctrl` — Ctrl held this frame, and whether a key was pressed with it: a new
+- fn `ToolState::typed_preview` — While a drag is held with a value typed: the command that value
+- fn `ToolState::double_click` — Double-click (Push/Pull repeats the last distance on the face).
+- fn `ToolState::click`
+- fn `ToolState::committed` — The last commit ran and left the undo stack `depth` deep.
+- fn `ToolState::amend_depth` — Undo depth the last amendable commit left, if any.
+- fn `ToolState::confirm` — Commit the waiting transform, Mirror or Align result; Align's Multiple or Ctrl keeps the reference.
+- fn `ToolState::typed` — Enter pressed with typed text (value control box).
+- fn `ToolState::rubber_band` — Lines to draw: the chain being drawn, the rubber band to the cursor,
+
+### `ferro_interaction::tools::annotation_tag`
+
+Tag tool (Revit Tag by Category, ADR 0016 §6): one tag on a clicked element, without or with a leader.
+
+
+### `ferro_interaction::tools::arcs`
+
+Arcs drawn as exact curves (ADR 0030 §5, amendment 2): the Arc tool's 2-Point (bulge), 3-Point and Pie variants build a `CurveChain` that `imprint_face` keeps as one `CurveEdge`.
+
+- const `ARC_METHODS` — Arc: start, end, bulge (SketchUp 2-Point Arc); through 3 points; Pie
+- fn `bulge_apex` — The apex of the 2-Point arc from `a` to `b` whose bulge is set by `m`:
+- fn `two_point` — The 2-Point arc from `a` to `b` with the bulge of `m`.
+- fn `three_point` — The arc from `a` through `m` to `b`.
+- fn `pie` — The pie from centre `c`: the arc of radius |`s` − `c`| from `s`
+- fn `chain` — One arc as a chain.
+
+### `ferro_interaction::tools::axes`
+
+The Axes tool (SketchUp *Axes*, M7-24.10.2): sets the active view's axis frame, which red / green / blue inference, the arrow locks and the shape tools follow. App state per view, never saved; *Reset Axes* goes back to the model axes.
+
+- const `AXES_METHODS` — Axes: origin, red, green; or *Align to face* (one click on a face or
+- struct `ViewAxes` — The axis frame of each view this session (`None` key: the in-memory
+- fn `ViewAxes::get` — The frame of `view`, if set.
+- fn `ViewAxes::set` — Set the frame of `view`.
+- fn `ViewAxes::reset` — Back to the model axes in `view`; `true` when a frame was set.
+- fn `align_to_face` — *Align to face* from a click: origin at the point, blue the face's
+- fn `from_picks` — The frame of the three picks (origin, red, green), as the tool's
+
+### `ferro_interaction::tools::curves`
+
+Curve tools (ADR 0014 §8, M7-7.11.10 / .11): the Model Line tool with its drawing methods in Tab order (line / polyline, arcs, circles, interpolated and control-point curves) and the pick-based curve edit tools (Trim, Split, Extend, Merge, Fillet, Chamfer, Blend, Offset Curve, Rebuild, Divide). Each runs on the shared method engine (ADR 0012), so the preview is the command run on a copy and the finish ends in one named command. Values come from the Options Bar ([`CurveOptions`]); a typed number sets the tool's main value (radius, distance, length).
+
+- struct `CurveOptions` — The Options Bar values of the curve tools (app state, never saved).
+- fn `methods_of` — The methods of a curve tool; `None` for other tools.
+- fn `options` — What the Options Bar shows for a curve tool.
+- fn `value_label` — The main value a typed bare length sets, with its label.
+- fn `offset_side` — The offset plane of a model curve for a side point `side`, the signed
+- fn `typed` — A typed value for a curve edit tool: a bare number sets the tool's main
+- fn `ToolState::curve_marks` — The model curves to highlight for a curve edit tool: those picked
+
+### `ferro_interaction::tools::dimension`
+
+Dimension tool: references picked on walls and openings (ADR 0016 §5).
+
+- fn `references` — References picked on walls, openings or points, then a click off them
+
+### `ferro_interaction::tools::draw_plane`
+
+The plane a drawing tool draws on, with an in-plane frame.
+
+- struct `DrawPlane` — A plane to draw on, with an in-plane frame.
+- fn `DrawPlane::horizontal`
+- fn `DrawPlane::on_face`
+- fn `DrawPlane::aligned` — The plane with u along `frame`'s red laid into it (v = n × u), when
+- fn `DrawPlane::is_model_aligned` — u is model X (a horizontal plane's rectangle is `create_rectangle`).
+- fn `DrawPlane::is_horizontal`
+- fn `DrawPlane::local`
+- fn `DrawPlane::at`
+- fn `DrawPlane::project`
+- fn `distance_to_boundary` — Closest distance from `p` to the polygon boundary (2D in `plane`).
+
+### `ferro_interaction::tools::edges`
+
+The part picks of Chamfer Edges and Fillet Edges (edges), Thicken Faces (faces) and Follow Me (a face, then path edges or a model curve).
+
+- fn `toggle` — Add `picks` of `element` to a part pick (another Form restarts it), or drop them if all are picked.
+- fn `expanded` — The edges a click on `element` picks: a whole curve for one of its facets.
+- fn `command` — The `fillet_edges` (Fillet Edges) or `chamfer_edges` command for the pick, `value` in mm.
+- fn `marks` — Picked edges (`true`) and the edge under the cursor (`false`).
+- fn `thicken` — The `thicken_faces` command for the face pick, `distance` in mm (+ outward).
+- fn `face_marks` — Picked faces (`true`) and the face under the cursor (`false`).
+- fn `is_flat` — Whether face `f` of Form `element` is flat (a Follow Me profile).
+- fn `is_model_curve` — Whether `element` is a model curve (a Follow Me path).
+- fn `follow_me` — The `follow_me` command sweeping `face` of `element` along `path`.
+
+### `ferro_interaction::tools::elements`
+
+The drawing methods of the BIM element tools (ADR 0012 §9-§11), in Tab order, and the `build` functions that turn 3D picks into each element's existing `create_*` command, with level inference (§8).
+
+- fn `methods_of` — The methods of `kind` in Tab order (empty for tools without methods).
+- fn `edge_of` — The edge of an element's geometry through the pick (within 0.5 mm).
+- fn `walls_area` — The area bounded by walls around `p` (their faces or location lines):
+- fn `level_typed` — The Level tool's typed values: `3000 *4` adds 4 levels 3000 apart above
+
+### `ferro_interaction::tools::elements::foundations`
+
+Foundation drawing methods (ADR 0015 §5): isolated footings by a click or at grid intersections, wall foundations by picking walls, foundation slabs by a sketch or by clicking inside walls; each builds `create_foundation`.
+
+
+### `ferro_interaction::tools::family_edit`
+
+Family freeform editing entry (ADR 0030 amendment 3 §11): editing an instance of a parametric family first warns once, then makes the family Direct and edits the instance; a Direct family edits without asking.
+
+- struct `FamilyEditWarning` — The pending warning before a family becomes Direct: what the dialog shows.
+- fn `FamilyEditWarning::of` — The warning for editing `instance`, or `None` when it is not an
+- fn `FamilyEditWarning::count_text` — "3 instances of Basic Door will change" ("1 instance" for one).
+
+### `ferro_interaction::tools::family_place`
+
+Component tool (ADR 0013 §12, families README *Place and draw UX*): place the armed family type with the free grammar. Host and level come from what is under the cursor; Space rotates 90°, a typed angle sets the rotation, a typed width picks or creates the type of that width. Tab: single, along a wall, array, two points (size-driven).
+
+- fn `armed_type` — The type the tool places: the armed one, else the first loaded family
+- fn `typed` — Typed values the Component tool reads: a bare length or `w=` is the
+- fn `rotate_quarter` — Space while placing (Revit): the rotation turns 90° counter-clockwise.
+- fn `wall_hosted` — Whether the armed type follows its wall's direction (Space and typed
+
+### `ferro_interaction::tools::geometry`
+
+Pure geometry helpers of the drawing tools (mm, radians).
+
+- fn `offset_polyline` — `points` (plan, mm) moved sideways by `d` mm, to the left of the drawing
+- fn `line_param` — Parameter along the line `start + t·dir` of the point closest to `ray`.
+- fn `constrained` — `v` kept along its largest component only (Options Bar *Constrain*).
+- fn `plan_len` — Length of `a`-`b` in plan (mm).
+
+### `ferro_interaction::tools::mep`
+
+The MEP routing tools (ADR 0019 §12, amendment 2): Pipe, Duct, Cable Tray, Conduit, Flex Pipe and Flex Duct. They run on the drawing-method engine (`method.rs`): the picks become one `create_<noun>` command whose preview, run on a copy of the document, shows the run with its fittings (preview = execute). This module supplies the methods, the Options Bar values, the connector and curve-body picks, the typed fields (`d=`, `w=`, `h=`, `o=`, `s=`, `t=`) and the routing rules that turn picks into run points: an approach along a family connector's axis, a drop onto a curve body in plan, collinear picks merged.
+
+- enum `MepTool` — One of the six MEP routing tools.
+- fn `MepTool::of` — The MEP tool a tool kind is, if it is one.
+- fn `MepTool::kind` — The tool kind of this MEP tool.
+- fn `MepTool::of_category` — The MEP tool that draws curves of `category`, if any.
+- fn `MepTool::index` — Position in [`MepTool::ALL`] and in `ToolOptions::mep`.
+- fn `MepTool::category` — The category of the curves this tool draws.
+- fn `MepTool::domain` — The connector domain the tool connects to.
+- fn `MepTool::is_flex` — Flex tools draw one interpolated curve instead of a run.
+- fn `MepTool::has_system` — Pipes, ducts and flex carry a system type; trays and conduits do not.
+- fn `MepTool::has_slope` — Rigid pipes and ducts may slope (ADR 0019 §8 `ferro.mep.slope`).
+- enum `SlopeMode` — Slope of a run in the Options Bar (Revit *Slope off / up / down*).
+- struct `MepOptions` — The Options Bar values of one MEP tool (app state, never saved).
+- fn `MepOptions::for_tool` — The defaults of one tool.
+- fn `default_options` — The Options Bar values of every MEP tool, by [`MepTool::index`].
+- fn `methods_of` — The methods of an MEP tool kind; empty for other tools.
+- fn `cursor_pick` — The pick an MEP tool makes under the cursor before the method's plane
+- fn `work_z` — The z of the work plane: the last pick's when the run keeps the
+- fn `approach` — Where a run leaving a connector at `origin` along `dir` turns towards
+- fn `square_onto` — The foot of the perpendicular from `p` onto the centre line `a`–`b`,
+- fn `chains` — Segments joined end to end into open chains, first segment first.
+- fn `corner_of` — Where the centre lines `p`–`q` and `r`–`s` meet (the corner a fitting
+- fn `offset_run` — `pts` moved `d` mm to the side of its horizontal legs: each point by
+- enum `Typed` — What [`pretyped`] left of the value box text.
+- fn `pretyped` — Read the MEP fields of the value box into the Options Bar values:
+- fn `curve_ends` — The ends of a straight rigid MEP curve (start, end), for its end grips
+- fn `riser_axis` — The axis a riser's end grip moves along (unit, from the other end to
+- fn `end_moved_to` — Where one end of the straight rigid curve `e` lands when dragged
+- fn `end_moved` — `set_<noun>` moving one end of the straight rigid curve `e` to
+- fn `open_ends` — The open connectors of `e` that start a run from a `+` glyph: (index,
+- fn `from_open_end` — What draws on from open connector `index` of curve `e` (the `+` glyph
+
+### `ferro_interaction::tools::method`
+
+Drawing methods (ADR 0012 §2): the ways a tool gathers its picks, cycled by Tab, and the shared engine that runs them: inferred draw plane per pick, Planar mode, finish gestures, auto-close and typed values. A method supplies only its picks, plane rules and `build`.
+
+- enum `PickTarget` — What an element pick must hit.
+- enum `PickRule` — How many picks a method takes and what they must hit.
+- struct `Pick` — One pick: the point and what it hit.
+- fn `Pick::at` — A typed point (`[x,y,z]`, `<dx,dy,dz>`, a length).
+- struct `Fields` — Named fields typed in the value box (`h=3000`), the array count and a
+- fn `Fields::length` — A length field, mm.
+- fn `Fields::angle` — An angle field, radians (a bare number is read as degrees).
+- fn `Fields::count` — A count field.
+- struct `MethodInput` — What `build` sees.
+- fn `MethodInput::points` — The pick points.
+- fn `MethodInput::levels` — Every level, for level inference (§8).
+- fn `levels` — Every level of `doc` with its elevation.
+- type `Build` — The commands for the picks so far: `Ok(None)` while more picks are
+- struct `DrawingMethod` — One way to gather picks for a tool, cycled by Tab (ADR 0012).
+- fn `DrawingMethod::plane_at` — The plane rule of pick `i`.
+- fn `DrawingMethod::prompt_at` — The prompt for pick `i`.
+- struct `MethodRun` — The method state of a running tool.
+- fn `ToolState::awaits_text` — A text note waits for its text: every point of its method is picked.
+- fn `ToolState::text_anchor` — Where the in-place editor of a waiting text note sits: the box's
+- fn `ToolState::note_format_mut` — The format (bold, italic, underline) of the text note being typed.
+- fn `ToolState::cancel_note` — Drop the text note being typed: its picks, text and format (Esc);
+- fn `ToolState::method` — The running drawing method, for tools that declare methods.
+- fn `ToolState::picks` — The method picks so far.
+- fn `ToolState::planar` — Planar mode's fixed plane, if on.
+- fn `ToolState::set_method` — Start on method `index` (the last one used, from app settings).
+- fn `ToolState::cycle_method` — Tab / Shift+Tab: the next or previous method, keeping the picks
+- fn `ToolState::draw_plane` — The draw plane of the next pick and the rule that gave it.
+- fn `ToolState::cursor_pick` — The pick the cursor would make now.
+- fn `ToolState::method_preview` — The method's preview: its commands for the picks plus the cursor,
+- fn `ToolState::picks_preview` — The method's commands for the committed picks alone (no cursor).
+- fn `ToolState::refusal` — Why the preview cannot be committed, if it cannot.
+- fn `ToolState::can_finish` — Whether a finish gesture would commit now (the ✓ button shows).
+- fn `ToolState::finish` — Finish gesture (✓, double-click, empty Enter, click on the first
+- fn `ToolState::seed_pick` — Start the run with `pick` already made (a run drawn on from a `+`
+- fn `ToolState::add_pick` — Add `pick`; a `Fixed` method commits at its count. A pick within
+- fn `ToolState::method_click` — A click while a method runs.
+- fn `ToolState::method_backspace` — Backspace: drop the last pick (Planar mode ends below 3 picks).
+- fn `ToolState::take_typed_fields` — Fields typed in the value box but not entered (`*3 s=1200`, `w=1000`)
+- fn `ToolState::method_typed` — Enter in the value box while a method runs (§5).
+- fn `ToolState::method_rubber_band` — The chain drawn so far and the rubber band to the cursor. None for
+- fn `ToolState::method_measurement` — Distance from the last pick to the cursor (none for element picks).
+- fn `ToolState::method_hint` — The method's hint for the next pick, with its label.
+
+### `ferro_interaction::tools::shapes`
+
+Shape helpers of the SketchUp tool gaps (ADR 0030 §8): tool variants cycled by Tab, rotated rectangles, regular polygons, Freehand strokes, Flip Along, Paint replace-all and Tape rescale. Pure functions of their inputs; the tools in `mod.rs` turn them into one command.
+
+- struct `MethodName` — The key and label of a drawing method run by the tool's own state
+- const `RECTANGLE_METHODS` — Rectangle: two corners, or three points (rotated: an edge, then the depth).
+- const `POLYGON_METHODS` — Polygon: points, or regular with N sides inscribed in / circumscribed
+- const `DEFAULT_SIDES` — Sides of a regular polygon until `Ns` is typed (SketchUp's default).
+- const `FREEHAND_STEP` — Spacing of Freehand samples along the stroke, mm.
+- const `FREEHAND_TOL` — Freehand points closer than this to the simplified stroke are dropped, mm.
+- fn `parse_count` — `Ns` typed in the value box: a count of 3 to 360 (sides or segments).
+- fn `rotated_rectangle` — The rectangle with edge `a`→`b` and its depth through `c` (projected
+- fn `rotated_rectangle_depth` — The rectangle of [`rotated_rectangle`] with its depth set to `depth` mm
+- fn `regular_polygon` — The `sides` corners of a regular polygon centred on `c` in `plane`,
+- fn `regular_polygon_radius` — [`regular_polygon`] with the radius `r` mm and the first direction `dir`
+- fn `freehand_sample` — Add the cursor point `p` to a Freehand stroke when it is at least
+- fn `simplify` — The stroke without the points that lie within `tol` mm of the line
+- fn `bounds_centre` — The centre of the bounding box of `elements`' geometry, mm.
+- fn `flip_along` — Flip Along the red (0), green (1) or blue (2) axis of `frame` (the
+- fn `material_of` — The material assigned to `element`, if any.
+- fn `paint_replace_all` — Paint with Shift: `material` on every element that has the clicked
+- fn `rescale` — Tape rescale (SketchUp): a length typed after a measurement scales
+- fn `tape_guide` — Tape guide (SketchUp; ADR 0030 amendment 1 §8): measured from an edge
+- fn `tape_offset` — Where a Tape guide `length` mm away lands: across the edge (toward the
+- fn `protractor_angle` — Protractor: the signed angle from `reference` to `p` about `centre` in
+- fn `protractor_guide` — Protractor guide: the reference line through `centre` at `angle`
+
+### `ferro_interaction::tools::solid`
+
+Commands of the solid and join tools (two picks).
+
+- fn `join_command` — The command of a join tool (M5-5.2) on two picks: Join Geometry makes a
+- fn `solid_command` — The command of a solid tool: `target` picked first, then `other`.
+- fn `outer_shell_command` — The Outer Shell tool's command: `target` alone, or united with `other`
+
+### `ferro_interaction::tools::sub`
+
+Sub-element editing (ADR 0030 §2): the vertex, edge and face candidates under the cursor (Tab cycles them), selection by click modifiers, box, Ctrl+A, double- and triple-click, and the marks that highlight them.
+
+- enum `SubOp` — How a click changes the sub-selection (ADR 0030 amendment 1 §3).
+- fn `SubOp::from_mods` — The operation for a click with `ctrl` (Cmd on macOS) and `shift` held.
+- fn `apply` — Apply `op` with `picks` to the sub-selection `sel`.
+- fn `face_edges` — The edges of face `f` (its outer loop and holes), by their end points.
+- fn `candidates` — The sub-element candidates under the snap, in Tab order (ADR 0030 §2):
+- fn `face_with_edges` — A face and its edges (double-click, SketchUp).
+- fn `all` — Every face and edge of the element (Ctrl+A, triple-click: one body is
+- enum `SubKind` — A sub-element kind for select by type in editing (ADR 0030 amendment 3 §10).
+- fn `SubKind::has` — Whether `p` is of this kind.
+- fn `SubKind::plural` — The plural for menus and messages ("faces").
+- fn `of_kind` — Select by type in editing: with nothing sub-selected, every `kind` of the
+- fn `in_box` — The faces and edges in a selection box: `inside` tells whether a model
+- fn `expand` — The picks with every edge of a curve edge whose facet was picked: an
+- fn `marks` — What to highlight for sub-element `p`: every facet of its curve edge.
+- fn `mark` — What to highlight for sub-element `p`.
+- fn `name_in` — The name of a candidate for the status bar: "Arc" for a facet of a
+- fn `name` — The name of a candidate for the status bar.
+
+### `ferro_interaction::tools::text_note`
+
+Text tool methods (ADR 0016 §9): click, box, leader, on a face.
+
+- fn `scope_facing` — Scope and facing of a note placed in the active view: view text facing
+
+### `ferro_interaction::tools::work_plane`
+
+Set Work Plane (ADR 0037 §5): pick a level, a reference plane, a planar face or three points; a matching work plane is reused, else created. Rule 3 of ADR 0012 reads the result through [`active`].
+
+- fn `host` — The host the picks of method `key` give, once they are complete.
+- fn `matching` — The first work plane without an offset that `host` would make: the
+- fn `active` — The work plane rule 3 draws on: the active view's `work_plane`.
+
+### `ferro_interaction::units`
+
+Showing and reading quantities in the project's display units (M5-24.2).
+
+- fn `quantity` — A stored value of `spec` in the project's display unit with its symbol,
+- fn `decimals` — Decimals used for `spec`: the project's, else [`default_decimals`].
+- fn `length` — A length stored in mm, e.g. `"3300 mm"` or `"3.30 m"`.
+- fn `area` — An area stored in mm², e.g. `"12.00 m²"`.
+- fn `volume` — A volume stored in mm³, e.g. `"2.400 m³"`.
+- fn `angle` — An angle stored in radians, e.g. `"90.0°"`.
+- fn `lengths` — Several lengths in mm sharing one unit symbol, e.g. `"4.000 × 3.000 m"`.
+- fn `parse_length` — Read one typed length in mm. A bare number is in the project's length
+- fn `parse_lengths` — Read typed lengths separated by `,` or `;` (`"4,3"`, `"4m; 3m"`), in mm.
+- fn `parse_angle` — Read a typed angle in radians. A bare number is in the project's angle
+- fn `cost_per_m2` — A material cost per m² with its currency, e.g. `"450000 VND/m²"`.
+- fn `currency_mismatch` — `true` when [`cost_per_m2`] flags a currency mismatch.
 
 ## `ferro-io`
 
@@ -3579,8 +4035,11 @@ Mesh export. Both formats are written Y-up in metres (the glTF convention, also 
 - fn `FroStore::check` — SQLite's `integrity_check` of the file. Fails with
 - fn `FroStore::write_all` — Write everything (replacing the file's contents) in one transaction.
 - fn `FroStore::sync` — Incremental save: only elements changed between `before` and `after`
+- fn `FroStore::local_copy` — The file's `worksharing` table; `None` when it is not a local copy.
+- fn `FroStore::write_local_copy` — Replace the `worksharing` table (`None` detaches the local copy).
 - fn `FroStore::load`
 - fn `save_fro` — Save a complete `.fro` file. Writes to a temporary file first and renames,
+- fn `save_fro_with` — [`save_fro`] with this `worksharing` table (`None`: not a local copy).
 - fn `load_fro` — Open a `.fro` file.
 
 ### `ferro_io::ids`
@@ -3595,6 +4054,13 @@ IFC4 export (D-75, milestone 3): STEP physical file (ISO 10303-21), Reference Vi
 - fn `export_ifc` — Serialise a document as an IFC4 file (primary combination of its design
 - fn `export_ifc_combination` — IFC4 export of the document as seen in a design-option `combination`
 - fn `export_ifc_phase` — IFC4 export of the document as it is in `phase` (`None` = the last
+- fn `export_ifc_with` — [`export_ifc_phase`] with export `options` (view annotation, ADR 0016 §7).
+
+### `ferro_io::ifc::annotation`
+
+IFC for annotation (ADR 0016 §7): text notes, dimensions and tags as `IfcAnnotation`s in their storey, with an `Annotation` representation of `IfcTextLiteralWithExtent`s styled by `IfcTextStyle` and `IfcGeometricCurveSet`s of leaders, dimension and witness lines.
+
+- struct `IfcOptions` — Which annotation an IFC export writes (ADR 0016 §7).
 
 ### `ferro_io::ifc::envelope`
 
@@ -3604,6 +4070,17 @@ IFC for roofs (ADR 0015 §3): an `IfcRoof` aggregating one `IfcSlab` `.ROOF.` pe
 ### `ferro_io::ifc::mep`
 
 IFC for MEP (ADR 0019 §10): segment and fitting classes with their `PredefinedType`, `IfcDistributionPort`s nested in each element with stable GlobalIds, `IfcRelConnectsPorts` per connection row, and `IfcDistributionSystem` / `IfcDistributionCircuit` groups serving the building.
+
+
+### `ferro_io::ifc::params`
+
+Project parameters in IFC (ADR 0004 §2.3, ADR 0029 §3): each value of a key with a project definition goes into a property set. A definition's `ifc` mapping names the set and property; otherwise the set is named after the definition's group as Revit's IFC export names it ("Phasing", "Construction", "Identity Data"…) and the property is the key.
+
+- fn `group_property_set` — Property set of a group's parameters: the group's title in Revit's
+
+### `ferro_io::ifc::worksets`
+
+User worksets as `IfcGroup`s with `ObjectType` `"Workset"` (ADR 0020 §10).
 
 
 ### `ferro_io::json`
@@ -3634,6 +4111,20 @@ The family library (ADR 0013 §12): the bundled packs (compiled-in families and 
 - fn `scan_library` — Scan the library: the compiled-in families, then each root in order.
 - fn `list_library_families` — The `list_library_families` result: the index entries passing `q`,
 
+### `ferro_io::local_copy`
+
+The `worksharing` table of a local copy (ADR 0020 §4.3): central location, local copy uid, user name, last synced seq, closed worksets and the sync base. A `.fro` without the table is not a local copy.
+
+- const `TABLE`
+- struct `LocalCopy` — A local copy's link to its central and its sync base (ADR 0020 §4.3).
+- fn `read`
+- fn `write`
+- fn `raw_rows` — The raw rows of `path`'s table, to carry over a full save; none when unreadable.
+- fn `write_raw`
+- fn `save_local_copy` — Save a local copy: the document, its journal and its `worksharing` table.
+- fn `load_local_copy` — The `worksharing` table of `path`; `None` when it is not a local copy.
+- fn `detach_local_copy` — Detach a local copy from its central (Revit *Detach from Central*): drop
+
 ### `ferro_io::migrate`
 
 File format versions and migrations (D-21, M5-21).
@@ -3656,11 +4147,31 @@ Format 9 → 10: `opening` elements become instances of the built-in Basic Door 
 Ferro's kernel seam (ADR 0007, D-78): [`SolidcoreKernel`] implements `ferro_core::algo::Kernel` on solidcore. This is the only crate that depends on solidcore; everything above sees only the `Kernel` trait, so the kernel can change here without touching the rest of Ferro.
 
 
+### `ferro_kernel::blend`
+
+Edge blends on solidcore: chamfers (M7-24.11.4) and fillets (M7-24.11.5) of planar bodies, with solidcore's face history read back as Ferro lineage.
+
+- fn `chamfer_edges` — `body` with `edges` chamfered `distance` mm back along both faces (see
+- fn `fillet_edges` — `body` with `edges` rounded at `radius` mm (see `Kernel::fillet_edges`):
+- fn `smooth_rounds` — `r` with one smooth group per `FromB` tag (a curved record face, or a
+
+### `ferro_kernel::follow`
+
+Follow Me (M7-24.11.7): a profile carried along a path. A path of lines is built exactly here, mitred at each corner; a path with curves goes through solidcore's sweep.
+
+- fn `follow_me` — `profile` carried along `path` (see `Kernel::follow_me`).
+
+### `ferro_kernel::offset`
+
+Face offsets on solidcore: faces of a solid moved along their normals as one joined set (M7-24.11.6), with solidcore's face history read back as Ferro lineage.
+
+- fn `thicken_faces` — `body` with `faces` moved `distance` mm along their outward normals as
+
 ### `ferro_kernel::record`
 
 Ferro `Body` ↔ solidcore B-rep record (schema 4, STEP names) for planar bodies: every face a plane, every edge a straight segment. The record is written in its canonical order (regions → shells → faces → edges → vertices by first appearance), so the kernel takes it as it is.
 
-- struct `Record` — A record of `body` and, for each record face, the Ferro face it is.
+- struct `Record` — A record of `body` and, for each record face and edge, the Ferro face
 - fn `body_to_record` — `body` as a solidcore record.
 - fn `record_faces` — The loops of every face of a planar result record (outer loop first,
 
@@ -3672,7 +4183,9 @@ Ferro `Body` ↔ solidcore B-rep record (schema 4, STEP names) for planar bodies
 - struct `SolidcoreKernel` — Ferro's B-rep kernel on solidcore (tangency-labs, safe-Rust SMLib port,
 - fn `SolidcoreKernel::new` — The kernel. Switches on solidcore's upstream fixes for the process
 - fn `failed`
+- fn `from_solidcore`
 - fn `on_kernel_thread` — Run `f` on a kernel thread with a deep stack; a panic is a failure.
+- fn `sources` — Origins of each result face in one operand's history, as Ferro faces.
 
 ### `ferro_kernel::sweep`
 
@@ -3859,6 +4372,22 @@ Revit link (D-75, milestone 3): everything that decides *how* a Ferro document m
 - fn `mm` — ft → mm.
 - fn `signature` — Stable 64-bit FNV-1a hash as hex, used for change signatures.
 
+### `ferro_revit::annotation`
+
+Revit link for annotation (ADR 0016 §7): text note types, text notes, dimension types, dimensions and tags as add-in operations. Lengths in feet; text sizes are Revit paper sizes.
+
+- const `MODEL_TEXT_NOT_SENT` — Warning code: a model text note with no plan view to go to (ADR 0016 §7).
+- const `DIMENSION_NOT_SENT` — Warning code: a dimension Revit cannot rebuild from references.
+- const `ANNOTATION_NOT_SENT` — Warning code: a text note or tag in a view Revit does not get yet, or a
+- struct `OpTextNoteType` — A duplicated `TextNoteType` (`TEXT_FONT`, `TEXT_SIZE`,
+- struct `OpLeader` — A leader: its end and optional elbow, feet.
+- struct `OpTextNote` — `TextNote.Create(doc, planViewOfLevel, position, width, text, options)`;
+- struct `OpDimensionType` — A duplicated linear `DimensionType` (`TEXT_FONT`, `TEXT_SIZE`, bold /
+- struct `OpDimensionReference` — One associative reference: a sent element and its anchor.
+- struct `OpDimension` — `doc.Create.NewDimension(planViewOfLevel, line, references)` from the
+- struct `OpAnnotationTag` — `IndependentTag.Create(doc, planViewOfLevel, reference, leader,
+- fn `annotation_ops` — Annotation operations: `(types, annotation, warnings)`. Types go before
+
 ### `ferro_revit::envelope`
 
 Roofs, ceilings and floor slopes → Revit operations (ADR 0015 §5): `NewFootPrintRoof`, `NewExtrusionRoof`, `Ceiling.Create` and the floor slope arrow. Lengths in feet, angles in radians.
@@ -3875,6 +4404,7 @@ Roofs, ceilings and floor slopes → Revit operations (ADR 0015 §5): `NewFootPr
 Revit → Ferro: apply a snapshot of the Revit model to a session as ordinary commands (so it is undoable, journaled, and can be a proposal).
 
 - struct `RevitSnapshot` — Lengths in the snapshot are Revit feet.
+- struct `RevitWorkset` — A Revit user workset (view, family and standards worksets are not sent).
 - struct `RevitLevel`
 - struct `RevitLayer`
 - struct `RevitType`
@@ -3898,6 +4428,15 @@ Revit link for MEP (ADR 0019 §11): system types, pipes, ducts, cable trays, con
 - fn `is_fitting` — `true` for fittings, which go as [`OpMepFitting`] instead of a shape.
 - fn `mep_ops` — Every MEP operation of `doc` in creation order: system types, curves,
 
+### `ferro_revit::parameters`
+
+Project parameters → Revit shared parameters (ADR 0004 §2.3, ADR 0029 §3). A project definition becomes a shared parameter whose GUID is the definition `Uid`, bound under its group's `GroupTypeId` to the categories of the sent elements that carry a value. Revit built-ins and Ferro's own `ferro.*` keys are not sent.
+
+- const `PARAMETER_UID_PREFIX` — Prefix of the tracking uid of a shared parameter (`ferro:parameter:<guid>`).
+- type `CategoriesByKey` — Revit categories (`BuiltInCategory` names) of the sent elements, per
+- fn `revit_spec` — Name of the Revit `SpecTypeId` member for a data type, nested classes
+- fn `parameter_ops` — `parameter_definition` ops for the project definitions with values on
+
 ### `ferro_revit::plan`
 
 Ferro → Revit: the operations that make a Revit model match a document.
@@ -3914,6 +4453,25 @@ Ferro → Revit: the operations that make a Revit model match a document.
 - fn `p3`
 - fn `signed_area`
 - fn `plan` — Operations that bring a Revit model holding `state` up to date with
+
+### `ferro_revit::work_plane`
+
+Work planes → Revit `SketchPlane` (ADR 0037 §6). A work plane is sent as a sketch plane made from its resolved plane; the views that use it get it as `View.SketchPlane`. Lengths in feet.
+
+- struct `OpViewRef` — A Revit view, found by name and `ViewType` member (`"FloorPlan"`,
+- struct `OpSketchPlane` — `SketchPlane.Create(doc, Plane.CreateByOriginAndBasis(origin, x_axis,
+- fn `sketch_plane_ops` — `sketch_plane` ops for every work plane, in document order, each with the
+
+### `ferro_revit::worksets`
+
+User worksets to a workshared Revit document (ADR 0020 §10): created by name (`Workset.Create`) and set on each element (`ELEM_PARTITION_PARAM`). Revit worksets are not elements, so neither op is tagged or deleted.
+
+- const `WORKSET_ASSIGNMENTS_UID` — Uid of the single [`OpWorksetAssignments`] op.
+- struct `OpWorkset` — A user workset, found by its Ferro uid (or name) or created.
+- struct `OpAssignment` — One element's workset: both by Ferro uid.
+- struct `OpWorksetAssignments` — The workset of every sent element that has one, sent after all elements.
+- fn `workset_ops` — The workset ops of `doc`, none when it is not workshared.
+- fn `assignment_op` — The assignments of the elements whose uids are in `sent`, if any.
 
 ## `ferro-scene`
 
@@ -3953,12 +4511,34 @@ Annotation draw records (ADR 0016 §8): what a renderer needs to draw a text not
 - struct `AnnotationRecord` — What to draw for one annotation element. Derived data, never saved.
 - fn `annotation_records` — Records of every annotation element of `doc`, ordered by id.
 - fn `annotation_record` — The record of one element, or `None` when it is not annotation.
+- const `DEFAULT_VIEW_SCALE` — Scale a view without a `View` element (the default 3D view) draws at:
+- fn `is_scene_text` — Whether `r`'s text is scene text (ADR 0016 §8 wave 2): `plane` facing
+- fn `paper_scale` — Model mm per paper mm for paper-basis annotation in a view (ADR 0021
 
 ### `ferro_scene::color`
 
 Display colour of an element (the compiled material, for now a colour).
 
 - fn `element_color` — Display colour (sRGB + alpha, 0–1): the element's material parameter, else
+
+### `ferro_scene::crop`
+
+Crop regions of plan and section views (ADR 0021 §3.1, §9): the frame a region is measured in, its corners and clip planes in the model, a region round some bounds, and a region with one edge moved.
+
+- enum `CropEdge` — Edge of a crop region: the side of `min[0]`, `max[0]`, `min[1]`, `max[1]`.
+- fn `CropEdge::name` — Stable name for UI script keys (`left`, `right`, `bottom`, `top`).
+- struct `CropFrame` — The plane a view's crop region is measured in: a plan's model x / y at
+- fn `CropFrame::of` — The frame of `view`, `None` for a 3D view. `level_elevation_mm`
+- fn `CropFrame::to_world` — The model point at region coordinates (`u`, `v`), mm.
+- fn `CropFrame::to_local` — Region coordinates of model point `p` (projected on the frame), mm.
+- fn `CropFrame::normal` — Normal of the frame's plane (towards the viewer of a section).
+- fn `CropFrame::corners` — Corners of `r` in the model, counter-clockwise from (min, min).
+- fn `CropFrame::clip_planes` — The four half-spaces `r` keeps, one per edge in [`CropEdge::ALL`]
+- fn `CropFrame::keeps` — `true` if model point `p` lies inside `r` (seen along the normal).
+- fn `CropFrame::region_round` — A region round `b` seen in this frame, padded by `share` of its size
+- fn `crop_with_edge` — `r` with edge `e` moved to region coordinate `at`, mm. The edge stops
+- fn `crop_edge_at` — Region coordinate of edge `e` of `r`, mm.
+- fn `crop_edge_handle` — Middle of edge `e` of `r` and the outward direction there, model.
 
 ### `ferro_scene::datum`
 
@@ -3978,11 +4558,41 @@ Edges to draw for a body.
 
 - fn `visible_edges` — Edges to draw (model coordinates, mm): every edge of the body except one
 
+### `ferro_scene::layers`
+
+Layer lines in a cut (ADR 0021 §3 `detail_level`, D-69): at medium and fine detail a layered wall or floor cut by a section shows the boundary between each pair of its `CompoundLayer`s. Bodies stay one solid; each boundary is a thin ribbon surface (a wall's location curve offset to the boundary, extruded over its height; a floor's horizontal plane), cut by the section plane and kept only inside the element's own cut outline, which already follows joins, slopes and openings.
+
+- fn `DisplayScene::layer_segments` — Layer boundary lines (model mm) of the layered walls and floors the
+- fn `boundary_depths` — Offsets (mm from the exterior side) of the boundaries between layers of
+- fn `inside` — The pieces of segment `a`–`b` inside the closed `outline` (segments in
+
 ### `ferro_scene::section`
 
 Section cut of a mesh by a plane.
 
 - fn `section_segments` — Segments (mm) where the plane through `p` with normal `n` crosses the
+
+### `ferro_scene::work_plane`
+
+The *Show Work Plane* grid (ADR 0037 §1): the active view's work plane drawn as a light grid over the part of it the view can see. View geometry only: never a draw record, so never picked or snapped.
+
+- const `GRID_STEP` — Grid spacing in the work plane's frame (mm).
+- const `MAX_LINES` — Most grid lines per direction: a plane seen edge-on is cut to this.
+- fn `view_work_plane` — The plane of the work plane set on `view` (`None` = the default 3D view,
+- fn `visible_region` — Where rays from the view (origin, unit direction) meet `plane`, in its
+- fn `plane_grid` — Grid segments (model mm) on `plane`: lines every [`GRID_STEP`] of its
+
+### `ferro_scene::workset`
+
+Workset display (ADR 0020 §2.6–§2.8): which elements a view leaves out because their workset is hidden in it or closed, and the colour each user workset gets under worksharing display *Worksets*.
+
+- const `WORKSET_PALETTE` — Colours (RGBA 0–1, written to the screen as they are, like element
+- enum `WorksetHide` — Why a view leaves an element out because of its workset.
+- fn `workset_hide` — Whether `e` is left out of `view` because of its workset: closed
+- fn `closed_elements` — The elements of the closed worksets `closed`; empty when none is
+- fn `hidden_in_view` — The elements `view` hides through its workset visibility (not the
+- fn `workset_color` — The colour of user workset `ws`: its place among the document's
+- fn `workset_colors` — Each user workset and its colour, in order.
 
 ## `ferro-services`
 
@@ -4188,9 +4798,10 @@ Inference engine (D-60): finds the point the user means under the cursor.
 - struct `SnapPoint`
 - struct `SnapEdge`
 - struct `SnapTriangle`
-- struct `SnapLine` — An infinite `ReferenceLine` through `origin` along `dir`.
+- struct `SnapLine` — An infinite line through `origin` along `dir`: a `ReferenceLine`, or a
 - struct `SnapScene` — Snappable geometry extracted from a document.
 - fn `SnapScene::from_document` — Build from every element with geometry and every model curve except
+- fn `SnapScene::add_reference_plane` — Add a reference plane of `element`: its line along `x_dir` through
 - fn `SnapScene::add_curves` — Add the curves of one model curve chain of `element`.
 - fn `SnapScene::raycast` — Nearest face hit along the ray: (t, triangle index).
 - struct `SnapSettings` — Snap settings (UI-level).
@@ -4305,6 +4916,7 @@ Roofs, ceilings and floor slopes at the tool edge (ADR 0015 §4): slopes arrive 
 
 - fn `slope_radians` — A slope in user units → radians: a number is degrees; text is degrees
 - fn `normalize` — Converts the envelope arguments of `obj` in place: `cut_off` (`null`
+- fn `roof_edges_to_core` — Converts the roof edge settings of `create_roof` / `set_roof` in place:
 - fn `slope` — Schema of a slope angle in user units.
 - fn `edge_slope` — Schema of a floor / ceiling slope (Revit slope arrow on an edge).
 - fn `roof_edges` — Schema of the per-edge settings of a roof footprint.
@@ -4339,8 +4951,10 @@ MEP tools (ADR 0019 §9): pipes, ducts, cable trays, conduits, flex curves, thei
 
 Model curve tools (ADR 0014 §7, M7-7.11.6, M7-7.11.7): `create_model_curve`, `set_model_curve`, the ten curve edit tools, the unit conversion of their arguments, and the summary fields of a model curve.
 
+- fn `curves_prop` — The `curves` argument: lines and arcs by their points, end to end.
 - fn `tools` — Tool definitions for model curves.
 - fn `normalize` — Convert the point lists of the model curve tools to mm (`curves`,
+- fn `imprint_curves` — `imprint_face` `curves` given as `{start, end, mid?}` (mm) become the
 - fn `summary` — Summary fields of a model curve: its curves as stored, length, whether
 
 ### `ferro_tools::parameter`
@@ -4356,3 +4970,106 @@ Structure and datum tools (ADR 0015 §5, WP4): columns, beams, foundations, thei
 - fn `tools` — Tool definitions for columns, beams, foundations, grids and reference
 - fn `normalize` — Convert the nested user units of these tools: profile sizes and custom
 - fn `summarize` — Summary fields of a column, beam, foundation, their types, a grid or a
+
+## `ferro-worksharing`
+
+### `ferro_worksharing`
+
+Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, change sets, ownership records, local copies and synchronize / reload. Core stays pure; all IO of worksharing lives here.
+
+- const `CENTRAL_UNREACHABLE` — `ferro.worksharing.central_unreachable`: the central folder cannot be read or written.
+- const `CENTRAL_BUSY` — `ferro.worksharing.central_busy`: another sync held `sync.lock` past the wait.
+- const `UNSUPPORTED_SHARE` — `ferro.worksharing.unsupported_share`: the folder cannot give exclusive create across machines.
+- const `INVALID_CENTRAL` — `ferro.worksharing.invalid_central`: unknown format or a broken file in the central.
+- const `OWNED_BY_OTHER` — `ferro.worksharing.owned_by_other`: the key is owned by someone else.
+- const `SYNC_CONFLICT` — `ferro.worksharing.sync_conflict`: a sync stopped with an unresolved conflict list.
+- fn `failure`
+- fn `unreachable`
+
+### `ferro_worksharing::central`
+
+- const `CENTRAL_FORMAT` — `format` key of `central.json`.
+- const `CENTRAL_FORMAT_VERSION` — Central folder format this crate reads and writes.
+- enum `OwnershipMode` — How edits are guarded (ADR 0020 §3.8); a folder central is always strict.
+- struct `CentralInfo` — The contents of `central.json`.
+- struct `Central` — A central folder `<project>.ferro-central/` on a file share (ADR 0020 §4.1).
+- fn `Central::create` — Make a new central at `root` (absent or empty) with `base` as `base/0.fro`.
+- fn `Central::open` — Open the central at `root`, checking the share and `central.json`.
+- fn `Central::root` — The central's folder.
+- fn `Central::info` — Read and check `central.json`.
+- fn `Central::write_info` — Replace `central.json` (under `sync.lock`).
+- fn `Central::lock_sync` — Take `sync.lock`, waiting up to `wait` before `central_busy`.
+- fn `Central::base_path` — Path of the base snapshot `base/<seq>.fro`.
+- fn `Central::read_base` — Read the base snapshot `base/<seq>.fro`.
+- fn `Central::write_base` — Write the base snapshot `base/<seq>.fro` (under `sync.lock`); never replaces one.
+- fn `Central::change_sets_after` — The change sets after `seq`, oldest first; stops at a sync still writing.
+- fn `Central::last_seq` — Highest seq claimed or written, or the base seq when there is none.
+- fn `Central::write_change_set` — Write `set` as the next change set (under `sync.lock`): claim the seq, then publish.
+- fn `Central::owner_of` — Who owns `key`, if anyone.
+- fn `Central::claim_ownership` — Take ownership of `key` for `owner`: granted when free or already theirs.
+- fn `Central::release_ownership` — Give back `key` if `owner` holds it; `Ok(false)` when they did not.
+- fn `Central::ownership` — Every ownership record in the central, sorted by key.
+
+### `ferro_worksharing::change_set`
+
+- const `CHANGE_SET_FORMAT` — `format` key of a change set file.
+- const `CHANGE_SET_FORMAT_VERSION` — Change set format this crate reads and writes.
+- struct `Author` — Who wrote a change set: user name, local copy uid and the agent, if any.
+- struct `ChangeSet` — The changes of one Synchronize with Central (ADR 0020 §5).
+- fn `ChangeSet::new` — A format 1 change set; `seq` is set when it is written to a central.
+- fn `ChangeSet::to_bytes` — The JSON written to `changes/<seq>.json`.
+- fn `ChangeSet::from_bytes` — Parse and check a change set read as `changes/<seq>.json`.
+
+### `ferro_worksharing::files`
+
+- fn `unix_now` — Seconds since the Unix epoch on this machine's clock.
+- const `TEMP_PREFIX` — Prefix of temp files; readers skip names that start with it.
+- fn `temp_path` — A unique temp path in `dir`, ending in `ext`.
+- fn `write_atomic` — Replace `path` with `bytes`: write a temp file next to it, then rename.
+- fn `create_exclusive` — Create `path` with `bytes` only if it does not exist: `Ok(false)` when it does.
+- fn `read_optional` — Read a file; `Ok(None)` when it does not exist.
+- fn `list` — Names of the entries of `dir` ending in `.{ext}`, temp files left out.
+
+### `ferro_worksharing::local`
+
+Save as central, local copies and detach (ADR 0020 §4.2, §4.3, §4.9).
+
+- fn `central_state` — The central's state now: the newest base with every change set after it
+- fn `create_central` — Save as central (`create_central`): `doc` becomes `base/0.fro` of a new
+- fn `create_local` — A new local copy of `central` at `local_path` (`create_local`): the
+- fn `local_changes` — This copy's unsynchronised changes: `diff_results(sync base, current)`
+- fn `detach` — Detach the local copy at `local_path` from its central; its elements and
+
+### `ferro_worksharing::ownership`
+
+- struct `Owner` — An owner: user name and local copy uid, so one person on two machines is two owners.
+- enum `OwnershipKey` — What ownership is held on (ADR 0020 §3.1).
+- fn `OwnershipKey::file_stem` — File stem under `locks/`: the key with `/` written as `+`.
+- fn `OwnershipKey::from_file_stem` — The key a `locks/` file stem names.
+- struct `OwnershipRecord` — One `locks/<key>.json` file: who owns the key and since when.
+
+### `ferro_worksharing::share`
+
+- fn `cloud_drive_marker` — The cloud drive a path lies in, if a folder name or marker file shows one.
+- fn `check_share` — Refuse a folder that cannot hold a central: a cloud drive, or no exclusive create.
+
+### `ferro_worksharing::sync`
+
+Synchronize with Central and Reload Latest (ADR 0020 §4.4, §4.5) and compaction (§4.8).
+
+- enum `Side` — Which side wins a conflicting path.
+- struct `Conflict` — One path both sides changed differently, with each side's changes there.
+- struct `Relinquish` — What a sync gives back (Revit's checkboxes; all on by default).
+- struct `SyncOptions` — Options of `synchronize_central` (ADR 0020 §4.4).
+- const `COMPACT_AFTER` — Default of [`SyncOptions::compact_after`].
+- struct `Synced` — A finished sync or reload.
+- struct `SyncError` — A sync or reload that stopped: its failure, and the conflict list when
+- fn `synchronize_central` — Synchronize with Central (`synchronize_central`, ADR 0020 §4.4): pull,
+- fn `reload_central` — Reload Latest (`reload_central`, ADR 0020 §4.5): pull and merge as a
+
+### `ferro_worksharing::sync_lock`
+
+- const `SYNC_LOCK_STALE` — Age after which a `sync.lock` is taken to be left by a killed sync, in seconds.
+- struct `SyncGuard` — Holding `sync.lock` of a central; dropping it releases the file.
+- fn `SyncGuard::owner` — The owner holding the lock.
+- fn `SyncGuard::is_held` — Whether this guard still holds `sync.lock` (it can be broken once stale).

@@ -1,168 +1,113 @@
-//! Properties rows of columns, beams, foundations, their types, grids and
-//! reference planes (ADR 0015 §5): read-only sizes in display units (the
-//! editable rows come from the property grid), and
-//! the type of a column, beam or foundation (a type swap is one
-//! `set_element_type`).
+//! Read-only Properties rows of columns, beams, foundations, their types,
+//! grids and reference planes (ADR 0015 §5), in display units, each with
+//! its palette group (ADR 0029). The editable rows come from the property
+//! grid; the type is chosen in the palette's Type Selector.
 
-use crate::app::FerroApp;
 use crate::units;
-use eframe::egui;
-use ferro_core::model::bim::WallTop;
 use ferro_core::model::project_settings::ProjectUnits;
-use ferro_core::model::ElementBody;
-use ferro_core::{Element, ElementId};
+use ferro_core::model::{Document, ElementBody, ParameterGroup as G};
+use ferro_core::Element;
 
-impl FerroApp {
-    /// Rows for one structure or datum element inside the Properties grid.
-    pub(crate) fn structure_rows(&mut self, ui: &mut egui::Ui, u: &ProjectUnits, e: &Element) {
-        let row = |ui: &mut egui::Ui, label: &str, value: String| {
-            ui.label(label);
-            ui.label(value);
-            ui.end_row();
-        };
-        match &e.body {
-            ElementBody::ColumnType(ferro_core::model::ColumnType { profile, material })
-            | ElementBody::BeamType(ferro_core::model::BeamType { profile, material }) => {
-                let (w, d) = profile.extent();
-                row(ui, "Profile", profile.name().to_string());
-                row(ui, "Size", units::lengths(u, &[w, d]));
-                let mat = material
-                    .and_then(|m| self.doc().get(m))
-                    .map(|m| m.label())
-                    .unwrap_or_else(|| "—".into());
-                row(ui, "Material", mat);
+/// The read-only rows of one structure or datum element: group, Revit
+/// name and value.
+pub fn structure_info(
+    doc: &Document,
+    u: &ProjectUnits,
+    e: &Element,
+) -> Vec<(G, &'static str, String)> {
+    let mut out = Vec::new();
+    let mut row = |g: G, label: &'static str, value: String| out.push((g, label, value));
+    match &e.body {
+        ElementBody::ColumnType(ferro_core::model::ColumnType { profile, material })
+        | ElementBody::BeamType(ferro_core::model::BeamType { profile, material }) => {
+            let (w, d) = profile.extent();
+            row(G::Dimensions, "Section Shape", profile.name().to_string());
+            row(G::Dimensions, "Size", units::lengths(u, &[w, d]));
+            let mat = material
+                .and_then(|m| doc.get(m))
+                .map(|m| m.label())
+                .unwrap_or_else(|| "—".into());
+            row(G::Materials, "Structural Material", mat);
+        }
+        ElementBody::Column(c) => {
+            if let Ok((a, b)) = ferro_core::model::column::column_axis(doc, e, c) {
+                row(G::Dimensions, "Length", units::length(u, a.distance_to(b)));
             }
-            ElementBody::Column(c) => {
-                self.profile_type_row(ui, e);
-                if let Ok((a, b)) = ferro_core::model::column::column_axis(self.doc(), e, c) {
-                    row(ui, "Length", units::length(u, a.distance_to(b)));
-                }
-                let top = match &c.top {
-                    WallTop::Unconnected { height } => {
-                        format!("Unconnected {}", units::length(u, height.mm()))
-                    }
-                    WallTop::Level { level, offset } => format!(
-                        "{} + {}",
-                        self.doc()
-                            .get(*level)
-                            .map(|l| l.label())
-                            .unwrap_or_default(),
-                        units::length(u, offset.mm())
+            if c.slant.is_some() {
+                row(G::Constraints, "Slanted", "Yes".into());
+            }
+        }
+        ElementBody::Beam(b) => {
+            row(G::Dimensions, "Length", units::length(u, b.curve.length()));
+        }
+        ElementBody::FoundationType(t) => {
+            row(
+                G::Construction,
+                "Foundation Kind",
+                t.kind.name().to_string(),
+            );
+            if let Some(p) = &t.profile {
+                let (w, d) = p.extent();
+                row(G::Dimensions, "Pad Size", units::lengths(u, &[w, d]));
+            }
+            row(
+                G::Dimensions,
+                "Foundation Thickness",
+                units::length(u, t.depth()),
+            );
+            if t.kind == ferro_core::model::FoundationKind::Wall {
+                match t.width {
+                    Some(w) => row(G::Dimensions, "Width", units::length(u, w.mm())),
+                    None => row(
+                        G::Dimensions,
+                        "Heel / Toe",
+                        units::lengths(u, &[t.heel.mm(), t.toe.mm()]),
                     ),
-                };
-                row(ui, "Top", top);
-                if c.slant.is_some() {
-                    row(ui, "Slanted", "yes".into());
                 }
             }
-            ElementBody::Beam(b) => {
-                self.profile_type_row(ui, e);
-                row(ui, "Length", units::length(u, b.curve.length()));
-            }
-            ElementBody::FoundationType(t) => {
-                row(ui, "Kind", t.kind.name().to_string());
-                if let Some(p) = &t.profile {
-                    let (w, d) = p.extent();
-                    row(ui, "Pad", units::lengths(u, &[w, d]));
+        }
+        ElementBody::Foundation(f) => {
+            row(
+                G::Construction,
+                "Foundation Kind",
+                f.kind.name().to_string(),
+            );
+            match f.kind {
+                ferro_core::model::FoundationKind::Isolated => {}
+                ferro_core::model::FoundationKind::Wall => {
+                    let host = e
+                        .host_id
+                        .and_then(|h| doc.get(h))
+                        .map(crate::ui::element_label)
+                        .unwrap_or_else(|| "—".into());
+                    row(G::Constraints, "Host Wall", host);
                 }
-                row(ui, "Thickness", units::length(u, t.depth()));
-                if t.kind == ferro_core::model::FoundationKind::Wall {
-                    match t.width {
-                        Some(w) => row(ui, "Width", units::length(u, w.mm())),
-                        None => row(
-                            ui,
-                            "Heel / toe",
-                            units::lengths(u, &[t.heel.mm(), t.toe.mm()]),
-                        ),
-                    }
-                }
-            }
-            ElementBody::Foundation(f) => {
-                self.profile_type_row(ui, e);
-                row(ui, "Kind", f.kind.name().to_string());
-                match f.kind {
-                    ferro_core::model::FoundationKind::Isolated => {}
-                    ferro_core::model::FoundationKind::Wall => {
-                        let host = e
-                            .host_id
-                            .and_then(|h| self.doc().get(h))
-                            .map(crate::ui::element_label)
-                            .unwrap_or_else(|| "—".into());
-                        row(ui, "Wall", host);
-                    }
-                    ferro_core::model::FoundationKind::Slab => {
-                        row(ui, "Outline", format!("{} points", f.outline.len()));
-                    }
-                }
-            }
-            ElementBody::Grid(g) => {
-                row(ui, "Length", units::length(u, g.length()));
-                row(ui, "Segments", g.curves.len().to_string());
-                if let Some(x) = g.extent {
+                ferro_core::model::FoundationKind::Slab => {
                     row(
-                        ui,
-                        "Extent",
-                        units::lengths(u, &[x.bottom.mm(), x.top.mm()]),
+                        G::Dimensions,
+                        "Outline",
+                        format!("{} points", f.outline.len()),
                     );
                 }
             }
-            ElementBody::ReferencePlane(r) => {
-                row(
-                    ui,
-                    "Size",
-                    units::lengths(u, &[2.0 * r.half_size.u.mm(), 2.0 * r.half_size.v.mm()]),
-                );
-                row(
-                    ui,
-                    "Normal",
-                    format!("{:.3}, {:.3}, {:.3}", r.normal.x, r.normal.y, r.normal.z),
-                );
-            }
-            _ => {}
         }
-    }
-
-    /// Type combo of a column (types of its category), beam or foundation
-    /// (types of its kind).
-    fn profile_type_row(&mut self, ui: &mut egui::Ui, e: &Element) {
-        let is_column = matches!(e.body, ElementBody::Column(_));
-        let foundation_kind = match &e.body {
-            ElementBody::Foundation(f) => Some(f.kind),
-            _ => None,
-        };
-        let types: Vec<(ElementId, String)> = self
-            .doc()
-            .elements()
-            .filter(|t| match t.body {
-                ElementBody::ColumnType(_) => is_column && t.category == e.category,
-                ElementBody::BeamType(_) => matches!(e.body, ElementBody::Beam(_)),
-                ElementBody::FoundationType(ref ft) => Some(ft.kind) == foundation_kind,
-                _ => false,
-            })
-            .map(|t| (t.id, t.label()))
-            .collect();
-        let mut chosen = e.type_id;
-        let current = chosen
-            .and_then(|t| self.doc().get(t))
-            .map(|t| t.label())
-            .unwrap_or_default();
-        ui.label("Type");
-        egui::ComboBox::from_id_salt("profile_type")
-            .selected_text(current)
-            .show_ui(ui, |ui| {
-                for (tid, name) in &types {
-                    ui.selectable_value(&mut chosen, Some(*tid), name);
-                }
-            });
-        ui.end_row();
-        if let (Some(t), true) = (chosen, chosen != e.type_id) {
-            self.run(
-                ferro_core::ops::bim_commands::SetElementType {
-                    element: e.id,
-                    element_type: t,
-                }
-                .into(),
+        ElementBody::Grid(g) => {
+            row(G::Dimensions, "Length", units::length(u, g.length()));
+            row(G::Dimensions, "Segments", g.curves.len().to_string());
+        }
+        ElementBody::ReferencePlane(r) => {
+            row(
+                G::Dimensions,
+                "Size",
+                units::lengths(u, &[2.0 * r.half_size.u.mm(), 2.0 * r.half_size.v.mm()]),
+            );
+            row(
+                G::Data,
+                "Normal",
+                format!("{:.3}, {:.3}, {:.3}", r.normal.x, r.normal.y, r.normal.z),
             );
         }
+        _ => {}
     }
+    out
 }

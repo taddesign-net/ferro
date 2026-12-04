@@ -1,6 +1,6 @@
 # 0034. Site: map, geolocation, site boundary and context from open data
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-02, director: yes to every owner question, see §Acceptance)
 - **Date:** 2026-11-30
 - **Affects:** D-103 (this ADR, builds on ADR 0015 §5 Toposolid, property line, site
   components and project base / survey point, and M5-24 `SiteLocation`); 05-naming
@@ -94,3 +94,15 @@ and `SiteLocation` (latitude, longitude, elevation, UTC offset) since M5-24.
 - Glossary entries; spec 03 for context buildings; drawing-tools property-line tools;
   app-ui map page; viewport-render image textures; qa-release offline fixtures (recorded
   tiles) so tests never hit the network.
+
+## Acceptance (2026-12-02)
+
+The director accepted this ADR in full and said yes to each owner question:
+
+- Keyless sources only: tad-sitemap's set as the baseline, plus better keyless sources found by the research leaf (M8-3.2), adopted only when their terms allow use in a desktop app.
+- Context buildings are `Form` elements in category `Forms` (Revit `OST_Mass`); no new category.
+- `ferro-geo` is closed; the site map and context are free.
+- Context radius: 250 m by default, 1 km at most.
+
+tad-sitemap lives inside the tad-tools repository, so the gate in ADR 0035 §Acceptance (the owner
+rotates the tad-tools secrets first) applies to every leaf that ports its code.

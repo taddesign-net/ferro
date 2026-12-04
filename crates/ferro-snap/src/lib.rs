@@ -192,7 +192,8 @@ pub struct SnapTriangle {
     pub normal: UnitVec3,
 }
 
-/// An infinite `ReferenceLine` through `origin` along `dir`.
+/// An infinite line through `origin` along `dir`: a `ReferenceLine`, or a
+/// `ReferencePlane`'s drawn line.
 #[derive(Debug, Clone)]
 pub struct SnapLine {
     pub origin: Point3,
@@ -244,6 +245,10 @@ impl SnapScene {
                     }
                     continue;
                 }
+                ElementBody::ReferencePlane(r) => {
+                    s.add_reference_plane(r, e.id);
+                    continue;
+                }
                 ElementBody::ReferencePoint(r) => {
                     s.points.push(SnapPoint {
                         point: r.point,
@@ -292,6 +297,32 @@ impl SnapScene {
             }
         }
         s
+    }
+
+    /// Add a reference plane of `element`: its line along `x_dir` through
+    /// its origin (the line it was drawn on, infinite) and the edges of its
+    /// drawn rectangle.
+    pub fn add_reference_plane(
+        &mut self,
+        r: &ferro_core::model::ReferencePlane,
+        element: ElementId,
+    ) {
+        if let Some(dir) = r.x_dir.normalize() {
+            self.lines.push(SnapLine {
+                origin: r.origin,
+                dir,
+                element,
+            });
+        }
+        if let Some(c) = r.corners() {
+            for k in 0..4 {
+                self.edges.push(SnapEdge {
+                    a: c[k],
+                    b: c[(k + 1) % 4],
+                    element,
+                });
+            }
+        }
     }
 
     /// Add the curves of one model curve chain of `element`.

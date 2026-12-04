@@ -14,6 +14,41 @@ namespace Ferro.Revit
     {
         private static readonly Guid ElementSchemaId = new("8b3c2f4e-6a1d-4d7e-9f20-5c4b1a7e3d11");
         private static readonly Guid ProjectSchemaId = new("8b3c2f4e-6a1d-4d7e-9f20-5c4b1a7e3d12");
+        private static readonly Guid WorksetSchemaId = new("8b3c2f4e-6a1d-4d7e-9f20-5c4b1a7e3d13");
+        private static readonly Guid TextSchemaId = new("8b3c2f4e-6a1d-4d7e-9f20-5c4b1a7e3d14");
+
+        private static Schema TextSchema()
+        {
+            var s = Schema.Lookup(TextSchemaId);
+            if (s != null) return s;
+            var b = new SchemaBuilder(TextSchemaId);
+            b.SetSchemaName("FerroText");
+            b.SetReadAccessLevel(AccessLevel.Public);
+            b.SetWriteAccessLevel(AccessLevel.Public);
+            b.SetVendorId("FERRO");
+            b.AddSimpleField("Content", typeof(string));
+            b.AddSimpleField("Case", typeof(string));
+            return b.Finish();
+        }
+
+        /// <summary>The Ferro text and case of a text note (Revit shows a
+        /// transformed string for lower / title case; ADR 0016 §7).</summary>
+        public static void SetText(Element e, string content, string textCase)
+        {
+            var ent = new Entity(TextSchema());
+            ent.Set("Content", content);
+            ent.Set("Case", textCase);
+            e.SetEntity(ent);
+        }
+
+        /// <summary>The stored Ferro text and case of a text note, or null.</summary>
+        public static (string Content, string Case)? Text(Element e)
+        {
+            var s = Schema.Lookup(TextSchemaId);
+            if (s == null) return null;
+            var ent = e.GetEntity(s);
+            return ent.IsValid() ? (ent.Get<string>("Content") ?? "", ent.Get<string>("Case") ?? "as_typed") : null;
+        }
 
         private static Schema ElementSchema()
         {
@@ -40,6 +75,40 @@ namespace Ferro.Revit
             b.SetVendorId("FERRO");
             b.AddSimpleField("KnownUids", typeof(string));
             return b.Finish();
+        }
+
+        // Revit worksets are not elements and cannot carry a tag, so the
+        // Ferro uid -> WorksetId map lives on Project Information.
+        private static Schema WorksetSchema()
+        {
+            var s = Schema.Lookup(WorksetSchemaId);
+            if (s != null) return s;
+            var b = new SchemaBuilder(WorksetSchemaId);
+            b.SetSchemaName("FerroWorksets");
+            b.SetReadAccessLevel(AccessLevel.Public);
+            b.SetWriteAccessLevel(AccessLevel.Public);
+            b.SetVendorId("FERRO");
+            b.AddSimpleField("WorksetIds", typeof(string));
+            return b.Finish();
+        }
+
+        /// <summary>Revit workset id of each Ferro workset uid sent before.</summary>
+        public static Dictionary<string, int> WorksetIds(Document doc)
+        {
+            var s = Schema.Lookup(WorksetSchemaId);
+            if (s == null) return new Dictionary<string, int>();
+            var ent = doc.ProjectInformation.GetEntity(s);
+            if (!ent.IsValid()) return new Dictionary<string, int>();
+            try { return JsonSerializer.Deserialize<Dictionary<string, int>>(ent.Get<string>("WorksetIds") ?? "{}") ?? new Dictionary<string, int>(); }
+            catch (JsonException) { return new Dictionary<string, int>(); }
+        }
+
+        /// <summary>Remember the workset ids (inside a transaction).</summary>
+        public static void SaveWorksetIds(Document doc, Dictionary<string, int> ids)
+        {
+            var ent = new Entity(WorksetSchema());
+            ent.Set("WorksetIds", JsonSerializer.Serialize(new SortedDictionary<string, int>(ids)));
+            doc.ProjectInformation.SetEntity(ent);
         }
 
         /// <summary>Ferro uid of an element, or null.</summary>
@@ -69,6 +138,13 @@ namespace Ferro.Revit
             ent.Set("Uid", uid);
             ent.Set("Signature", signature);
             e.SetEntity(ent);
+        }
+
+        /// <summary>Remove an element's tag (inside a transaction).</summary>
+        public static void Clear(Element e)
+        {
+            var s = Schema.Lookup(ElementSchemaId);
+            if (s != null) e.DeleteEntity(s);
         }
 
         /// <summary>All tagged elements, by Ferro uid.</summary>

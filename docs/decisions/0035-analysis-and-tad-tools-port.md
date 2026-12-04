@@ -1,6 +1,6 @@
 # 0035. Analysis (sun, wind, walkthrough, point cloud) and the tad-tools port
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-02, director: yes to every owner question, see §Acceptance)
 - **Date:** 2026-11-30
 - **Affects:** D-104 (this ADR); 05-naming (*Sun study*, *Sun hours*, *Wind analysis*,
   *Analysis grid*, *Analysis result*, *Walkthrough*, *Point cloud*); new crates
@@ -96,3 +96,15 @@ Inventory of `~/Projects/tad-tools` (2026-11-30, read-only):
 - tad-tools facts for the port: no unit tests (use its demo scenes as fixtures); its
   `iTextSharp` (AGPL) PDF code is not ported; its repo history holds old secrets (owner
   to rotate, outside Ferro).
+
+## Acceptance (2026-12-02)
+
+The director accepted this ADR in full and said yes to each owner question:
+
+- Order: sun study, then wind, then walkthrough, then point cloud.
+- Analysis results stay out of the document: an app cache, plus an optional sidecar file written by *Save results*.
+- Analysis that runs on the user's machine is free; only possible future cloud runs are paid.
+- Revit `.rcp` / `.rcs` point clouds are not supported (proprietary format).
+- Owner record: rotating the old secrets in the tad-tools repository history is the owner's own task, outside Ferro. It **blocks any port of tad-tools code** (this ADR and ADR 0034's tad-sitemap): no leaf copies or translates tad-tools code until the owner confirms the rotation. Reading the inventory, research, and spikes that do not copy its code are not blocked. **Lifted by the director 2026-12-03:** tad-tools code may be read and ported; secrets and keys (Google API key, ECDSA private key, VNPay hash secret, tokens) are never copied, fetched or committed, and every port leaf says so. `iTextSharp` (AGPL) is still never ported.
+
+Team ownership (director, 2026-12-03): core-geometry owns the CPU part of `ferro-analysis`, and viewport-render owns `ferro-analysis::gpu`. TREE M8-4 names the teams on each leaf.

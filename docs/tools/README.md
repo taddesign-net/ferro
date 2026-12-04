@@ -44,13 +44,15 @@ skeleton only, **planned** nothing yet.
 | Beam | [beam](beam.md) | drawing-tools | BM | partial |
 | Grid | [grid](grid.md) | drawing-tools | GR | partial |
 | Reference Plane | [reference-plane](reference-plane.md) | drawing-tools | RP | partial |
+| Set Work Plane | [work-plane](work-plane.md) | drawing-tools | WP | partial |
 | Roof | [roof](roof.md) | drawing-tools | RF | partial |
 | Ceiling | [ceiling](ceiling.md) | drawing-tools | CE | partial |
 | Stair | [stair](stair.md) | drawing-tools | ST | partial |
 | Railing | [railing](railing.md) | drawing-tools | RA | partial |
 | Room | [room](room.md) | drawing-tools | RM | partial |
-| Text | [text-note](text-note.md) | drawing-tools | TX | partial |
+| Text | [text-note](text-note.md) | drawing-tools | TX | methods 1–4 |
 | Dimension | [dimension](dimension.md) | drawing-tools | DM | partial |
+| Tag | [tag](tag.md) | drawing-tools | TG | partial |
 | Pipe / Flex Pipe | [pipe](pipe.md) | drawing-tools | PI / FP | partial |
 | Duct / Flex Duct | [duct](duct.md) | drawing-tools | DT / FD | partial |
 | Cable Tray | [cable-tray](cable-tray.md) | drawing-tools | CT | partial |
@@ -65,6 +67,7 @@ skeleton only, **planned** nothing yet.
 | Curve edits (Trim … Divide) | [curve-edit](curve-edit.md) | drawing-tools | TR, SL, EX, MG, FI, CH, BL, OC, RB, DV | partial |
 | Curve snaps | [curve-snaps](curve-snaps.md) | drawing-tools | — | partial |
 | View Cube | [view-cube](view-cube.md) | viewport-render | — | stub |
+| Zoom Window, Previous, Position Camera, Walk, Look Around | [camera-tools](camera-tools.md) | viewport-render | ZR, ZP | partial |
 | Edit handles | [edit-handles](edit-handles.md) | drawing-tools | — | stub |
 | Type editing | [type-editing](type-editing.md) | app-ui | double-click | stub |
 
@@ -101,7 +104,12 @@ only that tool's gaps and links the row; it never re-lists the methods.
   section or a tape result) unless its *Chain* / *Multiple* option is
   ticked (`ToolKind::repeats`). Esc, right-click → *Cancel*, the Options
   Bar's *Cancel* and the Ribbon's *Modify* call `end_command`; a second
-  Esc clears the selection.
+  Esc clears the selection. Ending a Tool Strip drawing tool outside
+  editing also drops the selection its commits made, so one Esc after a
+  commit is enough to start a drawing tool again (they start only with
+  nothing selected; M7-24.24). A Ribbon or Tool Strip click on the running
+  tool's own button restarts it at its first pick (`restart_tool`); it
+  never ends it.
 - **Finish / Cancel** (ADR 0012 amendment 2): Finish (`FE`, the Ribbon's
   *Mode* group, the Options Bar's *Finish*; `FerroApp::finish_current`)
   and Enter confirm a waiting ghost, finish a chain, end the command

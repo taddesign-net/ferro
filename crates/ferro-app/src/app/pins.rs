@@ -104,7 +104,7 @@ impl FerroApp {
                 egui::pos2(p[0], p[1]) + Vec2::new(6.0, -6.0),
                 egui::Align2::LEFT_BOTTOM,
                 "Pinned",
-                egui::FontId::proportional(12.0),
+                crate::theme::typography::body(),
                 Color32::from_rgb(170, 90, 0),
             );
         }
@@ -121,7 +121,7 @@ impl FerroApp {
             rect.right_bottom() + Vec2::new(-10.0, -26.0),
             egui::Align2::RIGHT_BOTTOM,
             format!("Pinned (locked): {shown}"),
-            egui::FontId::proportional(13.0),
+            crate::theme::typography::heading(),
             Color32::from_rgb(170, 90, 0),
         );
     }

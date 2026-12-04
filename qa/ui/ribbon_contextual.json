@@ -463,6 +463,11 @@
   },
   {
    "do": "click_registry",
+   "id": "group:view",
+   "unless_shown": "hide_in_view"
+  },
+  {
+   "do": "click_registry",
    "id": "hide_in_view"
   },
   {
@@ -493,6 +498,11 @@
   },
   {
    "do": "click_registry",
+   "id": "group:view",
+   "unless_shown": "ribbon:unhide_all"
+  },
+  {
+   "do": "click_registry",
    "id": "ribbon:unhide_all"
   },
   {
@@ -519,6 +529,11 @@
   {
    "do": "select",
    "category": "walls"
+  },
+  {
+   "do": "click_registry",
+   "id": "group:view",
+   "unless_shown": "hide_in_view:arrow"
   },
   {
    "do": "click_registry",
@@ -553,6 +568,11 @@
   {
    "do": "click_registry",
    "id": "tab:modify"
+  },
+  {
+   "do": "click_registry",
+   "id": "group:view",
+   "unless_shown": "ribbon:unhide_all"
   },
   {
    "do": "click_registry",

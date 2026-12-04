@@ -162,15 +162,301 @@ fn move_geometry_stretches_and_refuses_bending() {
     )
     .unwrap();
     body(&s, e).validate_solid().unwrap();
-    // Moving one corner up would bend faces.
+    // Moving one corner up bends the top and one side: both fold (D3).
     let b = body(&s, e);
+    let n = b.face_count();
     let v = b.vertices().find(|(_, p)| p.z > 1400.0).unwrap().0;
+    run(
+        &mut s,
+        "move_geometry",
+        json!({"element": e, "vertices": [v], "vector": {"x":0,"y":0,"z":300}}),
+    )
+    .unwrap();
+    let b = body(&s, e);
+    b.validate_solid().unwrap();
+    assert!(b.face_count() > n);
+}
+
+// ------------------------------------------------- fold, rotate, scale (M7-24.7)
+
+/// Box placements: rotation about Z through the origin (degrees), then a shift.
+fn frames() -> Vec<(f64, [f64; 3])> {
+    let mut v = Vec::new();
+    for a in [0.0, 30.0, 45.0] {
+        for shift in [[0.0; 3], [5_000_000.0, 3_000_000.0, 100.0]] {
+            v.push((a, shift));
+        }
+    }
+    v
+}
+
+fn placed(s: &mut Session, (a, shift): (f64, [f64; 3])) -> ElementId {
+    let e = boxed(s);
+    run(
+        s,
+        "rotate_elements",
+        json!({"elements": [e], "center": {"x":0,"y":0,"z":0}, "angle": a.to_radians()}),
+    )
+    .unwrap();
+    run(
+        s,
+        "move_elements",
+        json!({"elements": [e], "vector": {"x": shift[0], "y": shift[1], "z": shift[2]}}),
+    )
+    .unwrap();
+    e
+}
+
+fn top_vertex(b: &Body) -> crate::topo::VertexId {
+    // Any top corner: highest z, then lowest x + y for a fixed pick.
+    b.vertices()
+        .filter(|(_, p)| b.vertices().all(|(_, q)| q.z <= p.z + 1e-6))
+        .min_by(|(_, p), (_, q)| (p.x + p.y).total_cmp(&(q.x + q.y)))
+        .unwrap()
+        .0
+}
+
+fn pt(p: crate::math::Point3) -> Value {
+    json!({"x": p.x, "y": p.y, "z": p.z})
+}
+
+#[test]
+fn vertex_move_on_a_box_top_folds_into_two_triangles() {
+    for fr in frames() {
+        let mut s = session();
+        let e = placed(&mut s, fr);
+        let b = body(&s, e);
+        let v = top_vertex(&b);
+        let o = run(
+            &mut s,
+            "move_geometry",
+            json!({"element": e, "vertices": [v], "vector": {"x":0,"y":0,"z":300}}),
+        )
+        .unwrap_or_else(|f| panic!("{fr:?}: {f:?}"));
+        let b = body(&s, e);
+        b.validate_solid().unwrap();
+        // The top folds into two triangles; the sides through the corner stay flat.
+        assert_eq!(b.face_count(), 7, "{fr:?}");
+        let folded = o.output["folded_faces"].as_array().unwrap();
+        assert_eq!(folded.len(), 1, "{fr:?}");
+        let new: FaceId = serde_json::from_value(folded[0].clone()).unwrap();
+        let tops: Vec<FaceId> = b
+            .face_ids()
+            .filter(|f| b.face_normal(*f).unwrap().as_vec().z > 0.5)
+            .collect();
+        assert_eq!(tops.len(), 2, "{fr:?}");
+        assert!(tops.contains(&new));
+        for f in &tops {
+            assert_eq!(b.face_points(*f).unwrap().len(), 3, "{fr:?}");
+        }
+        // Soft edge: both triangles share one smooth group.
+        let g: Vec<Option<u32>> = tops
+            .iter()
+            .map(|f| b.face(*f).unwrap().smooth_group)
+            .collect();
+        assert!(g[0].is_some() && g[0] == g[1], "{fr:?}");
+        // The moved corner is cut off: the other triangle stays level.
+        assert!(tops
+            .iter()
+            .any(|f| b.face_normal(*f).unwrap().as_vec().z > 1.0 - 1e-9));
+        // 4 × 3 m box, 1 m high, plus a 6 m² triangle rising to 300 mm.
+        let want = 1.2e10 + 6.0e6 * 100.0;
+        assert!((b.volume() - want).abs() < 1e3, "{fr:?}: {}", b.volume());
+        // One undo step restores the box.
+        s.undo().unwrap();
+        assert_eq!(body(&s, e).face_count(), 6);
+    }
+}
+
+#[test]
+fn fold_tolerance_edge() {
+    let mut s = session();
+    let e = boxed(&mut s);
+    let v = top_vertex(&body(&s, e));
+    let t = crate::math::tol::VERTEX_TOL;
+    // A corner lifted by d leaves the face d / 2 off its plane: still flat.
+    run(
+        &mut s,
+        "move_geometry",
+        json!({"element": e, "vertices": [v], "vector": {"x":0,"y":0,"z":1.5 * t}}),
+    )
+    .unwrap();
+    assert_eq!(body(&s, e).face_count(), 6);
+    run(
+        &mut s,
+        "move_geometry",
+        json!({"element": e, "vertices": [v], "vector": {"x":0,"y":0,"z":1.5 * t}}),
+    )
+    .unwrap();
+    let b = body(&s, e);
+    assert_eq!(b.face_count(), 7);
+    b.validate_solid().unwrap();
+}
+
+#[test]
+fn fold_refused_cleanly_when_it_would_self_intersect() {
+    for fr in frames() {
+        let mut s = session();
+        let e = placed(&mut s, fr);
+        let b = body(&s, e);
+        let v = top_vertex(&b);
+        let p = b.point(v).unwrap();
+        let low = b.vertices().map(|(_, q)| q.z).fold(f64::INFINITY, f64::min);
+        let before = s.doc().clone();
+        // Down through the bottom, inside the footprint: the folded sides and
+        // top pierce the bottom face.
+        let (a, _) = fr;
+        let (c, sn) = (a.to_radians().cos(), a.to_radians().sin());
+        let inward =
+            crate::math::Vec3::new(3000.0 * c - 2000.0 * sn, 3000.0 * sn + 2000.0 * c, 0.0);
+        let to = crate::math::Point3::new(p.x, p.y, low - 200.0) + inward;
+        let r = run(
+            &mut s,
+            "move_geometry",
+            json!({"element": e, "vertices": [v], "vector": pt(crate::math::Point3::new(0.0,0.0,0.0) + (to - p))}),
+        );
+        let f = r.expect_err("a fold through the bottom");
+        assert_eq!(f[0].code, "ferro.topo.self_intersecting", "{fr:?}: {f:?}");
+        assert_eq!(s.doc(), &before, "{fr:?}");
+        // Straight down below the bottom: the side faces turn into bow-ties.
+        let r = run(
+            &mut s,
+            "move_geometry",
+            json!({"element": e, "vertices": [v], "vector": {"x":0,"y":0,"z": low - p.z - 500.0}}),
+        );
+        assert_eq!(
+            r.unwrap_err()[0].code,
+            "ferro.topo.self_intersecting",
+            "{fr:?}"
+        );
+        assert_eq!(s.doc(), &before);
+    }
+}
+
+#[test]
+fn bent_face_with_a_hole_is_refused() {
+    let mut s = session();
+    let e = boxed(&mut s);
+    let top = face_towards(&body(&s, e), [0.0, 0.0, 1.0]);
+    run(&mut s, "imprint_face", json!({"element": e, "face": top, "closed": true, "points": [
+        {"x":1000,"y":1000,"z":1000},{"x":2000,"y":1000,"z":1000},{"x":2000,"y":2000,"z":1000},{"x":1000,"y":2000,"z":1000}]})).unwrap();
+    let v = top_vertex(&body(&s, e));
     let r = run(
         &mut s,
         "move_geometry",
         json!({"element": e, "vertices": [v], "vector": {"x":0,"y":0,"z":300}}),
     );
     assert_eq!(r.unwrap_err()[0].code, "ferro.geom.not_planar");
+}
+
+#[test]
+fn rotate_geometry_twists_the_top_and_folds_the_sides() {
+    for fr in frames() {
+        let mut s = session();
+        let e = placed(&mut s, fr);
+        let b = body(&s, e);
+        let top = face_towards(&b, [0.0, 0.0, 1.0]);
+        let pts = b.face_points(top).unwrap();
+        let c = crate::math::Point3::new(
+            pts.iter().map(|p| p.x).sum::<f64>() / 4.0,
+            pts.iter().map(|p| p.y).sum::<f64>() / 4.0,
+            pts[0].z,
+        );
+        let o = run(
+            &mut s,
+            "rotate_geometry",
+            json!({"element": e, "faces": [top], "center": pt(c), "angle": 30f64.to_radians()}),
+        )
+        .unwrap_or_else(|f| panic!("{fr:?}: {f:?}"));
+        let b = body(&s, e);
+        b.validate_solid().unwrap();
+        // Four twisted sides, each folded once.
+        assert_eq!(b.face_count(), 10, "{fr:?}");
+        assert_eq!(o.output["folded_faces"].as_array().unwrap().len(), 4);
+        // The top turned rigidly: same area, still level.
+        assert!((b.face_area(top).unwrap() - 1.2e7).abs() < 1.0);
+        assert!(b.face_normal(top).unwrap().as_vec().z > 1.0 - 1e-9);
+    }
+}
+
+#[test]
+fn rotate_geometry_tilts_the_top_without_folding() {
+    let mut s = session();
+    let e = boxed(&mut s);
+    let top = face_towards(&body(&s, e), [0.0, 0.0, 1.0]);
+    run(
+        &mut s,
+        "rotate_geometry",
+        json!({"element": e, "faces": [top], "center": {"x":2000,"y":1500,"z":1000},
+               "axis": {"x":1,"y":0,"z":0}, "angle": 10f64.to_radians()}),
+    )
+    .unwrap();
+    let b = body(&s, e);
+    b.validate_solid().unwrap();
+    assert_eq!(b.face_count(), 6);
+    // Section in YZ: 3 m wide, the top edge turned about its middle.
+    let want = 4000.0 * 1.5e6 * (1.0 + 10f64.to_radians().cos());
+    assert!((b.volume() - want).abs() < 1e3, "{}", b.volume());
+    // Degenerate input.
+    let r = run(
+        &mut s,
+        "rotate_geometry",
+        json!({"element": e, "faces": [top], "center": {"x":0,"y":0,"z":0}, "axis": {"x":0,"y":0,"z":0}, "angle": 1.0}),
+    );
+    assert_eq!(r.unwrap_err()[0].code, "ferro.geom.degenerate");
+    let r = run(
+        &mut s,
+        "rotate_geometry",
+        json!({"element": e, "center": {"x":0,"y":0,"z":0}, "angle": 1.0}),
+    );
+    assert_eq!(r.unwrap_err()[0].code, "ferro.ops.nothing_selected");
+}
+
+#[test]
+fn scale_geometry_makes_a_frustum_and_folds_an_edge_scale() {
+    for fr in frames() {
+        let mut s = session();
+        let e = placed(&mut s, fr);
+        let b = body(&s, e);
+        let top = face_towards(&b, [0.0, 0.0, 1.0]);
+        let pts = b.face_points(top).unwrap();
+        let c = crate::math::Point3::new(
+            pts.iter().map(|p| p.x).sum::<f64>() / 4.0,
+            pts.iter().map(|p| p.y).sum::<f64>() / 4.0,
+            pts[0].z,
+        );
+        run(
+            &mut s,
+            "scale_geometry",
+            json!({"element": e, "faces": [top], "center": pt(c), "factor": 0.5}),
+        )
+        .unwrap_or_else(|f| panic!("{fr:?}: {f:?}"));
+        let b = body(&s, e);
+        b.validate_solid().unwrap();
+        assert_eq!(b.face_count(), 6, "{fr:?}");
+        // Frustum: h / 3 (A1 + A2 + sqrt(A1 A2)) = 1000 / 3 (12 + 3 + 6) m².
+        assert!((b.volume() - 7.0e9).abs() < 1e3, "{fr:?}: {}", b.volume());
+    }
+    // Per-axis factors that lift one corner only out of plane: z scale about
+    // a point off the top folds it.
+    let mut s = session();
+    let e = boxed(&mut s);
+    let v = top_vertex(&body(&s, e));
+    run(
+        &mut s,
+        "scale_geometry",
+        json!({"element": e, "vertices": [v], "center": {"x":0,"y":0,"z":0}, "factors": [1.0, 1.0, 1.5]}),
+    )
+    .unwrap();
+    let b = body(&s, e);
+    b.validate_solid().unwrap();
+    assert_eq!(b.face_count(), 7);
+    let r = run(
+        &mut s,
+        "scale_geometry",
+        json!({"element": e, "vertices": [v], "center": {"x":0,"y":0,"z":0}, "factor": 0.0}),
+    );
+    assert_eq!(r.unwrap_err()[0].code, "ferro.ops.invalid_scale");
 }
 
 #[test]
@@ -366,4 +652,368 @@ fn circle_on_a_face_is_one_closed_curve_edge_down_to_short_curve_tol() {
     // Just below: refused with the documented code.
     let f = run(&mut s, "create_circle", json!({"center": {"x":3500,"y":500,"z":1000}, "radius": 0.49, "segments": 6, "element": e, "face": top})).unwrap_err();
     assert_eq!(f[0].code, "ferro.geom.short_curve");
+}
+
+/// The Form commands on an instance of a Direct family (ADR 0030 amendment 3
+/// §11): picks and vectors in the instance's model frame edit the family's
+/// form, every instance changes, one undo restores both.
+mod family_direct {
+    use super::super::scenario_common_tests::{id, kernel_session, p, run, try_run};
+    use super::super::*;
+    use crate::math::{tol, Point3, Vec3};
+    use crate::model::family::{self, codes};
+    use crate::model::{ElementId, FamilyInstance};
+    use crate::topo::FaceId;
+    use serde_json::{json, Value};
+
+    struct Fx {
+        s: Session,
+        wall: ElementId,
+        family: ElementId,
+        /// Not flipped; made Direct through.
+        a: ElementId,
+        /// Flipped hand and facing; every command goes through it.
+        b: ElementId,
+    }
+
+    fn inst(s: &Session, e: ElementId) -> &FamilyInstance {
+        s.doc().get(e).and_then(|e| e.as_family_instance()).unwrap()
+    }
+
+    /// Two door instances on walls turned `deg`, 5 km from the origin.
+    fn fx(deg: f64, direct: bool) -> Fx {
+        let mut s = kernel_session();
+        let l1 = id(&run(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        ));
+        let (o, r) = (5.0e6, 6000.0);
+        let (sn, cs) = deg.to_radians().sin_cos();
+        let mut walls = Vec::new();
+        for dx in [0.0, 20_000.0] {
+            walls.push(id(&run(
+                &mut s,
+                "create_wall",
+                json!({"start": p(o + dx, o, 0.0), "end": p(o + dx + r * cs, o + r * sn, 0.0),
+                       "level": l1, "height": 3000}),
+            )));
+        }
+        // The door as a bare leaf (no frame, pulls or handles): the edits
+        // below spin and push its leaf face, which those would block.
+        let mut pkg = serde_json::to_value(family::basic_door().unwrap()).unwrap();
+        if let Some(forms) = pkg["family"]["forms"].as_array_mut() {
+            forms.retain(|f| {
+                f["name"].as_str().is_none_or(|n| {
+                    n != "frame" && !n.starts_with("pull_") && !n.starts_with("handle_")
+                })
+            });
+        }
+        let out = run(&mut s, "load_family", json!({ "family": pkg }));
+        let family: ElementId = serde_json::from_value(out.output["family"].clone()).unwrap();
+        let t: Vec<ElementId> = serde_json::from_value(out.output["types"].clone()).unwrap();
+        let place = |s: &mut Session, k: usize| {
+            let dx = 20_000.0 * k as f64;
+            id(&run(
+                s,
+                "place_family_instance",
+                json!({"type": t[0], "point": p(o + dx + 0.5 * r * cs, o + 0.5 * r * sn, 0.0),
+                       "host": {"element": walls[k]}}),
+            ))
+        };
+        let (a, b) = (place(&mut s, 0), place(&mut s, 1));
+        run(
+            &mut s,
+            "set_family_instance",
+            json!({"element": b, "flip_hand": true, "flip_facing": true}),
+        );
+        if direct {
+            run(
+                &mut s,
+                "set_geometry_source",
+                json!({"element": a, "source": "direct"}),
+            );
+        }
+        Fx {
+            s,
+            wall: walls[0],
+            family,
+            a,
+            b,
+        }
+    }
+
+    /// The face of `e` whose model normal is `e`'s model facing.
+    fn front(s: &Session, e: ElementId) -> FaceId {
+        let i = inst(s, e);
+        let facing = i.to_model_vector(Vec3::Y);
+        i.geometry
+            .face_ids()
+            .find(|f| {
+                i.geometry
+                    .face_normal(*f)
+                    .is_ok_and(|n| (n.as_vec() - facing).length() < 1e-6)
+            })
+            .expect("front face")
+    }
+
+    fn pt(q: Point3) -> Value {
+        p(q.x, q.y, q.z)
+    }
+
+    fn faces(s: &Session, e: ElementId) -> usize {
+        inst(s, e).geometry.face_count()
+    }
+
+    fn vol(s: &Session, e: ElementId) -> f64 {
+        inst(s, e).geometry.volume()
+    }
+
+    /// `tool` through `b` changes `a` and `b` alike; one undo restores the
+    /// document exactly.
+    fn both_change(f: &mut Fx, tool: &str, args: Value) -> Outcome {
+        let before = f.s.doc().clone();
+        let depth = f.s.undo_depth();
+        let (fa, fb, va, vb) = (
+            faces(&f.s, f.a),
+            faces(&f.s, f.b),
+            vol(&f.s, f.a),
+            vol(&f.s, f.b),
+        );
+        let o = run(&mut f.s, tool, args);
+        assert_eq!(o.output["family"], json!(f.family), "{tool}: {}", o.output);
+        assert_eq!(f.s.undo_depth(), depth + 1, "{tool}: one undo step");
+        let changed = |s: &Session, e, fc, v: f64| faces(s, e) != fc || (vol(s, e) - v).abs() > 1.0;
+        assert!(
+            changed(&f.s, f.a, fa, va) && changed(&f.s, f.b, fb, vb),
+            "{tool}: both change"
+        );
+        assert_eq!(faces(&f.s, f.a), faces(&f.s, f.b), "{tool}");
+        // Volumes 5 km out carry rounding of about 1e-9 of the volume.
+        let (da, db) = (vol(&f.s, f.a) - va, vol(&f.s, f.b) - vb);
+        assert!((da - db).abs() <= 1e-6 * va.abs(), "{tool}: {da} vs {db}");
+        f.s.undo().unwrap();
+        assert_eq!(f.s.doc(), &before, "{tool}: undo restores both");
+        f.s.redo().unwrap();
+        o
+    }
+
+    #[test]
+    fn form_commands_edit_a_direct_family_through_its_instance() {
+        for deg in [30.0, 45.0] {
+            let mut f = fx(deg, true);
+            let (a, b) = (f.a, f.b);
+            let face = front(&f.s, b);
+            // Ids are the family form's: the same face is a's front too.
+            assert_eq!(front(&f.s, a), face, "{deg}");
+            let facing = inst(&f.s, b).to_model_vector(Vec3::Y);
+
+            // move_geometry: a model vector along b's facing moves b's face by it.
+            let pts0 = inst(&f.s, b).geometry.face_points(face).unwrap();
+            let pull = facing * 50.0;
+            both_change(
+                &mut f,
+                "move_geometry",
+                json!({"element": b, "faces": [face], "vector": pt(Point3::ORIGIN + pull)}),
+            );
+            let pts1 = inst(&f.s, b).geometry.face_points(face).unwrap();
+            for (q0, q1) in pts0.iter().zip(&pts1) {
+                assert!(
+                    ((*q1 - *q0) - pull).length() < tol::VERTEX_TOL,
+                    "{deg}: moved by the model vector"
+                );
+            }
+
+            // offset_face on the pick of b.
+            let o = both_change(
+                &mut f,
+                "offset_face",
+                json!({"element": b, "face": face, "distance": 40}),
+            );
+            assert_eq!(o.output["new_faces"].as_array().unwrap().len(), 1, "{deg}");
+            f.s.undo().unwrap();
+
+            // imprint_face with model points on b's face: a line edge to edge.
+            let q = inst(&f.s, b).geometry.face_points(face).unwrap();
+            let mid = |u: Point3, v: Point3| u + (v - u) * 0.5;
+            let (m0, m1) = (mid(q[0], q[1]), mid(q[2], q[3]));
+            let o = both_change(
+                &mut f,
+                "imprint_face",
+                json!({"element": b, "face": face, "points": [pt(m0), pt(m1)]}),
+            );
+            assert_eq!(
+                o.output["new_faces"].as_array().unwrap().len(),
+                1,
+                "{deg}: {}",
+                o.output
+            );
+            // erase_edges: the new edge merges the face back.
+            let near = |u: Point3, v: Point3| u.distance_to(v) < tol::VERTEX_TOL;
+            let new_edge = inst(&f.s, b)
+                .geometry
+                .edges()
+                .find(|(_, u, v)| (near(*u, m0) && near(*v, m1)) || (near(*u, m1) && near(*v, m0)))
+                .expect("the imprinted edge")
+                .0;
+            let o = both_change(
+                &mut f,
+                "erase_edges",
+                json!({"element": b, "edges": [new_edge]}),
+            );
+            assert_eq!(o.output["merged"], json!(1), "{deg}: {}", o.output);
+            f.s.undo().unwrap();
+            f.s.undo().unwrap();
+
+            // imprint_face with curves: an arc edge to edge, given in b's model frame.
+            let bulge =
+                facing.cross(m1 - m0).normalize().unwrap().as_vec() * (0.1 * (m1 - m0).length());
+            let arc = crate::geom::Arc::from_three_points(m0, mid(m0, m1) + bulge, m1).unwrap();
+            let chain =
+                crate::geom::CurveChain::from_curves(vec![crate::geom::Curve::Arc(arc)]).unwrap();
+            let o = both_change(
+                &mut f,
+                "imprint_face",
+                json!({"element": b, "face": face, "curves": serde_json::to_value(&chain).unwrap()}),
+            );
+            assert_eq!(
+                o.output["curve_edges"].as_array().unwrap().len(),
+                1,
+                "{deg}: {}",
+                o.output
+            );
+            f.s.undo().unwrap();
+
+            // erase_faces: one half of an edge-to-edge split.
+            let o = run(
+                &mut f.s,
+                "imprint_face",
+                json!({"element": b, "face": face, "points": [pt(m0), pt(m1)]}),
+            );
+            let half: FaceId = serde_json::from_value(o.output["new_faces"][0].clone()).unwrap();
+            let r = try_run(
+                &mut f.s,
+                "erase_faces",
+                json!({"element": b, "faces": [half]}),
+            );
+            match r {
+                Ok(o) => {
+                    assert_eq!(o.output["family"], json!(f.family));
+                    assert!(
+                        inst(&f.s, a).geometry.face(half).is_err()
+                            && inst(&f.s, b).geometry.face(half).is_err()
+                    );
+                    f.s.undo().unwrap();
+                }
+                Err(e) => panic!("{deg}: erase_faces {e:?}"),
+            }
+            f.s.undo().unwrap();
+
+            // Erasing every face keeps the family and refuses the edit.
+            let all: Vec<FaceId> = inst(&f.s, a).geometry.face_ids().collect();
+            let before = f.s.doc().clone();
+            let e =
+                try_run(&mut f.s, "erase_faces", json!({"element": b, "faces": all})).unwrap_err();
+            assert_eq!(e[0].code, codes::INVALID_DEFINITION, "{deg}");
+            assert_eq!(f.s.doc(), &before);
+        }
+    }
+
+    #[test]
+    fn rotate_and_scale_geometry_edit_a_direct_family_through_its_instance() {
+        for deg in [30.0, 45.0] {
+            let mut f = fx(deg, true);
+            let b = f.b;
+            let face = front(&f.s, b);
+            let facing = inst(&f.s, b).to_model_vector(Vec3::Y);
+            let q = inst(&f.s, b).geometry.face_points(face).unwrap();
+            let n = q.len() as f64;
+            let c = Point3::new(
+                q.iter().map(|p| p.x).sum::<f64>() / n,
+                q.iter().map(|p| p.y).sum::<f64>() / n,
+                q.iter().map(|p| p.z).sum::<f64>() / n,
+            );
+
+            // rotate_geometry: the front face spins 15° about its own normal (model frame).
+            let o = both_change(
+                &mut f,
+                "rotate_geometry",
+                json!({"element": b, "faces": [face], "center": pt(c), "axis": pt(Point3::ORIGIN + facing), "angle": 15f64.to_radians()}),
+            );
+            assert!(
+                !o.output["folded_faces"].as_array().unwrap().is_empty(),
+                "{deg}: sides fold"
+            );
+            let g = &inst(&f.s, b).geometry;
+            let n1 = g.face_normal(face).unwrap().as_vec();
+            assert!(
+                (n1 - facing).length() < 1e-6,
+                "{deg}: the face stays in its plane"
+            );
+            let q1 = g.face_points(face).unwrap();
+            let r = |p: &Point3| (*p - c).length();
+            for (p0, p1) in q.iter().zip(&q1) {
+                assert!(
+                    (r(p0) - r(p1)).abs() < tol::VERTEX_TOL,
+                    "{deg}: corners keep their distance"
+                );
+                let turned = (*p0 - c).cross(*p1 - c).dot(facing);
+                assert!(
+                    turned > 0.0,
+                    "{deg}: counter-clockwise about the model axis"
+                );
+            }
+            f.s.undo().unwrap();
+
+            // scale_geometry: a front edge 2× about its midpoint (model frame).
+            let near = |u: Point3, v: Point3| u.distance_to(v) < tol::VERTEX_TOL;
+            let (edge, u, v) = inst(&f.s, b)
+                .geometry
+                .edges()
+                .find(|(_, u, v)| {
+                    (near(*u, q[0]) && near(*v, q[1])) || (near(*u, q[1]) && near(*v, q[0]))
+                })
+                .expect("a front edge");
+            let mid = u + (v - u) * 0.5;
+            both_change(
+                &mut f,
+                "scale_geometry",
+                json!({"element": b, "edges": [edge], "center": pt(mid), "factor": 2.0}),
+            );
+            let (u1, v1) = inst(&f.s, b)
+                .geometry
+                .edges()
+                .find(|(e, _, _)| *e == edge)
+                .map(|(_, u, v)| (u, v))
+                .unwrap();
+            assert!(
+                ((u1.distance_to(v1)) - 2.0 * u.distance_to(v)).abs() < tol::VERTEX_TOL,
+                "{deg}: the edge doubled in b's model frame"
+            );
+            assert!(near(u1 + (v1 - u1) * 0.5, mid), "{deg}: about its midpoint");
+        }
+    }
+
+    #[test]
+    fn form_commands_refuse_a_parametric_family_and_other_elements() {
+        let mut f = fx(30.0, false);
+        let face = front(&f.s, f.b);
+        let before = f.s.doc().clone();
+        let e = try_run(
+            &mut f.s,
+            "move_geometry",
+            json!({"element": f.b, "faces": [face], "vector": p(0.0, 0.0, 50.0)}),
+        )
+        .unwrap_err();
+        assert_eq!(e[0].code, codes::NOT_DIRECT);
+        assert_eq!(e[0].elements, vec![f.b]);
+        let e = try_run(
+            &mut f.s,
+            "offset_face",
+            json!({"element": f.wall, "face": face, "distance": 40}),
+        )
+        .unwrap_err();
+        assert_eq!(e[0].code, "ferro.model.not_a_form");
+        assert_eq!(f.s.doc(), &before);
+    }
 }

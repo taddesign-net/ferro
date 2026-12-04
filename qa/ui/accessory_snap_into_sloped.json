@@ -1,0 +1,295 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "load_family",
+    "family": {
+     "format": "ferro-family",
+     "format_version": 1,
+     "app_version": "0.1.0",
+     "family": {
+      "uid": "01934d2c-0000-7000-8000-0000000a1b2d",
+      "name": "Valve WP",
+      "category": "pipe_accessories",
+      "kind": "model",
+      "host": "work_plane",
+      "version": 2,
+      "parameters": [
+       {
+        "name": "Nominal diameter",
+        "key": "ferro.mep.diameter",
+        "scope": "instance",
+        "data_type": {
+         "quantity": "length"
+        },
+        "default": 50.0
+       }
+      ],
+      "forms": [
+       {
+        "name": "collar",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+         {
+          "at": [
+           "[Nominal diameter] * 0.6",
+           0.0
+          ],
+          "through": [
+           0.0,
+           "[Nominal diameter] * 0.6"
+          ]
+         },
+         {
+          "at": [
+           "-[Nominal diameter] * 0.6",
+           0.0
+          ],
+          "through": [
+           0.0,
+           "-[Nominal diameter] * 0.6"
+          ]
+         }
+        ],
+        "start": "-[Nominal diameter] / 4",
+        "end": "[Nominal diameter] / 4"
+       }
+      ],
+      "mep": {
+       "connectors": [
+        {
+         "name": "c1",
+         "domain": "piping",
+         "shape": "round",
+         "origin": [
+          -150.0,
+          0.0,
+          0.0
+         ],
+         "direction": "-x",
+         "size": {
+          "diameter": "Nominal diameter"
+         },
+         "flow": "bidirectional"
+        },
+        {
+         "name": "c2",
+         "domain": "piping",
+         "shape": "round",
+         "origin": [
+          150.0,
+          0.0,
+          0.0
+         ],
+         "direction": "+x",
+         "size": {
+          "diameter": "Nominal diameter"
+         },
+         "flow": "bidirectional"
+        }
+       ]
+      }
+     },
+     "types": [
+      {
+       "name": "Standard"
+      }
+     ],
+     "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFE0lEQVR42u2dvXIaMRDH/Wbu9BCUdC44upTcDPW1MAxFypShi1PYYZhx586FmxRJYWJ7eAhFQhzc90mrlVZ3nHZ4gP3t7n8lnSRuboYxjGEMYxjDGIbvwWJhXPxur9NxYTNhP8RvxNmWxVfneNa+8ai/GFLHxxWO5yEs+4hBuMMTvm5wvAjhjKH72sBuGb/jL0d70kSQQpgLDB2HoGL/kjFTCMvuQhCxF+5vcu5fEYRs6r9cHwSp+UmD+z2HUJf6VwGhLfV7DqGs+i4gfA0TQr3q40P4Hh4ESOr3CgLbTvgb/42AQB/CjH8R7kchQJDJ/3Yy9xDkgkqtKSO1ZhC/iBKCTP+HMwBMCI+Vjo9Ocb+YwnA0/+vIsvuYEJ4FhHzEl7WWwRB7r/5qs4ewEdLa5ng1hgDct4ewOSb8EmByN4Ew/XEgyNjPQe5L81AIuu6nEF6NYw93X26nCAS3xOlftD+aEBJw6nssA3P3dSHYpb4nBGbprw9hgxJ752Vg5349BNXylogWuUAg3V9Yul+GsEFMfcdlAK3+Jgi4qe+0IeK6r+ynk9jnlCBGTP9fyO4/OHU/RYC23zvlB/7J94gA3CV/tgywAPCdAHA4QnhHcX/iwf0lVi+Q+/2HnNlCWDhP/3M7jFHivyoAsIPw4Ml9JABSAA819h5s9V++JCA0wFUtAAiEiTf3kWTwIoAYEBbe0h8JgGqAOvYeVPWjzQd14q8PAXvR41wGyw3QBoLf6scB0CKAJhBk9S8pAHAnDdAUgv/qR5BBaPyrIPivfgwARgLYBIGi+jNbI7HjBthmK5Lqt5ZBnPhLm5KlvwUASAOsth1p/OEArAXwEv8RKQCgBjD+j3+iAKBqf5ZdgPG9MHsIK+L4AwHIKdD+ZHYQGKkAwgHEizMAGwgrYgEEb4kUAUAhTMnjD+4BZQDmEHbk8YcD4I+VAMwgTMkFELwhwmrdN4FA3QCtm6AdhFUA8Qf3AB0Ayj6Cjv8cpwlCIKwCEEDUJmgKgX4C5KAJ6kPYBRF/iya4B9tHIBMgq6/DNgAUhBAE0HETbLJFIAUAboITawBRKArgqweECQA6DbYGMAkCAPiIFIsT/sr/WgAIQwEsvgeoi3BwCKzL8VddID3ICoPQ4UlwEQAEwiKQVaDFAbnyTWATCCH0AMvDUVIGy2f6dSGEAIDZngupuwuuA4F+HWh9RlhuiNRfbWmDwLrbAOtk0AwC63r8dQDUQ3js6qeQ4paI3osQZQiLAD6FIZwQr5fBNgjUACKcOwImAPIQqAEgXZORX4dN7/wqCLR7QZiXZEAXn1+JJXCEeE0K+DIMZQag3hhl8Zg/AQAkhBqAfFlSIrg3hkAHwMld0bVAYAYhIVoMO7strBDcixnes7YKdLz68wjGJwD6EFh/3FdlMMsg0IHgfzns/M2IdQ5BGwTfMuj85RipBPclq4fgF4CHR1PShqgLIfGoAl7cr1KCZgisP+mfnRqP+VoTAuuf++lOoR6EOy8q4C39CxC27RB8yCCJ++eu0AIh8fI2hNf0N4Owdq4CI1r32yGMnebAiC79dSGsnU2I5+oBzdBeFi5DWDvZG4qoa98EAn4ZBJT6ehDG2C/EbW9CH3kIeEoQ+X4zFgsCjhIEnvrNEGaWc4IAVd8Ugo0SRN2o/GYIDKwEHUz9Zghzg8TvfOyr1pHtGKLLS+FxX/99rBJDpCLeX8frMFyZ4yVtiK/S8WEMYxjDGMYwQhj/AQaOihD0kH1IAAAAAElFTkSuQmCC"
+    }
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_pipe",
+    "points": [
+     [
+      0,
+      0.0,
+      3000.0
+     ],
+     [
+      6000,
+      0.0,
+      2880.0
+     ]
+    ],
+    "size": {
+     "diameter": 50
+    }
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "assert",
+   "element_count": 5
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "00-sloped-pipe"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "components"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "family_place"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "tool_active": "family_place"
+  },
+  {
+   "do": "move",
+   "at": [
+    759,
+    546
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "01-hover"
+  },
+  {
+   "do": "click",
+   "at": [
+    759,
+    546
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Component"
+  },
+  {
+   "do": "assert",
+   "element_count": 7
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "02-valve-split"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "scroll",
+   "dy": 600.0,
+   "at": [
+    759,
+    546
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "03-zoomed-on-valve"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

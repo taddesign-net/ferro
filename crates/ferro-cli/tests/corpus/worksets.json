@@ -1,0 +1,18 @@
+[
+  {"id": "l1", "tool": "create_level", "args": {"name": "Ground", "elevation": 0}},
+  {"id": "l2", "tool": "create_level", "args": {"name": "Roof", "elevation": "3m"}},
+  {"id": "w1", "tool": "create_wall", "args": {"start": [0, 0], "end": ["8m", 0], "level": {"$ref": "l1.result.element"}, "height": "3m"}},
+  {"id": "w2", "tool": "create_wall", "args": {"start": ["8m", 0], "end": ["8m", "6m"], "level": {"$ref": "l1.result.element"}, "height": "3m"}},
+  {"id": "f1", "tool": "create_floor", "args": {"points": [[0, 0], ["8m", 0], ["8m", "6m"], [0, "6m"]], "level": {"$ref": "l1.result.element"}}},
+  {"id": "ws1", "tool": "create_workset", "args": {"name": "Workset1"}},
+  {"id": "shared", "tool": "create_workset", "args": {"name": "Shared Levels and Grids"}},
+  {"tool": "set_element_workset", "args": {"elements": [{"$ref": "l1.result.element"}, {"$ref": "l2.result.element"}], "workset": {"$ref": "shared.result.element"}}},
+  {"id": "facade", "tool": "create_workset", "args": {"name": "Façade"}},
+  {"tool": "set_element_workset", "args": {"elements": [{"$ref": "w1.result.element"}, {"$ref": "w2.result.element"}], "workset": {"$ref": "facade.result.element"}}},
+  {"id": "temp", "tool": "create_workset", "args": {"name": "Temporary", "visible_by_default": false}},
+  {"tool": "set_element_workset", "args": {"elements": [{"$ref": "f1.result.element"}], "workset": {"$ref": "temp.result.element"}}},
+  {"id": "v", "tool": "create_view", "args": {"name": "Shell only", "view_type": "view_3d"}},
+  {"tool": "set_view", "args": {"view": {"$ref": "v.result.element"}, "workset_visibility": [{"workset": {"$ref": "facade.result.element"}, "shown": false}, {"workset": {"$ref": "temp.result.element"}, "shown": true}]}},
+  {"tool": "set_workset", "args": {"workset": {"$ref": "shared.result.element"}, "visible_by_default": false}},
+  {"tool": "delete_workset", "args": {"workset": {"$ref": "temp.result.element"}, "move_to": {"$ref": "ws1.result.element"}}}
+]

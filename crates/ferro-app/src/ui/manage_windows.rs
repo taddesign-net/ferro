@@ -20,6 +20,10 @@ use std::path::{Path, PathBuf};
 #[derive(Default)]
 pub struct ManageWindows {
     pub phases_open: bool,
+    /// The Worksets window.
+    pub worksets: crate::ui::worksets_window::WorksetsDraft,
+    /// The Visibility/Graphics window.
+    pub vg: crate::ui::visibility_graphics::VgDraft,
     pub parameters_open: bool,
     pub load_family_open: bool,
     tag_all: Option<TagAllDraft>,
@@ -109,7 +113,7 @@ pub struct LibraryItem {
 
 /// Edges of `pkg` regenerated with default values, in an isometric view
 /// fitted to the unit square.
-fn thumbnail(pkg: &FamilyPackage) -> Vec<[[f32; 2]; 2]> {
+pub(crate) fn thumbnail(pkg: &FamilyPackage) -> Vec<[[f32; 2]; 2]> {
     let Ok(fb) = ferro_core::model::family::regenerate_family(
         &pkg.family,
         &FamilyInputs::default(),
@@ -266,6 +270,42 @@ fn cmd(tool: &str, args: Value) -> Option<AnyCommand> {
     AnyCommand::from_tool(tool, &args).ok()
 }
 
+/// Narrowest the Phases window gets, in points.
+const PHASE_WINDOW_MIN_WIDTH: f32 = 480.0;
+/// Phase Name column width bounds, in points.
+const PHASE_NAME_WIDTH: (f32, f32) = (120.0, 260.0);
+/// Phase Start / End column width bounds, in points.
+const PHASE_DATE_WIDTH: (f32, f32) = (80.0, 160.0);
+/// Text box margins plus a cursor, added to measured text, in points.
+const PHASE_CELL_PAD: f32 = 16.0;
+/// Hint shown in an empty Start / End box.
+const DATE_HINT: &str = "YYYY-MM-DD";
+
+/// Widths of the Phases window's Name, Start and End columns, in points:
+/// the widest of header, content and date hint as `text_width` measures it,
+/// plus margins, within the column's bounds (longer names scroll in the box).
+fn phase_column_widths(
+    names: &[&str],
+    dates: &[&str],
+    text_width: impl Fn(&str) -> f32,
+) -> [f32; 3] {
+    let widest = |header: &str, items: &[&str]| {
+        items
+            .iter()
+            .map(|s| text_width(s))
+            .fold(text_width(header), f32::max)
+            + PHASE_CELL_PAD
+    };
+    let date = widest(DATE_HINT, dates)
+        .max(text_width("Start") + PHASE_CELL_PAD)
+        .clamp(PHASE_DATE_WIDTH.0, PHASE_DATE_WIDTH.1);
+    [
+        widest("Name", names).clamp(PHASE_NAME_WIDTH.0, PHASE_NAME_WIDTH.1),
+        date,
+        date,
+    ]
+}
+
 impl FerroApp {
     /// Draw the open manage windows.
     pub(crate) fn manage_windows(&mut self, ctx: &egui::Context) {
@@ -273,6 +313,8 @@ impl FerroApp {
         self.parameters_window(ctx);
         self.load_family_window(ctx);
         self.tag_all_window(ctx);
+        self.worksets_window(ctx);
+        self.visibility_graphics_window(ctx);
     }
 
     /// Phases: one row per phase in order, edited in place.
@@ -294,8 +336,24 @@ impl FerroApp {
         crate::ui::windows::centred(egui::Window::new("Phases"), ctx)
             .open(&mut open)
             .resizable(true)
-            .default_width(560.0)
+            .min_width(PHASE_WINDOW_MIN_WIDTH)
             .show(ctx, |ui| {
+                let font = egui::TextStyle::Body.resolve(ui.style());
+                let painter = ui.painter().clone();
+                let measure = |s: &str| {
+                    painter
+                        .layout_no_wrap(s.to_string(), font.clone(), egui::Color32::WHITE)
+                        .size()
+                        .x
+                };
+                let names: Vec<&str> = phases.iter().map(|p| p.1.as_str()).collect();
+                let dates: Vec<&str> = phases
+                    .iter()
+                    .flat_map(|p| [p.2.as_deref(), p.3.as_deref()])
+                    .flatten()
+                    .collect();
+                let widths = phase_column_widths(&names, &dates, measure);
+                let row_h = ui.spacing().interact_size.y;
                 ui.label(
                     RichText::new("Phases in construction order. A phase in use is deleted by merging it into the one before or after it.")
                         .weak(),
@@ -305,27 +363,38 @@ impl FerroApp {
                     .striped(true)
                     .show(ui, |ui| {
                         for h in ["#", "Name", "Start", "End", "Order", ""] {
-                            ui.label(RichText::new(h).strong());
+                            ui.label(RichText::new(h).font(crate::theme::typography::strong()));
                         }
                         ui.end_row();
                         let n = phases.len();
                         for (i, (id, name, start, end)) in phases.iter().enumerate() {
                             ui.label((i + 1).to_string());
                             for (field, current, width) in [
-                                (0u8, name.clone(), 160.0),
-                                (1, start.clone().unwrap_or_default(), 90.0),
-                                (2, end.clone().unwrap_or_default(), 90.0),
+                                (0u8, name.clone(), widths[0]),
+                                (1, start.clone().unwrap_or_default(), widths[1]),
+                                (2, end.clone().unwrap_or_default(), widths[2]),
                             ] {
                                 let buf = self
                                     .manage
                                     .phase_edits
                                     .entry((*id, field))
                                     .or_insert_with(|| current.clone());
-                                let r = ui.add(
+                                let cut = measure(buf) + PHASE_CELL_PAD > width;
+                                let mut r = ui.add_sized(
+                                    [width, row_h],
                                     egui::TextEdit::singleline(buf)
-                                        .desired_width(width)
-                                        .hint_text(if field == 0 { "" } else { "YYYY-MM-DD" }),
+                                        .hint_text(if field == 0 { "" } else { DATE_HINT }),
                                 );
+                                let field_name = ["name", "start", "end"][field as usize];
+                                crate::ui::drawn::note(
+                                    ui,
+                                    &format!("phases:{}:{field_name}", i + 1),
+                                    field_name,
+                                    r.rect,
+                                );
+                                if cut && !r.has_focus() {
+                                    r = r.on_hover_text(current.as_str());
+                                }
                                 if r.lost_focus() {
                                     let typed = buf.trim().to_string();
                                     self.manage.phase_edits.remove(&(*id, field));
@@ -338,33 +407,34 @@ impl FerroApp {
                                     self.manage.phase_edits.insert((*id, field), current);
                                 }
                             }
+                            let row = i + 1;
+                            let noted = |ui: &egui::Ui, r: egui::Response, what: &str, label: &str| {
+                                crate::ui::drawn::note(ui, &format!("phases:{row}:{what}"), label, r.rect);
+                                r
+                            };
                             ui.horizontal(|ui| {
-                                if ui
-                                    .add_enabled(i > 0, egui::Button::new("Up").small())
-                                    .on_hover_text("Move earlier")
-                                    .clicked()
-                                {
+                                let r = ui.add_enabled(i > 0, egui::Button::new("Up").small());
+                                if noted(ui, r, "up", "Up").on_hover_text("Move earlier").clicked() {
                                     run.extend(cmd("set_phase", json!({"phase": id, "position": i - 1})));
                                 }
-                                if ui
-                                    .add_enabled(i + 1 < n, egui::Button::new("Down").small())
-                                    .on_hover_text("Move later")
-                                    .clicked()
-                                {
+                                let r = ui.add_enabled(i + 1 < n, egui::Button::new("Down").small());
+                                if noted(ui, r, "down", "Down").on_hover_text("Move later").clicked() {
                                     run.extend(cmd("set_phase", json!({"phase": id, "position": i + 1})));
                                 }
                             });
                             ui.horizontal(|ui| {
-                                if ui
-                                    .small_button("Delete")
+                                let r = ui.small_button("Delete");
+                                if noted(ui, r, "delete", "Delete")
                                     .on_hover_text("Delete the phase (refused while elements use it: merge instead)")
                                     .clicked()
                                 {
                                     run.extend(cmd("delete_phase", json!({ "phase": id })));
                                 }
                                 if i > 0
-                                    && ui
-                                        .small_button("Merge back")
+                                    && {
+                                        let r = ui.small_button("Merge back");
+                                        noted(ui, r, "merge_back", "Merge back")
+                                    }
                                         .on_hover_text("Delete it; its elements and views use the phase before")
                                         .clicked()
                                 {
@@ -374,8 +444,10 @@ impl FerroApp {
                                     ));
                                 }
                                 if i + 1 < n
-                                    && ui
-                                        .small_button("Merge on")
+                                    && {
+                                        let r = ui.small_button("Merge on");
+                                        noted(ui, r, "merge_on", "Merge on")
+                                    }
                                         .on_hover_text("Delete it; its elements and views use the phase after")
                                         .clicked()
                                 {
@@ -390,16 +462,16 @@ impl FerroApp {
                     });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ui.add(
+                    let r = ui.add(
                         egui::TextEdit::singleline(&mut self.manage.new_phase)
                             .hint_text("New phase name")
                             .desired_width(200.0),
                     );
+                    crate::ui::drawn::note(ui, "phases:new", "New phase name", r.rect);
                     let name = self.manage.new_phase.trim().to_string();
-                    if ui
-                        .add_enabled(!name.is_empty(), egui::Button::new("Add phase"))
-                        .clicked()
-                    {
+                    let r = ui.add_enabled(!name.is_empty(), egui::Button::new("Add phase"));
+                    crate::ui::drawn::note(ui, "phases:add", "Add phase", r.rect);
+                    if r.clicked() {
                         run.extend(cmd("create_phase", json!({ "name": name })));
                         self.manage.new_phase.clear();
                     }
@@ -434,7 +506,7 @@ impl FerroApp {
                     .striped(true)
                     .show(ui, |ui| {
                         for h in ["Key", "Data type", "Group", "Binding", "Description"] {
-                            ui.label(RichText::new(h).strong());
+                            ui.label(RichText::new(h).font(crate::theme::typography::strong()));
                         }
                         ui.end_row();
                         if defs.is_empty() {
@@ -466,17 +538,18 @@ impl FerroApp {
                         }
                     });
                 ui.separator();
-                ui.label(RichText::new("New parameter").strong());
+                ui.label(RichText::new("New parameter").font(crate::theme::typography::strong()));
                 let draft = &mut self.manage.new_param;
                 egui::Grid::new("ferro_new_parameter")
                     .num_columns(2)
                     .show(ui, |ui| {
                         ui.label("Key");
-                        ui.add(
+                        let r = ui.add(
                             egui::TextEdit::singleline(&mut draft.key)
                                 .hint_text("company.topic.name")
                                 .desired_width(220.0),
                         );
+                        crate::ui::drawn::note(ui, "parameters:key", "Key", r.rect);
                         ui.end_row();
                         ui.label("Data type");
                         data_type_combo(ui, "new", &mut draft.data_type);
@@ -492,10 +565,9 @@ impl FerroApp {
                         ui.end_row();
                     });
                 let key = draft.key.trim().to_string();
-                if ui
-                    .add_enabled(!key.is_empty(), egui::Button::new("Add parameter"))
-                    .clicked()
-                {
+                let r = ui.add_enabled(!key.is_empty(), egui::Button::new("Add parameter"));
+                crate::ui::drawn::note(ui, "parameters:add", "Add parameter", r.rect);
+                if r.clicked() {
                     run.extend(cmd(
                         "set_parameter_definition",
                         json!({"key": key, "data_type": draft.data_type, "group": draft.group,
@@ -567,7 +639,7 @@ impl FerroApp {
                     }) {
                         if last != Some(it.source) {
                             ui.add_space(4.0);
-                            ui.label(RichText::new(it.source.label()).strong());
+                            ui.label(RichText::new(it.source.label()).font(crate::theme::typography::strong()));
                             last = Some(it.source);
                         }
                         ui.horizontal(|ui| {
@@ -594,7 +666,7 @@ impl FerroApp {
                                 painter.line_segment([at(*a), at(*b)], Stroke::new(1.0, theme_ink));
                             }
                             ui.vertical(|ui| {
-                                ui.label(RichText::new(&it.name).strong());
+                                ui.label(RichText::new(&it.name).font(crate::theme::typography::strong()));
                                 ui.label(
                                     RichText::new(format!(
                                         "{} · {} type(s)",
@@ -604,8 +676,9 @@ impl FerroApp {
                                     .weak(),
                                 );
                                 let again = loaded.contains(&it.package.family.uid);
-                                if ui
-                                    .button(if again { "Reload" } else { "Load" })
+                                let r = ui.button(if again { "Reload" } else { "Load" });
+                                crate::ui::drawn::note(ui, &format!("load_family:{}", it.name), &it.name, r.rect);
+                                if r
                                     .on_hover_text(if again {
                                         "Reload: new parameters and types arrive, the project's type values stay"
                                     } else {
@@ -677,10 +750,10 @@ impl FerroApp {
                 }
                 for c in &present {
                     let mut on = d.chosen.contains(c);
-                    if ui
-                        .checkbox(&mut on, crate::ui::category_label(*c))
-                        .changed()
-                    {
+                    let label = crate::ui::category_label(*c);
+                    let r = ui.checkbox(&mut on, label.as_str());
+                    crate::ui::drawn::note(ui, &format!("tag_all:{label}"), &label, r.rect);
+                    if r.changed() {
                         if on {
                             d.chosen.insert(*c);
                         } else {
@@ -690,10 +763,9 @@ impl FerroApp {
                 }
                 ui.checkbox(&mut d.leader, "Leader");
                 ui.horizontal(|ui| {
-                    if ui
-                        .add_enabled(!d.chosen.is_empty(), egui::Button::new("Tag"))
-                        .clicked()
-                    {
+                    let r = ui.add_enabled(!d.chosen.is_empty(), egui::Button::new("Tag"));
+                    crate::ui::drawn::note(ui, "tag_all:tag", "Tag", r.rect);
+                    if r.clicked() {
                         go = true;
                     }
                     if ui.button("Cancel").clicked() {
@@ -873,6 +945,36 @@ mod tests {
             .unwrap_or_else(|| panic!("{t:?}"));
             exec(&mut s, c);
         }
+    }
+
+    /// Seven points per character, like a body font.
+    fn seven_per_char(s: &str) -> f32 {
+        s.chars().count() as f32 * 7.0
+    }
+
+    #[test]
+    fn phase_columns_fit_their_content_within_bounds() {
+        let [name, start, end] = phase_column_widths(&[], &[], seven_per_char);
+        assert!(
+            (name - PHASE_NAME_WIDTH.0).abs() < 1e-3,
+            "empty list: minimum"
+        );
+        assert!(start >= seven_per_char(DATE_HINT) + PHASE_CELL_PAD - 1e-3);
+        assert!((start - end).abs() < 1e-3);
+
+        let [name, ..] =
+            phase_column_widths(&["Existing", "New Construction"], &[], seven_per_char);
+        assert!(name >= seven_per_char("New Construction") + PHASE_CELL_PAD - 1e-3);
+
+        let long = "x".repeat(60);
+        let [name, ..] = phase_column_widths(&[long.as_str()], &[], seven_per_char);
+        assert!(
+            (name - PHASE_NAME_WIDTH.1).abs() < 1e-3,
+            "60 characters: maximum"
+        );
+
+        let [w, ..] = phase_column_widths(&["Existing"], &["2026-12-02"], |_| 0.0);
+        assert!(w >= PHASE_NAME_WIDTH.0, "never under the minimum");
     }
 
     #[test]

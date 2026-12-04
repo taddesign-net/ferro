@@ -7,7 +7,7 @@
 //! (last, on top).
 
 use crate::app::{design_options, failure_text, phases, FerroApp};
-use crate::camera::FrameCamera;
+use crate::camera::{CameraTool, FrameCamera, EYE_HEIGHT};
 use crate::render::{FrameData, Renderer, Vertex};
 use crate::scene::{self, line_vertex};
 use crate::tools::sub::SubOp;
@@ -17,7 +17,7 @@ use eframe::egui::{self, Color32, Key, PointerButton, Pos2, Rect, Sense, Vec2};
 use eframe::wgpu;
 use ferro_core::algo::Mesh;
 use ferro_core::model::Document;
-use ferro_core::{ElementId, Point3};
+use ferro_core::{ElementId, Point3, Vec3};
 use ferro_snap::{snap, Projector, SnapKind, SnapResult, SnapScene, SnapSettings};
 use std::collections::HashMap;
 
@@ -227,6 +227,19 @@ pub fn overlay_pick(hits: &[OverlayHit], p: Pos2) -> Option<ElementId> {
 }
 
 impl FerroApp {
+    /// Toggle *Show Work Plane* in the active open view (app state).
+    pub(crate) fn toggle_show_work_plane(&mut self) {
+        let v = self.active_view();
+        if !self.scene.show_work_plane.remove(&v) {
+            self.scene.show_work_plane.insert(v);
+        }
+    }
+
+    /// Whether the active open view shows its work plane grid.
+    pub(crate) fn show_work_plane(&self) -> bool {
+        self.scene.show_work_plane.contains(&self.active_view())
+    }
+
     /// Model point the camera-relative render coordinates are taken from
     /// (D-05): the camera target rounded to 10 m, on the ground.
     pub(crate) fn view_origin(&self) -> Point3 {
@@ -273,18 +286,25 @@ impl FerroApp {
                 self.camera.zoom(zoom as f64, focus);
             }
         }
+        let camera_busy = self.camera_tool_input(&ctx, &resp, rect);
+        self.camera_tools
+            .observe(&self.camera, ctx.input(|i| i.time));
         // Scene, overlays and view-projection share one origin, taken
         // after navigation moved the camera.
         let fc = self.frame_camera(rect);
         let cam = self.camera.clone();
         let origin = fc.origin;
         let mut overlay_hits = self.datum_overlay(ui, rect);
+        overlay_hits.extend(self.reference_overlay(ui, rect));
         overlay_hits.extend(self.annotation_overlay(ui, rect));
+        let scene_text = self.scene_text(ui, rect);
+        overlay_hits.extend(scene_text.hits);
         // A double-click while no command runs edits the element under the
         // cursor. Read from the raw pointer before the edit handles and
         // section grips, which may sit under the cursor after the first
         // click and would otherwise swallow it.
         let double_click = !self.command_active()
+            && !camera_busy
             && !self.handles.dragging()
             && self.section_grip.drag.is_none()
             && self.section_grip.box_drag.is_none()
@@ -296,7 +316,7 @@ impl FerroApp {
         // picking ignore this frame's clicks and drags.
         let handles_busy = super::handles::edit_handles(self, ui, rect);
         let grip_busy = super::section_grip::section_grip(self, ui, rect, handles_busy);
-        let primary_free = !handles_busy && !grip_busy;
+        let primary_free = !handles_busy && !grip_busy && !camera_busy;
 
         // Snapping against the committed document (excluding moved elements).
         let mut moving: Vec<ElementId> = self.tool.moving().to_vec();
@@ -304,6 +324,26 @@ impl FerroApp {
         let phased = self.phase_display();
         hidden.extend(phased.hidden.iter().copied());
         self.scene.phase = phased.looks;
+        hidden.extend(ferro_scene::workset::closed_elements(
+            self.doc(),
+            &self.scene.closed_worksets,
+        ));
+        self.scene.tint =
+            if self.worksharing_display() == ferro_core::model::WorksharingDisplay::Worksets {
+                let colors = ferro_scene::workset::workset_colors(self.doc());
+                self.doc()
+                    .elements()
+                    .filter_map(|e| {
+                        let w = e.workset?;
+                        colors
+                            .iter()
+                            .find(|(id, _)| *id == w)
+                            .map(|(_, c)| (e.id, *c))
+                    })
+                    .collect()
+            } else {
+                std::collections::HashMap::new()
+            };
         self.scene.voids = phases::voids(self.doc());
         hidden.extend(phases::hidden_voids(
             self.doc(),
@@ -359,7 +399,13 @@ impl FerroApp {
             }
             // Inference locking: Shift keeps the axis currently inferred;
             // arrow keys force one.
-            if ctx.input(|i| i.modifiers.shift) && self.tool.anchor().is_some() {
+            let shift = ctx.input(|i| i.modifiers.shift);
+            let on_form = snap_res
+                .and_then(|s| s.element)
+                .is_some_and(|e| self.doc().get(e).is_some_and(|x| x.as_form().is_some()));
+            self.tool
+                .hold_shift(shift && self.shift_lock.is_none(), snap_res, on_form);
+            if shift && self.tool.anchor().is_some() && self.tool.shift_face().is_none() {
                 if self.shift_lock.is_none() {
                     if let (Some(s), Some(a)) = (snap_res, self.tool.anchor()) {
                         let lockable = matches!(
@@ -467,6 +513,18 @@ impl FerroApp {
         }
         self.last_snap = snap_res;
         let connector = self.connector_snap(hover, &fc, ray);
+
+        // View Cube *Orient to a Plane*: this click picks the plane, not
+        // the tool.
+        let orienting = super::view_cube::orient_pending(&ctx);
+        if orienting {
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                super::view_cube::cancel_orient(&ctx);
+            } else if primary_free && resp.clicked_by(PointerButton::Primary) {
+                let datum = hover.and_then(|p| overlay_pick(&overlay_hits, p));
+                super::view_cube::orient_pick(self, &ctx, snap_res, datum);
+            }
+        }
 
         // Window (left→right: fully inside) / crossing (right→left: touching)
         // selection while no command runs.
@@ -585,8 +643,10 @@ impl FerroApp {
         });
         self.tool.ctrl(copy, shortcut);
         if primary_free
+            && !orienting
             && !double_click
-            && resp.clicked_by(PointerButton::Primary)
+            && (resp.clicked_by(PointerButton::Primary)
+                || (self.tool.kind.drags() && resp.drag_started_by(PointerButton::Primary)))
             && !ctx.input(|i| i.modifiers.alt)
             && super::type_edit::auto_edit_freely(self, snap_res)
         {
@@ -681,8 +741,9 @@ impl FerroApp {
             let under = under_raw;
             if double_click {
                 double_clicked = under;
-            } else if !primary_free {
-                // An edit handle has the pointer.
+            } else if !primary_free || orienting {
+                // An edit handle or an *Orient to a Plane* pick has the
+                // pointer.
             } else if resp.double_clicked_by(PointerButton::Primary)
                 || (self.tool.kind.has_methods() && raw_double)
             {
@@ -810,6 +871,7 @@ impl FerroApp {
                     self.command_finished();
                 }
             }
+            ToolEvent::Amend(c) => self.amend_last(*c),
             ToolEvent::CommitAll(cmds) => {
                 if self.run_all(cmds) {
                     self.command_finished();
@@ -875,6 +937,8 @@ impl FerroApp {
             .map(|p| (p.point, p.normal));
         self.scene.section_box = self.section_box_preview().or(self.shown_section_box());
         self.scene.hidden_line = self.hidden_line;
+        self.scene.layers_in_cut =
+            self.view_detail_level() != ferro_core::model::view::DetailLevel::Coarse;
         // Ghosting while something is edited (Type editing, ADR 0010 §8).
         if self.editing.is_some() {
             let ghost: std::collections::HashMap<ElementId, f32> = display
@@ -913,15 +977,35 @@ impl FerroApp {
             .normalize()
             .map(|u| u.as_vec())
             .unwrap_or(ferro_core::Vec3::Y);
-        let mut olines: Vec<Vertex> = self.scene.cut.clone();
+        let mut olines: Vec<Vertex> = match self.shown_crop() {
+            Some((f, r)) => super::section_grip::clip_lines(
+                &self.scene.cut,
+                &super::section_grip::crop_clip(&f, &r, origin),
+            ),
+            None => self.scene.cut.clone(),
+        };
+        for (a, b, c) in &scene_text.lines {
+            olines.push(line_vertex(rel(*a), *c));
+            olines.push(line_vertex(rel(*b), *c));
+        }
         olines.extend(scene::grid_lines(
             origin,
+            &axes.unwrap_or(ferro_core::geom::Plane::XY),
             cam.target,
             (cam.distance * 1.2).clamp(10_000.0, 500_000.0),
             eye,
             forward,
             (cam.distance * 0.01).max(50.0),
         ));
+        // Show Work Plane (ADR 0037 §1): the active view's work plane grid.
+        if self.show_work_plane() {
+            if let Some(plane) =
+                ferro_scene::work_plane::view_work_plane(self.doc(), self.active_view())
+            {
+                let far = (cam.distance * 20.0).clamp(50_000.0, 2_000_000.0);
+                olines.extend(scene::work_plane_lines(&plane, &fc, far));
+            }
+        }
         // Planar mode (ADR 0012 §3): the fixed plane, translucent, around
         // the picks.
         if let Some(pl) = self.tool.planar() {
@@ -1051,11 +1135,25 @@ impl FerroApp {
             ));
         }
 
+        let text_tris: Vec<crate::render::TextVertex> = scene_text
+            .quads
+            .iter()
+            .map(|(p, uv, color)| crate::render::TextVertex {
+                pos: rel(*p),
+                uv: *uv,
+                color: *color,
+            })
+            .collect();
+        let glyphs = scene_text.atlas;
+
         // Render offscreen and show as an image.
         let size = [
             (rect.width() * ppp).round().max(1.0) as u32,
             (rect.height() * ppp).round().max(1.0) as u32,
         ];
+        let crop = self
+            .shown_crop()
+            .map(|(f, r)| super::section_grip::crop_clip(&f, &r, origin));
         if let Some(rs) = frame.wgpu_render_state() {
             let r = self
                 .renderer
@@ -1077,8 +1175,17 @@ impl FerroApp {
                         [n.x as f32, n.y as f32, n.z as f32, n.dot(p - origin) as f32]
                     }),
                     clip_box: self.scene.section_box.map(|b| (rel(b.min), rel(b.max))),
+                    crop,
                     hidden_line: self.hidden_line,
                     overlay_lines: &olines,
+                    text_tris: &text_tris,
+                    glyphs: glyphs
+                        .as_ref()
+                        .map(|(v, size, rgba)| crate::render::GlyphAtlas {
+                            version: *v,
+                            size: *size,
+                            rgba,
+                        }),
                     clear: [0.93, 0.94, 0.96],
                 },
             );
@@ -1260,6 +1367,20 @@ impl FerroApp {
                 }
                 return;
             }
+            if self.sub_editing().is_some() {
+                use crate::tools::sub::SubKind;
+                for (k, label) in [
+                    (SubKind::Face, "Select faces"),
+                    (SubKind::Edge, "Select edges"),
+                    (SubKind::Corner, "Select corners"),
+                ] {
+                    if ui.button(label).clicked() {
+                        self.select_sub_kind(k);
+                        ui.close();
+                    }
+                }
+                ui.separator();
+            }
             self.pin_menu(ui);
             self.join_menu(ui);
         });
@@ -1302,6 +1423,7 @@ impl FerroApp {
         );
 
         super::type_edit::banner(self, ui, rect);
+        self.camera_tool_marks(&ctx, &painter);
         self.command_prompt(&painter, rect);
         super::view_cube::view_cube(self, ui, rect);
 
@@ -1417,14 +1539,149 @@ impl FerroApp {
         }
     }
 
+    /// The running camera tool takes the viewport's primary button
+    /// (ADR 0030 §8): Zoom Window, Position Camera, Walk, Look Around.
+    /// `true` while one runs, so tools and picking ignore the pointer.
+    fn camera_tool_input(
+        &mut self,
+        ctx: &egui::Context,
+        resp: &egui::Response,
+        rect: Rect,
+    ) -> bool {
+        let Some(tool) = self.camera_tools.tool else {
+            return false;
+        };
+        let (pressed, released, down, pos, delta, dt, shift, run) = ctx.input(|i| {
+            (
+                i.pointer.primary_pressed(),
+                i.pointer.primary_released(),
+                i.pointer.primary_down(),
+                i.pointer.interact_pos(),
+                i.pointer.delta(),
+                f64::from(i.stable_dt.min(0.1)),
+                i.modifiers.shift,
+                i.modifiers.ctrl || i.modifiers.mac_cmd,
+            )
+        });
+        if pressed && pos.is_some_and(|p| rect.contains(p)) {
+            if let Some(p) = pos {
+                let at = self.last_snap.map(|s| s.point);
+                self.camera_tools.press = Some(([p.x, p.y], at));
+            }
+            super::view_cube::cancel_animation(ctx);
+        }
+        let press = self.camera_tools.press;
+        let moved = |p: Pos2, a: [f32; 2]| (p - Pos2::new(a[0], a[1])).length() >= DRAG_MIN;
+        match (tool, press, pos) {
+            (CameraTool::ZoomWindow, Some((a, _)), Some(p)) if released && moved(p, a) => {
+                let r = [rect.min.x, rect.min.y, rect.width(), rect.height()];
+                let centre = [(a[0] + p.x) * 0.5, (a[1] + p.y) * 0.5];
+                let ray = self.frame_camera(rect).ray(centre);
+                let focus = self
+                    .snap_scene
+                    .as_ref()
+                    .and_then(|(_, _, sc)| sc.raycast(&ray))
+                    .map(|(t, _)| ray.at(t));
+                if self.camera.zoom_window(r, a, [p.x, p.y], focus) {
+                    self.camera_tools.tool = None;
+                }
+            }
+            (CameraTool::PositionCamera, Some((a, stand)), Some(p)) if released => match stand {
+                Some(stand) => {
+                    let look = if moved(p, a) {
+                        self.last_snap.map(|s| s.point)
+                    } else {
+                        None
+                    };
+                    self.camera.position(stand + Vec3::Z * EYE_HEIGHT, look);
+                    self.camera_tools.tool = Some(CameraTool::LookAround);
+                }
+                None => self.say("Click on the model or the ground to stand there", true),
+            },
+            (CameraTool::LookAround, Some(_), _) if down => {
+                self.camera
+                    .look_around(f64::from(delta.x), f64::from(delta.y));
+            }
+            (CameraTool::Walk, Some((a, _)), Some(p)) if down => {
+                let off = p - Pos2::new(a[0], a[1]);
+                if off.length() >= DRAG_MIN {
+                    self.camera.parallel = false;
+                    let k = WALK_MM_PER_POINT_S * dt * if run { WALK_RUN } else { 1.0 };
+                    let (x, y) = (f64::from(off.x), f64::from(off.y));
+                    if shift {
+                        self.camera.walk(0.0, x * k, -y * k, 0.0);
+                    } else {
+                        self.camera
+                            .walk(-y * k, 0.0, 0.0, -x * WALK_TURN_PER_POINT_S * dt);
+                    }
+                }
+                ctx.request_repaint();
+            }
+            _ => {}
+        }
+        if released || !down {
+            self.camera_tools.press = None;
+        }
+        if resp.hovered() {
+            ctx.set_cursor_icon(match tool {
+                CameraTool::ZoomWindow | CameraTool::PositionCamera => egui::CursorIcon::Crosshair,
+                CameraTool::Walk => egui::CursorIcon::AllScroll,
+                CameraTool::LookAround => egui::CursorIcon::Grab,
+            });
+        }
+        true
+    }
+
+    /// What the running camera tool draws while the button is held: the
+    /// Zoom Window rectangle, the Position Camera line, the Walk centre.
+    fn camera_tool_marks(&self, ctx: &egui::Context, painter: &egui::Painter) {
+        let (Some(tool), Some((a, _))) = (self.camera_tools.tool, self.camera_tools.press) else {
+            return;
+        };
+        let Some(p) = ctx.input(|i| i.pointer.interact_pos()) else {
+            return;
+        };
+        let theme = crate::theme::of_painter(painter);
+        let a = Pos2::new(a[0], a[1]);
+        let stroke = egui::Stroke::new(1.2, theme.accent);
+        match tool {
+            CameraTool::ZoomWindow => {
+                let r = Rect::from_two_pos(a, p);
+                painter.rect_filled(r, 0.0, theme.accent.gamma_multiply(0.08));
+                painter.extend(egui::Shape::dashed_line(
+                    &[
+                        r.left_top(),
+                        r.right_top(),
+                        r.right_bottom(),
+                        r.left_bottom(),
+                        r.left_top(),
+                    ],
+                    stroke,
+                    6.0,
+                    4.0,
+                ));
+            }
+            CameraTool::PositionCamera => {
+                painter.circle_stroke(a, 4.0, stroke);
+                painter.line_segment([a, p], stroke);
+            }
+            CameraTool::Walk => {
+                painter.line_segment([a - Vec2::X * 6.0, a + Vec2::X * 6.0], stroke);
+                painter.line_segment([a - Vec2::Y * 6.0, a + Vec2::Y * 6.0], stroke);
+            }
+            CameraTool::LookAround => {}
+        }
+    }
+
     /// The prompt at the top of the viewport while a command runs: what to
     /// do next and the keys that apply (below the editing banner, if any).
     fn command_prompt(&self, painter: &egui::Painter, rect: Rect) {
-        if !self.command_active() {
-            return;
-        }
+        let text = match self.camera_tools.tool {
+            Some(t) => t.prompt().to_string(),
+            None if self.command_active() => self.tool.prompt(),
+            None => return,
+        };
         let theme = crate::theme::of_painter(painter);
-        let text = self.tool.prompt();
         let font = egui::FontId::proportional(13.0);
         let cube = super::view_cube::cube_box(rect);
         let galley = painter.layout(text, font, theme.text, prompt_wrap(rect, cube));
@@ -1468,6 +1725,15 @@ const ARROW: Color32 = Color32::from_rgb(230, 120, 20);
 
 /// Picked (thick) and hovered (thinner) Align / Mirror references and the
 /// Align motion arrow, in screen space so they read over the model.
+/// A camera tool press that moves this far (points) is a drag.
+const DRAG_MIN: f32 = 4.0;
+/// Walk speed per point the pointer is off the press point, mm/s.
+const WALK_MM_PER_POINT_S: f64 = 20.0;
+/// Walk turn rate per point the pointer is off the press point, rad/s.
+const WALK_TURN_PER_POINT_S: f64 = 0.01;
+/// Walk speed factor with Ctrl (run).
+const WALK_RUN: f64 = 3.0;
+
 /// Screen tolerance of connector snapping, pixels (a little wider than
 /// point snaps: the `+` glyph is the target).
 const CONNECTOR_SNAP_PX: f32 = 12.0;
@@ -1541,5 +1807,705 @@ mod tests {
         // A small prompt clear of the box stays where it was asked.
         let r = prompt_rect(rect, cube_box(rect), 210.0, Vec2::new(10.0, 10.0));
         assert!((r.top() - 210.0).abs() < 1e-3);
+    }
+}
+
+/// Headless runs of projection as view state (ADR 0028 §4). Ignored by
+/// default like `ui::ux_tests` (they set `FERRO_HOME`); run with
+/// `cargo test -p ferro-app ux_projection -- --ignored --test-threads=1`.
+#[cfg(test)]
+mod projection_tests {
+    use crate::app::FerroApp;
+    use crate::ui::registry::AppCommand;
+    use eframe::egui::{self, Pos2, Rect, Vec2};
+    use eframe::App as _;
+    use ferro_core::model::{Projection, ViewCamera};
+    use ferro_core::ops::view_commands::{CreateView, ViewTypeName};
+
+    struct Harness {
+        ctx: egui::Context,
+        app: FerroApp,
+        frame: eframe::Frame,
+        time: f64,
+        home: std::path::PathBuf,
+    }
+
+    impl Harness {
+        fn new(tag: &str) -> Harness {
+            let home =
+                std::env::temp_dir().join(format!("ferro-ux-proj-{tag}-{}", std::process::id()));
+            let _ = std::fs::create_dir_all(&home);
+            std::env::set_var("FERRO_HOME", &home);
+            let ctx = egui::Context::default();
+            let mut app = FerroApp::with_context(&ctx, None);
+            app.new_document();
+            let mut h = Harness {
+                ctx,
+                app,
+                frame: eframe::Frame::_new_kittest(),
+                time: 0.0,
+                home,
+            };
+            h.frames(3);
+            h
+        }
+
+        fn frames(&mut self, n: usize) {
+            for _ in 0..n {
+                self.time += 0.05;
+                let input = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1440.0, 900.0))),
+                    time: Some(self.time),
+                    ..Default::default()
+                };
+                let (app, frame) = (&mut self.app, &mut self.frame);
+                let mut out = self.ctx.run_ui(input, |ui| app.ui(ui, frame));
+                out.textures_delta.clear();
+            }
+        }
+
+        fn view_projection(&self) -> Option<Projection> {
+            let v = self.app.active_view()?;
+            Some(self.app.doc().get(v)?.as_view()?.camera.projection)
+        }
+    }
+
+    impl Drop for Harness {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.home);
+        }
+    }
+
+    /// The toggle is one `set_view` of the view's projection: the camera
+    /// keeps its target and distance, the view saves `parallel`, one undo
+    /// brings perspective back. A new 3D view starts orthographic.
+    #[test]
+    #[ignore]
+    fn ux_projection_toggle_is_one_view_change() {
+        let mut h = Harness::new("toggle");
+        assert!(!h.app.camera.parallel);
+        let (target, distance) = (h.app.camera.target, h.app.camera.distance);
+        let undo_before = h.app.undo_list().len();
+        h.app.run_app_command(AppCommand::Parallel);
+        h.frames(3);
+        assert!(h.app.camera.parallel);
+        assert!(h.app.camera.target.distance_to(target) < 1e-6);
+        assert!((h.app.camera.distance - distance).abs() < 1e-6);
+        assert_eq!(h.view_projection(), Some(Projection::Parallel));
+        assert_eq!(h.app.undo_list().len(), undo_before + 1, "one undo step");
+        h.app.undo();
+        h.frames(3);
+        assert!(!h.app.camera.parallel, "undo restores perspective");
+        // New 3D view: orthographic.
+        h.app.redo();
+        h.frames(2);
+        h.app.run_app_command(AppCommand::Parallel);
+        h.frames(2);
+        assert!(!h.app.camera.parallel);
+        h.app.run_app_command(AppCommand::New3dView);
+        h.frames(3);
+        assert!(h.app.camera.parallel, "a new 3D view is orthographic");
+        assert_eq!(h.view_projection(), Some(Projection::Parallel));
+    }
+
+    /// Plan views are orthographic only: the toggle is disabled with the
+    /// reason and refuses, and nothing is written.
+    #[test]
+    #[ignore]
+    fn ux_projection_plan_views_stay_orthographic() {
+        let mut h = Harness::new("plan");
+        let lv = ferro_core::AnyCommand::from_tool(
+            "create_level",
+            &serde_json::json!({"name": "L1", "elevation": 0}),
+        )
+        .expect("create_level");
+        assert!(h.app.run(lv));
+        let level = h.app.doc().levels().first().map(|e| e.id).expect("a level");
+        let z = 0.0;
+        let mut cmd = CreateView::view_3d("Plan", ViewCamera::plan(0.0, 0.0, z));
+        cmd.view_type = ViewTypeName::PlanView;
+        cmd.level = Some(level);
+        cmd.view_range = Some(Box::default());
+        assert!(h.app.run(cmd.into()));
+        let plan = h
+            .app
+            .doc()
+            .views()
+            .iter()
+            .find(|e| e.label() == "Plan")
+            .map(|e| e.id)
+            .expect("plan view");
+        h.app.activate_view(plan);
+        h.frames(3);
+        assert!(h.app.camera.parallel);
+        assert_eq!(
+            AppCommand::Parallel.available(&h.app),
+            Err(crate::app::views::ORTHOGRAPHIC_ONLY)
+        );
+        let undo_before = h.app.undo_list().len();
+        assert!(!h.app.set_projection(false));
+        h.frames(2);
+        assert!(h.app.camera.parallel);
+        assert_eq!(h.app.undo_list().len(), undo_before, "nothing written");
+    }
+}
+
+/// Headless runs of the camera tools through the app's frames. Ignored by
+/// default like `ui::ux_tests` (they set `FERRO_HOME`); run with
+/// `cargo test -p ferro-app ux_camera -- --ignored --test-threads=1`.
+#[cfg(test)]
+mod camera_tool_tests {
+    use crate::app::FerroApp;
+    use crate::camera::{CameraTool, EYE_HEIGHT};
+    use crate::ui::registry::AppCommand;
+    use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2};
+    use eframe::App as _;
+    use ferro_core::{AnyCommand, Point3};
+    use ferro_snap::Projector;
+    use serde_json::json;
+
+    struct Harness {
+        ctx: egui::Context,
+        app: FerroApp,
+        frame: eframe::Frame,
+        time: f64,
+        home: std::path::PathBuf,
+    }
+
+    impl Harness {
+        fn new(tag: &str) -> Harness {
+            let home =
+                std::env::temp_dir().join(format!("ferro-ux-cam-{tag}-{}", std::process::id()));
+            let _ = std::fs::create_dir_all(&home);
+            std::env::set_var("FERRO_HOME", &home);
+            let ctx = egui::Context::default();
+            let mut app = FerroApp::with_context(&ctx, None);
+            app.new_document();
+            let mut h = Harness {
+                ctx,
+                app,
+                frame: eframe::Frame::_new_kittest(),
+                time: 0.0,
+                home,
+            };
+            h.frames(3);
+            h
+        }
+
+        fn step(&mut self, events: Vec<Event>) {
+            self.time += 0.05;
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1440.0, 900.0))),
+                time: Some(self.time),
+                events,
+                ..Default::default()
+            };
+            let (app, frame) = (&mut self.app, &mut self.frame);
+            let mut out = self.ctx.run_ui(input, |ui| app.ui(ui, frame));
+            out.textures_delta.clear();
+        }
+
+        fn frames(&mut self, n: usize) {
+            for _ in 0..n {
+                self.step(vec![]);
+            }
+        }
+
+        fn button(&mut self, p: Pos2, pressed: bool) {
+            self.step(vec![Event::PointerButton {
+                pos: p,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+
+        fn drag(&mut self, a: Pos2, b: Pos2, n: usize) {
+            self.step(vec![Event::PointerMoved(a)]);
+            self.button(a, true);
+            for k in 1..=n {
+                self.step(vec![Event::PointerMoved(a.lerp(b, k as f32 / n as f32))]);
+            }
+            self.button(b, false);
+            self.frames(1);
+        }
+
+        fn click(&mut self, p: Pos2) {
+            self.step(vec![Event::PointerMoved(p)]);
+            self.button(p, true);
+            self.button(p, false);
+            self.frames(1);
+        }
+
+        fn key(&mut self, key: Key) {
+            let ev = |pressed| Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            };
+            self.step(vec![ev(true), ev(false)]);
+        }
+
+        fn rect(&self) -> Rect {
+            self.app.viewport_rect.expect("viewport")
+        }
+
+        fn screen(&self, p: Point3) -> Pos2 {
+            let q = self
+                .app
+                .frame_camera(self.rect())
+                .project(p)
+                .expect("on screen");
+            Pos2::new(q[0], q[1])
+        }
+
+        fn one_box(&mut self) {
+            let c = AnyCommand::from_tool(
+                "create_box",
+                &json!({"origin": {"x": 0, "y": 0, "z": 0}, "width": 3000, "depth": 3000, "height": 3000}),
+            )
+            .expect("create_box");
+            assert!(self.app.run(c));
+            self.app.selection.clear();
+            self.frames(2);
+        }
+    }
+
+    impl Drop for Harness {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.home);
+        }
+    }
+
+    /// Zoom Window: a dragged rectangle around the top of a box fills the
+    /// view at the box's depth, nothing is window selected, the tool ends;
+    /// Previous goes back to the view before it.
+    #[test]
+    #[ignore]
+    fn ux_camera_zoom_window_then_previous() {
+        let mut h = Harness::new("zoomwin");
+        h.one_box();
+        let before = h.app.camera.clone();
+        h.frames(12);
+        h.app
+            .run_app_command(AppCommand::Camera(CameraTool::ZoomWindow));
+        assert_eq!(h.app.camera_tools.tool, Some(CameraTool::ZoomWindow));
+        let rect = h.rect();
+        // Around the top of the box, off centre: the window centres it.
+        let aim = Point3::new(1500.0, 1500.0, 3000.0);
+        let c = h.screen(aim);
+        let half = Vec2::new(rect.width() * 0.1, rect.height() * 0.1);
+        // Where the window's right edge meets the box top's depth.
+        let fc0 = h.app.frame_camera(rect);
+        let edge_ray = fc0.ray([c.x + half.x, c.y]);
+        let f = -before.axes().2;
+        let t = (aim - edge_ray.origin).dot(f) / edge_ray.dir.as_vec().dot(f);
+        let edge = edge_ray.at(t);
+        h.drag(c - half, c + half, 6);
+        assert!(h.app.selection.is_empty(), "the drag did not window-select");
+        assert_eq!(
+            h.app.camera_tools.tool, None,
+            "one zoom, then the tool ends"
+        );
+        assert!(h.app.camera.distance < before.distance * 0.2, "zoomed in");
+        let q = h.screen(aim);
+        assert!(
+            (q - rect.center()).length() < 2.0,
+            "{q:?} vs {:?}",
+            rect.center()
+        );
+        // The window's width spans the view at the box top's depth.
+        let q = h.screen(edge);
+        assert!(
+            (q.x - rect.right()).abs() < 3.0,
+            "{q:?} vs {}",
+            rect.right()
+        );
+        // Previous: back to where the zoom started.
+        h.frames(12);
+        assert!(AppCommand::PreviousView.available(&h.app).is_ok());
+        h.app.run_app_command(AppCommand::PreviousView);
+        h.frames(1);
+        assert!(h.app.camera.same_view(&before));
+    }
+
+    /// Position Camera on the ground: eye 1600 mm above the click, level,
+    /// then Look Around turns about the eye; Walk moves it level; Esc ends
+    /// the camera tool and leaves the selection and the tool alone.
+    #[test]
+    #[ignore]
+    fn ux_camera_position_look_around_walk_and_esc() {
+        let mut h = Harness::new("position");
+        h.one_box();
+        h.app
+            .run_app_command(AppCommand::Camera(CameraTool::PositionCamera));
+        let ground = Point3::new(-4000.0, -4000.0, 0.0);
+        let p = h.screen(ground);
+        h.click(p);
+        let eye = h.app.camera.eye();
+        assert!((eye.z - EYE_HEIGHT).abs() < 1.0, "{eye:?}");
+        assert!(h.app.camera.pitch.abs() < 1e-9);
+        assert!(!h.app.camera.parallel);
+        assert_eq!(h.app.camera_tools.tool, Some(CameraTool::LookAround));
+        assert!(h.app.selection.is_empty());
+
+        let c = h.rect().center();
+        let yaw = h.app.camera.yaw;
+        h.drag(c, c + Vec2::new(120.0, 0.0), 4);
+        assert!(h.app.camera.yaw < yaw, "dragging right turns right");
+        assert!(h.app.camera.eye().distance_to(eye) < 1e-6);
+
+        h.app.run_app_command(AppCommand::Camera(CameraTool::Walk));
+        let eye = h.app.camera.eye();
+        let f = -h.app.camera.axes().2;
+        h.step(vec![Event::PointerMoved(c)]);
+        h.button(c, true);
+        h.step(vec![Event::PointerMoved(c - Vec2::new(0.0, 100.0))]);
+        h.frames(10);
+        h.button(c - Vec2::new(0.0, 100.0), false);
+        let moved = h.app.camera.eye() - eye;
+        assert!(moved.dot(f) > 100.0, "walked ahead: {moved:?}");
+        assert!(moved.z.abs() < 1e-6, "at the same eye height");
+
+        h.key(Key::Escape);
+        assert_eq!(h.app.camera_tools.tool, None);
+        assert!(!h.app.command_active());
+        // A drag now window-selects again (the Select tool has the pointer).
+        h.app.camera = before_box_view();
+        h.frames(2);
+        let r = h.rect();
+        h.drag(r.min + Vec2::splat(20.0), r.max - Vec2::splat(20.0), 4);
+        assert!(!h.app.selection.is_empty(), "back to selecting");
+    }
+
+    fn before_box_view() -> crate::camera::OrbitCamera {
+        let mut cam = crate::camera::OrbitCamera::default();
+        cam.zoom_extents(Some(ferro_core::BoundingBox3 {
+            min: Point3::new(0.0, 0.0, 0.0),
+            max: Point3::new(3000.0, 3000.0, 3000.0),
+        }));
+        cam
+    }
+}
+
+/// Raster size (points) scene text is laid out at; its glyph quads are then
+/// scaled to the text height in mm.
+const SCENE_TEXT_POINTS: f32 = 48.0;
+
+/// Scene text of one frame: glyph quads (model mm, atlas uv, colour), the
+/// screen boxes for picking, and the glyph atlas when it changed (version,
+/// size, RGBA pixels).
+#[derive(Default)]
+pub(crate) struct SceneText {
+    pub quads: Vec<(Point3, [f32; 2], [f32; 4])>,
+    pub hits: Vec<OverlayHit>,
+    pub atlas: Option<(u64, [u32; 2], Vec<u8>)>,
+    /// Tag frames on the text plane: segments (model mm) and colour.
+    pub lines: Vec<(Point3, Point3, [f32; 4])>,
+}
+
+/// Padding (points at the raster size) between scene text and its tag
+/// frame.
+const SCENE_FRAME_PAD: f32 = 6.0;
+
+/// The closed outline (block points) of tag frame `frame` around a block at
+/// `top_left` of `size`, as the overlay draws it: a box, a circle or an
+/// ellipse; empty for none.
+pub(crate) fn frame_outline(
+    frame: ferro_core::model::annotation_tag::TagFrame,
+    top_left: Vec2,
+    size: Vec2,
+) -> Vec<Vec2> {
+    use ferro_core::model::annotation_tag::TagFrame;
+    let pad = Vec2::splat(SCENE_FRAME_PAD);
+    let (a, b) = (top_left - pad, top_left + size + pad);
+    let c = top_left + size * 0.5;
+    let ring = |rx: f32, ry: f32| -> Vec<Vec2> {
+        (0..=48)
+            .map(|i| {
+                let t = i as f32 / 48.0 * std::f32::consts::TAU;
+                c + Vec2::new(rx * t.cos(), ry * t.sin())
+            })
+            .collect()
+    };
+    match frame {
+        TagFrame::None => Vec::new(),
+        TagFrame::Box => vec![a, Vec2::new(b.x, a.y), b, Vec2::new(a.x, b.y), a],
+        TagFrame::Circle => {
+            let r = (b - a).max_elem() * 0.5;
+            ring(r, r)
+        }
+        TagFrame::Ellipse => {
+            let r = (b - a) * 0.6;
+            ring(r.x, r.y)
+        }
+    }
+}
+
+/// The model point of text-block point (`u`, `v`) (points, `v` down) on a
+/// plane through `anchor` with unit axes `x_dir` and `up`, `k` mm per point.
+pub(crate) fn plane_point(anchor: Point3, x_dir: Vec3, up: Vec3, k: f64, u: f32, v: f32) -> Point3 {
+    anchor + x_dir * (f64::from(u) * k) - up * (f64::from(v) * k)
+}
+
+/// Offset (points) from the anchor to a galley's origin for `align`, and
+/// the block's top-left corner relative to the anchor, as the overlay
+/// places text.
+fn block_offset(size: Vec2, align: ferro_core::model::text_note::TextAlign) -> (Vec2, Vec2) {
+    use ferro_core::model::text_note::{HorizontalAlign, VerticalAlign};
+    let dx = match align.horizontal {
+        HorizontalAlign::Left => 0.0,
+        HorizontalAlign::Center => size.x * 0.5,
+        HorizontalAlign::Right => size.x,
+    };
+    let dy = match align.vertical {
+        VerticalAlign::Top => 0.0,
+        VerticalAlign::Middle => size.y * 0.5,
+        VerticalAlign::Bottom => size.y,
+    };
+    // Rows of centred / right text already sit around x = 0, so only the
+    // vertical offset moves the galley; the block's box starts at -dx.
+    (Vec2::new(0.0, -dy), Vec2::new(-dx, -dy))
+}
+
+impl FerroApp {
+    /// Scene text (ADR 0016 §8 wave 2) of the visible annotation: glyph
+    /// quads on each text's plane for the 3D pass, plus their screen boxes
+    /// for picking and scripts.
+    fn scene_text(&mut self, ui: &egui::Ui, rect: Rect) -> SceneText {
+        use ferro_core::model::text_note::TextFacing;
+        let mut out = SceneText::default();
+        let doc = self.doc();
+        let records: Vec<_> = ferro_scene::annotation::annotation_records(doc)
+            .into_iter()
+            .filter(ferro_scene::annotation::is_scene_text)
+            .collect();
+        if records.is_empty() {
+            return out;
+        }
+        let ctx = ui.ctx().clone();
+        super::annotation_overlay::install_fonts(&ctx);
+        let fc = self.frame_camera(rect);
+        let theme = crate::theme::of_painter(ui.painter());
+        let hidden = self.hidden_elements();
+        let view = self.active_view();
+        let mut key = std::collections::hash_map::DefaultHasher::new();
+        for r in &records {
+            if hidden.contains(&r.element) || r.view.is_some_and(|v| Some(v) != view) {
+                continue;
+            }
+            let TextFacing::Plane { x_dir, up } = r.facing else {
+                continue;
+            };
+            let (Some(x_dir), Some(up)) = (x_dir.normalize(), up.normalize()) else {
+                continue;
+            };
+            let (x_dir, up) = (x_dir.as_vec(), up.as_vec());
+            let c = if self.selection.contains(&r.element) {
+                theme.primary
+            } else {
+                theme.text
+            };
+            let color = [
+                f32::from(c.r()) / 255.0,
+                f32::from(c.g()) / 255.0,
+                f32::from(c.b()) / 255.0,
+                f32::from(c.a()) / 255.0,
+            ];
+            let k = r.height.max(1e-6) / f64::from(SCENE_TEXT_POINTS);
+            let mut hit = OverlayHit::new(r.element, false);
+            for t in &r.texts {
+                let galley = layout_scene_text(&ctx, r, t, c);
+                let size = galley.size();
+                let (origin, top_left) = block_offset(size, t.align);
+                let atlas = ctx.fonts(|f| f.font_image_size());
+                let (aw, ah) = (atlas[0].max(1) as f32, atlas[1].max(1) as f32);
+                for placed in &galley.rows {
+                    let mesh = &placed.row.visuals.mesh;
+                    for tri in mesh.indices.chunks_exact(3) {
+                        for &i in tri {
+                            let Some(v) = mesh.vertices.get(i as usize) else {
+                                continue;
+                            };
+                            let p = origin + placed.pos.to_vec2() + v.pos.to_vec2();
+                            out.quads.push((
+                                plane_point(t.anchor, x_dir, up, k, p.x, p.y),
+                                [v.uv.x / aw, v.uv.y / ah],
+                                color,
+                            ));
+                        }
+                    }
+                }
+                let ring = frame_outline(r.frame, top_left, size);
+                for w in ring.windows(2) {
+                    out.lines.push((
+                        plane_point(t.anchor, x_dir, up, k, w[0].x, w[0].y),
+                        plane_point(t.anchor, x_dir, up, k, w[1].x, w[1].y),
+                        color,
+                    ));
+                }
+                // Screen box of the block's four corners, for picking.
+                let corners = [
+                    top_left,
+                    top_left + Vec2::new(size.x, 0.0),
+                    top_left + size,
+                    top_left + Vec2::new(0.0, size.y),
+                ]
+                .map(|q| fc.project(plane_point(t.anchor, x_dir, up, k, q.x, q.y)));
+                let pts: Vec<Pos2> = corners
+                    .iter()
+                    .flatten()
+                    .map(|p| Pos2::new(p[0], p[1]))
+                    .collect();
+                if pts.len() == 4 {
+                    let bb = Rect::from_points(&pts);
+                    if bb.intersects(rect) {
+                        hit.rects.push(bb);
+                        let first = t.lines.first().map_or("", String::as_str);
+                        super::drawn::note(ui, &format!("annotation:{first}"), "", bb);
+                    }
+                }
+            }
+            if !hit.is_empty() {
+                out.hits.push(hit);
+            }
+        }
+        // The atlas is re-sent when the glyph places used change (egui
+        // rebuilds its atlas when fonts are added, at the same size).
+        for (_, uv, _) in &out.quads {
+            std::hash::Hash::hash(&uv.map(f32::to_bits), &mut key);
+        }
+        let size = ctx.fonts(|f| f.font_image_size());
+        std::hash::Hash::hash(&size, &mut key);
+        std::hash::Hash::hash(&ctx.pixels_per_point().to_bits(), &mut key);
+        let key = std::hash::Hasher::finish(&key);
+        if self.scene.text_atlas != Some(key) && !out.quads.is_empty() {
+            let img = ctx.fonts(|f| f.image());
+            let rgba: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
+            out.atlas = Some((key, [img.size[0] as u32, img.size[1] as u32], rgba));
+            self.scene.text_atlas = Some(key);
+        }
+        out
+    }
+}
+
+/// Lay out one text block of `r` at the scene text raster size.
+fn layout_scene_text(
+    ctx: &egui::Context,
+    r: &ferro_scene::annotation::AnnotationRecord,
+    t: &ferro_scene::annotation::AnnotationText,
+    color: Color32,
+) -> std::sync::Arc<egui::Galley> {
+    use ferro_core::model::text_note::HorizontalAlign;
+    let size = SCENE_TEXT_POINTS;
+    let mut job = egui::text::LayoutJob::default();
+    let underline = if r.format.underline {
+        egui::Stroke::new((size / 14.0).max(1.0), color)
+    } else {
+        egui::Stroke::NONE
+    };
+    job.append(
+        &t.lines.join("\n"),
+        0.0,
+        egui::TextFormat {
+            font_id: egui::FontId::new(
+                size,
+                super::annotation_overlay::face(r.format.bold, r.format.italic),
+            ),
+            color,
+            underline,
+            ..Default::default()
+        },
+    );
+    if let Some(w) = r.width {
+        job.wrap.max_width = (w as f32 * size / r.height.max(1e-6) as f32).max(size);
+    }
+    job.halign = match t.align.horizontal {
+        HorizontalAlign::Left => egui::Align::LEFT,
+        HorizontalAlign::Center => egui::Align::Center,
+        HorizontalAlign::Right => egui::Align::RIGHT,
+    };
+    ctx.fonts_mut(|f| f.layout_job(job))
+}
+
+#[cfg(test)]
+mod scene_text_tests {
+    use super::*;
+    use ferro_core::model::text_note::{HorizontalAlign, TextAlign, VerticalAlign};
+
+    #[test]
+    fn scene_text_points_land_on_their_plane_at_the_text_height() {
+        let anchor = Point3::new(2000.0, 0.0, 1000.0);
+        let k = 400.0 / f64::from(SCENE_TEXT_POINTS);
+        // One raster height across and down: 400 mm along x, 400 mm down z.
+        let p = plane_point(
+            anchor,
+            Vec3::X,
+            Vec3::Z,
+            k,
+            SCENE_TEXT_POINTS,
+            SCENE_TEXT_POINTS,
+        );
+        assert!(
+            p.distance_to(Point3::new(2400.0, 0.0, 600.0)) < 1e-9,
+            "{p:?}"
+        );
+        assert!(plane_point(anchor, Vec3::X, Vec3::Z, k, 0.0, 0.0).distance_to(anchor) < 1e-12);
+        // Every point stays in the plane y = 0.
+        let q = plane_point(anchor, Vec3::X, Vec3::Z, k, -123.0, 77.0);
+        assert!(q.y.abs() < 1e-12);
+    }
+
+    #[test]
+    fn scene_text_block_is_placed_like_the_overlay_text() {
+        let size = Vec2::new(200.0, 50.0);
+        let at = |h, v| {
+            block_offset(
+                size,
+                TextAlign {
+                    horizontal: h,
+                    vertical: v,
+                },
+            )
+        };
+        let near = |a: Vec2, b: Vec2| (a - b).length() < 1e-4;
+        let (o, tl) = at(HorizontalAlign::Left, VerticalAlign::Top);
+        assert!(near(o, Vec2::ZERO) && near(tl, Vec2::ZERO));
+        let (o, tl) = at(HorizontalAlign::Center, VerticalAlign::Middle);
+        assert!(near(o, Vec2::new(0.0, -25.0)) && near(tl, Vec2::new(-100.0, -25.0)));
+        let (o, tl) = at(HorizontalAlign::Right, VerticalAlign::Bottom);
+        assert!(near(o, Vec2::new(0.0, -50.0)) && near(tl, Vec2::new(-200.0, -50.0)));
+        // Tag frames: a closed box around the padded block; a circle and an
+        // ellipse centred on it; none for no frame.
+        use ferro_core::model::annotation_tag::TagFrame;
+        let tl = Vec2::new(-100.0, -25.0);
+        let boxed = frame_outline(TagFrame::Box, tl, size);
+        assert_eq!(boxed.len(), 5);
+        assert!(near(boxed[0], boxed[4]), "closed");
+        assert!(near(boxed[0], tl - Vec2::splat(SCENE_FRAME_PAD)));
+        assert!(near(boxed[2], tl + size + Vec2::splat(SCENE_FRAME_PAD)));
+        let circle = frame_outline(TagFrame::Circle, tl, size);
+        let r = 100.0 + SCENE_FRAME_PAD;
+        assert!(
+            circle.iter().all(|p| (p.length() - r).abs() < 1e-3),
+            "centred on the block"
+        );
+        let ellipse = frame_outline(TagFrame::Ellipse, tl, size);
+        assert!(near(
+            ellipse[0],
+            Vec2::new((200.0 + 2.0 * SCENE_FRAME_PAD) * 0.6, 0.0)
+        ));
+        assert!(frame_outline(TagFrame::None, tl, size).is_empty());
+        // Degenerate: an empty block sits on its anchor.
+        let (o, tl) = block_offset(
+            Vec2::ZERO,
+            TextAlign {
+                horizontal: HorizontalAlign::Center,
+                vertical: VerticalAlign::Middle,
+            },
+        );
+        assert!(near(o, Vec2::ZERO) && near(tl, Vec2::ZERO));
     }
 }

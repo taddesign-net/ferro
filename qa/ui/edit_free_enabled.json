@@ -1,0 +1,35 @@
+{
+ "steps": [
+  {"do": "open", "path": "fixtures/house.fro"},
+  {"do": "wait_idle"},
+  {"do": "run_command", "command": {"command": "create_column", "location": {"x": 4000, "y": 2000, "z": 0}}},
+  {"do": "run_command", "command": {"command": "create_pipe", "points": [{"x": 0, "y": -2000, "z": 2500}, {"x": 4000, "y": -2000, "z": 2500}]}},
+  {"do": "wait_idle"},
+
+  {"do": "select", "category": "pipe_curves"},
+  {"do": "wait_frames", "n": 10},
+  {"do": "scroll", "dy": -3000, "at": [120, 400]},
+  {"do": "wait_frames", "n": 5},
+  {"do": "hover", "id": "prop:geometry_source"},
+  {"do": "wait_frames", "n": 5},
+  {"do": "screenshot", "name": "01-pipe-edit-free-disabled-reason"},
+  {"do": "click", "at": {"drawn": "prop:geometry_source"}},
+  {"do": "wait_idle"},
+  {"do": "assert", "undo_label": "Pipe"},
+
+  {"do": "select", "category": "columns"},
+  {"do": "wait_frames", "n": 10},
+  {"do": "scroll", "dy": -3000, "at": [120, 400]},
+  {"do": "wait_frames", "n": 5},
+  {"do": "screenshot", "name": "02-column-edit-free-enabled"},
+  {"do": "click", "at": {"drawn": "prop:geometry_source"}},
+  {"do": "wait_idle"},
+  {"do": "assert", "undo_label": "Set geometry source"},
+  {"do": "wait_frames", "n": 10},
+  {"do": "screenshot", "name": "03-column-converted"},
+  {"do": "key", "name": "Escape"},
+  {"do": "key", "name": "Escape"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
+ ]
+}

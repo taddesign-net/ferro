@@ -40,20 +40,26 @@ pub mod dock;
 pub mod drawn;
 pub mod handles;
 pub mod icons;
+pub mod library_panel;
 pub mod manage_windows;
 pub mod materials;
 pub mod messages;
 pub mod options_bar;
 pub mod palette_create;
+pub mod panel;
 pub mod project_browser;
 pub mod properties;
 pub mod property_grid;
+pub mod reference_overlay;
 pub mod registry;
 pub mod ribbon;
+pub mod routing_editor;
 pub mod section_grip;
 pub mod start;
 pub mod status;
 pub mod structure_props;
+pub mod system_browser;
+pub mod text_edit;
 pub mod tool_strip;
 pub mod type_edit;
 pub mod undo_list;
@@ -61,7 +67,9 @@ pub mod view_control_bar;
 pub mod view_cube;
 pub mod view_tabs;
 pub mod viewport;
+pub mod visibility_graphics;
 pub mod windows;
+pub mod worksets_window;
 
 #[cfg(test)]
 mod undo_ux_tests;
@@ -117,8 +125,19 @@ pub fn show(app: &mut FerroApp, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         if app.proposal.is_some() {
             egui::Panel::top("proposal").show(ui, |ui| app.proposal_bar(ui));
         }
-        egui::Panel::bottom("status").show(ui, |ui| app.status_bar(ui));
-        egui::CentralPanel::no_frame().show(ui, |ui| dock::show(app, ui, frame));
+        egui::Panel::bottom("status")
+            .resizable(false)
+            .exact_size(crate::theme::spacing::STATUS_BAR)
+            .frame(
+                egui::Frame::new()
+                    .fill(ui.style().visuals.panel_fill)
+                    .inner_margin(egui::Margin::symmetric(8, 0)),
+            )
+            .show(ui, |ui| app.status_bar(ui));
+        // Filled, so the dock's gutters read as panel colour.
+        egui::CentralPanel::no_frame()
+            .frame(egui::Frame::new().fill(ui.style().visuals.panel_fill))
+            .show(ui, |ui| dock::show(app, ui, frame));
         command_search::popup(app, &ctx);
     }
     app.windows(&ctx);

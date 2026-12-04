@@ -90,13 +90,22 @@ pub fn expand(
     let mut raw: Vec<(&'static str, Option<String>, String)> = Vec::new();
     let mut groups_of: Vec<Option<&'static str>> = Vec::new();
     let tab = match place {
-        "tool_strip" | "quick_access" => {
-            let list = if place == "tool_strip" {
-                registry::TOOL_STRIP
-            } else {
-                registry::QUICK_ACCESS
-            };
-            for id in list.iter().flatten() {
+        "tool_strip" => {
+            for item in registry::TOOL_STRIP {
+                match *item {
+                    registry::StripItem::Tool(id) => raw.push((id, None, format!("{place}:{id}"))),
+                    registry::StripItem::Flyout(head, ids) => {
+                        for id in ids {
+                            raw.push((id, Some(drawn::arrow_key(head)), format!("{place}:{id}")));
+                        }
+                    }
+                    registry::StripItem::Gap => {}
+                }
+            }
+            None
+        }
+        "quick_access" => {
+            for id in registry::QUICK_ACCESS.iter().flatten() {
                 raw.push((id, None, format!("{place}:{id}")));
             }
             None
@@ -172,17 +181,28 @@ pub fn entry_steps(app: &FerroApp, ctx: &egui::Context, leaf: &Leaf) -> (Vec<Ste
     let e = registry::get(leaf.id).unwrap_or(&registry::BLANK);
     let mut v = Vec::new();
     if let Some(t) = &leaf.tab {
-        v.push(Step::ClickRegistry { id: t.clone() });
+        v.push(Step::ClickRegistry {
+            id: t.clone(),
+            unless_shown: None,
+        });
     }
     let folded = leaf
         .group
         .map(drawn::group_key)
         .filter(|k| drawn::rect_of(ctx, k).is_some());
+    // The group's button toggles its slide-out: a slide-out left open by
+    // the entry before would close again and hide the entry.
     if let Some(k) = folded {
-        v.push(Step::ClickRegistry { id: k });
+        v.push(Step::ClickRegistry {
+            id: k,
+            unless_shown: Some(leaf.open.clone().unwrap_or_else(|| leaf.click.clone())),
+        });
     }
     if let Some(o) = &leaf.open {
-        v.push(Step::ClickRegistry { id: o.clone() });
+        v.push(Step::ClickRegistry {
+            id: o.clone(),
+            unless_shown: None,
+        });
     }
     let esc = || Step::Key {
         name: "Escape".into(),
@@ -191,6 +211,7 @@ pub fn entry_steps(app: &FerroApp, ctx: &egui::Context, leaf: &Leaf) -> (Vec<Ste
     if let Run::Widget(_) = e.run {
         v.push(Step::ClickRegistry {
             id: leaf.click.clone(),
+            unless_shown: None,
         });
         v.push(Step::WaitFrames { n: 3 });
         if let Some(p) = &leaf.shots {
@@ -213,6 +234,7 @@ pub fn entry_steps(app: &FerroApp, ctx: &egui::Context, leaf: &Leaf) -> (Vec<Ste
             };
             v.push(Step::ClickRegistry {
                 id: leaf.click.clone(),
+                unless_shown: None,
             });
             v.push(Step::Assert(Checks {
                 invoked: Some(leaf.id.to_string()),
@@ -236,6 +258,7 @@ pub fn entry_steps(app: &FerroApp, ctx: &egui::Context, leaf: &Leaf) -> (Vec<Ste
             }
             v.push(Step::ClickRegistry {
                 id: leaf.click.clone(),
+                unless_shown: None,
             });
             v.push(Step::Assert(Checks {
                 invoked: Some(String::new()),
