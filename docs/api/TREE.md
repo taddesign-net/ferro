@@ -5065,6 +5065,15 @@ Strict ownership at commit (ADR 0020 §3.5), workset claims and relinquish (§4.
 - fn `read_optional` — Read a file; `Ok(None)` when it does not exist.
 - fn `list` — Names of the entries of `dir` ending in `.{ext}`, temp files left out.
 
+### `ferro_worksharing::history`
+
+History and blame of an element (ADR 0020 §6), read from the central's change sets.
+
+- struct `HistoryEntry` — One change set that touched an element (`get_element_history`).
+- struct `BlameLine` — The change set that last set one path of an element (`get_blame`).
+- fn `get_element_history` — The change sets that touched `element`, newest first, with the paths
+- fn `get_blame` — For each path of `element`, the change set that last set it, by path
+
 ### `ferro_worksharing::local`
 
 Save as central, local copies and detach (ADR 0020 §4.2, §4.3, §4.9).

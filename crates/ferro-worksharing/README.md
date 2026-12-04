@@ -107,6 +107,21 @@ sync.lock               {owner, token, since} while a sync runs
 - Offline mode (§3.6, unconfirmed edits) is not here yet: an unreachable
   central refuses the commit with `central_unreachable`.
 
+## History and blame (ADR 0020 §6)
+
+- `get_element_history` lists the change sets whose changes touch
+  `/elements/<uid>` or a path under it, newest first, with author, time,
+  comment and those paths.
+- `get_blame` replays the sets in order: a set at a path replaces every
+  line at or under it; a whole value (an element added or brought back,
+  an object field) gives one line per leaf (objects walked, arrays and
+  scalars are leaves, as the change format replaces arrays whole); a
+  removal leaves one `removed` line. Paths only base 0 holds have none.
+- Both read the central's `changes/`. Compaction keeps old sets in place,
+  so they hold the whole history; `archive/` is read once
+  `compact_central` moves sets there. The local copy keeps no pulled sets
+  (that would be a `.fro` format step), so history needs the central.
+
 ## Failure codes
 
 `ferro.worksharing.central_unreachable`, `central_busy`,
