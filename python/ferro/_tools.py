@@ -9767,6 +9767,205 @@ def export_ifc(*, path: str) -> Dict[str, Any]:
     return _call("export_ifc", {"path": path})
 
 
+def create_central(*, central: str, path: str, user: Optional[str] = None) -> Dict[str, Any]:
+    """Save the open model as a central (Revit Save as Central, ADR 0020): `central`
+    becomes the central folder and `path` the first local copy, which stays open. The
+    open model is then workshared: edits borrow elements, and other users work in their
+    own local copies (create_local). Refused while a proposal is open or when the model
+    already is a local copy.
+
+    Args:
+        central: Central folder to create on a shared drive.
+        path: Local copy .fro file to write.
+        user: User name owning edits (default: FERRO_USER, else the OS user). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"central": central, "path": path}
+    if user is not None:
+        args["user"] = user
+    return _call("create_central", args)
+
+
+def create_local(*, central: str, path: str, user: Optional[str] = None) -> Dict[str, Any]:
+    """Make a local copy of a central and open it (Revit Create Local): the central's
+    latest state, a fresh local copy, empty undo. Unsaved changes of the open model are
+    dropped.
+
+    Args:
+        central: Central folder.
+        path: Local copy .fro file to write.
+        user: User name owning edits (default: FERRO_USER, else the OS user). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"central": central, "path": path}
+    if user is not None:
+        args["user"] = user
+    return _call("create_local", args)
+
+
+def synchronize_central(
+    *,
+    comment: Optional[str] = None,
+    relinquish: Optional[Dict[str, Any]] = None,
+    resolutions: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Synchronize with Central (ADR 0020 §4.4): pull the others' changes, merge, write
+    this copy's changes as one change set, give back ownership as `relinquish` says (all
+    by default), and save the local copy. Undo is cleared. A path both sides changed
+    stops it with ferro.worksharing.sync_conflict and `conflicts`; call again with
+    `resolutions`. Returns pulled (seqs), written (seq or null), compacted, synced_seq,
+    warnings.
+
+    Args:
+        comment: Text. Optional.
+        relinquish: What to give back (each default true). Optional.
+        resolutions: How each conflicting path is resolved, from a previous
+            sync_conflict's conflicts: {"/elements/<uid>/name": "mine"}. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if comment is not None:
+        args["comment"] = comment
+    if relinquish is not None:
+        args["relinquish"] = relinquish
+    if resolutions is not None:
+        args["resolutions"] = resolutions
+    return _call("synchronize_central", args)
+
+
+def reload_central(*, resolutions: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Reload Latest (ADR 0020 §4.5): pull and merge the others' changes as a sync does,
+    write nothing to the central, and save the local copy; this copy's changes stay
+    unsynchronised. Undo is cleared. Conflicts as synchronize_central.
+
+    Args:
+        resolutions: How each conflicting path is resolved, from a previous
+            sync_conflict's conflicts: {"/elements/<uid>/name": "mine"}. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if resolutions is not None:
+        args["resolutions"] = resolutions
+    return _call("reload_central", args)
+
+
+def relinquish_elements(*, elements: Optional[Sequence[ElementId]] = None) -> Dict[str, Any]:
+    """Give back ownership of `elements`, or of everything this copy holds when omitted.
+    Refused with ferro.worksharing.unsynced_changes, releasing nothing, when one has
+    changes not yet synchronised. Returns released (ownership keys) and through_workset
+    (elements held only through an editable workset, kept).
+
+    Args:
+        elements: Element ids. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if elements is not None:
+        args["elements"] = elements
+    return _call("relinquish_elements", args)
+
+
+def request_elements(
+    *,
+    elements: Sequence[ElementId],
+    expires_after_s: Optional[int] = None,
+    message: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Ask the owners of `elements` for them (Revit editing request): one pending
+    request per owner. Elements that are free or already this copy's need none. Returns
+    the requests made.
+
+    Args:
+        elements: Element ids.
+        expires_after_s: Seconds until the request expires (default 86400). minimum=1.
+            Optional.
+        message: Text. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"elements": elements}
+    if expires_after_s is not None:
+        args["expires_after_s"] = expires_after_s
+    if message is not None:
+        args["message"] = message
+    return _call("request_elements", args)
+
+
+def set_editing_request(*, request: str, granted: bool) -> Dict[str, Any]:
+    """Grant or deny an editing request made to this copy. Granting needs the elements
+    synchronised (ferro.worksharing.unsynced_changes otherwise) and moves their
+    ownership to the requester; an answered or expired request is
+    ferro.worksharing.request_expired. Returns the request.
+
+    Args:
+        request: Request uid (from list_editing_requests).
+        granted: True or False.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    return _call("set_editing_request", {"request": request, "granted": granted})
+
+
+def get_element_ownership(*, element: Any) -> Dict[str, Any]:
+    """Who owns an element in the central: its own record, else its workset's. Returns
+    owner {user, local_copy} or null, key, since (Unix s) and mine.
+
+    Args:
+        element: Element id, or its uid (a deleted element has only its uid).
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    return _call("get_element_ownership", {"element": element})
+
+
+def list_editing_requests() -> Dict[str, Any]:
+    """Every editing request in the central, oldest first, with to_me / from_me flags.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    return _call("list_editing_requests", {})
+
+
+def get_element_history(*, element: Any) -> Dict[str, Any]:
+    """The change sets that touched an element, newest first: seq, author {user,
+    local_copy, agent}, time, comment, paths.
+
+    Args:
+        element: Element id, or its uid (a deleted element has only its uid).
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    return _call("get_element_history", {"element": element})
+
+
+def get_blame(*, element: Any) -> Dict[str, Any]:
+    """For each property path of an element, the change set that last set it: path, seq,
+    author, time, comment, removed. Paths no change set touched have no line.
+
+    Args:
+        element: Element id, or its uid (a deleted element has only its uid).
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    return _call("get_blame", {"element": element})
+
+
 def run_python(
     *,
     code: str,
@@ -10039,6 +10238,17 @@ TOOL_NAMES = (
     "export_obj",
     "export_glb",
     "export_ifc",
+    "create_central",
+    "create_local",
+    "synchronize_central",
+    "reload_central",
+    "relinquish_elements",
+    "request_elements",
+    "set_editing_request",
+    "get_element_ownership",
+    "list_editing_requests",
+    "get_element_history",
+    "get_blame",
     "run_python",
     "cancel_python",
     "link_status",

@@ -1106,6 +1106,7 @@ dependencies = [
  "ferro-core",
  "ferro-io",
  "ferro-revit",
+ "ferro-worksharing",
  "serde",
  "serde_json",
  "tempfile",
