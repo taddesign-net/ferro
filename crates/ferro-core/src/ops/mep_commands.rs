@@ -813,11 +813,26 @@ fn connect_end(
     target: ConnectorRef,
 ) -> Result<Vec<ElementId>, CommandError> {
     let te = tx.element(target.element)?.clone();
-    let ElementBody::MepCurve(mine) = &tx.element(at.curve)?.body else {
+    let mine_el = tx.element(at.curve)?;
+    let my_domain = domain_of(mine_el.category);
+    let ElementBody::MepCurve(mine) = &mine_el.body else {
         return Err(err("ferro.mep.cannot_connect", "not an MEP curve").on(at.curve));
     };
     let p = node_point(mine, at.end);
     if let ElementBody::MepCurve(other) = &te.body {
+        // The node resolver makes nothing across domains, so refuse here.
+        let theirs = domain_of(te.category);
+        if theirs != my_domain {
+            return Err(err(
+                "ferro.mep.cannot_connect",
+                format!(
+                    "a {} connector cannot connect to a {} connector",
+                    my_domain.name(),
+                    theirs.name()
+                ),
+            )
+            .on(te.id));
+        }
         // Another curve: an end at the same point, or its body.
         let pick = match target.connector {
             Some(i) if i <= 1 => Some(i),

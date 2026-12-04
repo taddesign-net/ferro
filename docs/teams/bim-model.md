@@ -51,6 +51,7 @@ Elements, types, parameters, relationships, phases, options, views, pins, workse
   - exact undo and redo.
 
   `valid_calls_cover_every_command` must list the new command.
+- M7-14.30: `connect_end` (the `start` / `end` of a create command and `connect_mep`) compared domains only on the family-connector path (`sizes_match`); a pipe onto a duct's end or body went to the node resolver, which makes nothing across domains, and the call returned `ok` with no row, fitting or warning. Check every precondition before the resolver: a resolver that finds no rule must never be the only refusal. Test a connection by its rows (`connections`) and the document snapshot, not by `ok`.
 
 ## Element recipe
 
