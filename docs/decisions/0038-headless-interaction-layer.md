@@ -100,7 +100,7 @@ Each input is a plain serde enum, so tests, MCP and replay logs share one form:
 
 | Input | Carries |
 |---|---|
-| `Pointer` | The cursor as a `Ray` (world, mm), the cursor position, a `Projection` (§3.1) and the held modifiers (`shift` locks the inferred direction, `ctrl` copies while moving; the host maps macOS Cmd to `ctrl`), so a held key changes the preview before any click. |
+| `Pointer` | `{ cursor, projection, modifiers }`: the cursor position in points (the space of `projection.rect`), the view's `Projection` (§3.1) and the held modifiers; the picking `Ray` is derived (`projection.ray(cursor)`), not carried (as built in M7-26.13, 2026-12-05). Modifiers: (`shift` locks the inferred direction, `ctrl` copies while moving; the host maps macOS Cmd to `ctrl`), so a held key changes the preview before any click. |
 | `Click` / `DoubleClick` | The button and the modifiers (`shift`, `ctrl`, `alt`). |
 | `DragStart` / `DragTo` / `DragEnd` | The button and the modifiers. Position comes from the last `Pointer`. |
 | `Key` | An `InputKey` (`Tab`, `Esc`, `Enter`, `Backspace`, arrow locks, `Delete`) plus the modifiers. The value type is `InputKey`, not `Key`, because *Key* is a forbidden word in the glossary (the `ElementId` row) (M7-26.2.1, 2026-12-04). |
@@ -115,8 +115,8 @@ Each input is a plain serde enum, so tests, MCP and replay logs share one form:
 
 *Interim `Pointer` (2026-12-04, from M7-26.2.1):* until step 3, `Pointer` is
 `{ ray, snap, modifiers }`, where `snap` is the host's `ferro_snap::SnapResult` under the
-cursor. Step 3 (M7-26.4) replaces `snap` with the cursor position and a `Projection`, so
-`Interaction` runs the snap itself (§5). `Input` gets no serde derive and no MCP shape
+cursor. Step 3 (M7-26.4, crate side M7-26.13, done 2026-12-05) replaced it with the cursor
+position and a `Projection`, so `Interaction` runs the snap itself (§5). `Input` gets no serde derive and no MCP shape
 while `snap` is there, so the interim field never becomes a stable string.
 
 #### 3.1 `Projection`
