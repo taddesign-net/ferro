@@ -1007,13 +1007,13 @@ fn perp(v: Vec3, u: Vec3) -> Vec3 {
 }
 
 /// Unit normal of the Align plane through edge `rp` + t·`d` (mm) for `target`; `None` if `d` is zero.
-//
-// Revit Align: the perpendicular from the target to the edge's line, so
-// there is no fixed vector. In a plan or elevation (`view` along an axis)
-// it stays in that work plane; in other 3D views a horizontal edge moves
-// the target horizontally when it can, else along the perpendicular. A
-// target edge only moves across itself; a target face perpendicular to the
-// edge slides along its own normal.
+///
+/// Revit Align: the perpendicular from the target to the edge's line, so
+/// there is no fixed vector. In a plan or elevation (`view` along an axis)
+/// it stays in that work plane; in other 3D views a horizontal edge moves
+/// the target horizontally when it can, else along the perpendicular. A
+/// target edge only moves across itself; a target face perpendicular to the
+/// edge slides along its own normal.
 pub fn align_edge_normal(
     rp: Point3,
     d: Vec3,

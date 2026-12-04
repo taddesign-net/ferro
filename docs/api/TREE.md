@@ -3818,7 +3818,7 @@ Drawing tools (D-72): headless state machines. Each tool previews by evaluating 
 - struct `ToolState` — A running tool: its kind, options, drawing method and picks (D-72 state machine).
 - fn `distance_along` — Signed distance along `normal` from `start` that a face drag sets (mm),
 - enum `RefMark` — A face, edge or point reference of Align or Mirror, to highlight.
-- fn `align_edge_normal`
+- fn `align_edge_normal` — Unit normal of the Align plane through edge `rp` + t·`d` (mm) for `target`; `None` if `d` is zero.
 - fn `ToolState::new` — A fresh tool of `kind` with default options and no picks.
 - fn `ToolState::held` — A drag of this tool is held (press seen, release not yet).
 - fn `ToolState::set_held` — The press of a drag was taken (`true`) or its release (`false`).
