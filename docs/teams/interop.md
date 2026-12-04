@@ -61,6 +61,7 @@ Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
 - M7-7.13.6 (annotation to IFC and Revit):
   - Only IfcOpenShell `--rules` (see M5-15.13) catches value rules such as `IfcFontWeight.WR1`: bold is `'700'`, never `'bold'`, even where an ADR names the word.
   - An untracked file with public items makes `scripts/ferro-check` fail on `docs/api/TREE.md out of date`. Move work in progress out before a check of another branch.
+- M7-24.17 (Direct families): a Direct family drops its width / height parameters, so the IFC writer's `length_by_key(WIDTH / HEIGHT)` wrote `OverallWidth` / `OverallHeight` 0 for its doors. Read door and window sizes through `model::opening::opening_size` (it falls back to the Direct size), never by parameter, in IFC and Revit alike.
 
 ## Interfaces
 - [bim-model](bim-model.md): every new field or element.

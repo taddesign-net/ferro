@@ -4388,6 +4388,17 @@ Revit link for annotation (ADR 0016 §7): text note types, text notes, dimension
 - struct `OpAnnotationTag` — `IndependentTag.Create(doc, planViewOfLevel, reference, leader,
 - fn `annotation_ops` — Annotation operations: `(types, annotation, warnings)`. Types go before
 
+### `ferro_revit::direct_family`
+
+Direct families to Revit (ADR 0030 §1): a family whose geometry became Direct goes as a loadable family built from its solids (family free-form solids), and its instances as instances of it, so the family and its type names round-trip.
+
+- struct `OpMesh` — A triangle mesh in feet.
+- struct `OpDirectFamily` — A Direct family as a Revit loadable family: a family document from the
+- struct `OpFamilyInstance` — An instance of a Direct family that no wall hosts:
+- struct `DirectRef` — Where an instance of a Direct family points: its family and type.
+- fn `direct_ref` — The Direct family of instance `e`, if its family is Direct.
+- fn `direct_family_ops` — One [`OpDirectFamily`] per Direct family that has an instance to send
+
 ### `ferro_revit::envelope`
 
 Roofs, ceilings and floor slopes → Revit operations (ADR 0015 §5): `NewFootPrintRoof`, `NewExtrusionRoof`, `Ceiling.Create` and the floor slope arrow. Lengths in feet, angles in radians.
@@ -4395,6 +4406,7 @@ Roofs, ceilings and floor slopes → Revit operations (ADR 0015 §5): `NewFootPr
 - struct `OpRoofEdge` — One footprint edge for `FootPrintRoof`: `slope` in radians (the add-in
 - struct `OpSlope` — A slope arrow on an outline edge: index into the first loop as sent and
 - struct `Common` — Fields every roof and ceiling operation carries.
+- fn `rad` — Rounded radians so signatures ignore float noise.
 - fn `op_slope` — The slope of an outline as sent: when the outline is sent reversed
 - fn `roof_op` — The operation for a roof at level elevation `z` (mm).
 - fn `ceiling_op` — The operation for a ceiling at level elevation `z` (mm).

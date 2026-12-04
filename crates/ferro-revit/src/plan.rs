@@ -235,6 +235,14 @@ pub enum RevitOp {
         width: f64,
         height: f64,
         sill: f64,
+        /// The Ferro uid of the instance's Direct family, sent as a
+        /// [`RevitOp::DirectFamily`]: the add-in places that family's
+        /// `type_name` instead of a type of the first loaded family.
+        /// Omitted otherwise, so other openings keep their signature.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        family_uid: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        type_name: Option<String>,
         /// Phase names for `PHASE_CREATED` / `PHASE_DEMOLISHED` (looked up
         /// by name in Revit). Omitted when the element has no phases, so
         /// unphased elements keep their signature.
@@ -478,6 +486,10 @@ pub enum RevitOp {
     Dimension(crate::annotation::OpDimension),
     /// A tag of a sent element (ADR 0016 §7).
     AnnotationTag(crate::annotation::OpAnnotationTag),
+    /// A Direct family as a loadable family of free-form solids (ADR 0030 §1).
+    DirectFamily(crate::direct_family::OpDirectFamily),
+    /// An instance of a Direct family that no wall hosts (ADR 0030 §1).
+    FamilyInstance(crate::direct_family::OpFamilyInstance),
 }
 
 impl RevitOp {
@@ -519,6 +531,8 @@ impl RevitOp {
             RevitOp::DimensionType(o) => &o.uid,
             RevitOp::Dimension(o) => &o.uid,
             RevitOp::AnnotationTag(o) => &o.uid,
+            RevitOp::DirectFamily(o) => &o.uid,
+            RevitOp::FamilyInstance(o) => &o.uid,
         }
     }
 
@@ -559,6 +573,8 @@ impl RevitOp {
             RevitOp::DimensionType(o) => Some(&mut o.signature),
             RevitOp::Dimension(o) => Some(&mut o.signature),
             RevitOp::AnnotationTag(o) => Some(&mut o.signature),
+            RevitOp::DirectFamily(o) => Some(&mut o.signature),
+            RevitOp::FamilyInstance(o) => Some(&mut o.signature),
         }
     }
 
@@ -611,6 +627,8 @@ impl RevitOp {
             RevitOp::DimensionType(o) => &o.signature,
             RevitOp::Dimension(o) => &o.signature,
             RevitOp::AnnotationTag(o) => &o.signature,
+            RevitOp::DirectFamily(o) => &o.signature,
+            RevitOp::FamilyInstance(o) => &o.signature,
         }
     }
 }
@@ -1031,6 +1049,8 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                         width: r(ft(o.width.mm())),
                         height: r(ft(o.height.mm())),
                         sill: r(ft(lay.z0 - host_level + o.sill.mm())),
+                        family_uid: None,
+                        type_name: None,
                         phase_created: phase_name(e.phase_created),
                         phase_demolished: phase_name(e.phase_demolished),
                         pinned: e.pinned,
@@ -1071,6 +1091,11 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                     ("window", "OST_Windows")
                 };
                 let mm = |k: &str| length_by_key(doc, e, k).unwrap_or(0.0);
+                let direct = crate::direct_family::direct_ref(doc, e);
+                let (w, h) = direct
+                    .as_ref()
+                    .and_then(|d| d.size)
+                    .unwrap_or_else(|| (mm(fk::WIDTH), mm(fk::HEIGHT)));
                 (
                     5,
                     RevitOp::Opening {
@@ -1082,9 +1107,11 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                         host_uid: host.uid.to_string(),
                         level_uid: level_uid(host),
                         point: p3(fi.point.x, fi.point.y, host_level),
-                        width: r(ft(mm(fk::WIDTH))),
-                        height: r(ft(mm(fk::HEIGHT))),
+                        width: r(ft(w)),
+                        height: r(ft(h)),
                         sill: r(ft(fi.point.z - host_level)),
+                        family_uid: direct.as_ref().map(|d| d.family_uid.clone()),
+                        type_name: direct.map(|d| d.type_name),
                         phase_created: phase_name(e.phase_created),
                         phase_demolished: phase_name(e.phase_demolished),
                         pinned: e.pinned,
@@ -1098,6 +1125,35 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
             | ElementBody::MepCurveType(_)
             | ElementBody::MepSystem(_)
             | ElementBody::MepSystemType(_) => continue,
+            // Instances of a Direct family standing upright go as
+            // instances of that family (ADR 0030 §1).
+            ElementBody::FamilyInstance(fi)
+                if fi.up.is_none_or(|u| u.z > 1.0 - 1e-9)
+                    && crate::direct_family::direct_ref(doc, e).is_some() =>
+            {
+                let Some(d) = crate::direct_family::direct_ref(doc, e) else {
+                    continue;
+                };
+                let z = level_z(e);
+                (
+                    6,
+                    RevitOp::FamilyInstance(crate::direct_family::OpFamilyInstance {
+                        uid,
+                        signature: String::new(),
+                        name: e.label(),
+                        family_uid: d.family_uid,
+                        type_name: d.type_name,
+                        category: e.category.revit_builtin().into(),
+                        level_uid: level_uid(e),
+                        point: p3(fi.point.x, fi.point.y, z),
+                        offset: r(ft(fi.point.z - z)),
+                        rotation: crate::envelope::rad(fi.rotation.rad()),
+                        phase_created: phase_name(e.phase_created),
+                        phase_demolished: phase_name(e.phase_demolished),
+                        pinned: e.pinned,
+                    }),
+                )
+            }
             // Other instances go as shapes of their category.
             ElementBody::FamilyInstance(fi) => {
                 let Ok(m) = body_mesh(&fi.geometry) else {
@@ -1372,6 +1428,8 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
         groups[group].push(op);
     }
     groups[1].extend(crate::work_plane::sketch_plane_ops(doc));
+    // Direct families before the instances that place them (ADR 0030 §1).
+    groups[4].extend(crate::direct_family::direct_family_ops(doc));
     // Shared parameters before the elements that carry their values.
     groups[0].extend(crate::parameters::parameter_ops(doc, &categories));
     // Join rows (M5-5.2), after every element they name.
@@ -1856,6 +1914,8 @@ mod tests {
                 }
                 RevitOp::WorksetAssignments(_) => "direct_shape",
                 RevitOp::SketchPlane(_) => "reference_plane",
+                RevitOp::DirectFamily(_) => "floor_type",
+                RevitOp::FamilyInstance(_) => "direct_shape",
             })
             .collect();
         let mut sorted = kinds.clone();
