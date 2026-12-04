@@ -314,6 +314,10 @@ server (phase 3):
   set that last set it.
 - Both read the local copy's pulled change sets and the central's archive.
   Revit has neither; this is Ferro's addition (D-55).
+- *Note (Brain, 2026-12-05, M7-15.2.6):* until the local copy caches pulled
+  change sets, both read the central's `changes/` and its archive only, so they
+  need the central reachable. The local cache needs a format step and an
+  amendment of this ADR first (TREE M7-15.2.11).
 - Restoring an old state is a normal edit built with `diff` / `apply_changes`
   and needs ownership like any other edit.
 
