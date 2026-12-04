@@ -101,7 +101,8 @@ body kind, references, and for geometry each face by persistent id with
 vertex count, area (mm²) and normal, plus counts, volume (mm³), bounding box
 and relationships; for annotation its scope, placement and what it shows (a
 text note's shown text, a dimension's references, values and labels, a tag's
-tagged element and label). `--expect F` compares with a saved fingerprint (numbers
+tagged element and label). Views add their hidden elements, display style and
+`projection` (`perspective` / `parallel`, ADR 0028). `--expect F` compares with a saved fingerprint (numbers
 within 1e-6 relative) and exits 1 listing the differing paths.
 
 `tests/corpus/*.json` are sample models; `cargo test -p ferro-cli --test

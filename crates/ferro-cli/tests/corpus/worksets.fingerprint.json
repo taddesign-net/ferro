@@ -22,6 +22,7 @@
       "display_style": "shaded",
       "hidden": [],
       "name": "Shell only",
+      "projection": "perspective",
       "workset_visibility": [
         {
           "shown": false,

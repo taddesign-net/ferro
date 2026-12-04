@@ -12,6 +12,7 @@
       "hidden": [],
       "level": 1,
       "name": "WP plan",
+      "projection": "parallel",
       "work_plane": 4
     },
     "3": {
@@ -21,6 +22,7 @@
       "hidden": [],
       "level": 1,
       "name": "WP free",
+      "projection": "parallel",
       "work_plane": 7
     },
     "4": {
