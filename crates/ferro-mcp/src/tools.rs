@@ -213,10 +213,17 @@ impl Server {
                 let Some(p) = path_arg() else {
                     return err("missing path".into());
                 };
+                let view_annotation = match args.get("view_annotation") {
+                    None | Some(Value::Null) => false,
+                    Some(Value::Bool(b)) => *b,
+                    Some(_) => return err("view_annotation must be true or false".into()),
+                };
                 let doc = self.session.doc();
                 let bytes = match name {
                     "export_ifc" => {
-                        ferro_io::export_ifc(doc, self.session.kernel()).map(String::into_bytes)
+                        let options = ferro_io::IfcOptions { view_annotation };
+                        ferro_io::export_ifc_with(doc, None, &options, self.session.kernel())
+                            .map(String::into_bytes)
                     }
                     "export_obj" => ferro_io::export_obj(doc).map(String::into_bytes),
                     _ => ferro_io::export_glb(doc),
