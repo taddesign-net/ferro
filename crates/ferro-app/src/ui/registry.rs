@@ -17,6 +17,7 @@ use crate::app::FerroApp;
 use crate::app_settings::OrbitStyle;
 use crate::camera::CameraTool;
 use crate::keymap::{KeyScheme, Target};
+use crate::tools::ToolKind;
 use eframe::egui;
 use ferro_core::model::DisplayStyle;
 use ferro_core::ops::phase_commands::RenovationStatus;
@@ -434,6 +435,9 @@ pub enum Run {
     Target(Target),
     /// A palette create entry, by its stable id (`palette_create::ENTRIES`).
     Create(&'static str),
+    /// Starts a tool on one drawing method, by the method's stable key
+    /// (Structural Column → `column.structural`, ADR 0038 §6).
+    ToolMethod(ToolKind, &'static str),
     /// An app command.
     App(AppCommand),
     /// Heads a dropdown of other entries ([`Slot::Menu`]); runs nothing.
@@ -531,6 +535,7 @@ impl RegistryEntry {
     pub fn action(&self) -> Option<SearchAction> {
         match self.run {
             Run::App(c) => Some(SearchAction::Command(c)),
+            Run::ToolMethod(tool, key) => Some(SearchAction::ToolMethod(tool, key)),
             _ => self.target().map(SearchAction::Target),
         }
     }
@@ -547,7 +552,9 @@ impl RegistryEntry {
             Run::Target(t) => target_state(app, t),
             Run::App(c) => (c.available(app), c.is_on(app)),
             Run::Pending(why) => (Err(why), false),
-            Run::Create(_) | Run::Menu | Run::Widget(_) | Run::Bar => (Ok(()), false),
+            Run::Create(_) | Run::ToolMethod(..) | Run::Menu | Run::Widget(_) | Run::Bar => {
+                (Ok(()), false)
+            }
         };
         EntryState { enabled, on }
     }
@@ -839,7 +846,7 @@ impl FerroApp {
 // ------------------------------------------------------------ entries
 
 use AppCommand as A;
-use Run::{App, Bar, Create, Menu, Pending, Widget};
+use Run::{App, Bar, Create, Menu, Pending, ToolMethod, Widget};
 
 const fn tool(id: &'static str, label: &'static str, icon: Icon, t: Target) -> RegistryEntry {
     RegistryEntry {
@@ -1147,7 +1154,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         label: "Roof by Extrusion",
         icon: Icon::RoofExtrusion,
         tip: "Gable roof extruded from a profile",
-        run: Create("roof_extrusion"),
+        run: ToolMethod(ToolKind::Roof, "roof.extrusion"),
         ..E
     },
     RegistryEntry {
@@ -1178,9 +1185,10 @@ pub const ENTRIES: &[RegistryEntry] = &[
     RegistryEntry {
         id: "room_separation",
         label: "Room Separator",
+        long: "Room separation lines",
         icon: Icon::RoomSeparation,
         tip: "Room separation lines (bound rooms without walls)",
-        run: Create("room_separation"),
+        run: ToolMethod(ToolKind::Room, "room.separator"),
         mcp: &["create_room_separation_lines"],
         ..E
     },
@@ -1322,7 +1330,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         label: "Structural Column",
         icon: Icon::StructuralColumn,
         tip: "Structural column from the active level to the next",
-        run: Create("structural_column"),
+        run: ToolMethod(ToolKind::Column, "column.structural"),
         mcp: &["create_column"],
         ..E
     },
@@ -1339,30 +1347,30 @@ pub const ENTRIES: &[RegistryEntry] = &[
     RegistryEntry {
         id: "foundation_isolated",
         label: "Isolated",
-        long: "Isolated foundation",
+        long: "Foundation: isolated footing",
         icon: Icon::Foundation,
         tip: "Isolated footing: click, or a window over the grids",
-        run: Create("foundation_isolated"),
+        run: ToolMethod(ToolKind::Foundation, "foundation.isolated"),
         mcp: &["create_foundation"],
         ..E
     },
     RegistryEntry {
         id: "foundation_wall",
         label: "Wall",
-        long: "Wall foundation",
+        long: "Foundation: wall",
         icon: Icon::Foundation,
         tip: "Wall foundation: pick walls",
-        run: Create("foundation_wall"),
+        run: ToolMethod(ToolKind::Foundation, "foundation.wall"),
         mcp: &["create_foundation"],
         ..E
     },
     RegistryEntry {
         id: "foundation_slab",
         label: "Slab",
-        long: "Foundation slab",
+        long: "Foundation: slab",
         icon: Icon::Foundation,
         tip: "Foundation slab: sketch, or click inside walls",
-        run: Create("foundation_slab"),
+        run: ToolMethod(ToolKind::Foundation, "foundation.slab_sketch"),
         mcp: &["create_foundation"],
         ..E
     },

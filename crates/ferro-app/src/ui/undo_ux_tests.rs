@@ -238,8 +238,8 @@ fn undo_ux_structural_column_step_is_named_for_its_function() {
         json!({"location": {"x": x, "y": 0, "z": 0}, "level": level, "height": 3000,
                "category": "structural_columns"})
     };
-    let i = super::palette_create::index_of("structural_column").expect("entry");
-    h.app.run_create_entry(i);
+    let entry = super::registry::get("structural_column").expect("entry");
+    super::registry::invoke(&mut h.app, entry);
     assert_eq!(h.app.tool.kind, ToolKind::Column);
     assert!(h.run("create_column", column(0.0)));
     assert_eq!(h.app.undo_list()[0], "Structural Column");

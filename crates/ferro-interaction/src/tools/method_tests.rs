@@ -1542,30 +1542,6 @@ fn room_separators_by_chain_rectangle_and_3d() {
     assert!(refused(h.finish(&mut t)).contains("one height"));
 }
 
-#[test]
-fn ribbon_entries_start_their_method() {
-    for (id, kind, key) in [
-        ("structural_column", ToolKind::Column, "column.structural"),
-        ("roof_extrusion", ToolKind::Roof, "roof.extrusion"),
-        ("room_separation", ToolKind::Room, "room.separator"),
-        (
-            "foundation_isolated",
-            ToolKind::Foundation,
-            "foundation.isolated",
-        ),
-        ("foundation_wall", ToolKind::Foundation, "foundation.wall"),
-        (
-            "foundation_slab",
-            ToolKind::Foundation,
-            "foundation.slab_sketch",
-        ),
-    ] {
-        assert_eq!(entry_method(id), Some((kind, key)));
-        assert!(kind.methods().iter().any(|m| m.key == key), "{key}");
-    }
-    assert_eq!(entry_method("place_basic_door"), None);
-}
-
 // ------------------------------------------------------------ foundations
 
 #[test]

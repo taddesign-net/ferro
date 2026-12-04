@@ -1,13 +1,11 @@
 //! Command palette create entries (`Target::Create`), listed after the
 //! built-in targets, each with its Ribbon button through the command
-//! registry (ADR 0022). An entry with a drawing method
-//! (`tools::entry_method`) starts that tool on it; any other entry builds one
-//! command with default parameters from the document and the active level.
+//! registry (ADR 0022). Each entry builds one command with default
+//! parameters from the document and the active level; functions that
+//! start a tool on a drawing method are `Run::ToolMethod` entries instead.
 
 use crate::app::FerroApp;
 use ferro_core::{AnyCommand, Document, ElementId};
-
-mod envelope;
 
 /// One palette entry: its label and how it builds its command. `build`
 /// returns `None` when the document cannot supply the defaults (no level,
@@ -30,40 +28,6 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         id: "place_basic_window",
         label: "Basic Window (load the family, then place in a wall)",
         build: |doc, level| ferro_core::ops::family_commands::builtin_placement(doc, level, false),
-    },
-    CreateEntry {
-        id: "structural_column",
-        label: "Structural Column",
-        build: structure::structural_column,
-    },
-    CreateEntry {
-        id: "foundation_isolated",
-        label: "Foundation: isolated footing (1500 x 1500)",
-        build: structure::isolated_footing,
-    },
-    CreateEntry {
-        id: "foundation_wall",
-        label: "Foundation: under the first wall without one",
-        build: structure::wall_foundation,
-    },
-    CreateEntry {
-        id: "foundation_slab",
-        label: "Foundation: slab (10 x 8 m)",
-        build: structure::foundation_slab,
-    },
-    CreateEntry {
-        id: "roof_extrusion",
-        label: "Roof by extrusion",
-        build: envelope::extrusion_roof,
-    },
-    CreateEntry {
-        id: "room_separation",
-        label: "Room separation lines",
-        build: |_, level| {
-            let p = |x: f64, y: f64| serde_json::json!({"x": x, "y": y, "z": 0.0});
-            let args = serde_json::json!({"points": [p(0.0, 1000.0), p(4000.0, 1000.0), p(4000.0, 4000.0), p(0.0, 4000.0)], "closed": true, "level": level?});
-            AnyCommand::from_tool("create_room_separation_lines", &args).ok()
-        },
     },
     CreateEntry {
         id: "model_line",
@@ -97,42 +61,6 @@ mod structure {
     fn cmd(name: &str, args: Value) -> Option<AnyCommand> {
         AnyCommand::from_tool(name, &args).ok()
     }
-
-    pub(super) fn structural_column(_: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
-        cmd(
-            "create_column",
-            json!({"location": {"x": 0, "y": 0, "z": 0}, "level": level?, "height": 3000, "category": "structural_columns"}),
-        )
-    }
-
-    pub(super) fn isolated_footing(_: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
-        cmd(
-            "create_foundation",
-            json!({"kind": "isolated", "location": {"x": 0, "y": 0, "z": 0}, "level": level?}),
-        )
-    }
-
-    pub(super) fn wall_foundation(doc: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
-        let has_one = |w: ElementId| {
-            doc.elements()
-                .any(|e| e.host_id == Some(w) && matches!(e.body, ElementBody::Foundation(_)))
-        };
-        let wall = doc
-            .elements()
-            .filter(|e| e.as_wall().is_some() && (level.is_none() || e.level_id == level))
-            .map(|e| e.id)
-            .find(|w| !has_one(*w))?;
-        cmd("create_foundation", json!({"kind": "wall", "wall": wall}))
-    }
-
-    pub(super) fn foundation_slab(_: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
-        cmd(
-            "create_foundation",
-            json!({"kind": "slab", "level": level?, "outline": [
-                {"x": 0, "y": 0, "z": 0}, {"x": 10000, "y": 0, "z": 0},
-                {"x": 10000, "y": 8000, "z": 0}, {"x": 0, "y": 8000, "z": 0}]}),
-        )
-    }
 }
 
 /// Index of the entry with stable id `id`.
@@ -149,16 +77,11 @@ pub(crate) fn label(i: u16) -> &'static str {
 }
 
 impl FerroApp {
-    /// Start palette entry `i`: its tool on its drawing method, else its one
-    /// command (one undo step).
+    /// Run palette entry `i`: its one command (one undo step).
     pub(crate) fn run_create_entry(&mut self, i: u16) {
         let Some(entry) = ENTRIES.get(usize::from(i)) else {
             return;
         };
-        if let Some((k, key)) = crate::tools::entry_method(entry.id) {
-            self.set_tool_method(k, key);
-            return;
-        }
         match (entry.build)(self.doc(), self.active_level) {
             Some(cmd) => {
                 self.run(cmd);

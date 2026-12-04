@@ -110,6 +110,58 @@ fn every_palette_create_entry_has_exactly_one_entry() {
     }
 }
 
+/// Every `ToolMethod` key is a drawing method of its tool (ADR 0038 §6),
+/// and the functions that start a tool on a method keep their method.
+#[test]
+fn every_tool_method_key_is_a_drawing_method_of_its_tool() {
+    let mut n = 0;
+    for e in ENTRIES {
+        if let Run::ToolMethod(tool, key) = e.run {
+            n += 1;
+            assert!(
+                tool.methods().iter().any(|m| m.key == key),
+                "{}: {tool:?} has no drawing method {key}",
+                e.id
+            );
+            assert!(
+                crate::tools::ToolState::new(tool).set_method_key(key),
+                "{}: {key}",
+                e.id
+            );
+        }
+    }
+    for (id, tool, key) in [
+        ("structural_column", ToolKind::Column, "column.structural"),
+        ("roof_extrusion", ToolKind::Roof, "roof.extrusion"),
+        ("room_separation", ToolKind::Room, "room.separator"),
+        (
+            "foundation_isolated",
+            ToolKind::Foundation,
+            "foundation.isolated",
+        ),
+        ("foundation_wall", ToolKind::Foundation, "foundation.wall"),
+        (
+            "foundation_slab",
+            ToolKind::Foundation,
+            "foundation.slab_sketch",
+        ),
+    ] {
+        let e = get(id).unwrap_or_else(|| panic!("{id}"));
+        assert!(
+            matches!(e.run, Run::ToolMethod(t, k) if t == tool && k == key),
+            "{id}"
+        );
+        assert_eq!(
+            e.action(),
+            Some(SearchAction::ToolMethod(tool, key)),
+            "{id}"
+        );
+    }
+    assert_eq!(n, 6);
+    // The check itself refuses a key the tool does not have.
+    assert!(!crate::tools::ToolState::new(ToolKind::Wall).set_method_key("wall.no_such_method"));
+}
+
 #[test]
 fn every_app_command_has_exactly_one_entry() {
     let all = AppCommand::all();

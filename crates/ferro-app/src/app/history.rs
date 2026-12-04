@@ -190,7 +190,9 @@ fn method_entry_label(name: &str, tool: ToolKind, method: &str) -> Option<&'stat
             && !matches!(e.run, registry::Run::Pending(_))
     });
     registry::ENTRIES.iter().find_map(|e| {
-        let (k, key) = crate::tools::entry_method(e.id)?;
+        let registry::Run::ToolMethod(k, key) = e.run else {
+            return None;
+        };
         let owns = method == key
             || method
                 .strip_prefix(key)

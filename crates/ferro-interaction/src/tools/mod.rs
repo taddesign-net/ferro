@@ -46,20 +46,6 @@ pub use method::{DrawingMethod, MethodRun};
 pub use shapes::{flip_along, MethodName};
 pub use solid::{join_command, outer_shell_command, solid_command};
 
-/// The tool and drawing method that a Ribbon create entry starts, by the
-/// entry's stable id (Structural Column, Roof by Extrusion, Room Separator).
-pub fn entry_method(id: &str) -> Option<(ToolKind, &'static str)> {
-    Some(match id {
-        "structural_column" => (ToolKind::Column, "column.structural"),
-        "roof_extrusion" => (ToolKind::Roof, "roof.extrusion"),
-        "room_separation" => (ToolKind::Room, "room.separator"),
-        "foundation_isolated" => (ToolKind::Foundation, "foundation.isolated"),
-        "foundation_wall" => (ToolKind::Foundation, "foundation.wall"),
-        "foundation_slab" => (ToolKind::Foundation, "foundation.slab_sketch"),
-        _ => return None,
-    })
-}
-
 /// A tool of the Ribbon, Tool Strip or keymap (D-72).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolKind {
