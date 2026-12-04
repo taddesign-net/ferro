@@ -86,8 +86,9 @@ elements) stays generated at run time and is not in the table.
   names an entry; menu heads and stacks are well formed;
 - every MCP tool of `ferro_tools::list()` is either in some entry's `mcp`,
   or in `ELSEWHERE` with where it lives: `Query` (read-only), `Agent` (agent
-  plumbing), `Panel(name)` (edited in a panel that calls it), or
-  `Gap(task)` (a user verb with no UI yet). The `Gap` count may only go
+  plumbing), `Panel(name)` (edited in a panel that calls it), `Tool(how)`
+  (run by a modifier or step of a tool, e.g. Eraser + Ctrl for `soften_edges`;
+  added 2026-12-05, M7-24.12.6), or `Gap(task)` (a user verb with no UI yet). The `Gap` count may only go
   down (`MAX_GAPS`);
 - ids are unique snake_case, aliases unique and upper case, every icon
   paints, and the Revit codes `WA` `DR` `WN` `MM` `AL` still run at once in
