@@ -3303,6 +3303,17 @@ Mirror and align (ADR 0017): `mirror_elements` reflects elements across a plane 
 - struct `AlignElements` — Align elements to a reference (Revit *Align*, ADR 0017 §2): translate
 - fn `AlignElements::vector` — The translation (mm) that aligns the target to the reference.
 
+### `ferro_core::ops::ownership`
+
+The worksharing seam of a commit (ADR 0020 §3.4–§3.6): a `Transaction` asks an injected [`OwnershipCheck`] whether the uids it touches may be edited. Core only lists them; who owns what lives in the central.
+
+- enum `UidChange` — How a commit touches a uid.
+- const `PROJECT_SETTINGS_KEY` — The ownership key of document-level settings (ADR 0020 §12): project
+- enum `TouchedKind` — What a [`TouchedUid`] names.
+- struct `TouchedUid` — One uid a commit touches, for an [`OwnershipCheck`].
+- trait `OwnershipCheck` — Whether a commit may edit what it touches (ADR 0020 §3.4); injected
+- fn `touched_uids` — What going from `base` to `work` touches: changed elements with their
+
 ### `ferro_core::ops::parameter_commands`
 
 Commands on parameter definitions (ADR 0004 §2.3). Each `NAME` is also the MCP tool name.
@@ -3388,6 +3399,8 @@ Room commands (ADR 0015 §5): `create_room`, `set_room`, `create_room_separation
 - struct `Session` — Owns the current document, undo / redo, transaction groups and the journal.
 - fn `Session::new`
 - fn `Session::with_kernel` — The same session with a geometry kernel (ADR 0007, D-78), injected
+- fn `Session::with_ownership` — The same session with an ownership check (ADR 0020 §3.4), asked by
+- fn `Session::set_ownership` — Attach or remove the ownership check.
 - fn `Session::set_kernel` — Attach or remove the geometry kernel.
 - fn `Session::kernel` — The attached geometry kernel, if any.
 - fn `Session::cut_cache` — The session's cache of cut results (M5-5.7), shared by its
@@ -3478,8 +3491,10 @@ Column and beam commands (ADR 0015 §5): `create_column_type`, `set_column_type`
 - struct `SequentialIds` — Deterministic ids: UUID v7 with a fixed timestamp and a counter.
 - fn `SequentialIds::new`
 - struct `Transaction` — An atomic unit of change (§4.3). Commands mutate a working copy; `finish`
+- type `Finished` — A finished transaction: the new document, what changed, its warnings and
 - fn `Transaction::new`
 - fn `Transaction::with_kernel` — The same transaction with a geometry kernel (ADR 0007), injected like
+- fn `Transaction::with_ownership` — The same transaction with an ownership check (ADR 0020 §3.4), asked
 - fn `Transaction::with_cut_cache` — The same transaction with a cache of cut results (M5-5.7), shared
 - fn `Transaction::kernel` — The session's geometry kernel, for commands that need booleans.
 - fn `Transaction::name`

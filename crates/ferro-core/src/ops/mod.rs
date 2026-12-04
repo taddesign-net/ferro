@@ -17,6 +17,7 @@ pub mod form_commands;
 pub mod geometry_source;
 pub mod material_commands;
 pub mod mirror_align_commands;
+mod ownership;
 pub mod parameter_commands;
 pub mod phase_commands;
 pub mod pin_commands;
@@ -46,6 +47,7 @@ pub mod structure_commands;
 pub use commands::{AnyCommand, Command, CommandOutput};
 pub use events::DocumentChanged;
 pub use failure::{CommandError, Failure, Severity};
+pub use ownership::{OwnershipCheck, TouchedKind, TouchedUid, UidChange, PROJECT_SETTINGS_KEY};
 pub use session::{Actor, ActorKind, ExecContext, JournalEntry, Outcome, Session, SubTransaction};
 pub use transaction::{IdSource, SequentialIds, Transaction};
 #[cfg(test)]
@@ -82,6 +84,8 @@ mod mirror_body_tests;
 mod new_start_face_tests;
 #[cfg(test)]
 mod opening_tests;
+#[cfg(test)]
+mod ownership_tests;
 #[cfg(test)]
 mod phase_tests;
 #[cfg(test)]
