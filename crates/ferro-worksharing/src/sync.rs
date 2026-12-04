@@ -10,7 +10,7 @@
 use crate::central::Central;
 use crate::change_set::{Author, ChangeSet};
 use crate::ownership::{Owner, OwnershipKey};
-use crate::{failure, INVALID_CENTRAL, SYNC_CONFLICT};
+use crate::{failure, CENTRAL_BUSY, INVALID_CENTRAL, SYNC_CONFLICT};
 use ferro_core::algo::Kernel;
 use ferro_core::model::change::{conflicts, diff_results, Change};
 use ferro_core::model::{Document, Uid};
@@ -205,9 +205,6 @@ fn apply(
 /// Pulled state: the central now, the base with my own interrupted sets,
 /// the others' changes, and the seqs read.
 struct Pulled {
-    /// The central at `last`.
-    read_base: Document,
-    /// `read_base` with my own sets written past a fresh claim.
     central_now: Document,
     my_base: Document,
     theirs: Vec<Change>,
@@ -239,15 +236,7 @@ fn pull(
         seqs.push(set.seq);
     }
     let last = sets.last().map_or(local.synced_seq, |s| s.seq);
-    let read_base = central_now.clone();
-    let mine = |s: &&ChangeSet| s.author.local_copy == local.local_copy;
-    for set in read.after_claim.iter().filter(mine) {
-        let what = format!("change set {}", set.seq);
-        central_now = apply(&central_now, &set.changes, kernel, &what)?.0;
-        my_base = apply(&my_base, &set.changes, kernel, &what)?.0;
-    }
     Ok(Pulled {
-        read_base,
         central_now,
         my_base,
         theirs,
@@ -390,6 +379,17 @@ pub fn synchronize_central(
     let mine =
         diff_results(&pulled.central_now, &merged).map_err(|e| failure(e.code, e.message))?;
     checkpoint("Merged")?;
+    // Sets after a fresh claim are not read yet: writing past them would
+    // skip merging them (ADR 0020 §4.4), so a sync with changes waits.
+    if let (Some(claim), false) = (pulled.blocked, mine.is_empty()) {
+        return Err(failure(
+            CENTRAL_BUSY,
+            format!(
+                "change set {claim} is still being written by another sync (or that sync stopped less than 10 minutes ago); nothing was written, try again"
+            ),
+        )
+        .into());
+    }
     let written = if mine.is_empty() {
         None
     } else {
@@ -407,17 +407,11 @@ pub fn synchronize_central(
         );
         Some(central.write_change_set(&guard, set)?.seq)
     };
-    // Past a fresh claim the copy stays synced to the last set it read, with
-    // that central as its base: its own set comes back as one of its
-    // interrupted sets once the sets between can be read.
-    let (synced_seq, sync_base) = match pulled.blocked {
-        Some(_) => (pulled.last, pulled.read_base.clone()),
-        None => (written.unwrap_or(pulled.last), merged.clone()),
-    };
+    let synced_seq = written.unwrap_or(pulled.last);
     checkpoint("Written")?;
     // Compaction is an optimisation: a failure leaves the old base in use.
     let mut compacted = None;
-    if let (Ok(mut info), None) = (central.info(), pulled.blocked) {
+    if let Ok(mut info) = central.info() {
         if synced_seq.saturating_sub(info.base_seq) >= options.compact_after.max(1)
             && central.write_base(&guard, synced_seq, &merged).is_ok()
         {
@@ -435,7 +429,7 @@ pub fn synchronize_central(
     drop(guard);
     let local = LocalCopy {
         synced_seq,
-        sync_base,
+        sync_base: merged.clone(),
         ..local
     };
     ferro_io::save_local_copy(local_path, &merged, journal, &local).map_err(io)?;
@@ -464,7 +458,7 @@ pub fn reload_central(
     let (merged, warnings) = merge(&pulled, current, resolutions, kernel)?;
     let local = LocalCopy {
         synced_seq: pulled.last,
-        sync_base: pulled.read_base.clone(),
+        sync_base: pulled.central_now.clone(),
         ..local
     };
     ferro_io::save_local_copy(local_path, &merged, journal, &local).map_err(io)?;
@@ -831,71 +825,116 @@ mod tests {
         same(o.a.s.doc(), o.b.s.doc());
     }
 
-    /// A dead sync's fresh claim on seq 1 stops every pull: each copy still
-    /// writes, stays synced to seq 0, and reads every set once the claim
-    /// is stale; nothing is compacted past it.
-    #[test]
-    fn a_sync_past_a_fresh_claim_keeps_reading_from_before_it() {
-        let mut o = office(false);
+    /// A dead sync's claim on seq 1, fresh; returns its path.
+    fn dead_claim(o: &Office) -> PathBuf {
         let claim = o.central.root().join("changes").join("1.claim");
         std::fs::write(
             &claim,
             r#"{"owner":{"user":"dead","local_copy":"0"},"since":0}"#,
         )
         .unwrap();
-        let options = SyncOptions {
-            compact_after: 1,
-            ..SyncOptions::default()
-        };
-        let wa = o.a.wall(0);
-        run(&mut o.a.s, "set_name", json!({"element": wa, "name": "A"}));
-        let r = o.a.sync(&options).unwrap();
-        assert_eq!((r.pulled, r.written, r.compacted), (vec![], Some(2), None));
-        assert_eq!(o.a.stored().0, 0, "synced to the last set read");
-        let wb = o.b.wall(1);
-        run(&mut o.b.s, "set_name", json!({"element": wb, "name": "B"}));
-        let r = o.b.sync(&options).unwrap();
-        assert_eq!((r.pulled, r.written), (vec![], Some(3)));
-        assert_eq!(
-            o.b.name_of(o.b.wall(0)),
-            None,
-            "A's set is behind the claim"
-        );
-        let r = o.b.sync(&options).unwrap();
-        assert_eq!(
-            (r.pulled, r.written),
-            (vec![], None),
-            "nothing written twice"
-        );
-        let wall = o.b.wall(0);
-        let level = o.b.s.doc().get(wall).unwrap().level_id;
-        run(
-            &mut o.b.s,
-            "create_wall",
-            json!({"start": [0, 9000, 0], "end": [3000, 9000, 0], "level": level, "height": 3000}),
-        );
-        let r = o.b.sync(&options).unwrap();
-        assert_eq!(r.written, Some(4));
-        let four = o.central.read_after(3).unwrap().sets;
-        assert!(
-            four[0].changes.iter().all(|c| !c.path().contains("name")),
-            "only the new wall: {:?}",
-            four[0].changes
-        );
-        assert_eq!(o.central.info().unwrap().base_seq, 0);
+        claim
+    }
+
+    /// Age a claim past the stale period.
+    fn make_stale(claim: &std::path::Path) {
         std::fs::File::options()
             .write(true)
-            .open(&claim)
+            .open(claim)
             .and_then(|f| f.set_modified(std::time::UNIX_EPOCH))
             .unwrap();
-        for desk in [&mut o.a, &mut o.b] {
-            let r = desk.sync(&SyncOptions::default()).unwrap();
-            assert_eq!((r.pulled, r.written), (vec![2, 3, 4], None));
-            assert_eq!(desk.stored().0, 4);
-        }
+    }
+
+    /// A fresh claim stops every pull: a sync with changes is refused with
+    /// `central_busy` and changes neither the central nor its local copy;
+    /// a sync with nothing to write goes through; once the claim is stale
+    /// both copies sync on.
+    #[test]
+    fn a_sync_with_changes_waits_while_a_fresh_claim_blocks_the_pull() {
+        let mut o = office(false);
+        let claim = dead_claim(&o);
+        let wa = o.a.wall(0);
+        run(&mut o.a.s, "set_name", json!({"element": wa, "name": "A"}));
+        let before = o.a.stored();
+        let files = || {
+            std::fs::read_dir(o.central.root().join("changes"))
+                .unwrap()
+                .count()
+        };
+        let n = files();
+        let e = o.a.sync(&SyncOptions::default()).unwrap_err();
+        assert_eq!(e.failure.code, CENTRAL_BUSY, "{:?}", e.failure);
+        assert_eq!(files(), n, "nothing written");
+        assert_eq!(o.a.stored(), before, "local copy unchanged");
+        assert!(
+            !o.central.root().join("sync.lock").exists(),
+            "lock released"
+        );
+        let r = o.b.sync(&SyncOptions::default()).unwrap();
+        assert_eq!((r.pulled, r.written), (vec![], None));
+        make_stale(&claim);
+        let r = o.a.sync(&SyncOptions::default()).unwrap();
+        assert_eq!((r.pulled, r.written), (vec![], Some(2)));
+        let r = o.b.sync(&SyncOptions::default()).unwrap();
+        assert_eq!((r.pulled, r.written), (vec![2], None));
         same(o.a.s.doc(), o.b.s.doc());
-        assert_eq!(o.b.name_of(o.b.wall(0)).as_deref(), Some("A"));
-        assert_eq!(o.a.name_of(o.a.wall(1)).as_deref(), Some("B"));
+    }
+
+    /// qa-release's probe: A deletes a wall and B renames it while a fresh
+    /// claim blocks the pull. Neither writes; once the claim is stale, B
+    /// gets the delete-versus-edit conflict and the central stays usable.
+    #[test]
+    fn a_delete_and_a_rename_behind_a_fresh_claim_end_in_a_conflict() {
+        let mut o = office(false);
+        let claim = dead_claim(&o);
+        let wa = o.a.wall(0);
+        run(&mut o.a.s, "delete_elements", json!({"elements": [wa]}));
+        let wb = o.b.wall(0);
+        run(&mut o.b.s, "set_name", json!({"element": wb, "name": "B"}));
+        for desk in [&mut o.a, &mut o.b] {
+            let e = desk.sync(&SyncOptions::default()).unwrap_err();
+            assert_eq!(e.failure.code, CENTRAL_BUSY);
+        }
+        assert_eq!(o.central.last_seq().unwrap(), 1, "only the claim");
+        make_stale(&claim);
+        o.a.sync(&SyncOptions::default()).unwrap();
+        let e = o.b.sync(&SyncOptions::default()).unwrap_err();
+        assert_eq!(e.failure.code, SYNC_CONFLICT);
+        let mut theirs = SyncOptions::default();
+        theirs
+            .resolutions
+            .insert(e.conflicts[0].path.clone(), Side::Theirs);
+        o.b.sync(&theirs).unwrap();
+        o.a.sync(&SyncOptions::default()).unwrap();
+        same(o.a.s.doc(), o.b.s.doc());
+        assert_eq!(
+            o.b.s
+                .doc()
+                .elements()
+                .filter(|e| e.as_wall().is_some())
+                .count(),
+            1
+        );
+    }
+
+    /// qa-release's probe: two renames of one wall behind a fresh claim are
+    /// not a silent last-writer-wins: the second copy gets the conflict.
+    #[test]
+    fn two_renames_behind_a_fresh_claim_are_a_conflict() {
+        let mut o = office(false);
+        let claim = dead_claim(&o);
+        let (wa, wb) = (o.a.wall(0), o.b.wall(0));
+        run(&mut o.a.s, "set_name", json!({"element": wa, "name": "A"}));
+        run(&mut o.b.s, "set_name", json!({"element": wb, "name": "B"}));
+        assert_eq!(
+            o.a.sync(&SyncOptions::default()).unwrap_err().failure.code,
+            CENTRAL_BUSY
+        );
+        make_stale(&claim);
+        assert_eq!(o.a.sync(&SyncOptions::default()).unwrap().written, Some(2));
+        let e = o.b.sync(&SyncOptions::default()).unwrap_err();
+        assert_eq!(e.failure.code, SYNC_CONFLICT);
+        assert_eq!(e.conflicts.len(), 1);
     }
 
     #[test]

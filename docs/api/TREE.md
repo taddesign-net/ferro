@@ -5038,7 +5038,7 @@ Strict ownership at commit (ADR 0020 §3.5), workset claims and relinquish (§4.
 - fn `Central::read_base` — Read the base snapshot `base/<seq>.fro`.
 - fn `Central::write_base` — Write the base snapshot `base/<seq>.fro` (under `sync.lock`); never replaces one.
 - fn `Central::change_sets_after` — The change sets after `seq`, oldest first; stops at a sync still writing.
-- fn `Central::read_after` — The change sets after `seq` up to a fresh claim, and the sets written
+- fn `Central::read_after` — The change sets after `seq` up to a fresh claim, and that claim.
 - fn `Central::last_seq` — Highest seq claimed or written, or the base seq when there is none.
 - fn `Central::write_change_set` — Write `set` as the next change set (under `sync.lock`): claim the seq, then publish.
 - fn `Central::owner_of` — Who owns `key`, if anyone.

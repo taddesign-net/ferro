@@ -51,8 +51,6 @@ pub struct ReadSets {
     /// The seq of a fresh claim the reading stopped at: a sync still
     /// writing, or one that died less than a stale period ago.
     pub blocked: Option<u64>,
-    /// The sets written after `blocked`; not yet in order to apply.
-    pub after_claim: Vec<ChangeSet>,
 }
 
 impl Central {
@@ -223,8 +221,7 @@ impl Central {
         Ok(self.read_after(seq)?.sets)
     }
 
-    /// The change sets after `seq` up to a fresh claim, and the sets written
-    /// after that claim.
+    /// The change sets after `seq` up to a fresh claim, and that claim.
     pub fn read_after(&self, seq: u64) -> Result<ReadSets, Failure> {
         let written = self.seqs("json")?;
         let claims: BTreeMap<u64, PathBuf> = self
@@ -244,15 +241,9 @@ impl Central {
                 out.push(self.read_change_set(want)?);
             } else if let Some(claim) = claims.get(&want) {
                 if !is_stale(claim) {
-                    let after_claim = written
-                        .iter()
-                        .filter(|s| **s > want)
-                        .map(|s| self.read_change_set(*s))
-                        .collect::<Result<_, _>>()?;
                     return Ok(ReadSets {
                         sets: out,
                         blocked: Some(want),
-                        after_claim,
                     });
                 }
             } else {
@@ -266,7 +257,6 @@ impl Central {
         Ok(ReadSets {
             sets: out,
             blocked: None,
-            after_claim: Vec::new(),
         })
     }
 

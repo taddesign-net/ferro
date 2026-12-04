@@ -541,11 +541,16 @@ fn a_sync_killed_between_claim_and_write_does_not_lose_changes() {
     let walls = o.a.walls();
     o.a.edit("set_name", json!({"element": walls[0].1, "name": "A"}))
         .expect("edit");
-    o.a.sync(&mut rng);
     let walls = o.b.walls();
     o.b.edit("set_name", json!({"element": walls[1].1, "name": "B"}))
         .expect("edit");
-    o.b.sync(&mut rng);
+    // While the claim is fresh, a sync with changes writes nothing.
+    for desk in [&o.a, &o.b] {
+        let e = synchronize_central(&desk.path, desk.s.doc(), &[], &SyncOptions::default(), None)
+            .expect_err("a fresh claim blocks the pull");
+        assert_eq!(e.failure.code, CENTRAL_BUSY);
+    }
+    assert_eq!(o.central.last_seq().ok(), Some(1), "only the claim");
     // Later the claim is stale and every set is read.
     age_leftovers(o.central.root());
     converge(&mut o, &mut rng, "fresh claim");

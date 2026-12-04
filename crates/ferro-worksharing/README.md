@@ -24,11 +24,9 @@ sync.lock               {owner, token, since} while a sync runs
   a claim with no change set, so they never skip a sync still writing.
   A claim older than `SYNC_LOCK_STALE` (600 s) with no change set came
   from a killed sync and is skipped.
-  A sync that stops at a fresh claim still writes its own set (after the
-  claim), but its local copy stays synced to the last set it read, with
-  that central as its sync base. Its sets past the claim count as its own
-  interrupted sets until the claim is written or stale; the others' sets
-  past it are read then. Nothing is compacted past a fresh claim.
+  A sync with changes whose pull stops at a fresh claim writes nothing and
+  fails with `central_busy` (writing past sets it has not read would skip
+  merging them); a sync with nothing to write pulls up to the claim.
 - An edit both copies made (the same element deleted twice) is not a
   conflict and is not applied a second time.
 - `sync.lock` older than 600 s (by its `since`, or by file time when
