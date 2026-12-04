@@ -34,8 +34,9 @@ pub const NAMES: &[&str] = &[
     "get_blame",
 ];
 
-/// The open document's local copy: its file, `worksharing` table and the
-/// ownership check every commit asks.
+/// The open document's local copy, with the ownership check its commits ask.
+///
+/// Holds the `.fro` path, its `worksharing` table and the check.
 #[derive(Debug, Clone)]
 pub struct Worksharing {
     path: PathBuf,
@@ -75,8 +76,7 @@ impl Worksharing {
         self.check.clone()
     }
 
-    /// Save `session`'s document and journal to the local copy, keeping its
-    /// `worksharing` table.
+    /// Save `session`'s document and journal in place, keeping the `worksharing` table.
     pub fn save(&self, session: &Session) -> Result<(), Failure> {
         ferro_io::save_local_copy(&self.path, session.doc(), session.journal(), &self.local)
             .map_err(io)
@@ -92,8 +92,9 @@ impl Worksharing {
     }
 }
 
-/// The ownership check while an agent proposal is open (ADR 0020 §3.7):
-/// every commit is granted and what it touches is recorded; [`accept`]
+/// The ownership check while an agent proposal is open (ADR 0020 §3.7).
+///
+/// Every commit is granted and what it touches is recorded; [`accept`]
 /// asks the local copy's check once for all of it.
 ///
 /// [`accept`]: ProposalOwnership::accept
@@ -111,8 +112,9 @@ impl ProposalOwnership {
         }
     }
 
-    /// Ask the deferred check for everything the proposal touched: `Ok`
-    /// borrows what is free, `Err` is the refusal (`owned_by_other`…).
+    /// Ask the deferred check once for everything the proposal touched.
+    ///
+    /// `Ok` borrows what is free; `Err` is the refusal (`owned_by_other`…).
     pub fn accept(&self) -> Result<Vec<Uid>, Failure> {
         let touched = self.touched.lock().map(|t| t.clone()).unwrap_or_default();
         if touched.is_empty() {
@@ -135,9 +137,10 @@ impl OwnershipCheck for ProposalOwnership {
     }
 }
 
-/// Open an agent proposal as a group named `name`: commits inside it are
-/// recorded, not checked, until [`accept_proposal`]. Returns the check to
-/// pass back; `None` when the document is not a local copy (nothing to check).
+/// Open an agent proposal whose commits are recorded, not checked, until accept.
+///
+/// The group is named `name`. Returns the check to pass to
+/// [`accept_proposal`]; `None` when the document is not a local copy.
 pub fn begin_proposal(
     session: &mut Session,
     ws: Option<&Worksharing>,
@@ -153,10 +156,11 @@ pub fn begin_proposal(
     proposal
 }
 
-/// Accept the open proposal: the local copy's check runs on everything it
-/// touched; granted, the group becomes one undo step; refused, the whole
-/// proposal is rolled back and the refusal returned. The local copy's
-/// check is attached again either way.
+/// Accept the open proposal, checking everything it touched once.
+///
+/// Granted, the group becomes one undo step; refused, the whole proposal
+/// is rolled back and the refusal returned. The local copy's check is
+/// attached again either way.
 pub fn accept_proposal(
     session: &mut Session,
     ws: Option<&Worksharing>,
@@ -225,9 +229,10 @@ pub fn tools() -> Vec<Value> {
     ]
 }
 
-/// Run a worksharing tool; `None` when `name` is not one. `ws` is the open
-/// document's local copy, set by `create_central` / `create_local`; the
-/// session's ownership check follows it.
+/// Run a worksharing tool; `None` when `name` is not one.
+///
+/// `ws` is the open document's local copy, set by `create_central` /
+/// `create_local`; the session's ownership check follows it.
 pub fn call(
     ws: &mut Option<Worksharing>,
     session: &mut Session,
