@@ -103,7 +103,7 @@ Each input is a plain serde enum, so tests, MCP and replay logs share one form:
 | `Pointer` | The cursor as a `Ray` (world, mm), the cursor position, a `Projection` (§3.1) and the held modifiers (`shift` locks the inferred direction, `ctrl` copies while moving; the host maps macOS Cmd to `ctrl`), so a held key changes the preview before any click. |
 | `Click` / `DoubleClick` | The button and the modifiers (`shift`, `ctrl`, `alt`). |
 | `DragStart` / `DragTo` / `DragEnd` | The button and the modifiers. Position comes from the last `Pointer`. |
-| `Key` | `Tab`, `Esc`, `Enter`, `Backspace`, arrow locks, `Delete`, plus the modifiers. |
+| `Key` | An `InputKey` (`Tab`, `Esc`, `Enter`, `Backspace`, arrow locks, `Delete`) plus the modifiers. The value type is `InputKey`, not `Key`, because *Key* is a forbidden word in the glossary (the `ElementId` row) (M7-26.2.1, 2026-12-04). |
 | `Text` | Typed VCB text (`"3000"`, `"3m"`, `"*4"`). Units are converted at this edge, as today. |
 | `StartTool` | `{ tool, method }`: a tool kind plus an optional `DrawingMethod` key (`wall.chain`). This is what Ribbon, Tool Strip, keymap and MCP send. |
 | `SetOptions` | The whole typed `ToolOptions` (type ids, mm values, `chain`, `multiple`, curve, MEP and family options), as `apply_tool_options` takes it today; no string keys (app-ui review, 2026-12-04). |
@@ -112,6 +112,12 @@ Each input is a plain serde enum, so tests, MCP and replay logs share one form:
 | `View` | Activate, open or close a view; temporary hide / isolate / reset; reveal hidden. |
 | `Answer` | `{ choice }`: the user's answer to the last `Output.ask` (§4). |
 | `Undone` / `Redone` | `{ step }`: the host ran undo or redo on its `Session`; `Interaction` restores the selection around that step and cancels a running tool. |
+
+*Interim `Pointer` (2026-12-04, from M7-26.2.1):* until step 3, `Pointer` is
+`{ ray, snap, modifiers }`, where `snap` is the host's `ferro_snap::SnapResult` under the
+cursor. Step 3 (M7-26.4) replaces `snap` with the cursor position and a `Projection`, so
+`Interaction` runs the snap itself (§5). `Input` gets no serde derive and no MCP shape
+while `snap` is there, so the interim field never becomes a stable string.
 
 #### 3.1 `Projection`
 
@@ -283,7 +289,10 @@ New stable strings (proposed, never renamed once released):
 - the codes `ferro.interaction.unknown_tool`, `ferro.interaction.unknown_method`,
   `ferro.interaction.bad_input` (text that does not parse, or an input with no meaning in
   the current step);
-- the serde tags of `Input`.
+- the serde tags of `Input`;
+- the `Output.ask` question code `ferro.interaction.edit_family_freely` ("Edit family
+  freely?", §4) and its `Answer` choices `continue` (go ahead) and `cancel` (change
+  nothing) (added 2026-12-04, from M7-26.2.1).
 
 ### 8. Tests and UI scripts
 
