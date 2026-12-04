@@ -876,10 +876,10 @@ fn a_collapsed_arc_becomes_a_line() {
     assert!(straight(&arc(json!([900, -450])).unwrap()));
     assert!(straight(&arc(json!(["leaf_right", 0])).unwrap()));
     assert!(straight(&arc(json!([-450, 899.995])).unwrap()));
-    let off = 0.009 * std::f64::consts::FRAC_1_SQRT_2;
+    let off = 0.5 * tol::VERTEX_TOL * std::f64::consts::FRAC_1_SQRT_2;
     assert!(straight(&arc(json!([off, 450.0 + off])).unwrap()));
-    // Just outside VERTEX_TOL it stays an arc.
-    let off = 0.011 * std::f64::consts::FRAC_1_SQRT_2;
+    // At twice VERTEX_TOL off the line it stays an arc.
+    let off = 2.0 * tol::VERTEX_TOL * std::f64::consts::FRAC_1_SQRT_2;
     assert!(matches!(
         arc(json!([off, 450.0 + off])).unwrap()[..],
         [SymbolicEdge::Arc { .. }]
