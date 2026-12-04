@@ -104,7 +104,6 @@ Undo and redo in the app (ADR 0010, 2026-11-25 amendment "Undo and redo", Revit 
 - fn `create_view_label` — The step name of a new view of type `kind`: "New 3D view", "New Plan",
 - fn `command_step_label` — The step name `cmd`'s arguments give when its name alone would mislead
 - fn `tool_step_label` — The step name for command `name` run by drawing tool `tool` on drawing
-- struct `EditBase` — Undo and redo depths when editing started: undo stops there.
 
 ### `ferro_app::app::joins`
 
@@ -557,7 +556,7 @@ The app side of the drawing tools (ADR 0038 §5): the state machines live in `fe
 
 ### `ferro_app::tools::family_edit`
 
-Family freeform editing entry (ADR 0030 amendment 3 §11): editing an instance of a parametric family first warns once, then makes the family Direct and edits the instance; a Direct family edits without asking.
+Family freeform editing (ADR 0030 amendment 3 §11): editing an instance of a parametric family first warns once (`Interaction` asks; its *Continue* makes the family Direct and edits the instance).
 
 
 ### `ferro_app::ui`
@@ -1140,6 +1139,7 @@ Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form ed
 - fn `unique_type_name` — A type name of `category` not used yet: `base`, else `base 2`,
 - fn `set_type_cmd` — `set_wall_type` / `set_floor_type`: edit `type_id` in place (new name
 - fn `on_double_click` — The viewport calls this when `element` is double-clicked while no
+- fn `apply_entry` — Apply the host's part of entering editing: conversion, panel, text editor, message.
 - fn `editable` — Whether `element` may be picked while editing: the edited Form or
 - fn `cancel` — Leave editing and undo every step made since it started (the banner's
 - fn `edit_ended` — Apply an edit that `Interaction` ended: Finish merges its `n` undo steps

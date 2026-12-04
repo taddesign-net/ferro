@@ -32,13 +32,14 @@ impl FerroApp {
                     .on_hover_text("Select the elements with this tag")
                     .clicked()
                 {
-                    *self.interaction.selection_mut() = self
+                    let ids = self
                         .session
                         .doc()
                         .elements()
                         .filter(|e| Self::tags_of(e).contains(t))
                         .map(|e| e.id)
                         .collect();
+                    self.select_by_id(ids);
                 }
             });
         }

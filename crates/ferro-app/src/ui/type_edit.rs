@@ -34,8 +34,8 @@ use ferro_core::ops::bim_commands::{
 };
 use ferro_core::ops::commands::{AnyCommand, SetParameter};
 use ferro_core::{ElementId, ParamValue};
-use ferro_interaction::interaction::EditInput;
-use ferro_interaction::Input;
+use ferro_interaction::interaction::{Change, EditInput, Panel};
+use ferro_interaction::{Input, Output};
 use std::collections::{HashMap, HashSet};
 
 pub use ferro_interaction::editing::{
@@ -206,71 +206,57 @@ fn plural(n: usize, one: &str) -> String {
 /// enters Form editing; a wall / floor (or a type) enters Type editing
 /// with the element selected; anything else enters element editing.
 pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
-    // A ghosted element cannot be picked while editing, so it cannot be
-    // double-clicked into either (Revit Edit Group): editing it would
-    // carry this edit's steps into the next one.
-    if app.interaction.editing().is_some() && !editable(app, element) {
-        app.say(
-            "Finish (FE) or cancel (Esc) this edit before editing another element",
-            false,
-        );
+    // The family warning is modal: nothing else enters editing meanwhile.
+    if app.family_warning().is_some() {
         return;
     }
-    if app.family_edit_entry(element) {
-        return;
-    }
-    // A text note edits its text in place (ADR 0016 §9), not its type.
-    if app.interaction.editing().is_none() && app.open_text_edit(element) {
-        return;
-    }
-    let target = edit_target(app.doc(), element);
-    if target.is_some() {
+    // The command ends before editing starts (or the family warning shows),
+    // as it did when the host entered editing itself.
+    let doc = app.doc();
+    let ghosted = app.interaction.editing().is_some() && !editable(app, element);
+    let warns = crate::tools::family_edit::FamilyEditWarning::of(doc, element).is_some();
+    let text = app.interaction.editing().is_none()
+        && crate::ui::text_edit::content_of(doc, element).is_some();
+    if !ghosted && (warns || (!text && edit_target(doc, element).is_some())) {
         app.end_command();
-        app.begin_edit_history();
+    }
+    // The edit base counts from the latest undo steps.
+    app.observe_selection_steps();
+    let out = app.interact(Input::Edit(EditInput::Enter(element)));
+    apply_entry(app, out);
+}
+
+/// Apply the host's part of entering editing: conversion, panel, text editor, message.
+pub(crate) fn apply_entry(app: &mut FerroApp, out: Output) {
+    let entered = out
+        .changes
+        .iter()
+        .any(|c| matches!(c, Change::EditingEntered(_)));
+    if let Some(step) = out.undo_step {
+        let ok = match <[AnyCommand; 1]>::try_from(step.commands) {
+            Ok([c]) => app.run(c),
+            Err(cmds) => app.run_all(cmds),
+        };
+        if !ok {
+            if entered {
+                cancel(app);
+            }
+            return;
+        }
+    }
+    if entered {
         app.section_grip.selected = false;
     }
-    match target {
-        Some(EditState::Form(e)) => {
-            app.interaction.set_editing(Some(EditState::Form(e)));
-            app.interaction.sub_selection_mut().clear();
-            app.interaction.selection_mut().clear();
-            app.say(
-                "Editing the Form: click faces, edges or corners; Move stretches them; FE or Enter finishes, Esc cancels",
-                false,
-            );
-        }
-        Some(EditState::Type { category, type_id }) => {
-            enter_type(app, category, type_id);
-            if app
-                .doc()
-                .get(element)
-                .is_some_and(|e| e.type_id == Some(type_id))
-            {
-                *app.interaction.selection_mut() = std::iter::once(element).collect();
-            }
-        }
-        Some(EditState::Element(e)) => {
-            app.interaction.set_editing(Some(EditState::Element(e)));
-            app.interaction.sub_selection_mut().clear();
-            *app.interaction.selection_mut() = std::iter::once(e).collect();
-            // Its grips and Properties edit it: show Properties, not a
-            // Type panel left open by an earlier type edit.
-            open_panel(app, DockPanel::Properties);
-            let opening = app
-                .doc()
-                .get(e)
-                .is_some_and(|x| matches!(x.body, ElementBody::Opening(_)));
-            let name = edited_label(app, e);
-            app.say(
-                if opening {
-                    format!("Editing {name}: grips and Properties act on it (doors and windows have no types yet); FE or Enter finishes, Esc cancels")
-                } else {
-                    format!("Editing {name}: grips and Properties act on it; FE or Enter finishes, Esc cancels")
-                },
-                false,
-            );
-        }
+    match out.panel {
+        Some(Panel::Properties) => open_panel(app, DockPanel::Properties),
+        Some(Panel::Type) => open_panel(app, DockPanel::Type),
         None => {}
+    }
+    if let Some(note) = out.text_edit {
+        app.open_text_edit(note);
+    }
+    if let Some(m) = out.message {
+        app.say(m, false);
     }
 }
 
@@ -323,7 +309,8 @@ pub(crate) fn edit_ended(app: &mut FerroApp, keep: bool, n: usize, name: &str) {
 /// Enter (or switch) Type editing of `type_id` and focus the Type panel.
 pub fn enter_type(app: &mut FerroApp, category: Category, type_id: ElementId) {
     let was = app.interaction.editing();
-    app.begin_edit_history();
+    // The edit base counts from the latest undo steps.
+    app.observe_selection_steps();
     app.interaction
         .set_editing(Some(EditState::Type { category, type_id }));
     app.interaction.sub_selection_mut().clear();
@@ -390,21 +377,16 @@ fn edited_label(app: &FerroApp, id: ElementId) -> String {
 /// gone, a new document).
 pub fn leave(app: &mut FerroApp) {
     app.interaction.set_editing(None);
-    app.edit_base = Default::default();
     app.interaction.set_converted_direct(None);
     app.interaction.sub_selection_mut().clear();
 }
 
 /// Drop a Type editing state whose type no longer exists (undo, delete).
 fn validate(app: &mut FerroApp) {
-    let gone = match app.interaction.editing() {
-        Some(EditState::Type { category, type_id }) => !app
-            .doc()
-            .get(type_id)
-            .is_some_and(|e| is_type_of(e, category)),
-        Some(EditState::Form(e)) | Some(EditState::Element(e)) => !app.doc().contains(e),
-        None => false,
-    };
+    let gone = app
+        .interaction
+        .editing()
+        .is_some_and(|e| !ferro_interaction::editing::still_there(app.doc(), e));
     if gone {
         leave(app);
     }
@@ -547,10 +529,11 @@ pub fn auto_edit_freely(app: &mut FerroApp, snap: Option<ferro_snap::SnapResult>
 
 /// Banner *Edit freely*: `set_geometry_source` direct (D-76), then Form editing of the element.
 pub fn edit_freely(app: &mut FerroApp, element: ElementId) {
-    if app.family_edit_entry(element) {
+    if app.family_warning().is_some() {
         return;
     }
-    // A family instance is edited as an element: its family is shared.
+    // A family instance is edited as an element (its family is shared);
+    // a parametric family warns first.
     if app
         .doc()
         .get(element)

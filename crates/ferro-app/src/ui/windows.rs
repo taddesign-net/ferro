@@ -206,7 +206,7 @@ impl FerroApp {
     /// amendment 3 §11): Continue converts and edits, Cancel changes nothing.
     /// Enter and Esc are handled in the shortcuts.
     pub(crate) fn family_warning_ui(&mut self, ctx: &egui::Context) {
-        let Some(w) = &self.family_warning else {
+        let Some(w) = self.family_warning() else {
             return;
         };
         let count = w.count_text();
@@ -235,10 +235,8 @@ impl FerroApp {
                 }
             });
         });
-        match pick {
-            Some(true) => self.family_edit_continue(),
-            Some(false) => self.family_edit_cancel(),
-            None => {}
+        if let Some(go_on) = pick {
+            self.answer_family_warning(go_on);
         }
     }
 

@@ -695,12 +695,13 @@ impl FerroApp {
             }
             C::Paste => self.paste(),
             C::SelectAll => {
-                *self.interaction.selection_mut() = self
+                let ids = self
                     .doc()
                     .elements()
                     .filter(|e| e.geometry().is_some())
                     .map(|e| e.id)
                     .collect();
+                self.select_by_id(ids);
             }
             C::ClearSelection => self.interaction.selection_mut().clear(),
             C::EditInPlace => {

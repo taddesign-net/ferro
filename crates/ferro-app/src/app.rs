@@ -19,7 +19,9 @@ use ferro_core::ops::commands::*;
 use ferro_core::ops::Actor;
 use ferro_core::ops::{ExecContext, Failure};
 use ferro_core::{AnyCommand, Document, ElementId, ParamValue, Point3, Session};
-use ferro_interaction::interaction::{Change, InputKey, Modifiers};
+use ferro_interaction::interaction::{
+    Change, InputKey, Modifiers, SelectFrom, SelectionOp, ANSWER_CANCEL, ANSWER_CONTINUE,
+};
 use ferro_interaction::{Input, Interaction, Output};
 use ferro_io::FroStore;
 use ferro_snap::SnapResult;
@@ -430,11 +432,6 @@ pub struct FerroApp {
     pub(crate) tool_options: ToolOptions,
     /// Type-to-search popup and command line.
     pub(crate) search: crate::ui::command_search::SearchState,
-    /// Undo and redo depths when editing was entered: undo stops there,
-    /// Finish merges the steps after it, Cancel undoes them.
-    pub(crate) edit_base: history::EditBase,
-    /// The warning up before a family becomes Direct (family freeform editing).
-    pub(crate) family_warning: Option<crate::tools::family_edit::FamilyEditWarning>,
     /// The in-place text editor, while open (ADR 0016 §9).
     pub(crate) text_edit: Option<crate::ui::text_edit::TextEditState>,
     /// Meshes of a transform tool's result, drawn as a ghost beside the
@@ -555,8 +552,6 @@ impl FerroApp {
             section_grip: Default::default(),
             tool_options: ToolOptions::default(),
             search: Default::default(),
-            edit_base: Default::default(),
-            family_warning: None,
             text_edit: None,
             ghost: Default::default(),
             dimmed: Default::default(),
@@ -769,10 +764,6 @@ impl FerroApp {
         });
         match result {
             Ok(o) => {
-                if self.interaction.editing().is_some() {
-                    // The edit's first command clears the redo steps from before it.
-                    self.edit_base.redo = 0;
-                }
                 let label = label.map_or_else(|| history::step_label(name), str::to_string);
                 if let Some(w) = o.warnings.first() {
                     self.say(format!("{label}: {}", w.message), false);
@@ -900,6 +891,37 @@ impl FerroApp {
             }
         }
         out
+    }
+
+    /// Select `ids` from a list, search or an agent (`SelectFrom::ById`):
+    /// kept while editing, unlike a pick in the view.
+    pub(crate) fn select_by_id(&mut self, ids: Vec<ElementId>) {
+        self.interact(Input::Select {
+            ids,
+            op: SelectionOp::Set,
+            from: SelectFrom::ById,
+        });
+    }
+
+    /// The family edit warning waiting for *Continue* or *Cancel*.
+    pub(crate) fn family_warning(&self) -> Option<&crate::tools::family_edit::FamilyEditWarning> {
+        self.interaction.asked()
+    }
+
+    /// Answer the family edit warning: *Continue* makes the family Direct
+    /// and edits the instance (cancelling the edit undoes that too);
+    /// *Cancel* changes nothing.
+    pub(crate) fn answer_family_warning(&mut self, go_on: bool) {
+        let choice = if go_on {
+            ANSWER_CONTINUE
+        } else {
+            ANSWER_CANCEL
+        };
+        self.observe_selection_steps();
+        let out = self.interact(Input::Answer {
+            choice: choice.to_string(),
+        });
+        crate::ui::type_edit::apply_entry(self, out);
     }
 
     /// Finish (FE, the Mode group's button): confirm a waiting ghost, finish
@@ -1390,11 +1412,11 @@ impl FerroApp {
         }
         // The family edit warning is modal: Enter continues, Esc cancels,
         // no other key acts.
-        if self.family_warning.is_some() {
+        if self.family_warning().is_some() {
             if pressed(Key::Escape) {
-                self.family_edit_cancel();
+                self.answer_family_warning(false);
             } else if pressed(Key::Enter) {
-                self.family_edit_continue();
+                self.answer_family_warning(true);
             }
             ctx.input_mut(|i| {
                 i.consume_key(egui::Modifiers::NONE, Key::Escape);
@@ -1950,10 +1972,7 @@ impl FerroApp {
                     .get("elements")
                     .and_then(|v| serde_json::from_value(v.clone()).ok())
                     .unwrap_or_default();
-                *self.interaction.selection_mut() = ids
-                    .into_iter()
-                    .filter(|id| self.doc().contains(*id))
-                    .collect();
+                self.select_by_id(ids);
                 return answer(Ok(json!({"selected": self.interaction.selection().len()})));
             }
             "undo" | "redo" if self.proposal.is_some() => {

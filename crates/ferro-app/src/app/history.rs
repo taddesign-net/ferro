@@ -21,7 +21,7 @@
 //!   after it (Revit keeps what was being worked on selected), minus
 //!   elements that no longer exist (`ferro_interaction::selection::SelectionSteps`).
 
-use super::{design_options, python, FerroApp};
+use super::{python, FerroApp};
 use crate::tools::ToolKind;
 use crate::ui::registry;
 use eframe::egui::{self, Event, Key};
@@ -202,16 +202,6 @@ fn method_entry_label(name: &str, tool: ToolKind, method: &str) -> Option<&'stat
     })
 }
 
-/// Undo and redo depths when editing started: undo stops there.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct EditBase {
-    /// Undo steps that existed when editing started.
-    pub undo: usize,
-    /// Redo steps that existed then (they belong to the time before the
-    /// edit; the first command of the edit clears them).
-    pub redo: usize,
-}
-
 impl FerroApp {
     /// Notice undo steps added since the last frame, so undo and redo
     /// restore the selection around them (`Interaction::observe`); editing
@@ -236,25 +226,12 @@ impl FerroApp {
         self.redo_steps(1);
     }
 
-    /// Start counting the steps of an edit (Form, Type or element editing)
-    /// unless one is already being counted.
-    pub(crate) fn begin_edit_history(&mut self) {
-        if self.interaction.editing().is_none() {
-            self.edit_base = EditBase {
-                undo: self.session.undo_depth(),
-                redo: self.session.redo_depth(),
-            };
-        }
-    }
-
-    /// Undo steps made since editing started (0 when not editing).
+    /// Undo steps made since editing started (0 when not editing), from
+    /// `Interaction::edit_base`.
     pub(crate) fn edit_steps(&self) -> usize {
-        if self.interaction.editing().is_none() {
-            return 0;
-        }
-        self.session
-            .undo_depth()
-            .saturating_sub(self.edit_base.undo)
+        self.interaction
+            .edit_base()
+            .map_or(0, |b| self.session.undo_depth().saturating_sub(b.undo))
     }
 
     /// Steps undo can take back now, most recent first (the Quick Access
@@ -274,7 +251,8 @@ impl FerroApp {
     pub(crate) fn redo_list(&self) -> Vec<String> {
         let names = self.session.redo_names();
         let n = if self.interaction.editing().is_some() {
-            names.len().saturating_sub(self.edit_base.redo)
+            let before = self.interaction.edit_base().map_or(0, |b| b.redo);
+            names.len().saturating_sub(before)
         } else {
             names.len()
         };
@@ -403,12 +381,14 @@ impl FerroApp {
     /// Redraw, forget a Move-copy that can no longer be amended, tell
     /// `Interaction` (`moved`: [`Input::Undone`] or [`Input::Redone`] for
     /// the last step), which restores that step's selection or keeps what
-    /// still exists, say what moved and autosave.
+    /// still exists and ends an edit whose element is gone, say what moved
+    /// and autosave.
     fn after_history_move(&mut self, verb: &str, names: &[String], moved: Input) {
         self.refresh_view();
         self.last_copy = None;
-        let doc = design_options::view_doc(&self.session, &self.options);
-        self.interaction.input(doc, moved);
+        self.interact(moved);
+        // The redo depth the next edit starts from is the one after the move.
+        self.observe_selection_steps();
         match names {
             [] => return,
             [one] => self.say(format!("{verb} {one}"), false),
