@@ -1,6 +1,11 @@
 //! `.ffa` family files (ADR 0013 §6): UTF-8 JSON with a `family`
 //! definition, its type catalog, materials and an optional preview.
 //!
+//! | Version | What changed |
+//! |---|---|
+//! | 1 | M7 wave 5: definition, catalog, materials, preview |
+//! | 2 | `symbolic_lines` in the definition (ADR 0013 amendment *symbolic lines*); a version 1 reader refuses the file instead of dropping them on save |
+//!
 //! Lengths are mm and angles radians; unknown keys are ignored; a file
 //! with a newer `format_version` fails with
 //! `ferro.family.unsupported_version`, a bad schema with
@@ -14,7 +19,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 /// Current `.ffa` format version.
-pub const FFA_FORMAT_VERSION: u32 = 1;
+pub const FFA_FORMAT_VERSION: u32 = 2;
 
 /// The `format` tag of a family file.
 pub const FFA_FORMAT: &str = "ferro-family";
@@ -70,8 +75,13 @@ impl FamilyFile {
 /// One migration step of the `.ffa` format, on raw JSON.
 type Step = fn(&mut Value) -> Result<(), IoError>;
 
-/// `STEPS[i]` migrates `.ffa` version `i + 1` to `i + 2` (none yet).
-const STEPS: [Step; (FFA_FORMAT_VERSION - 1) as usize] = [];
+/// `STEPS[i]` migrates `.ffa` version `i + 1` to `i + 2`.
+const STEPS: [Step; (FFA_FORMAT_VERSION - 1) as usize] = [migrate_ffa_v1_to_v2];
+
+/// 1 → 2: additive (`symbolic_lines`); a version 1 family has none.
+fn migrate_ffa_v1_to_v2(_root: &mut Value) -> Result<(), IoError> {
+    Ok(())
+}
 
 /// Parse `.ffa` text.
 ///
@@ -279,19 +289,64 @@ mod tests {
     fn newer_versions_and_bad_files_fail_with_their_codes() {
         let door =
             std::fs::read_to_string(library().join("standard/doors/basic_door.ffa")).unwrap();
-        let newer = door.replacen("\"format_version\": 1", "\"format_version\": 99", 1);
+        let newer = door.replacen("\"format_version\": 2", "\"format_version\": 3", 1);
         assert_eq!(read_ffa(&newer).unwrap_err().code, UNSUPPORTED_VERSION);
         assert_eq!(
             read_ffa("PK\u{3}\u{4}").unwrap_err().code,
             INVALID_DEFINITION
         );
         assert_eq!(read_ffa("{}").unwrap_err().code, INVALID_DEFINITION);
-        let no_ver = door.replacen("\"format_version\": 1,", "", 1);
+        let no_ver = door.replacen("\"format_version\": 2,", "", 1);
         assert_eq!(read_ffa(&no_ver).unwrap_err().code, INVALID_DEFINITION);
         let bad_cat = door.replacen("\"doors\"", "\"spaceships\"", 1);
         assert_eq!(read_ffa(&bad_cat).unwrap_err().code, INVALID_DEFINITION);
         let dup = door.replacen("\"name\": \"Height\"", "\"name\": \"Width\"", 1);
         assert_eq!(read_ffa(&dup).unwrap_err().code, INVALID_DEFINITION);
+    }
+
+    /// A version 1 file (every family before symbolic lines) reads as the
+    /// same family and writes as version 2; nothing else changes.
+    #[test]
+    fn a_version_1_file_reads_and_writes_as_version_2() {
+        let door =
+            std::fs::read_to_string(library().join("standard/doors/basic_door.ffa")).unwrap();
+        let v1 = door.replacen("\"format_version\": 2,", "\"format_version\": 1,", 1);
+        assert_ne!(v1, door);
+        let file = read_ffa(&v1).unwrap();
+        assert_eq!(file.format_version, 2);
+        assert!(file.family.symbolic_lines.is_empty());
+        assert_eq!(write_ffa(&file).unwrap(), door);
+    }
+
+    /// A door swing (a leaf and an arc through a formula point) and a
+    /// dashed closed front mark round-trip byte for byte, keys in order and
+    /// defaults skipped.
+    #[test]
+    fn symbolic_lines_round_trip_in_an_ffa() {
+        let door =
+            std::fs::read_to_string(library().join("standard/doors/basic_door.ffa")).unwrap();
+        let mut v: Value = serde_json::from_str(&door).unwrap();
+        v["family"]["symbolic_lines"] = serde_json::json!([
+            {"name": "swing_leaf", "plane": "plan", "points": [["leaf_left", 0], ["leaf_left", "Width"]]},
+            {"name": "swing_arc", "plane": "plan", "points": [
+                ["leaf_left", "Width"],
+                {"at": ["leaf_right", 0], "through": ["-Width / 2 + Width * cos(45°)", "Width * sin(45°)"]}
+            ]},
+            {"name": "sash_mark", "plane": "front", "points": [["leaf_left", 0], ["leaf_right", "Height / 2"], ["leaf_left", "Height"]],
+             "closed": true, "dashed": true, "detail": ["medium", "fine"]}
+        ]);
+        let file = read_ffa(&v.to_string()).unwrap();
+        assert_eq!(file.family.symbolic_lines.len(), 3);
+        let text = write_ffa(&file).unwrap();
+        assert!(text.contains("\"symbolic_lines\""));
+        let leaf = text.find("\"swing_leaf\"").unwrap();
+        assert!(
+            !text[leaf..leaf + 200].contains("\"closed\""),
+            "defaults skipped"
+        );
+        let back = read_ffa(&text).unwrap();
+        assert_eq!(back, file);
+        assert_eq!(write_ffa(&back).unwrap(), text, "byte-equal");
     }
 
     #[test]
