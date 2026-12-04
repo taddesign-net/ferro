@@ -359,7 +359,8 @@ single owner of the tool, the selection and the editing state; `ferro-app` keeps
 Code not yet moved (the snap and locks in `ui/viewport.rs`, grips in `ui/handles.rs`, the
 tools of steps 4 and 8+) reaches that state through a host bridge on `Interaction`:
 `tool_mut`, `tool_parts_mut`, `selection_mut`, `sub_selection_mut`, `set_editing` and
-`set_converted_direct` (as built in M7-26.3). `Select`, `Edit::Enter` / `DoubleClick` and
+`set_converted_direct` (as built in M7-26.3), plus `locks_mut` (M7-26.14: the direction locks, for the
+host's click and Esc paths not yet sent as inputs; goes with steps 4 and 8+). `Select`, `Edit::Enter` / `DoubleClick` and
 `Answer` also stay on the bridge until M7-26.10 / M7-26.11, because routing them through
 `input()` changes behaviour today. The bridge is not part of `Input` /
 `Output`, has no MCP shape and no stable strings, and each part goes when its step moves
