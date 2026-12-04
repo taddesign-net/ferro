@@ -12,9 +12,9 @@ use ferro_core::model::change::diff;
 use ferro_core::model::{Document, ElementId, Uid};
 use ferro_core::ops::{AnyCommand, ExecContext, Failure, OwnershipCheck, SequentialIds, Session};
 use ferro_worksharing::{
-    central_state, create_central, create_local, synchronize_central, Central, CentralOwnership,
-    Relinquish, Side, SyncError, SyncOptions, Synced, CENTRAL_BUSY, INVALID_CENTRAL,
-    OWNED_BY_OTHER, SYNC_CONFLICT,
+    central_state, compact_central, create_central, create_local, synchronize_central, Central,
+    CentralOwnership, Relinquish, Side, SyncError, SyncOptions, Synced, CENTRAL_BUSY,
+    INVALID_CENTRAL, OWNED_BY_OTHER, SYNC_CONFLICT,
 };
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -235,7 +235,11 @@ impl Desk {
 
     /// Synchronize, resolving conflicts at random and retrying a busy central.
     fn sync(&mut self, rng: &mut Rng) -> Synced {
-        let mut options = SyncOptions::default();
+        self.sync_with(rng, SyncOptions::default())
+    }
+
+    /// Sync with `options`, resolving conflicts and waiting out a busy central.
+    fn sync_with(&mut self, rng: &mut Rng, mut options: SyncOptions) -> Synced {
         for _ in 0..8 {
             let r = synchronize_central(&self.path, self.s.doc(), &[], &options, Some(&kernel()));
             trace(|| match &r {
@@ -355,7 +359,7 @@ fn random_session(seed: u64) {
                 );
             }
         }
-        match rng.below(4) {
+        match rng.below(5) {
             0 => {
                 o.a.sync(&mut rng);
             }
@@ -363,6 +367,17 @@ fn random_session(seed: u64) {
                 o.b.sync(&mut rng);
             }
             2 => concurrent_sync(&mut o, &mut rng),
+            3 => {
+                // Write a base at the newest set, then archive what is before it:
+                // the other copy pulls through `archive/`.
+                let options = SyncOptions {
+                    compact_after: 1,
+                    ..SyncOptions::default()
+                };
+                o.a.sync_with(&mut rng, options);
+                compact_central(&o.a.path, Duration::from_secs(5))
+                    .unwrap_or_else(|f| panic!("seed {seed}: compact_central: {f:?}"));
+            }
             _ => {}
         }
     }
