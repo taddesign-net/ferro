@@ -6708,8 +6708,8 @@ def load_family(
     Args:
         as_name: Load under another name. Optional.
         family: The .ffa content: {family: {uid, name, category, host, version,
-            parameters, reference_planes, forms, host_cut}, types: [{name, values}]}.
-            Optional.
+            parameters, reference_planes, forms, symbolic_lines, host_cut}, types:
+            [{name, values}]}; symbolic_lines as get_family returns them. Optional.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
@@ -6954,9 +6954,14 @@ def set_family_instance(
 
 
 def get_family(*, family: ElementId) -> Dict[str, Any]:
-    """A loaded family as .ffa JSON: {format, format_version, family, types} with the
-    project's type values (loaded types first, then catalog types not loaded). Edit it
-    and pass it back to load_family.
+    """A loaded family as .ffa JSON: {format, format_version (2), family, types} with
+    the project's type values (loaded types first, then catalog types not loaded).
+    `family` carries its forms and its symbolic_lines: 2D lines drawn only in plan (u =
+    local X, v = local Y) or front (u = local X, v = local Z) views, never in the body;
+    each {name, plane: plan | front, points: [[u, v] or {at: [u, v], through: [u, v]}
+    for a 3-point arc], closed?, dashed?, visible? (a yes/no parameter name), detail?
+    (coarse | medium | fine)}, coordinates as plane names or formulas in mm; the key is
+    left out when there are none. Edit it and pass it back to load_family.
 
     Args:
         family: Family, family type or family instance id.
