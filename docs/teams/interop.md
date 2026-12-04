@@ -61,6 +61,7 @@ Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
 - M7-7.13.6 (annotation to IFC and Revit):
   - Only IfcOpenShell `--rules` (see M5-15.13) catches value rules such as `IfcFontWeight.WR1`: bold is `'700'`, never `'bold'`, even where an ADR names the word.
   - An untracked file with public items makes `scripts/ferro-check` fail on `docs/api/TREE.md out of date`. Move work in progress out before a check of another branch.
+- M7-7.12.21 (`.ffa` v2): writers always write the current `.ffa` version, so a bump breaks `every_library_family_reads_and_writes_back_byte_identical` until every bundled file and every `scripts/gen_*.py` writes it too (one regeneration commit for families). Prove the edit is only the version with each generator's `--check`, and grep tests for a hard-coded `"format_version": <n>` replace (library.rs had one).
 
 ## Interfaces
 - [bim-model](bim-model.md): every new field or element.
