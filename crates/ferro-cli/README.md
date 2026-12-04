@@ -101,7 +101,10 @@ body kind, references, and for geometry each face by persistent id with
 vertex count, area (mm²) and normal, plus counts, volume (mm³), bounding box
 and relationships; for annotation its scope, placement and what it shows (a
 text note's shown text, a dimension's references, values and labels, a tag's
-tagged element and label). `--expect F` compares with a saved fingerprint (numbers
+tagged element and label); for MEP each element's connectors (index, domain,
+shape, origin, direction), a curve's size and system type, a fitting's part
+type, a system's derived members, and the connector indices of connect rows.
+`--expect F` compares with a saved fingerprint (numbers
 within 1e-6 relative) and exits 1 listing the differing paths.
 
 `tests/corpus/*.json` are sample models; `cargo test -p ferro-cli --test
