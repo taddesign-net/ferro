@@ -303,6 +303,7 @@ impl FerroApp {
         overlay_hits.extend(self.annotation_overlay(ui, rect));
         let scene_text = self.scene_text(ui, rect);
         overlay_hits.extend(scene_text.hits);
+        overlay_hits.extend(self.symbolic_hits(&fc));
         // A double-click while no command runs edits the element under the
         // cursor. Read from the raw pointer before the edit handles and
         // section grips, which may sit under the cursor after the first
@@ -896,6 +897,14 @@ impl FerroApp {
             self.scene.emphasis = emphasis;
         }
         let tinted = super::type_edit::highlighted(self);
+        self.scene.symbolic_view = self.symbolic_view();
+        if self.scene.symbolic_view.is_some() {
+            let kernel = self.session.kernel().cloned();
+            let detail = self.view_detail_level();
+            self.scene
+                .symbolic
+                .sync(&display, detail, kernel.as_deref());
+        }
         self.scene.update(
             &display,
             origin,
@@ -1703,6 +1712,36 @@ fn draw_marks(
                 painter.line_segment([b, b - u * 10.0 - side], stroke);
             }
         }
+    }
+}
+
+impl FerroApp {
+    /// Where the active view draws symbolic lines (ADR 0013 amendment
+    /// *symbolic lines* §5); `None` in a 3D view.
+    fn symbolic_view(&self) -> Option<ferro_scene::symbolic::SymbolicView> {
+        let doc = self.session.doc();
+        let e = doc.get(self.active_view()?)?;
+        let elevation = ferro_core::model::generate::level_elevation(doc, e.level_id);
+        ferro_scene::symbolic::SymbolicView::of(e.as_view()?, elevation)
+    }
+
+    /// Pick shapes of the symbolic lines drawn last frame: picking one
+    /// picks its instance.
+    fn symbolic_hits(&self, fc: &FrameCamera) -> Vec<OverlayHit> {
+        let mut hits: Vec<OverlayHit> = Vec::new();
+        for s in &self.scene.symbolic_segments {
+            let Some([a, b]) = fc.clip_segment(s.a, s.b, 32.0) else {
+                continue;
+            };
+            if hits.last().is_none_or(|h| h.element != s.element) {
+                hits.push(OverlayHit::new(s.element, false));
+            }
+            if let Some(h) = hits.last_mut() {
+                h.segments
+                    .push([Pos2::new(a[0], a[1]), Pos2::new(b[0], b[1])]);
+            }
+        }
+        hits
     }
 }
 

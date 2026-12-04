@@ -50,6 +50,7 @@ mod section;
 pub mod annotation;
 pub mod crop;
 pub mod datum;
+pub mod symbolic;
 pub mod work_plane;
 pub mod workset;
 
@@ -558,5 +559,7 @@ fn same_local_mesh(a: &SharedMesh, b: &SharedMesh) -> bool {
 
 #[cfg(test)]
 mod edge_tests;
+#[cfg(test)]
+mod symbolic_tests;
 #[cfg(test)]
 mod tests;
