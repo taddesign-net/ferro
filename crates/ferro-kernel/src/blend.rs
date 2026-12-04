@@ -207,9 +207,12 @@ pub(crate) fn smooth_rounds(r: KernelResult) -> Result<KernelResult, KernelError
             spec.smooth_group = Some(*group.entry(k).or_insert_with(|| body.alloc_smooth_group()));
         }
     }
+    let groups: Vec<Option<u32>> = specs.iter().map(|s| s.smooth_group).collect();
     let vertices = body.vertex_map();
-    body.rebuild(vertices, specs)
+    let ids = body
+        .rebuild(vertices, specs)
         .map_err(|e| KernelError::new(KernelError::INVALID_RESULT, format!("the rounds: {e}")))?;
+    body.soften_spec_groups(&ids, &groups, &Default::default());
     body.validate_solid()
         .map_err(|e| KernelError::new(KernelError::INVALID_RESULT, format!("the rounds: {e}")))?;
     for s in faces.values_mut() {
