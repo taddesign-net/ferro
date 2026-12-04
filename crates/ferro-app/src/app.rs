@@ -22,7 +22,7 @@ use ferro_core::{AnyCommand, Document, ElementId, ParamValue, Point3, Session};
 use ferro_interaction::interaction::{Change, InputKey, Modifiers};
 use ferro_interaction::{Input, Interaction, Output};
 use ferro_io::FroStore;
-use ferro_snap::{SnapKind, SnapResult, SnapScene};
+use ferro_snap::SnapResult;
 use ferro_tools::link::{AgentInfo, LinkRequest, LinkResponse};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -325,7 +325,6 @@ pub struct FerroApp {
     pub(crate) renderer: Option<Renderer>,
     pub(crate) texture: Option<egui::TextureId>,
     pub(crate) scene: SceneCache,
-    pub(crate) snap_scene: Option<(Document, Vec<ElementId>, SnapScene)>,
     /// The last tool preview: (view document, command, result). A tool
     /// asks for the same preview every frame while the pointer rests;
     /// regenerating a large model each time costs tens of ms.
@@ -375,15 +374,8 @@ pub struct FerroApp {
     pub(crate) section: Option<SectionPlane>,
     /// Hidden line style: white faces, black edges.
     pub(crate) hidden_line: bool,
-    /// Axis locked with the arrow keys (→ red X, ← green Y, ↑ blue Z).
-    pub(crate) axis_lock: Option<ferro_snap::Axis>,
     /// The axis frame of each view this session (the Axes tool; never saved).
     pub(crate) axes: crate::tools::ViewAxes,
-    /// Axis locked while Shift is held over an axis inference.
-    pub(crate) shift_lock: Option<(SnapKind, ferro_core::Vec3)>,
-    /// ↓ lock (ADR 0012 §4): parallel (`Parallel`) or perpendicular
-    /// (`Perpendicular`) to the reference edge.
-    pub(crate) edge_lock: Option<SnapKind>,
     /// Keyboard shortcuts (preset + `~/.ferro/keymap.json`).
     pub(crate) keymap: Keymap,
     pub(crate) keys: KeyResolver,
@@ -392,9 +384,6 @@ pub struct FerroApp {
     /// Problem report being reviewed by the user (Help > Report a problem,
     /// or a crash report from the last session).
     pub(crate) report: Option<ReportDraft>,
-    /// Direction of the last edge hovered: reference for parallel /
-    /// perpendicular inference (SketchUp: hover an edge to teach it).
-    pub(crate) ref_dir: Option<ferro_core::UnitVec3>,
     pub(crate) autonomy: Autonomy,
     pub(crate) proposal: Option<Proposal>,
     /// The `run_python` script running now, if any (ADR 0005 §5).
@@ -504,7 +493,6 @@ impl FerroApp {
             renderer: None,
             texture: None,
             scene: SceneCache::default(),
-            snap_scene: None,
             preview_memo: None,
             connector_scene: None,
             show_voids: false,
@@ -536,10 +524,7 @@ impl FerroApp {
             new_tag: String::new(),
             section: None,
             hidden_line: false,
-            axis_lock: None,
             axes: Default::default(),
-            shift_lock: None,
-            edge_lock: None,
             keymap: Keymap::scheme(KeyScheme::Ferro),
             keys: KeyResolver::default(),
             palette: None,
@@ -547,7 +532,6 @@ impl FerroApp {
                 let text = std::fs::read_to_string(&p).ok()?;
                 Some(ReportDraft::new(text, Some(p)))
             }),
-            ref_dir: None,
             autonomy: Autonomy::Propose,
             proposal: None,
             python: None,
@@ -1560,29 +1544,20 @@ impl FerroApp {
                 self.cycle_method(back);
             }
         }
-        // Arrow keys lock drawing to an axis (press again to release).
-        for (k, a) in [
-            (Key::ArrowRight, ferro_snap::Axis::X),
-            (Key::ArrowLeft, ferro_snap::Axis::Y),
-            (Key::ArrowUp, ferro_snap::Axis::Z),
+        // Arrow keys lock drawing to an axis (press again to release); ↓
+        // locks parallel to the reference edge, then perpendicular, then off.
+        for (k, key) in [
+            (Key::ArrowRight, InputKey::ArrowRight),
+            (Key::ArrowLeft, InputKey::ArrowLeft),
+            (Key::ArrowUp, InputKey::ArrowUp),
+            (Key::ArrowDown, InputKey::ArrowDown),
         ] {
             if pressed(k) {
-                self.axis_lock = if self.axis_lock == Some(a) {
-                    None
-                } else {
-                    Some(a)
-                };
-                self.edge_lock = None;
+                self.interact(Input::Key {
+                    key,
+                    modifiers: Modifiers::default(),
+                });
             }
-        }
-        // ↓: parallel to the reference edge, then perpendicular, then off.
-        if pressed(Key::ArrowDown) {
-            self.axis_lock = None;
-            self.edge_lock = match self.edge_lock {
-                None => Some(SnapKind::Parallel),
-                Some(SnapKind::Parallel) => Some(SnapKind::Perpendicular),
-                _ => None,
-            };
         }
         // Esc first cancels an edit handle drag / radial menu or a section
         // grip drag; then it ends the command; then it leaves editing;
@@ -1596,7 +1571,7 @@ impl FerroApp {
             && self.section_grip.drag.is_none()
             && self.section_grip.box_drag.is_none()
         {
-            self.axis_lock = None;
+            self.interaction.locks_mut().axis = None;
             let idle = !self.command_active() && !self.interaction.tool().is_active();
             if idle && !self.vcb.is_empty() {
                 self.end_command();
