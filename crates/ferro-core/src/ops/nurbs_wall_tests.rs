@@ -122,8 +122,13 @@ fn a_nurbs_curve_drives_a_wall_at_every_placement() {
         );
         let g = geometry(&s, w);
         assert!(g.is_closed(), "{at}");
-        // Plan area of a 200-ish mm wall on a curve: length × thickness,
-        // within the facet error.
+        // Volume = length × thickness × height, within the facet error.
+        let thick = match s.doc().get(w).and_then(|e| e.param(keys::THICKNESS)) {
+            Some(ParamValue::Length(l)) => l.mm(),
+            other => panic!("thickness: {other:?}"),
+        };
+        let mean = g.volume() / (wall_length(&s, w) * 3000.0);
+        assert!((mean - thick).abs() < 0.01, "{at}: {mean} vs {thick} mm");
         let bb = g.bounding_box().expect("body");
         assert!((bb.max.z - bb.min.z - 3000.0).abs() < 1e-6, "{at}");
         assert!(
@@ -275,28 +280,38 @@ fn a_curve_the_wall_cannot_follow_leaves_it_as_it_is() {
 #[test]
 fn nurbs_wall_curve_height_tolerance_edge() {
     // Control points within VERTEX_TOL of one height are horizontal.
-    for (dz, ok) in [(0.005, true), (0.02, false)] {
-        let mut s = session();
-        let w = id(&run(
-            &mut s,
-            "create_wall",
-            json!({"start": p(0.0, -5000.0, 0.0), "end": p(4000.0, -5000.0, 0.0), "height": 3000}),
-        ));
-        let c = id(&run(
-            &mut s,
-            "create_model_curve",
-            json!({"control_points": [p(0.0, 0.0, 0.0), p(2000.0, 1500.0, dz), p(4000.0, 1500.0, 0.0), p(6000.0, 0.0, 0.0)], "degree": 3}),
-        ));
-        let o = expect_ok(
-            &mut s,
-            "create_relationship",
-            json!({"kind": "drive", "elements": [c, w]}),
-        );
-        let warned = o
-            .warnings
-            .iter()
-            .any(|f| f.code == "ferro.model.drive_unsupported");
-        assert_eq!(!warned, ok, "dz {dz}: {:?}", o.warnings);
-        assert_eq!(matches!(wall_curve(&s, w), Curve::Nurbs(_)), ok, "dz {dz}");
+    for (deg, x0) in PLACEMENTS {
+        let t = placed(deg, x0);
+        for (dz, ok) in [(0.005, true), (0.02, false)] {
+            let at = format!("{deg}° / {x0}, dz {dz}");
+            let mut s = session();
+            let w = id(&run(
+                &mut s,
+                "create_wall",
+                json!({"start": jp(&t, &[(0.0, -5000.0, 0.0)])[0], "end": jp(&t, &[(4000.0, -5000.0, 0.0)])[0], "height": 3000}),
+            ));
+            let pts = [
+                (0.0, 0.0, 0.0),
+                (2000.0, 1500.0, dz),
+                (4000.0, 1500.0, 0.0),
+                (6000.0, 0.0, 0.0),
+            ];
+            let c = id(&run(
+                &mut s,
+                "create_model_curve",
+                json!({"control_points": jp(&t, &pts), "degree": 3}),
+            ));
+            let o = expect_ok(
+                &mut s,
+                "create_relationship",
+                json!({"kind": "drive", "elements": [c, w]}),
+            );
+            let warned = o
+                .warnings
+                .iter()
+                .any(|f| f.code == "ferro.model.drive_unsupported");
+            assert_eq!(!warned, ok, "{at}: {:?}", o.warnings);
+            assert_eq!(matches!(wall_curve(&s, w), Curve::Nurbs(_)), ok, "{at}");
+        }
     }
 }
