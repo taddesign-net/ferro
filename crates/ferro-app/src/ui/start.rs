@@ -982,7 +982,8 @@ mod tests {
     }
 
     /// Headless frames of the Start screen with recent projects (one
-    /// missing), then a project from a template. Ignored like `ui_smoke`
+    /// missing), a project from a template, File → Home back to the Start
+    /// screen, then a second template. Ignored like `ui_smoke`
     /// (starts Ferro Link, sets `FERRO_HOME`):
     /// `cargo test -p ferro-app start_screen_smoke -- --ignored`.
     #[test]
@@ -1018,8 +1019,16 @@ mod tests {
         assert!(app.active_level.is_some());
         assert_eq!(app.ribbon.tab, RibbonTab::Architecture);
         frames(&mut app, 2);
-        app.show_start = true;
+        use crate::ui::registry::{self, MenuItem, FILE_MENU};
+        assert!(matches!(FILE_MENU.first(), Some(MenuItem::Entry("home"))));
+        let home_entry = registry::get("home").expect("registry entry `home`");
+        assert!(home_entry.state(&app).enabled.is_ok());
+        registry::invoke(&mut app, home_entry);
+        assert!(app.show_start, "File → Home reopens the Start screen");
+        assert_eq!(app.doc().levels().len(), 3, "Home keeps the project");
+        assert!(!app.dirty());
         frames(&mut app, 2);
+        assert!(app.show_start);
         new_from_template(&mut app, ProjectTemplate::Massing);
         assert!(app.doc().levels().is_empty());
         assert_eq!(app.ribbon.tab, RibbonTab::Massing);
