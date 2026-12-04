@@ -195,7 +195,7 @@
         }
       ],
       "uid": "f5c239c6-02ae-861f-ba90-564075bb4bd4",
-      "version": 5
+      "version": 6
     },
     {
       "category": "doors",
@@ -1066,7 +1066,7 @@
         }
       ],
       "uid": "3525f7f3-f4a5-8132-8250-fb7c71eb1dbd",
-      "version": 1
+      "version": 2
     },
     {
       "category": "windows",
@@ -1135,7 +1135,7 @@
         }
       ],
       "uid": "6ec2dc73-1bef-8ec8-a745-d54622efe59b",
-      "version": 1
+      "version": 2
     }
   ],
   "packs": [

@@ -8,7 +8,7 @@
     "category": "doors",
     "kind": "model",
     "host": "wall",
-    "version": 5,
+    "version": 6,
     "parameters": [
       {
         "name": "Width",
@@ -423,6 +423,42 @@
         "end": "min(1000mm, Height / 2) + min(10mm, Height / 40)",
         "detail": [
           "fine"
+        ]
+      }
+    ],
+    "symbolic_lines": [
+      {
+        "name": "swing_leaf",
+        "plane": "plan",
+        "points": [
+          [
+            "leaf_left",
+            0.0
+          ],
+          [
+            "leaf_left",
+            "(Width - 2 * min(50mm, Width / 4, Height / 4) - 2 * min(3mm, Width / 20, Height / 20))"
+          ]
+        ]
+      },
+      {
+        "name": "swing_arc",
+        "plane": "plan",
+        "points": [
+          [
+            "leaf_left",
+            "(Width - 2 * min(50mm, Width / 4, Height / 4) - 2 * min(3mm, Width / 20, Height / 20))"
+          ],
+          {
+            "at": [
+              "leaf_right",
+              0.0
+            ],
+            "through": [
+              "-Width / 2 + min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20) + (Width - 2 * min(50mm, Width / 4, Height / 4) - 2 * min(3mm, Width / 20, Height / 20)) * cos(45°)",
+              "(Width - 2 * min(50mm, Width / 4, Height / 4) - 2 * min(3mm, Width / 20, Height / 20)) * sin(45°)"
+            ]
+          }
         ]
       }
     ],

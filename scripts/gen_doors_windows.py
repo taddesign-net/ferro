@@ -20,6 +20,9 @@ family's uid is Uid::from_name("ferro.family.<category>.<name>"). Files are writ
 ferro-io's canonical form, so the .ffa round trip is byte-identical (ferro-io
 test every_library_family_reads_and_writes_back_byte_identical). A file's
 `preview` (written by scripts/gen_family_previews.py) is kept.
+Symbolic lines (ADR 0013 amendment *symbolic lines*): Casement Window draws a
+dashed triangle per sash in front, apex on the hinge jamb; Sliding Window an
+arrow per pane towards the other. A family that gains lines bumps its version.
 """
 
 import json
@@ -89,28 +92,52 @@ def u_frame(depth):
     return face("frame", profile, f"-{depth}", depth, MEDIUM_FINE)
 
 
-def package(category, name, label, params, forms, types):
+def line(name, plane, points, closed=False, dashed=False):
+    """A symbolic line (ADR 0013 amendment *symbolic lines*), at every level."""
+    out = {"name": name, "plane": plane, "points": points}
+    if closed:
+        out["closed"] = True
+    if dashed:
+        out["dashed"] = True
+    return out
+
+
+def arrow(name, x_tail, x_tip, z, head, k):
+    """A horizontal arrow in front pointing to +X (k = 1) or -X (k = -1):
+    a shaft and an open head at the tip."""
+    back = f"({x_tip}) - ({head})" if k > 0 else f"({x_tip}) + ({head})"
+    return [
+        line(name, "front", [[x_tail, z], [x_tip, z]]),
+        line(f"{name}_head", "front",
+             [[back, f"{z} + {head}"], [x_tip, z], [back, f"{z} - {head}"]]),
+    ]
+
+
+def package(category, name, label, params, forms, types, lines=(), version=VERSION):
+    family = {
+        "uid": uid(f"ferro.family.{category}.{name}"),
+        "name": label,
+        "category": category,
+        "kind": "model",
+        "host": "wall",
+        "version": version,
+        "parameters": params,
+        "reference_planes": [
+            {"name": "left", "normal": "x", "from": "center_lr", "value": "-Width / 2", "equal": "w"},
+            {"name": "right", "normal": "x", "from": "center_lr", "value": "Width / 2", "equal": "w"},
+            {"name": "top", "normal": "z", "from": "ref_level", "value": "Height"},
+        ],
+        "forms": forms,
+    }
+    if lines:
+        family["symbolic_lines"] = list(lines)
+    family["host_cut"] = {"kind": "rectangle", "left": "left", "right": "right",
+                          "bottom": "ref_level", "top": "top"}
     return {
         "format": "ferro-family",
         "format_version": 1,
         "app_version": "0.1.0",
-        "family": {
-            "uid": uid(f"ferro.family.{category}.{name}"),
-            "name": label,
-            "category": category,
-            "kind": "model",
-            "host": "wall",
-            "version": VERSION,
-            "parameters": params,
-            "reference_planes": [
-                {"name": "left", "normal": "x", "from": "center_lr", "value": "-Width / 2", "equal": "w"},
-                {"name": "right", "normal": "x", "from": "center_lr", "value": "Width / 2", "equal": "w"},
-                {"name": "top", "normal": "z", "from": "ref_level", "value": "Height"},
-            ],
-            "forms": forms,
-            "host_cut": {"kind": "rectangle", "left": "left", "right": "right",
-                         "bottom": "ref_level", "top": "top"},
-        },
+        "family": family,
         "types": [{"name": f"{w} × {h}", "values": {"Height": float(h), "Width": float(w)}}
                   for w, h in types],
     }
@@ -248,8 +275,18 @@ def casement_window():
         lever("handle_left", f"-{m} - {G}", 1, *ys, zc, half, a, b, c),
         lever("handle_right", f"{m} + {G}", -1, *ys, zc, half, a, b, c),
     ]
+    # A dashed triangle per sash, apex at the mid-height of its hinge jamb;
+    # the handles are at the mullion, so the hinges are at the outer jambs.
+    zm = f"({GLASS_BOTTOM} + {GLASS_TOP}) / 2"
+    sash = lambda name, hinge, latch: line(
+        name, "front", [[latch, GLASS_BOTTOM], [hinge, zm], [latch, GLASS_TOP]],
+        closed=True, dashed=True)
+    lines = [
+        sash("sash_left", f"{L} + {F} + {G}", f"-{m} - {G}"),
+        sash("sash_right", f"{R} - {F} - {G}", f"{m} + {G}"),
+    ]
     return package("windows", "casement_window", "Casement Window", window_params(base, 1400, 1600),
-                   forms, [(1200, 1500), (1400, 1600), (1800, 1600)])
+                   forms, [(1200, 1500), (1400, 1600), (1800, 1600)], lines, version=2)
 
 
 def sliding_window():
@@ -266,8 +303,12 @@ def sliding_window():
         face("pull_outer", box(f"{x1} - {w}", x1, f"{zc} - {half}", f"{zc} + {half}"),
              "-5mm", "5mm", FINE),
     ]
+    # An arrow per moving pane, each towards the other pane.
+    s_, head = "min(200mm, Width / 10)", "min(60mm, Width / 30)"
+    lines = arrow("arrow_inner", f"-Width / 4 - {s_}", f"-Width / 4 + {s_}", zc, head, 1) + \
+        arrow("arrow_outer", f"Width / 4 + {s_}", f"Width / 4 - {s_}", zc, head, -1)
     return package("windows", "sliding_window", "Sliding Window", window_params(base, 1800, 1600),
-                   forms, [(1200, 1500), (1400, 1600), (1800, 1600), (2400, 1800)])
+                   forms, [(1200, 1500), (1400, 1600), (1800, 1600), (2400, 1800)], lines, version=2)
 
 
 FAMILIES = [
