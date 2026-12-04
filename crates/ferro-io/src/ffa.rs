@@ -305,17 +305,18 @@ mod tests {
     }
 
     /// A version 1 file (every family before symbolic lines) reads as the
-    /// same family and writes as version 2; nothing else changes.
+    /// same family and writes as version 2; nothing else changes. Fixed
+    /// Window never gains lines (ADR 0013 amendment *symbolic lines* §9).
     #[test]
     fn a_version_1_file_reads_and_writes_as_version_2() {
-        let door =
-            std::fs::read_to_string(library().join("standard/doors/basic_door.ffa")).unwrap();
-        let v1 = door.replacen("\"format_version\": 2,", "\"format_version\": 1,", 1);
-        assert_ne!(v1, door);
+        let window =
+            std::fs::read_to_string(library().join("standard/windows/fixed_window.ffa")).unwrap();
+        let v1 = window.replacen("\"format_version\": 2,", "\"format_version\": 1,", 1);
+        assert_ne!(v1, window);
         let file = read_ffa(&v1).unwrap();
         assert_eq!(file.format_version, 2);
         assert!(file.family.symbolic_lines.is_empty());
-        assert_eq!(write_ffa(&file).unwrap(), door);
+        assert_eq!(write_ffa(&file).unwrap(), window);
     }
 
     /// A door swing (a leaf and an arc through a formula point) and a
