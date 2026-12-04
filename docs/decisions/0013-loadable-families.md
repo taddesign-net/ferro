@@ -665,8 +665,8 @@ shows for symmetric leaves (M7-21). Revit's equivalent is the family's *symbolic
      in the interop leaf's PR. That PR includes one families-owned regeneration commit,
      which families reviews, so the repo library still equals the compiled-in one.
    - `.fro`: the `Family` body carries the same key. It takes the shared unreleased
-     13 → 14 step of ADR 0030 amendment 4 §3 (renumbered 2026-12-05; whichever lands first
-     creates 14; one migration function per step), or the next free step if 14 has shipped. Interop assigns
+     12 → 13 step of ADR 0030 amendment 4 §3 (whichever lands first creates 13; one
+     migration function per step), or the next free step if 13 has shipped. Interop assigns
      the number.
 8. **Commands and tools.** There are no new verbs.
    - `load_family` and `get_family` carry the new key.
