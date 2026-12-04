@@ -3650,6 +3650,9 @@ Test harness (ADR 0038 §8): a `Session` with levels and an `Interaction`, drive
 - enum `Button` — A pointer button.
 - enum `InputKey` — A key with a meaning for the interaction.
 - enum `SelectionOp` — How [`Input::Select`] changes the selection.
+- enum `SelectFrom` — Where an [`Input::Select`] comes from: it decides whether editing
+- enum `Panel` — A panel the host shows after an input.
+- struct `EditBase` — Where editing started: the undo and redo depths then. Undo and redo
 - enum `EditInput` — Enter or leave editing.
 - enum `Input` — One abstract user event (ADR 0038 §3). Its serde tags are stable
 - struct `UndoStep` — The commands that finish one step, run by the host as one undo step
@@ -3669,6 +3672,7 @@ Test harness (ADR 0038 §8): a `Session` with levels and an `Interaction`, drive
 - fn `Interaction::editing` — What is being edited, if anything.
 - fn `Interaction::converted_direct` — The edited element that *Edit freely* converted to Direct in this
 - fn `Interaction::edit_steps` — Undo steps made since editing started (0 when not editing).
+- fn `Interaction::edit_base` — Where the current edit started; `None` when not editing.
 - fn `Interaction::asked` — The warning waiting for an [`Input::Answer`].
 - fn `Interaction::tool_mut` — Interim host bridge (ADR 0038 §9 step 2): the running tool, for the
 - fn `Interaction::tool_parts_mut` — Interim host bridge (step 2): the running tool with the selection
@@ -3678,6 +3682,7 @@ Test harness (ADR 0038 §8): a `Session` with levels and an `Interaction`, drive
 - fn `Interaction::set_converted_direct` — Interim host bridge (step 2): note that *Edit freely* converted the
 - fn `Interaction::observe` — Notice the undo steps the host ran since the last call, from any
 - fn `Interaction::input` — Apply one input against `doc`. Never mutates `doc`.
+- fn `edit_label` — How the banner, messages and an edit's undo step name `element`:
 
 ### `ferro_interaction::pointer`
 
