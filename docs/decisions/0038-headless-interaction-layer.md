@@ -135,9 +135,10 @@ Each input is a plain serde enum, so tests, MCP and replay logs share one form:
 One `Interaction::input(&mut self, doc: &Document, input: Input) -> Output`, where
 `Output` holds:
 
-- **`commit`**: `Option<Commit { commands: Vec<AnyCommand>, label }>`. These are the
+- **`undo_step`**: `Option<UndoStep { commands: Vec<AnyCommand>, label }>`. These are the
   commands that finish the step. The host runs them as one undo step named `label`; this
-  is today's `Commit` / `CommitAll`.
+  is today's `ToolEvent::Commit` / `CommitAll`. (Not `Commit`: the glossary keeps that
+  word out, amendment 2026-12-04.)
 - **`preview`**: `Option<AnyCommand>`. This is the command the host evaluates on a copy
   for the ghost, as now (D-72 preview by start / rollback). Rendering stays with the
   host.
@@ -158,7 +159,7 @@ One `Interaction::input(&mut self, doc: &Document, input: Input) -> Output`, whe
   harness and MCP answer it directly, so an agent sees the question instead of a silent
   no-op.
 
-The host loop is three steps: translate the event, call `input`, run `commit` through
+The host loop is three steps: translate the event, call `input`, run `undo_step` through
 `Session`, and draw from `Output` plus `Interaction`'s read accessors.
 
 ### 5. What moves, and what stays
@@ -241,7 +242,7 @@ command. `ferro-mcp`'s parity test (`every_command_has_a_tool_with_the_same_name
 The `interaction` names follow the glossary term: these tools carry selection, editing
 and view inputs as well as tool inputs (ai-agents review, 2026-12-04).
 
-**Result of `send_interaction_input`.** One compact entry per input: `{index, commit?:
+**Result of `send_interaction_input`.** One compact entry per input: `{index, undo_step?:
 {label, created}, refusal?, message?, prompt}`.
 
 - It stops at the first refusal and returns the entries so far plus the refusal with its
@@ -287,7 +288,7 @@ New stable strings (proposed, never renamed once released):
 ### 8. Tests and UI scripts
 
 - `ferro-interaction` has a test harness: a `Session` with levels, plus `click_at`,
-  `text`, `key`, `start_tool` and `assert_committed`. It replaces `tools/method_tests.rs`
+  `text`, `key`, `start_tool` and `assert_undo_step`. It replaces `tools/method_tests.rs`
   (which moves with the tools), and runs in plain `cargo test` with no window.
 - A behaviour check (what is committed, what is selected, what is hidden, which undo
   label) belongs in the harness.
