@@ -2,10 +2,16 @@
 //! input and commands. Depends on `ferro-core` and `ferro-snap` only; no
 //! window, no GPU, no clock.
 
+pub mod editing;
+#[cfg(test)]
+mod harness;
 pub mod interaction;
 pub mod projection;
+#[cfg(test)]
+mod select_tests;
+pub mod selection;
 pub mod tools;
 pub mod units;
 
-pub use interaction::{Input, Interaction, Output};
+pub use interaction::{Input, Interaction, Output, UndoStep};
 pub use projection::Projection;

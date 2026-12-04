@@ -105,11 +105,6 @@ Undo and redo in the app (ADR 0010, 2026-11-25 amendment "Undo and redo", Revit 
 - fn `command_step_label` — The step name `cmd`'s arguments give when its name alone would mislead
 - fn `tool_step_label` — The step name for command `name` run by drawing tool `tool` on drawing
 - struct `EditBase` — Undo and redo depths when editing started: undo stops there.
-- struct `SelectionSteps` — The selection before and after each undo step, by undo depth, so undo
-- fn `SelectionSteps::observe` — Record the steps added since the last call (`names` most recent
-- fn `SelectionSteps::moved` — Accept the undo depth and selection after an undo or redo without
-- fn `SelectionSteps::before` — The selection to show after undoing back to `depth`: the one before
-- fn `SelectionSteps::after` — The selection to show after redoing up to `depth` (≥ 1): the one
 
 ### `ferro_app::app::joins`
 
@@ -1131,7 +1126,6 @@ The in-place text editor (ADR 0016 §9): double-clicking a text note opens a mul
 The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the left of the viewport, inside the Viewport dock tab.
 
 - const `WIDTH` — Width of the strip, points.
-- fn `is_drawing_tool` — Whether `k` is a drawing tool of the strip (gated by [`drawing_enabled`]).
 - fn `drawing_enabled` — Drawing tools are enabled while a Form or a parametric element that converts to Direct is edited, or nothing is selected.
 - fn `tool_drawable` — Whether `k` can start: drawing tools per [`drawing_enabled`], Push/Pull also while editing.
 - fn `frame` — Frame of the strip: the panel colour with a hairline on the right.
@@ -1144,17 +1138,10 @@ Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form ed
 
 - const `GHOST_TYPE` — Opacity of elements ghosted during Type editing.
 - const `GHOST_FORM` — Opacity of the rest of the model during Form editing (faded, as in
-- enum `EditState` — What a double-click is editing (`app.editing`).
-- const `TYPED_CATEGORIES` — Categories whose elements have types today (system family types,
-- fn `is_type_of` — Whether `e` is a type of `category` (a wall type for walls, a floor
-- fn `type_category` — The category whose types `e` is one of, if `e` is a type.
-- fn `takes_type_of` — Whether `e` can take a type of `category` (`set_element_type`): a
 - fn `structure_of` — The compound structure of a wall or floor type.
 - fn `types_of` — Every type of `category` in `doc`, sorted by name (then id).
 - fn `instances_of` — The instances of type `type_id`: elements (not definitions) whose
 - fn `instance_counts` — Number of instances of every type that has at least one, in one pass.
-- fn `edit_target` — Double-click: Form editing for a Form, Element editing for any other
-- fn `type_target` — The Type editing that *Edit Type* opens for `element`, if it is typed.
 - fn `unique_type_name` — A type name of `category` not used yet: `base`, else `base 2`,
 - fn `set_type_cmd` — `set_wall_type` / `set_floor_type`: edit `type_id` in place (new name
 - fn `on_double_click` — The viewport calls this when `element` is double-clicked while no
@@ -3619,15 +3606,69 @@ C ABI for ferro-core.
 Headless interaction layer (ADR 0038): the state and logic between user input and commands. Depends on `ferro-core` and `ferro-snap` only; no window, no GPU, no clock.
 
 
+### `ferro_interaction::editing`
+
+Editing state (ADR 0010 §8, ADR 0030 amendment 1, ADR 0038 §5): what a double-click or *Edit Type* is editing, which elements can be picked meanwhile, and the element types that Type editing lists.
+
+- enum `EditState` — What a double-click is editing (Form, Type or Element editing).
+- const `TYPED_CATEGORIES` — Categories whose elements have types today (system family types,
+- fn `is_type_of` — Whether `e` is a type of `category` (a wall type for walls, a floor
+- fn `type_category` — The category whose types `e` is one of, if `e` is a type.
+- fn `takes_type_of` — Whether `e` can take a type of `category` (`set_element_type`): a
+- fn `edit_target` — Double-click: Form editing for a Form, Element editing for any other
+- fn `type_target` — The Type editing that *Edit Type* opens for `element`, if it is typed.
+- fn `editable` — Whether `element` may be picked while `editing`: the edited Form or
+- fn `sub_editing` — The element whose vertices, edges and faces are picked while
+- fn `still_there` — Whether the edited type or element still exists (undo or a delete can
+
+### `ferro_interaction::harness`
+
+Test harness (ADR 0038 §8): a `Session` with levels and an `Interaction`, driven as the app drives them. It plays the host: it runs each undo step, merges or undoes an edit's steps when editing ends, and reports undo and redo back as `Undone` / `Redone`.
+
+- struct `Harness` — A session and an interaction on it, with Level 1 at 0 mm.
+- fn `Harness::new` — An empty project with Level 1.
+- fn `Harness::run` — Run a command as setup (a panel or an agent would), and let the
+- fn `Harness::box_at` — A box Form from `origin` with `size` (mm).
+- fn `Harness::send` — Send one input, then do what the host does with its output.
+- fn `Harness::hover` — Move the pointer over `p`: the nearest face hit by a ray straight
+- fn `Harness::hover_corner` — Move the pointer over corner `p` of `element` (an endpoint snap).
+- fn `Harness::click_at` — Hover over `p` and click with `modifiers`.
+- fn `Harness::double_click_at` — Hover over `p` and double-click.
+- fn `Harness::key` — Press `key` with no modifiers.
+- fn `Harness::undo` — Undo one step on the session, as Ctrl+Z does, and tell the
+- fn `Harness::redo` — Redo one step on the session and tell the interaction.
+- fn `Harness::selected` — The selection, sorted.
+- fn `id` — The element id a create command returned.
+
 ### `ferro_interaction::interaction`
 
 `Interaction`: the headless state between user input and commands (ADR 0038 §1, §4).
 
+- const `ASK_EDIT_FAMILY_FREELY` — Code of the question asked before a parametric family is edited freely.
+- const `ANSWER_CONTINUE` — The answer that goes ahead.
+- const `ANSWER_CANCEL` — The answer that changes nothing.
+- struct `Modifiers` — The modifier keys held with an input (macOS Cmd arrives as `ctrl`).
+- enum `Button` — A pointer button.
+- enum `InputKey` — A key with a meaning for the interaction.
+- struct `Pointer` — Where the pointer is: the picking ray and the host's snap under the
+- enum `SelectionOp` — How [`Input::Select`] changes the selection.
+- enum `EditInput` — Enter or leave editing.
 - enum `Input` — One abstract user event (ADR 0038 §3).
-- struct `Output` — What one input produced (ADR 0038 §4).
-- struct `Interaction` — The running tool with its drawing method, options and picks.
+- struct `UndoStep` — The commands that finish one step, run by the host as one undo step
+- struct `EditEnd` — How editing ended: what the host does with the edit's undo steps.
+- enum `Change` — One part of the interaction state that an input changed.
+- struct `Question` — A step that needs the user's confirmation before it goes on.
+- struct `Output` — What one input produced (ADR 0038 §4). The host applies an
+- struct `Interaction` — The headless app state: the running tool, the selection and
 - fn `Interaction::new` — Idle, with the Select tool.
 - fn `Interaction::tool` — The running tool.
+- fn `Interaction::selection` — The selected elements.
+- fn `Interaction::sub_selection` — The picked faces, edges and vertices of the edited element.
+- fn `Interaction::editing` — What is being edited, if anything.
+- fn `Interaction::converted_direct` — The edited element that *Edit freely* converted to Direct in this
+- fn `Interaction::edit_steps` — Undo steps made since editing started (0 when not editing).
+- fn `Interaction::asked` — The warning waiting for an [`Input::Answer`].
+- fn `Interaction::observe` — Notice the undo steps the host ran since the last call, from any
 - fn `Interaction::input` — Apply one input against `doc`. Never mutates `doc`.
 
 ### `ferro_interaction::projection`
@@ -3636,38 +3677,50 @@ The view projection that snapping reads (ADR 0038 §3.1).
 
 - struct `Projection` — A view's projection: an origin-relative view-projection matrix and the
 
+### `ferro_interaction::selection`
+
+The selection history: the selection before and after each undo step, so undo and redo restore what was being worked on (Revit; ADR 0010 amendment "Undo and redo", ADR 0038 §5).
+
+- struct `SelectionSteps` — The selection before and after each undo step, by undo depth, so undo
+- fn `SelectionSteps::observe` — Record the steps added since the last call (`names` most recent
+- fn `SelectionSteps::moved` — Accept the undo depth and selection after an undo or redo without
+- fn `SelectionSteps::before` — The selection to show after undoing back to `depth`: the one before
+- fn `SelectionSteps::after` — The selection to show after redoing up to `depth` (≥ 1): the one
+- fn `SelectionSteps::depth` — The undo depth seen by the last [`observe`](Self::observe) or
+
 ### `ferro_interaction::tools`
 
 Drawing tools (D-72): headless state machines. Each tool previews by evaluating a command on a copy of the document, and commits exactly one named command, so a human and an AI agent produce identical history.
 
 - fn `entry_method` — The tool and drawing method that a Ribbon create entry starts, by the
-- enum `ToolKind`
+- enum `ToolKind` — A tool of the Ribbon, Tool Strip or keymap (D-72).
 - fn `ToolKind::is_chain` — Tools that draw a chain of clicked points, or run drawing methods
 - fn `ToolKind::variants` — The Tab variants of a tool without drawing methods (SketchUp
 - fn `ToolKind::tab_cycles` — Whether Tab cycles something in this tool (methods or variants).
 - fn `ToolKind::methods` — The tool's drawing methods in Tab order (ADR 0012 §2); index 0 is
 - fn `ToolKind::has_methods` — Whether the tool runs drawing methods.
 - fn `ToolKind::is_solid` — The solid tools: pick a target, then the other element.
-- fn `ToolKind::is_bim`
+- fn `ToolKind::is_bim` — Whether the tool places BIM elements (it has drawing methods).
 - fn `ToolKind::is_curve` — The Model Line tool and the curve edit tools (ADR 0014 §8).
-- fn `ToolKind::label`
+- fn `ToolKind::label` — The tool's name as the Ribbon shows it.
 - enum `ToolOption` — One control a command shows in the Options Bar (Revit Options Bar).
 - fn `ToolOption::label` — Label shown in the Options Bar.
 - struct `ToolOptions` — The values of the Options Bar, kept between commands (app state, never
 - fn `ToolKind::options` — What the Options Bar shows for this command (empty for the idle
 - fn `ToolKind::stays_active` — Whether the command stays after one finished use (its Chain or
 - fn `ToolKind::drags` — Tools whose press, drag and release make the two clicks of
-- fn `ToolKind::repeats`
+- fn `ToolKind::repeats` — Whether the tool keeps running after a commit (Chain or Multiple ticked).
 - struct `ToolCtx` — What the tool sees each frame.
 - enum `SubPick` — Part of a Form picked while editing it (SketchUp group editing).
 - fn `pick_sub` — The vertex, edge or face of `element` under the snap.
-- enum `SelectOp`
-- enum `ToolEvent`
-- struct `ToolState`
+- fn `is_drawing_tool` — Whether `k` draws sketch geometry (the Tool Strip's drawing tools):
+- enum `SelectOp` — How a tool's click changes the selection.
+- enum `ToolEvent` — What one tool step asks the host to do.
+- struct `ToolState` — A running tool: its kind, options, drawing method and picks (D-72 state machine).
 - fn `distance_along` — Signed distance along `normal` from `start` that a face drag sets (mm),
 - enum `RefMark` — A face, edge or point reference of Align or Mirror, to highlight.
 - fn `align_edge_normal`
-- fn `ToolState::new`
+- fn `ToolState::new` — A fresh tool of `kind` with default options and no picks.
 - fn `ToolState::held` — A drag of this tool is held (press seen, release not yet).
 - fn `ToolState::set_held` — The press of a drag was taken (`true`) or its release (`false`).
 - fn `ToolState::cancel_held` — Esc while the button is held: drop the picks of this use, keep the
@@ -3676,7 +3729,7 @@ Drawing tools (D-72): headless state machines. Each tool previews by evaluating 
 - fn `ToolState::set_method_key` — Start on the method or variant with stable `key`; `false` if the
 - fn `ToolState::cycle_variant` — Tab on a tool with variants: the next or previous one, dropping the
 - fn `ToolState::track` — Each frame with the cursor: Freehand samples its stroke.
-- fn `ToolState::is_active`
+- fn `ToolState::is_active` — Whether the tool has picks that are not committed yet.
 - fn `ToolState::awaiting_confirm` — A transform, Mirror or Align result waits as a ghost for a click, Enter or FE (ADR 0017 amendments).
 - fn `ToolState::cancel_pending` — Esc on a waiting result: drop it, back one pick; `false` if none waited.
 - fn `ToolState::ghosts_preview` — The preview is drawn as a ghost beside the unchanged original (transform tools).
@@ -3684,9 +3737,9 @@ Drawing tools (D-72): headless state machines. Each tool previews by evaluating 
 - fn `ToolState::align_arrow` — Align's motion (target point → where it lands, mm), drawn as an arrow.
 - fn `ToolState::cancel` — Drop the picks in progress (keeps the last push distance and the options).
 - fn `ToolState::preset_pivot` — Rotate about `centre` (the selection's centre, Options Bar *Centre
-- fn `ToolState::backspace`
+- fn `ToolState::backspace` — Drop the last pick (Backspace).
 - fn `ToolState::anchor` — Anchor for axis inference.
-- fn `ToolState::polygon_first`
+- fn `ToolState::polygon_first` — The first pick of a chain or sketch, to close it on.
 - fn `ToolState::moving` — Elements being moved (excluded from snapping).
 - fn `ToolState::start_paste` — Start a Move-copy of `elements` from `base` (paste).
 - fn `ToolState::is_paste` — A Copy or Paste is running: Move's state, placing a copy.
@@ -3696,13 +3749,13 @@ Drawing tools (D-72): headless state machines. Each tool previews by evaluating 
 - fn `ToolState::section_preview` — Section being placed: the clicked face's plane moved to the cursor
 - fn `ToolState::preview` — Command to preview this frame, if any.
 - fn `ToolState::measurement` — Live measurement shown in the value box.
-- fn `ToolState::value_label`
-- fn `ToolState::hint`
+- fn `ToolState::value_label` — The label of the VCB value box for this tool and step.
+- fn `ToolState::hint` — The one-line hint for the tool's current step.
 - fn `ToolState::prompt` — The prompt shown at the top of the viewport: what to do next, then
 - fn `ToolState::ctrl` — Ctrl held this frame, and whether a key was pressed with it: a new
 - fn `ToolState::typed_preview` — While a drag is held with a value typed: the command that value
 - fn `ToolState::double_click` — Double-click (Push/Pull repeats the last distance on the face).
-- fn `ToolState::click`
+- fn `ToolState::click` — A click at the snap in `ctx`; `shift` toggles a selection pick.
 - fn `ToolState::committed` — The last commit ran and left the undo stack `depth` deep.
 - fn `ToolState::amend_depth` — Undo depth the last amendable commit left, if any.
 - fn `ToolState::confirm` — Commit the waiting transform, Mirror or Align result; Align's Multiple or Ctrl keeps the reference.
@@ -3760,14 +3813,14 @@ Dimension tool: references picked on walls and openings (ADR 0016 §5).
 The plane a drawing tool draws on, with an in-plane frame.
 
 - struct `DrawPlane` — A plane to draw on, with an in-plane frame.
-- fn `DrawPlane::horizontal`
-- fn `DrawPlane::on_face`
+- fn `DrawPlane::horizontal` — A horizontal plane at height `z` (mm), on `level` if given.
+- fn `DrawPlane::on_face` — The plane through `p` with normal `n`, on a picked `face` if given.
 - fn `DrawPlane::aligned` — The plane with u along `frame`'s red laid into it (v = n × u), when
 - fn `DrawPlane::is_model_aligned` — u is model X (a horizontal plane's rectangle is `create_rectangle`).
-- fn `DrawPlane::is_horizontal`
-- fn `DrawPlane::local`
-- fn `DrawPlane::at`
-- fn `DrawPlane::project`
+- fn `DrawPlane::is_horizontal` — Whether the plane faces up or down.
+- fn `DrawPlane::local` — `p` in the plane's (u, v) coordinates (mm).
+- fn `DrawPlane::at` — The model point at plane coordinates (`a`, `b`) (mm).
+- fn `DrawPlane::project` — `p` projected onto the plane along its normal.
 - fn `distance_to_boundary` — Closest distance from `p` to the polygon boundary (2D in `plane`).
 
 ### `ferro_interaction::tools::edges`

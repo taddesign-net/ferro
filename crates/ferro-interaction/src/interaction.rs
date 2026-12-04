@@ -1,9 +1,99 @@
 //! `Interaction`: the headless state between user input and commands
 //! (ADR 0038 §1, §4).
 
-use crate::tools::{ToolKind, ToolState};
-use ferro_core::model::Document;
+use crate::editing::{self, EditState};
+use crate::selection::SelectionSteps;
+use crate::tools::family_edit::FamilyEditWarning;
+use crate::tools::sub::{self, SubOp};
+use crate::tools::{is_drawing_tool, SelectOp, SubPick, ToolCtx, ToolEvent, ToolKind, ToolState};
+use ferro_core::model::{Document, ElementId, GeometrySource};
+use ferro_core::ops::geometry_source::SetGeometrySource;
 use ferro_core::ops::Failure;
+use ferro_core::{AnyCommand, Session};
+use ferro_snap::{Ray, SnapResult};
+use std::collections::HashSet;
+
+/// Code of the question asked before a parametric family is edited freely.
+pub const ASK_EDIT_FAMILY_FREELY: &str = "ferro.interaction.edit_family_freely";
+/// The answer that goes ahead.
+pub const ANSWER_CONTINUE: &str = "continue";
+/// The answer that changes nothing.
+pub const ANSWER_CANCEL: &str = "cancel";
+
+/// The modifier keys held with an input (macOS Cmd arrives as `ctrl`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Modifiers {
+    /// Shift: toggles a pick, locks the inferred direction.
+    pub shift: bool,
+    /// Ctrl (Cmd on macOS): adds a pick, copies while moving.
+    pub ctrl: bool,
+    /// Alt (Option on macOS).
+    pub alt: bool,
+}
+
+/// A pointer button.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Button {
+    /// The left button: picks.
+    #[default]
+    Primary,
+    /// The right button: context menus.
+    Secondary,
+    /// The middle button: orbit and pan.
+    Middle,
+}
+
+/// A key with a meaning for the interaction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputKey {
+    /// Next drawing method, or next candidate under the cursor.
+    Tab,
+    /// Cancel one level: the held pick, the command, the sub-selection,
+    /// editing, then the selection (ADR 0030 amendment 1 §2).
+    Esc,
+    /// Apply the typed value, or finish editing.
+    Enter,
+    /// Drop the last pick.
+    Backspace,
+    /// Delete the selection.
+    Delete,
+}
+
+/// Where the pointer is: the picking ray and the host's snap under the
+/// cursor. The snap runs in the host until `Interaction` runs it from a
+/// `Projection` (ADR 0038 §5, step 3).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pointer {
+    /// The picking ray in model space (mm).
+    pub ray: Ray,
+    /// What the cursor snaps to, if anything.
+    pub snap: Option<SnapResult>,
+    /// The modifiers held.
+    pub modifiers: Modifiers,
+}
+
+/// How [`Input::Select`] changes the selection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SelectionOp {
+    /// The ids become the selection (none: it empties).
+    Set,
+    /// Each id is added, or removed when already selected.
+    Toggle,
+    /// The selection empties; the ids are ignored.
+    Clear,
+}
+
+/// Enter or leave editing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditInput {
+    /// Edit this element as a double-click does (Form, Type or Element
+    /// editing).
+    Enter(ElementId),
+    /// Leave, keeping the edit's steps as one undo step (FE, Enter).
+    Finish,
+    /// Leave, undoing the edit's steps (Esc, the banner's Cancel).
+    Cancel,
+}
 
 /// One abstract user event (ADR 0038 §3).
 #[derive(Debug, Clone, PartialEq)]
@@ -14,24 +104,142 @@ pub enum Input {
         tool: ToolKind,
         method: Option<String>,
     },
+    /// The pointer moved.
+    Pointer(Pointer),
+    /// A click at the last pointer position.
+    Click {
+        button: Button,
+        modifiers: Modifiers,
+    },
+    /// A double-click at the last pointer position.
+    DoubleClick {
+        button: Button,
+        modifiers: Modifiers,
+    },
+    /// A key press.
+    Key { key: InputKey, modifiers: Modifiers },
+    /// Select by id: the Project Browser, schedules, MCP, and box select,
+    /// whose hits the host computes.
+    Select {
+        ids: Vec<ElementId>,
+        op: SelectionOp,
+    },
+    /// Enter or leave editing.
+    Edit(EditInput),
+    /// The user's answer to the last [`Output::ask`], one of its choices.
+    Answer { choice: String },
+    /// The host undid the step named `step`; the undo depth is now `depth`.
+    Undone { step: String, depth: usize },
+    /// The host redid the step named `step`; the undo depth is now `depth`.
+    Redone { step: String, depth: usize },
 }
 
-/// What one input produced (ADR 0038 §4).
-#[derive(Debug, Clone, Default)]
+/// The commands that finish one step, run by the host as one undo step
+/// named `label` (ADR 0038 §4).
+#[derive(Debug, Clone, PartialEq)]
+pub struct UndoStep {
+    /// The commands, in order.
+    pub commands: Vec<AnyCommand>,
+    /// The undo step's name (a command name when one command runs).
+    pub label: String,
+}
+
+/// How editing ended: what the host does with the edit's undo steps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EditEnd {
+    /// What was edited.
+    pub edit: EditState,
+    /// Undo steps made since editing started.
+    pub steps: usize,
+    /// `true` (Finish): merge the steps into one undo step named for the
+    /// edit; `false` (Cancel): undo them.
+    pub keep: bool,
+}
+
+/// One part of the interaction state that an input changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change {
+    /// The running tool started, ended or was reset.
+    Tool,
+    /// The selection.
+    Selection,
+    /// The sub-selection (faces, edges, vertices of the edited element).
+    SubSelection,
+    /// Editing started or switched to this.
+    EditingEntered(EditState),
+    /// Editing ended.
+    EditingLeft(EditEnd),
+}
+
+/// A step that needs the user's confirmation before it goes on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Question {
+    /// Stable code of the question.
+    pub code: String,
+    /// The answers [`Input::Answer`] accepts.
+    pub choices: Vec<String>,
+}
+
+/// What one input produced (ADR 0038 §4). The host applies an
+/// [`Change::EditingLeft`] before it runs `undo_step`.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Output {
+    /// The commands the host runs as one undo step.
+    pub undo_step: Option<UndoStep>,
+    /// What changed in the interaction state.
+    pub changes: Vec<Change>,
+    /// A message for the status bar.
+    pub message: Option<String>,
     /// Why the input was not valid now, with a stable code.
     pub refusal: Option<Failure>,
+    /// A question the host shows; it sends the answer as [`Input::Answer`].
+    pub ask: Option<Question>,
 }
 
-/// The running tool with its drawing method, options and picks.
+impl Output {
+    fn refused(code: &str, message: impl Into<String>) -> Output {
+        Output {
+            refusal: Some(Failure::error(code, message, Vec::new())),
+            ..Output::default()
+        }
+    }
+
+    fn bad_input(message: impl Into<String>) -> Output {
+        Output::refused("ferro.interaction.bad_input", message)
+    }
+
+    fn say(&mut self, text: impl Into<String>) {
+        self.message = Some(text.into());
+    }
+}
+
+/// The headless app state: the running tool, the selection and
+/// sub-selection with their history, and the editing state.
 pub struct Interaction {
     tool: ToolState,
+    pointer: Option<Pointer>,
+    selection: HashSet<ElementId>,
+    sub_selection: Vec<SubPick>,
+    editing: Option<EditState>,
+    converted_direct: Option<ElementId>,
+    /// Undo depth when editing started: undo stops there.
+    edit_base: usize,
+    steps: SelectionSteps,
+    asked: Option<FamilyEditWarning>,
 }
 
 impl Default for Interaction {
     fn default() -> Self {
         Interaction {
             tool: ToolState::new(ToolKind::Select),
+            pointer: None,
+            selection: HashSet::new(),
+            sub_selection: Vec::new(),
+            editing: None,
+            converted_direct: None,
+            edit_base: 0,
+            steps: SelectionSteps::default(),
+            asked: None,
         }
     }
 }
@@ -47,26 +255,594 @@ impl Interaction {
         &self.tool
     }
 
+    /// The selected elements.
+    pub fn selection(&self) -> &HashSet<ElementId> {
+        &self.selection
+    }
+
+    /// The picked faces, edges and vertices of the edited element.
+    pub fn sub_selection(&self) -> &[SubPick] {
+        &self.sub_selection
+    }
+
+    /// What is being edited, if anything.
+    pub fn editing(&self) -> Option<EditState> {
+        self.editing
+    }
+
+    /// The edited element that *Edit freely* converted to Direct in this
+    /// edit (the banner says so).
+    pub fn converted_direct(&self) -> Option<ElementId> {
+        self.converted_direct
+    }
+
+    /// Undo steps made since editing started (0 when not editing).
+    pub fn edit_steps(&self) -> usize {
+        if self.editing.is_none() {
+            return 0;
+        }
+        self.steps.depth().saturating_sub(self.edit_base)
+    }
+
+    /// The warning waiting for an [`Input::Answer`].
+    pub fn asked(&self) -> Option<&FamilyEditWarning> {
+        self.asked.as_ref()
+    }
+
+    /// Notice the undo steps the host ran since the last call, from any
+    /// source (tools, panels, agents), so undo restores the selection
+    /// around them; also ends editing whose element is gone.
+    pub fn observe(&mut self, session: &Session) -> Vec<Change> {
+        if session.in_group() {
+            return Vec::new();
+        }
+        self.steps.observe(&session.undo_names(), &self.selection);
+        let mut out = Output::default();
+        self.validate(session.doc(), &mut out);
+        out.changes
+    }
+
     /// Apply one input against `doc`. Never mutates `doc`.
-    pub fn input(&mut self, _doc: &Document, input: Input) -> Output {
-        match input {
-            Input::StartTool { tool, method } => {
-                let mut t = ToolState::new(tool);
-                if let Some(key) = method {
-                    if !t.set_method_key(&key) {
-                        return Output {
-                            refusal: Some(Failure::error(
-                                "ferro.interaction.unknown_method",
-                                format!("{tool:?} has no drawing method {key:?}"),
-                                Vec::new(),
-                            )),
-                        };
-                    }
-                }
-                self.tool = t;
+    pub fn input(&mut self, doc: &Document, input: Input) -> Output {
+        let mut out = Output::default();
+        self.validate(doc, &mut out);
+        if self.asked.is_some() {
+            return self.modal(doc, input, out);
+        }
+        let rest = match input {
+            Input::StartTool { tool, method } => self.start_tool(tool, method),
+            Input::Pointer(p) => {
+                self.pointer = Some(p);
                 Output::default()
             }
+            Input::Click { button, modifiers } => self.click(doc, button, modifiers),
+            Input::DoubleClick { button, modifiers } => self.double_click(doc, button, modifiers),
+            Input::Key { key, .. } => self.key(doc, key),
+            Input::Select { ids, op } => self.select(doc, ids, op),
+            Input::Edit(e) => self.edit(doc, e),
+            Input::Answer { choice } => Output::bad_input(format!(
+                "nothing was asked, so the answer {choice:?} has no meaning"
+            )),
+            Input::Undone { step, depth } => self.history_moved(doc, &step, depth, true),
+            Input::Redone { step, depth } => self.history_moved(doc, &step, depth, false),
+        };
+        merge(&mut out, rest);
+        out
+    }
+
+    fn start_tool(&mut self, tool: ToolKind, method: Option<String>) -> Output {
+        let mut t = ToolState::new(tool);
+        if let Some(key) = method {
+            if !t.set_method_key(&key) {
+                return Output::refused(
+                    "ferro.interaction.unknown_method",
+                    format!("{tool:?} has no drawing method {key:?}"),
+                );
+            }
         }
+        t.opts = self.tool.opts.clone();
+        self.tool = t;
+        Output {
+            changes: vec![Change::Tool],
+            ..Output::default()
+        }
+    }
+
+    /// While a question waits, only its answer (or Esc / Enter, as the
+    /// dialog's Cancel / Continue) acts.
+    fn modal(&mut self, doc: &Document, input: Input, mut out: Output) -> Output {
+        let choice = match input {
+            Input::Answer { choice } => choice,
+            Input::Key {
+                key: InputKey::Esc, ..
+            } => ANSWER_CANCEL.to_string(),
+            Input::Key {
+                key: InputKey::Enter,
+                ..
+            } => ANSWER_CONTINUE.to_string(),
+            Input::Pointer(p) => {
+                self.pointer = Some(p);
+                return out;
+            }
+            _ => {
+                merge(
+                    &mut out,
+                    Output::bad_input("answer the question first (continue or cancel)"),
+                );
+                return out;
+            }
+        };
+        let rest = match choice.as_str() {
+            ANSWER_CANCEL => {
+                self.asked = None;
+                Output::default()
+            }
+            ANSWER_CONTINUE => self.edit_family_freely(doc),
+            other => Output::bad_input(format!(
+                "{other:?} is not an answer here ({ANSWER_CONTINUE} or {ANSWER_CANCEL})"
+            )),
+        };
+        merge(&mut out, rest);
+        out
+    }
+
+    fn click(&mut self, doc: &Document, button: Button, m: Modifiers) -> Output {
+        if button != Button::Primary || m.alt {
+            return Output::default();
+        }
+        let Some(p) = self.pointer else {
+            return Output::bad_input("a click needs a pointer position first");
+        };
+        let mut out = Output::default();
+        let sub_edit = editing::sub_editing(doc, self.editing);
+        if let (ToolKind::Select, Some(e)) = (self.tool.kind, sub_edit) {
+            // Click picks, Ctrl adds, Shift toggles, Ctrl+Shift removes
+            // (ADR 0030 amendment 1 §3); a plain click off it clears.
+            match self.sub_under(doc, e, p.snap) {
+                Some(pick) => {
+                    let picks = sub::expand(doc, e, &[pick]);
+                    sub::apply(
+                        &mut self.sub_selection,
+                        SubOp::from_mods(m.ctrl, m.shift),
+                        &picks,
+                    );
+                    out.changes.push(Change::SubSelection);
+                }
+                None if m.ctrl || m.shift => {}
+                None => {
+                    self.sub_selection.clear();
+                    out.changes.push(Change::SubSelection);
+                }
+            }
+            return out;
+        }
+        let event = {
+            let ctx = tool_ctx(doc, &p, &self.selection, self.editing, &self.sub_selection);
+            self.tool.track(&ctx);
+            self.tool.click(&ctx, m.shift)
+        };
+        self.apply_event(doc, event, &mut out);
+        out
+    }
+
+    /// The first candidate under the snap, or the one Tab cycled to.
+    fn sub_under(&self, doc: &Document, e: ElementId, snap: Option<SnapResult>) -> Option<SubPick> {
+        let c = sub::candidates(doc, e, &snap?);
+        let (base, i) = self.tool.sub_tab;
+        if c.first().copied() != base {
+            return c.first().copied();
+        }
+        c.get(i % c.len().max(1)).copied()
+    }
+
+    fn apply_event(&mut self, doc: &Document, event: ToolEvent, out: &mut Output) {
+        match event {
+            ToolEvent::None => {}
+            ToolEvent::Select(op) => {
+                let (ids, op) = match op {
+                    SelectOp::Set(v) if v.is_empty() => (v, SelectionOp::Clear),
+                    SelectOp::Set(v) => (v, SelectionOp::Set),
+                    SelectOp::Toggle(e) => (vec![e], SelectionOp::Toggle),
+                    SelectOp::Clear => (Vec::new(), SelectionOp::Clear),
+                };
+                // A click on a ghosted element while editing picks nothing.
+                let editable = ids.iter().any(|e| editing::editable(doc, self.editing, *e));
+                if op == SelectionOp::Clear || editable {
+                    merge(out, self.select(doc, ids, op));
+                }
+            }
+            ToolEvent::Message(m) => out.say(m),
+            ToolEvent::Commit(c) => {
+                out.undo_step = Some(UndoStep {
+                    label: c.name().to_string(),
+                    commands: vec![c],
+                })
+            }
+            ToolEvent::CommitAll(cmds) => {
+                let label = cmds.first().map(|c| c.name()).unwrap_or_default();
+                out.undo_step = Some(UndoStep {
+                    label: label.to_string(),
+                    commands: cmds,
+                })
+            }
+            ToolEvent::Section(_)
+            | ToolEvent::SetMaterial(_)
+            | ToolEvent::Axes(_)
+            | ToolEvent::Amend(_) => {
+                out.refusal = Some(Failure::error(
+                    "ferro.interaction.bad_input",
+                    "this tool step is not driven headless yet",
+                    Vec::new(),
+                ));
+            }
+        }
+    }
+
+    fn select(&mut self, doc: &Document, ids: Vec<ElementId>, op: SelectionOp) -> Output {
+        // While editing only the edited element (or the type's instances)
+        // can be picked.
+        let ids = ids
+            .into_iter()
+            .filter(|e| doc.contains(*e) && editing::editable(doc, self.editing, *e));
+        match op {
+            SelectionOp::Set => self.selection = ids.collect(),
+            SelectionOp::Toggle => {
+                for id in ids {
+                    if !self.selection.remove(&id) {
+                        self.selection.insert(id);
+                    }
+                }
+            }
+            SelectionOp::Clear => self.selection.clear(),
+        }
+        Output {
+            changes: vec![Change::Selection],
+            ..Output::default()
+        }
+    }
+
+    fn double_click(&mut self, doc: &Document, button: Button, m: Modifiers) -> Output {
+        if button != Button::Primary {
+            return Output::default();
+        }
+        let Some(p) = self.pointer else {
+            return Output::bad_input("a double-click needs a pointer position first");
+        };
+        if self.tool.kind != ToolKind::Select {
+            let mut out = Output::default();
+            let event = {
+                let ctx = tool_ctx(doc, &p, &self.selection, self.editing, &self.sub_selection);
+                self.tool.double_click(&ctx)
+            };
+            self.apply_event(doc, event, &mut out);
+            return out;
+        }
+        let Some(e) = p.snap.and_then(|s| s.element) else {
+            return Output::default();
+        };
+        // In editing, a double-click on a face picks it with its edges.
+        if editing::sub_editing(doc, self.editing) == Some(e) {
+            let picks = match p.snap.and_then(|s| s.face) {
+                Some(f) => sub::face_with_edges(doc, e, f),
+                None => Vec::new(),
+            };
+            let mut out = Output::default();
+            if !picks.is_empty() {
+                let picks = sub::expand(doc, e, &picks);
+                sub::apply(
+                    &mut self.sub_selection,
+                    SubOp::from_mods(m.ctrl, m.shift),
+                    &picks,
+                );
+                out.changes.push(Change::SubSelection);
+            }
+            return out;
+        }
+        self.enter(doc, e)
+    }
+
+    /// Double-click or *Edit* on `element`: Form, Type or Element editing,
+    /// after asking first for a parametric family instance.
+    fn enter(&mut self, doc: &Document, element: ElementId) -> Output {
+        // A ghosted element cannot be double-clicked into (Revit Edit
+        // Group): editing it would carry this edit's steps into the next.
+        if self.editing.is_some() && !editing::editable(doc, self.editing, element) {
+            let mut out = Output::default();
+            out.say("Finish (FE) or cancel (Esc) this edit before editing another element");
+            return out;
+        }
+        if let Some(w) = FamilyEditWarning::of(doc, element) {
+            let mut out = self.end_command();
+            out.say(w.count_text());
+            out.ask = Some(Question {
+                code: ASK_EDIT_FAMILY_FREELY.to_string(),
+                choices: vec![ANSWER_CONTINUE.to_string(), ANSWER_CANCEL.to_string()],
+            });
+            self.asked = Some(w);
+            return out;
+        }
+        let Some(target) = editing::edit_target(doc, element) else {
+            return Output::default();
+        };
+        let mut out = self.end_command();
+        self.begin_edit();
+        let was = self.editing;
+        self.editing = Some(target);
+        self.sub_selection.clear();
+        match target {
+            EditState::Form(_) => {
+                self.selection.clear();
+                out.say("Editing the Form: click faces, edges or corners; Move stretches them; FE or Enter finishes, Esc cancels");
+            }
+            EditState::Type { type_id, .. } => {
+                if doc.get(element).is_some_and(|e| e.type_id == Some(type_id)) {
+                    self.selection = std::iter::once(element).collect();
+                }
+                if !matches!(was, Some(EditState::Type { .. })) {
+                    let name = doc.get(type_id).map(|e| e.label()).unwrap_or_default();
+                    out.say(format!(
+                        "Editing type {name}: FE, Enter or Finish keeps the changes, Esc cancels"
+                    ));
+                }
+            }
+            EditState::Element(e) => self.selection = std::iter::once(e).collect(),
+        }
+        out.changes.extend([
+            Change::EditingEntered(target),
+            Change::Selection,
+            Change::SubSelection,
+        ]);
+        out
+    }
+
+    /// *Continue* on the family warning: make the family Direct (the undo
+    /// step), then edit the instance; cancelling the edit undoes the
+    /// conversion too.
+    fn edit_family_freely(&mut self, doc: &Document) -> Output {
+        let Some(w) = self.asked.take() else {
+            return Output::default();
+        };
+        if !doc.contains(w.instance) {
+            return Output::default();
+        }
+        let mut out = Output::default();
+        let editing_it = self.editing == Some(EditState::Element(w.instance));
+        let mut base = self.steps.depth();
+        if !editing_it && self.editing.is_some() {
+            let left = self.leave(true);
+            // The host merges the finished edit's steps into one first.
+            for c in &left.changes {
+                if let Change::EditingLeft(end) = c {
+                    base = (base + 1).saturating_sub(end.steps.max(1));
+                }
+            }
+            merge(&mut out, left);
+        }
+        if self.editing.is_none() {
+            self.edit_base = base;
+        }
+        let cmd: AnyCommand = SetGeometrySource {
+            element: w.instance,
+            source: GeometrySource::Direct,
+        }
+        .into();
+        out.undo_step = Some(UndoStep {
+            label: cmd.name().to_string(),
+            commands: vec![cmd],
+        });
+        if !editing_it {
+            let target = EditState::Element(w.instance);
+            self.editing = Some(target);
+            self.sub_selection.clear();
+            self.selection = std::iter::once(w.instance).collect();
+            out.changes.extend([
+                Change::EditingEntered(target),
+                Change::Selection,
+                Change::SubSelection,
+            ]);
+        }
+        out.say(format!(
+            "{} is Direct: push / pull, move, offset and erase its faces and edges; every instance changes; FE finishes, Esc cancels",
+            w.family_name
+        ));
+        out
+    }
+
+    fn begin_edit(&mut self) {
+        if self.editing.is_none() {
+            self.edit_base = self.steps.depth();
+        }
+    }
+
+    /// Leave editing: Finish (`keep`) or Cancel.
+    fn leave(&mut self, keep: bool) -> Output {
+        let Some(edit) = self.editing else {
+            return Output::default();
+        };
+        let steps = self.edit_steps();
+        if steps > 0 && !keep {
+            // Unfinished input first, so undo goes straight to the steps.
+            self.tool.cancel();
+        }
+        self.editing = None;
+        self.converted_direct = None;
+        self.sub_selection.clear();
+        Output {
+            changes: vec![
+                Change::EditingLeft(EditEnd { edit, steps, keep }),
+                Change::SubSelection,
+            ],
+            ..Output::default()
+        }
+    }
+
+    fn edit(&mut self, doc: &Document, e: EditInput) -> Output {
+        match e {
+            EditInput::Enter(element) if doc.contains(element) => self.enter(doc, element),
+            EditInput::Enter(element) => Output::bad_input(format!("{element} does not exist")),
+            EditInput::Finish | EditInput::Cancel if self.editing.is_none() => {
+                Output::bad_input("nothing is being edited")
+            }
+            EditInput::Finish => self.leave(true),
+            EditInput::Cancel => self.leave(false),
+        }
+    }
+
+    /// End the running command (Esc, Modify): back to Select, dropping a
+    /// drawing tool's own selection outside editing; Select itself drops
+    /// its unfinished picks.
+    fn end_command(&mut self) -> Output {
+        let mut out = Output {
+            changes: vec![Change::Tool],
+            ..Output::default()
+        };
+        if self.tool.kind == ToolKind::Select {
+            self.tool.cancel();
+            return out;
+        }
+        if is_drawing_tool(self.tool.kind) && self.editing.is_none() {
+            self.selection.clear();
+            out.changes.push(Change::Selection);
+        }
+        let opts = self.tool.opts.clone();
+        self.tool = ToolState::new(ToolKind::Select);
+        self.tool.opts = opts;
+        out
+    }
+
+    fn key(&mut self, doc: &Document, key: InputKey) -> Output {
+        match key {
+            InputKey::Esc => self.escape(doc),
+            InputKey::Enter if self.tool.kind == ToolKind::Select && !self.tool.is_active() => {
+                if self.editing.is_some() {
+                    let mut out = self.leave(true);
+                    out.say("Finished editing");
+                    out
+                } else {
+                    Output::default()
+                }
+            }
+            other => Output::bad_input(format!("{other:?} has no meaning here yet")),
+        }
+    }
+
+    /// Esc cancels one level: a held pick or a pending confirmation, then
+    /// the command, then the sub-selection, then editing (undoing its
+    /// steps), then the selection. Grip drags and dialogs are the host's
+    /// and take Esc before it is sent.
+    fn escape(&mut self, doc: &Document) -> Output {
+        if self.tool.cancel_held() || self.tool.cancel_pending() {
+            return Output {
+                changes: vec![Change::Tool],
+                ..Output::default()
+            };
+        }
+        if self.tool.kind != ToolKind::Select || self.tool.is_active() {
+            return self.end_command();
+        }
+        if self.editing.is_some() {
+            if self.sub_selection.is_empty() || editing::sub_editing(doc, self.editing).is_none() {
+                let steps = self.edit_steps();
+                let mut out = self.leave(false);
+                if steps > 0 {
+                    out.say(format!(
+                        "Editing cancelled: {steps} change{} undone",
+                        if steps == 1 { "" } else { "s" }
+                    ));
+                }
+                return out;
+            }
+            self.sub_selection.clear();
+            return Output {
+                changes: vec![Change::SubSelection],
+                ..Output::default()
+            };
+        }
+        self.select(doc, Vec::new(), SelectionOp::Clear)
+    }
+
+    /// After the host's undo or redo: the running tool is cancelled and
+    /// the selection from around that step comes back, minus what no
+    /// longer exists.
+    fn history_moved(&mut self, doc: &Document, step: &str, depth: usize, undo: bool) -> Output {
+        self.tool.cancel();
+        let restore = if undo {
+            self.steps.before(depth, step)
+        } else {
+            self.steps.after(depth, step)
+        };
+        let mut out = Output {
+            changes: vec![Change::Tool, Change::Selection],
+            ..Output::default()
+        };
+        if let Some(sel) = restore {
+            self.selection = sel.iter().copied().collect();
+            self.sub_selection.clear();
+            out.changes.push(Change::SubSelection);
+        }
+        self.selection.retain(|id| doc.contains(*id));
+        self.steps.moved(depth, &self.selection);
+        out
+    }
+
+    /// End editing whose type or element is gone (undo, a delete).
+    fn validate(&mut self, doc: &Document, out: &mut Output) {
+        if let Some(e) = self.editing {
+            if !editing::still_there(doc, e) {
+                self.editing = None;
+                self.converted_direct = None;
+                self.sub_selection.clear();
+                out.changes.push(Change::EditingLeft(EditEnd {
+                    edit: e,
+                    steps: 0,
+                    keep: true,
+                }));
+            }
+        }
+    }
+}
+
+/// The tool's view of the pointer and the interaction state.
+fn tool_ctx<'a>(
+    doc: &'a Document,
+    p: &Pointer,
+    selection: &'a HashSet<ElementId>,
+    editing: Option<EditState>,
+    sub: &'a [SubPick],
+) -> ToolCtx<'a> {
+    ToolCtx {
+        doc,
+        snap: p.snap,
+        ray: p.ray,
+        selection,
+        level: None,
+        copy: p.modifiers.ctrl,
+        near_first_px: None,
+        material: None,
+        editing: match editing {
+            Some(EditState::Form(e)) => Some(e),
+            _ => None,
+        },
+        sub,
+        connector: None,
+        frame: None,
+    }
+}
+
+/// Fold `rest` into `out`: changes append, the rest replaces when set.
+fn merge(out: &mut Output, rest: Output) {
+    out.changes.extend(rest.changes);
+    if rest.undo_step.is_some() {
+        out.undo_step = rest.undo_step;
+    }
+    if rest.message.is_some() {
+        out.message = rest.message;
+    }
+    if rest.refusal.is_some() {
+        out.refusal = rest.refusal;
+    }
+    if rest.ask.is_some() {
+        out.ask = rest.ask;
     }
 }
 

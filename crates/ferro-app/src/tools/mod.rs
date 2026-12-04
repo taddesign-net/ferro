@@ -122,13 +122,7 @@ impl crate::app::FerroApp {
     /// Form editing or an element with geometry in Element editing (ADR
     /// 0030 §2).
     pub(crate) fn sub_editing(&self) -> Option<ElementId> {
-        use crate::ui::type_edit::EditState;
-        match self.editing {
-            Some(EditState::Form(e)) | Some(EditState::Element(e)) => {
-                self.doc().get(e)?.geometry().map(|_| e)
-            }
-            _ => None,
-        }
+        ferro_interaction::editing::sub_editing(self.doc(), self.editing)
     }
 
     /// Select by type in editing (ADR 0030 amendment 3 §10): the faces,

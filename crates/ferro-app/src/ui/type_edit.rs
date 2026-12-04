@@ -36,60 +36,17 @@ use ferro_core::ops::commands::{AnyCommand, SetParameter};
 use ferro_core::{ElementId, ParamValue};
 use std::collections::{HashMap, HashSet};
 
+pub use ferro_interaction::editing::{
+    edit_target, is_type_of, takes_type_of, type_target, EditState, TYPED_CATEGORIES,
+};
+
 /// Opacity of elements ghosted during Type editing.
 pub const GHOST_TYPE: f32 = 0.15;
 /// Opacity of the rest of the model during Form editing (faded, as in
 /// SketchUp group editing).
 pub const GHOST_FORM: f32 = 0.35;
 
-/// What a double-click is editing (`app.editing`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EditState {
-    /// A Form is edited in place: faces / edges / corners pick, drawing
-    /// tools draw into it (SketchUp group editing).
-    Form(ElementId),
-    /// A `FamilyType` is edited: its instances highlighted, the rest
-    /// ghosted, the Type panel lists the category's types.
-    Type {
-        /// Category of the edited type's instances (walls, floors, …).
-        category: Category,
-        /// The edited type element.
-        type_id: ElementId,
-    },
-    /// Any other element edited in place: selected with its grips, the
-    /// rest ghosted.
-    Element(ElementId),
-}
-
 // ------------------------------------------------------------ pure helpers
-
-/// Categories whose elements have types today (system family types,
-/// D-70). Doors and windows have none yet.
-pub const TYPED_CATEGORIES: [Category; 2] = [Category::Walls, Category::Floors];
-
-/// Whether `e` is a type of `category` (a wall type for walls, a floor
-/// type for floors).
-pub fn is_type_of(e: &Element, category: Category) -> bool {
-    matches!(
-        (category, &e.body),
-        (Category::Walls, ElementBody::WallType(_)) | (Category::Floors, ElementBody::FloorType(_))
-    )
-}
-
-/// The category whose types `e` is one of, if `e` is a type.
-pub fn type_category(e: &Element) -> Option<Category> {
-    TYPED_CATEGORIES.into_iter().find(|c| is_type_of(e, *c))
-}
-
-/// Whether `e` can take a type of `category` (`set_element_type`): a
-/// parametric wall / floor, or a Form classified as that category.
-pub fn takes_type_of(e: &Element, category: Category) -> bool {
-    match (&e.body, category) {
-        (ElementBody::Wall(_), Category::Walls) | (ElementBody::Floor(_), Category::Floors) => true,
-        (ElementBody::Form(_), c) => e.category == c && TYPED_CATEGORIES.contains(&c),
-        _ => false,
-    }
-}
 
 /// The compound structure of a wall or floor type.
 pub fn structure_of(e: &Element) -> Option<&CompoundStructure> {
@@ -132,50 +89,6 @@ pub fn instance_counts(doc: &Document) -> HashMap<ElementId, usize> {
         }
     }
     m
-}
-
-/// Double-click: Form editing for a Form, Element editing for any other
-/// element with geometry (ADR 0030 amendment 1 §1), Type editing for a
-/// type or a typed element without geometry. *Edit Type* opens Type
-/// editing ([`type_target`]).
-pub fn edit_target(doc: &Document, element: ElementId) -> Option<EditState> {
-    let e = doc.get(element)?;
-    if e.as_form().is_some() || type_category(e).is_some() {
-        return typed_target(doc, element);
-    }
-    if e.geometry().is_some() && !e.is_definition() {
-        return Some(EditState::Element(element));
-    }
-    typed_target(doc, element)
-}
-
-/// The Type editing that *Edit Type* opens for `element`, if it is typed.
-pub fn type_target(doc: &Document, element: ElementId) -> Option<EditState> {
-    match typed_target(doc, element)? {
-        t @ EditState::Type { .. } => Some(t),
-        _ => None,
-    }
-}
-
-/// Form or Type editing for `element`, if it is a Form or typed.
-fn typed_target(doc: &Document, element: ElementId) -> Option<EditState> {
-    let e = doc.get(element)?;
-    if e.as_form().is_some() {
-        return Some(EditState::Form(element));
-    }
-    if let Some(category) = type_category(e) {
-        return Some(EditState::Type {
-            category,
-            type_id: element,
-        });
-    }
-    let category = TYPED_CATEGORIES
-        .into_iter()
-        .find(|c| takes_type_of(e, *c))?;
-    let type_id = e
-        .type_id
-        .filter(|t| doc.get(*t).is_some_and(|t| is_type_of(t, category)))?;
-    Some(EditState::Type { category, type_id })
 }
 
 /// A type name of `category` not used yet: `base`, else `base 2`,
@@ -362,14 +275,7 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
 /// Whether `element` may be picked while editing: the edited Form or
 /// element, or an instance of the edited type. Anything when not editing.
 pub fn editable(app: &FerroApp, element: ElementId) -> bool {
-    match app.editing {
-        None => true,
-        Some(EditState::Form(f)) | Some(EditState::Element(f)) => element == f,
-        Some(EditState::Type { type_id, .. }) => app
-            .doc()
-            .get(element)
-            .is_some_and(|e| e.type_id == Some(type_id)),
-    }
+    ferro_interaction::editing::editable(app.doc(), app.editing, element)
 }
 
 /// Leave editing and undo every step made since it started (the banner's
