@@ -281,6 +281,13 @@ a central from a folder to a server without losing history.
    sets after its base, the next sync also writes `base/<seq>.fro` (under
    `sync.lock`). Old bases and change sets are kept in `archive/` until an
    explicit `compact_central`; history (§6) reads them.
+   *Note (Brain, 2026-12-05, option B for M7-15.2.16; reversible, no format
+   change):* auto-compaction during a sync writes `base/<seq>.fro`;
+   `compact_central` moves the change sets and older bases up to the latest
+   base's seq (`base_seq`) into `archive/` and never deletes anything. A local
+   copy synced before it still pulls from `archive/`, and history and blame
+   (§6) read `archive/` unchanged. Deleting the archive is not specified;
+   it needs the director.
 9. **Detach.** Opening a local copy *detached* (Revit *Detach from
    Central*) drops the `worksharing` table and keeps the worksets.
 
