@@ -29,6 +29,8 @@ pub enum DockPanel {
     Materials,
     /// MEP systems and their members (ADR 0019 §13).
     SystemBrowser,
+    /// The family library: browse, search and place families (ADR 0013 §12).
+    Library,
     /// Terminal-styled agent chat.
     AiConsole,
     /// Every status message of the session.
@@ -37,13 +39,14 @@ pub enum DockPanel {
 
 impl DockPanel {
     /// Every panel, in *View → Panels* order.
-    pub const ALL: [DockPanel; 8] = [
+    pub const ALL: [DockPanel; 9] = [
         DockPanel::Viewport,
         DockPanel::Properties,
         DockPanel::Type,
         DockPanel::ProjectBrowser,
         DockPanel::Materials,
         DockPanel::SystemBrowser,
+        DockPanel::Library,
         DockPanel::AiConsole,
         DockPanel::Messages,
     ];
@@ -57,6 +60,7 @@ impl DockPanel {
             DockPanel::ProjectBrowser => "Project Browser",
             DockPanel::Materials => "Materials",
             DockPanel::SystemBrowser => "System Browser",
+            DockPanel::Library => "Library",
             DockPanel::AiConsole => "AI Console",
             DockPanel::Messages => "Messages",
         }
@@ -73,10 +77,12 @@ impl DockPanel {
                 DockPanel::ProjectBrowser,
                 DockPanel::Materials,
             ],
-            DockPanel::ProjectBrowser | DockPanel::Materials | DockPanel::SystemBrowser => &[
+            DockPanel::ProjectBrowser | DockPanel::Materials | DockPanel::SystemBrowser
+            | DockPanel::Library => &[
                 DockPanel::ProjectBrowser,
                 DockPanel::Materials,
                 DockPanel::SystemBrowser,
+                DockPanel::Library,
                 DockPanel::Properties,
                 DockPanel::Type,
             ],
@@ -121,6 +127,7 @@ pub fn default_layout() -> DockState<DockPanel> {
             DockPanel::ProjectBrowser,
             DockPanel::Materials,
             DockPanel::SystemBrowser,
+            DockPanel::Library,
         ],
     );
     state
@@ -309,10 +316,14 @@ impl TabViewer for Viewer<'_> {
             | DockPanel::Type
             | DockPanel::ProjectBrowser
             | DockPanel::Materials
-            | DockPanel::SystemBrowser => {
+            | DockPanel::SystemBrowser
+            | DockPanel::Library => {
                 let dim = super::options_bar::dim_now(app);
                 app.dimmed.panels = dim;
-                ui.add_enabled_ui(!dim, |ui| match tab {
+                // Picking another family while the Component tool is armed re-arms it.
+                let live = *tab == DockPanel::Library
+                    && app.tool.kind == crate::tools::ToolKind::FamilyPlace;
+                ui.add_enabled_ui(!dim || live, |ui| match tab {
                     // Revit's palette always shows its scroll bar: a short dock
                     // never looks cut off.
                     DockPanel::Properties => {
@@ -335,6 +346,7 @@ impl TabViewer for Viewer<'_> {
                     DockPanel::Type => super::type_edit::type_panel(app, ui),
                     DockPanel::ProjectBrowser => app.project_browser(ui),
                     DockPanel::SystemBrowser => super::system_browser::system_browser(app, ui),
+                    DockPanel::Library => super::library_panel::library_panel(app, ui),
                     _ => app.materials_ui(ui),
                 });
             }
