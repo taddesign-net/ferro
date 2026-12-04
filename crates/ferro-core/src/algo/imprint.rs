@@ -520,7 +520,7 @@ fn imprint_polyline(
         .iter()
         .any(|k| is_new_edge.get(k).copied().unwrap_or(false))
     {
-        return Err(AlgoError::Unsupported("the curve does not split the face"));
+        return Err(crate::geom::GeomError::Degenerate.into());
     }
 
     // Half-edge face extraction: at each node, outgoing edges sorted by angle;
@@ -604,7 +604,7 @@ fn imprint_polyline(
         }
     }
     if faces2.len() < 2 {
-        return Err(AlgoError::Unsupported("the curve does not split the face"));
+        return Err(crate::geom::GeomError::Degenerate.into());
     }
 
     // Back to 3D: reuse existing vertices where positions match.
@@ -999,7 +999,8 @@ mod tests {
             Point3::new(200.0, 200.0, 1000.0),
             Point3::new(500.0, 500.0, 1000.0),
         ];
-        assert!(imprint_face(&mut b, t, &dangling, false).is_err());
+        let err = imprint_face(&mut b, t, &dangling, false).unwrap_err();
+        assert_eq!(err.code(), "ferro.geom.degenerate");
         let off = [
             Point3::new(0.0, 500.0, 900.0),
             Point3::new(1000.0, 500.0, 900.0),
@@ -1231,6 +1232,39 @@ mod tests {
                         assert_eq!(err.code(), "ferro.geom.not_planar", "{what}");
                         assert_eq!(b, before, "{what}: unchanged");
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_curve_that_splits_nothing_is_degenerate_and_changes_nothing() {
+        for deg in [0.0, 30.0, 45.0] {
+            for far in [0.0, 5_000_000.0] {
+                // On the 4000 × 3000 top: a line inside, a spur from the
+                // y = 0 edge, a line along that edge, and a closed sliver
+                // whose area is under VERTEX_TOL² (no region to split off).
+                let cases: [(&str, Vec<[f64; 2]>, bool); 4] = [
+                    ("inside", vec![[1000.0, 1000.0], [2000.0, 2000.0]], false),
+                    ("spur", vec![[1500.0, 0.0], [1500.0, 1500.0]], false),
+                    ("on an edge", vec![[1000.0, 0.0], [3000.0, 0.0]], false),
+                    (
+                        "sliver",
+                        vec![[1000.0, 1000.0], [2000.0, 1000.0], [1500.0, 1000.0 + 1e-7]],
+                        true,
+                    ),
+                ];
+                for (name, pts, closed) in cases {
+                    let what = format!("{deg}° {far} {name}");
+                    let (mut b, t, xf) = rig(deg, far);
+                    let curve: Vec<Point3> = pts
+                        .iter()
+                        .map(|q| xf.apply(Point3::new(q[0], q[1], 1000.0)))
+                        .collect();
+                    let before = b.clone();
+                    let err = imprint_face(&mut b, t, &curve, closed).unwrap_err();
+                    assert_eq!(err.code(), "ferro.geom.degenerate", "{what}");
+                    assert_eq!(b, before, "{what}: unchanged");
                 }
             }
         }

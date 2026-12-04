@@ -1263,7 +1263,7 @@ mod soft_sides {
 }
 
 #[test]
-fn imprint_face_refuses_a_point_off_the_face_as_not_planar_and_changes_nothing() {
+fn imprint_face_refusals_off_the_face_or_splitting_nothing_change_nothing() {
     for (x, y) in [(0.0, 0.0), (5.0e6, 5.0e6)] {
         let mut s = session();
         let o = run(
@@ -1285,6 +1285,17 @@ fn imprint_face_refuses_a_point_off_the_face_as_not_planar_and_changes_nothing()
         );
         let f = r.unwrap_err();
         assert_eq!(f[0].code, "ferro.geom.not_planar", "{x}: {f:?}");
+        assert_eq!(serde_json::to_string(s.doc()).unwrap(), before, "{x}");
+        // A line inside the top that reaches no edge splits nothing.
+        let r = run(
+            &mut s,
+            "imprint_face",
+            json!({"element": e, "face": top, "points": [
+                {"x": x + 1000.0, "y": y + 1000.0, "z": 1000.0},
+                {"x": x + 2000.0, "y": y + 2000.0, "z": 1000.0}]}),
+        );
+        let f = r.unwrap_err();
+        assert_eq!(f[0].code, "ferro.geom.degenerate", "{x}: {f:?}");
         assert_eq!(serde_json::to_string(s.doc()).unwrap(), before, "{x}");
     }
 }
