@@ -217,6 +217,10 @@ The host loop is three steps: translate the event, call `input`, run `undo_step`
 - the scene, ghosts and rendering: preview evaluation (start / rollback on a copy) and its
   tessellation into the ghost mesh stay in `scene.rs`, so `ferro-interaction` never
   depends on `ferro-scene`;
+- the Select overlay pick of datums and annotation (levels, grids, reference planes, text
+  notes, dimensions, tags), which needs the overlay's screen rects: the host does it and
+  sends the hit as `Select`, so a headless hover never picks a datum or a tag
+  (viewport-render review of M7-26.13, 2026-12-05);
 - the dock, the Ribbon, the registry's placement data, chat, settings, plugins and the
   Ferro Link server.
 
