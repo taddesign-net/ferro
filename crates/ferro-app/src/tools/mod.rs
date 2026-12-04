@@ -32,8 +32,8 @@ mod method;
 mod shapes;
 mod solid;
 pub mod sub;
-pub mod work_plane;
 mod text_note;
+pub mod work_plane;
 
 pub use axes::ViewAxes;
 pub use curves::CurveOptions;

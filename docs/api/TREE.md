@@ -850,15 +850,16 @@ Sub-element editing (ADR 0030 §2): the vertex, edge and face candidates under t
 - fn `name_in` — The name of a candidate for the status bar: "Arc" for a facet of a
 - fn `name` — The name of a candidate for the status bar.
 
+### `ferro_app::tools::text_note`
+
+Text tool methods (ADR 0016 §9): click, box, leader, on a face.
+
+
 ### `ferro_app::tools::work_plane`
 
 Set Work Plane (ADR 0037 §5): pick a level, a reference plane, a planar face or three points; a matching work plane is reused, else created. Rule 3 of ADR 0012 reads the result through [`active`].
 
 - fn `active` — The work plane rule 3 draws on: the active view's `work_plane`.
-### `ferro_app::tools::text_note`
-
-Text tool methods (ADR 0016 §9): click, box, leader, on a face.
-
 
 ### `ferro_app::ui`
 

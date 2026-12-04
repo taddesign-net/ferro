@@ -77,7 +77,9 @@ impl DockPanel {
                 DockPanel::ProjectBrowser,
                 DockPanel::Materials,
             ],
-            DockPanel::ProjectBrowser | DockPanel::Materials | DockPanel::SystemBrowser
+            DockPanel::ProjectBrowser
+            | DockPanel::Materials
+            | DockPanel::SystemBrowser
             | DockPanel::Library => &[
                 DockPanel::ProjectBrowser,
                 DockPanel::Materials,
