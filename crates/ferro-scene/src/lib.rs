@@ -54,7 +54,9 @@ pub mod work_plane;
 pub mod workset;
 
 pub use color::element_color;
-pub use edges::visible_edges;
+pub use edges::{
+    body_edges, drawn_edges, edge_kind, pick_edges, visible_edges, EdgeKind, EdgeView,
+};
 pub use section::section_segments;
 
 use ferro_core::algo::{body_mesh, Mesh};
@@ -83,8 +85,12 @@ pub struct MeshId(pub u64);
 pub struct SharedMesh {
     /// Triangles in local coordinates (mm, relative to each user's offset).
     pub mesh: Mesh,
-    /// Edges to draw (smooth-group interiors removed), local coordinates.
+    /// Hard edges, drawn in every style, local coordinates.
     pub edges: Vec<[Point3; 2]>,
+    /// Soft edges (ADR 0030 amendment 4), local coordinates.
+    pub soft_edges: Vec<[Point3; 2]>,
+    /// Hidden edges (ADR 0030 amendment 4), local coordinates.
+    pub hidden_edges: Vec<[Point3; 2]>,
     /// Local bounding box; `None` when the mesh has no positions or edges.
     pub bounds: Option<BoundingBox3>,
     /// Number of draw records using this mesh (1 = not instanced).
@@ -213,11 +219,16 @@ impl DisplayScene {
                             Mesh::default()
                         }
                     };
-                    let edges: Vec<[Point3; 2]> = visible_edges(body)
-                        .into_iter()
-                        .map(|(a, b)| [a, b])
-                        .collect();
-                    (mesh, edges)
+                    let mut sets: [Vec<[Point3; 2]>; 3] = Default::default();
+                    for (a, b, k) in body_edges(body) {
+                        let i = match k {
+                            EdgeKind::Hard => 0,
+                            EdgeKind::Soft => 1,
+                            EdgeKind::Hidden => 2,
+                        };
+                        sets[i].push([a, b]);
+                    }
+                    (mesh, sets)
                 }
                 (_, None) => continue,
             };
@@ -393,7 +404,7 @@ fn drawable(e: &Element) -> bool {
 
 /// A model curve's display mesh: its points at the display preset, no
 /// triangles, and the segments between consecutive points as edges.
-fn curve_mesh(m: &ferro_core::model::ModelCurve) -> (Mesh, Vec<[Point3; 2]>) {
+fn curve_mesh(m: &ferro_core::model::ModelCurve) -> (Mesh, [Vec<[Point3; 2]>; 3]) {
     let mut pts: Vec<Point3> = Vec::new();
     for c in m.curves() {
         let skip = usize::from(!pts.is_empty());
@@ -410,7 +421,7 @@ fn curve_mesh(m: &ferro_core::model::ModelCurve) -> (Mesh, Vec<[Point3; 2]>) {
         indices: Vec::new(),
         triangle_faces: Vec::new(),
     };
-    (mesh, edges)
+    (mesh, [edges, Vec::new(), Vec::new()])
 }
 
 /// Cheap identity check: same version, same elements, every element shares
@@ -442,21 +453,22 @@ fn plane_crosses(b: BoundingBox3, p: Point3, n: UnitVec3) -> bool {
     lo <= tol && hi >= -tol
 }
 
-/// Move a mesh and its edges into local coordinates (relative to the minimum
-/// corner of their bounding box). Returns the local mesh and the offset.
-fn localize(mut mesh: Mesh, mut edges: Vec<[Point3; 2]>) -> (SharedMesh, Vec3) {
+/// Move a mesh and its hard, soft and hidden edges into local coordinates
+/// (relative to the minimum corner of their bounding box). Returns the
+/// local mesh and the offset.
+fn localize(mut mesh: Mesh, mut edges: [Vec<[Point3; 2]>; 3]) -> (SharedMesh, Vec3) {
     let all = mesh
         .positions
         .iter()
         .copied()
-        .chain(edges.iter().flatten().copied());
+        .chain(edges.iter().flatten().flatten().copied());
     let world = BoundingBox3::from_points(all);
     let anchor = world.map(|b| b.min).unwrap_or(Point3::ORIGIN);
     let offset = anchor - Point3::ORIGIN;
     for p in &mut mesh.positions {
         *p -= offset;
     }
-    for e in &mut edges {
+    for e in edges.iter_mut().flatten() {
         for p in e.iter_mut() {
             *p -= offset;
         }
@@ -466,10 +478,13 @@ fn localize(mut mesh: Mesh, mut edges: Vec<[Point3; 2]>) -> (SharedMesh, Vec3) {
         max: b.max - offset,
     });
     let hash = content_hash(&mesh, &edges);
+    let [edges, soft_edges, hidden_edges] = edges;
     (
         SharedMesh {
             mesh,
             edges,
+            soft_edges,
+            hidden_edges,
             bounds,
             users: 0,
             hash,
@@ -484,7 +499,7 @@ fn quantize(v: f64, step: f64) -> i64 {
     (v / step).round() as i64
 }
 
-fn content_hash(m: &Mesh, edges: &[[Point3; 2]]) -> u64 {
+fn content_hash(m: &Mesh, edges: &[Vec<[Point3; 2]>; 3]) -> u64 {
     let mut h = DefaultHasher::new();
     let point = |p: &Point3, h: &mut DefaultHasher| {
         quantize(p.x, INSTANCE_TOL).hash(h);
@@ -502,10 +517,12 @@ fn content_hash(m: &Mesh, edges: &[[Point3; 2]]) -> u64 {
     }
     m.indices.hash(&mut h);
     m.triangle_faces.hash(&mut h);
-    edges.len().hash(&mut h);
-    for e in edges {
-        point(&e[0], &mut h);
-        point(&e[1], &mut h);
+    for set in edges {
+        set.len().hash(&mut h);
+        for e in set {
+            point(&e[0], &mut h);
+            point(&e[1], &mut h);
+        }
     }
     h.finish()
 }
@@ -522,6 +539,8 @@ fn same_local_mesh(a: &SharedMesh, b: &SharedMesh) -> bool {
         && x.positions.len() == y.positions.len()
         && x.normals.len() == y.normals.len()
         && a.edges.len() == b.edges.len()
+        && a.soft_edges.len() == b.soft_edges.len()
+        && a.hidden_edges.len() == b.hidden_edges.len()
         && x.positions
             .iter()
             .zip(&y.positions)
@@ -537,5 +556,7 @@ fn same_local_mesh(a: &SharedMesh, b: &SharedMesh) -> bool {
             .all(|(e, f)| near(&e[0], &f[0]) && near(&e[1], &f[1]))
 }
 
+#[cfg(test)]
+mod edge_tests;
 #[cfg(test)]
 mod tests;

@@ -27,6 +27,8 @@ Scene, renderer, camera, view cube.
 
 - Show Work Plane (ADR 0037 §1, M7-7.4.3.8): the active open view's toggle (`SceneCache::show_work_plane`, app state, never saved) draws its `work_plane`'s 1 000 mm grid (`ferro_scene::work_plane`) each frame as guide overlay lines over what the view's corners and centre see (capped at 200 lines per direction), pushed behind the model like the ground grid. It is never a draw record, so never picked or snapped.
 
+- Soft and hidden edges (ADR 0030 amendment 4 §4, M7-24.12.4): the rule is `ferro_scene::EdgeKind::drawn` / `pickable` (`edge_kind`, `drawn_edges`, `pick_edges`). Shaded, X-ray and hidden line draw hard edges only (`visible_edges`); wireframe adds soft edges dashed; the edited element (`SceneCache::emphasis`) adds soft and hidden edges dashed in any style. A hidden edge is a pick target only in editing. `SharedMesh` keeps the three sets apart (`edges`, `soft_edges`, `hidden_edges`), and the instancing hash and match count each set, so two same-shaped bodies with different sets never share a mesh. Proof: `qa/ui/soft_hidden_edges.json`.
+
 ## Never
 - Write to the document. Orbiting never writes (M5-22.4).
 - Put GPU types in `ferro-scene`; it stays pure.
