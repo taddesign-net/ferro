@@ -60,7 +60,6 @@ impl Interaction {
                                 format!("{tool:?} has no drawing method {key:?}"),
                                 Vec::new(),
                             )),
-                            ..Output::default()
                         };
                     }
                 }
