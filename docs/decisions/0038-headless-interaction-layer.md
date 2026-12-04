@@ -342,7 +342,10 @@ Order:
 single owner of the tool, the selection and the editing state; `ferro-app` keeps no copy.
 Code not yet moved (the snap and locks in `ui/viewport.rs`, grips in `ui/handles.rs`, the
 tools of steps 4 and 8+) reaches that state through a host bridge on `Interaction`:
-`tool_mut`, `selection_mut` and `set_editing`. The bridge is not part of `Input` /
+`tool_mut`, `tool_parts_mut`, `selection_mut`, `sub_selection_mut`, `set_editing` and
+`set_converted_direct` (as built in M7-26.3). `Select`, `Edit::Enter` / `DoubleClick` and
+`Answer` also stay on the bridge until M7-26.10 / M7-26.11, because routing them through
+`input()` changes behaviour today. The bridge is not part of `Input` /
 `Output`, has no MCP shape and no stable strings, and each part goes when its step moves
 the caller in (steps 3, 4 and 8+); it is removed with the last of them.
 
