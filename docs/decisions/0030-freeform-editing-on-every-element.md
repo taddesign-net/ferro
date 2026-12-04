@@ -416,18 +416,19 @@ it. Three verbs are new (`hide_edges`, `merge_coplanar_faces`, `create_faces`); 
    Known limit: a hard edge whose two faces stay connected through other soft edges (one
    seam of a cylinder ring) is drawn, but shading across it stays smooth, because the faces
    are still one group.
-3. **Format** (interop): `FORMAT_VERSION` 12 → 13 (the number after ADR 0037's 12; interop
-   takes the next free number if the order changes), for amendment 2's reason: an older build
-   would drop the sets on save without a word. Migration 12 → 13 writes `soft_edges` from
+3. **Format** (interop): `FORMAT_VERSION` 13 → 14 (renumbered 2026-12-05: 13 is the local
+   copy's `worksharing` table, M7-15.2.3, already written by main builds; interop takes the
+   next free number if the order changes), for amendment 2's reason: an older build
+   would drop the sets on save without a word. Migration 13 → 14 writes `soft_edges` from
    today's edges between two faces of one smooth group, so old files draw unchanged. The
    load path (`From<BodyFile>`) fills an empty `soft_edges` the same way, as a fallback for a
    body with no key; both give the same set, and the migration is the canonical place.
    **Shared step** (HQ 2026-12-03): another unreleased change that needs a file key shares
-   this one 12 → 13 step instead of taking its own number, as format 9 did for wave 3:
-   whichever lands first creates 13, the others add their keys and their part of the migration
+   this one 13 → 14 step instead of taking its own number, as format 9 did for wave 3:
+   whichever lands first creates 14, the others add their keys and their part of the migration
    to the same step (one migration function per step). M7-15.1.4 needs none (worksets are in
-   format 9; interop checked); the next candidate is M7-15.2.3, the local copy's `worksharing`
-   table (ADR 0020 §10).
+   format 9; interop checked); M7-15.2.3, the local copy's `worksharing` table (ADR 0020 §10),
+   took 13 on its own before this amendment's keys landed.
 4. **Drawing** (viewport-render): `visible_edges` draws neither set in shaded and hidden-line
    styles; it draws soft edges dashed in wireframe and in editing, and hidden edges only in
    editing (dashed, pickable). Smooth normals come from `smooth_group` as today.
