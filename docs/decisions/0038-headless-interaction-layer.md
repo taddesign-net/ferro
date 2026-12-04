@@ -107,7 +107,7 @@ Each input is a plain serde enum, so tests, MCP and replay logs share one form:
 | `Text` | Typed VCB text (`"3000"`, `"3m"`, `"*4"`). Units are converted at this edge, as today. |
 | `StartTool` | `{ tool, method }`: a tool kind plus an optional `DrawingMethod` key (`wall.chain`). This is what Ribbon, Tool Strip, keymap and MCP send. |
 | `SetOptions` | The whole typed `ToolOptions` (type ids, mm values, `chain`, `multiple`, curve, MEP and family options), as `apply_tool_options` takes it today; no string keys (app-ui review, 2026-12-04). |
-| `Select` | Set / toggle / clear by `ElementId`s; for the Project Browser, schedules and MCP, and for box select: the host computes the box hits (it needs the scene meshes, the hidden set and the annotation overlay rects) and sends them as `Select { ids, op }`. A sub-pick box needs only `Projection` and stays inside. |
+| `Select` | Set / toggle / clear by `ElementId`s; for the Project Browser, schedules and MCP, and for box select: the host computes the box hits (it needs the scene meshes, the hidden set and the annotation overlay rects) and sends them as `Select { ids, op }`. A sub-pick box needs only `Projection` and stays inside. `Select { ids, op, from }` with `from: SelectFrom`: `ById` (Project Browser, search, schedules, System Browser, MCP; kept while editing, a list pick is not a pick in the view; the default) or `Viewport` (box select; while editing only what is edited is picked) (as built in M7-26.10, 2026-12-05). |
 | `Edit` | Enter or leave Form, Element or Type editing (`Finish`, `Cancel`). |
 | `View` | Activate, open or close a view; temporary hide / isolate / reset; reveal hidden. |
 | `Answer` | `{ choice }`: the user's answer to the last `Output.ask` (§4). |
@@ -169,6 +169,13 @@ One `Interaction::input(&mut self, doc: &Document, input: Input) -> Output`, whe
   (M7-24.16, `FamilyEditWarning`). The host shows its modal and sends `Input::Answer`; the
   harness and MCP answer it directly, so an agent sees the question instead of a silent
   no-op.
+- **`panel`**: `Option<Panel>` (`Properties` for Element editing, `Type` for Type editing):
+  the panel the host shows when editing starts.
+- **`text_edit`**: `Option<ElementId>`: a text note whose text the host edits in place
+  (ADR 0016 §9), e.g. after a double-click on it.
+- The edit base (where the current edit started, for Finish / Cancel) lives only in
+  `Interaction`; the host reads it with `Interaction::edit_base()` and keeps no copy
+  (`panel`, `text_edit` and the one edit base as built in M7-26.10, 2026-12-05).
 
 The host loop is three steps: translate the event, call `input`, run `undo_step` through
 `Session`, and draw from `Output` plus `Interaction`'s read accessors.
@@ -298,7 +305,7 @@ New stable strings (proposed, never renamed once released):
 - the codes `ferro.interaction.unknown_tool`, `ferro.interaction.unknown_method`,
   `ferro.interaction.bad_input` (text that does not parse, or an input with no meaning in
   the current step);
-- the serde tags of `Input`;
+- the serde tags of `Input` (incl. `SelectFrom`'s `by_id` / `viewport`, M7-26.10);
 - the `Output.ask` question code `ferro.interaction.edit_family_freely` ("Edit family
   freely?", §4) and its `Answer` choices `continue` (go ahead) and `cancel` (change
   nothing) (added 2026-12-04, from M7-26.2.1).
