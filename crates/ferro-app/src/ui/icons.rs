@@ -81,7 +81,9 @@ pub enum Icon {
     EdgeFillet,
     /// Thicken Faces: joined faces offset together, their neighbours following.
     FaceThicken,
+    /// Clean Up: a seam between coplanar faces erased.
     FaceMerge,
+    /// Make Faces: a closed loop of edges filled with its face.
     FaceFromEdges,
     /// Follow Me: a flat profile swept along a curved path.
     FollowMe,

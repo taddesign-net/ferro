@@ -868,10 +868,10 @@ const fn head(
     }
 }
 
-/// A function Revit has and Ferro does not yet: shown disabled with `why`.
 /// Why *Clean Up* and *Make Faces* are not available yet.
 const EDGE_EDITING: &str = "Runs on the edited Form once the edge editing tools land (M7-24.12.5)";
 
+/// A function Revit has and Ferro does not yet: shown disabled with `why`.
 const fn pending(
     id: &'static str,
     label: &'static str,
