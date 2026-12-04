@@ -490,7 +490,9 @@ impl SymbolicPlane {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum SymbolicPoint {
+    /// A point `[u, v]`; the edge arriving at it is straight.
     Point([Expr; 2]),
+    /// A point `at` whose arriving edge is an arc through `through`.
     Arc { at: [Expr; 2], through: [Expr; 2] },
 }
 
@@ -516,6 +518,7 @@ impl SymbolicPoint {
 pub struct SymbolicLine {
     /// Unique among the family's forms and symbolic lines.
     pub name: String,
+    /// The frame the points are drawn in.
     pub plane: SymbolicPlane,
     /// Bound like profile vertices: plane names or formulas (mm).
     pub points: Vec<SymbolicPoint>,
@@ -523,6 +526,7 @@ pub struct SymbolicLine {
     /// the first point.
     #[serde(default, skip_serializing_if = "is_false")]
     pub closed: bool,
+    /// Drawn dashed (an opening direction) instead of solid.
     #[serde(default, skip_serializing_if = "is_false")]
     pub dashed: bool,
     /// A yes / no parameter name: the line is skipped when it is false.
@@ -536,14 +540,20 @@ pub struct SymbolicLine {
 /// One edge of an evaluated symbolic line (mm).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SymbolicEdge {
+    /// A straight edge from `start` to `end`.
     Line {
+        /// Where the edge starts (mm).
         start: Point3,
+        /// Where the edge ends (mm).
         end: Point3,
     },
     /// A 3-point arc from `start` through `through` to `end`.
     Arc {
+        /// Where the arc starts (mm).
         start: Point3,
+        /// A point on the arc between its ends (mm).
         through: Point3,
+        /// Where the arc ends (mm).
         end: Point3,
     },
 }
@@ -588,9 +598,13 @@ impl SymbolicEdge {
 /// family frame, or placed in the model by [`EvaluatedSymbolicLine::transformed`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct EvaluatedSymbolicLine {
+    /// The definition's line name.
     pub name: String,
+    /// The frame it was drawn in.
     pub plane: SymbolicPlane,
+    /// The last point joins the first.
     pub closed: bool,
+    /// Drawn dashed instead of solid.
     pub dashed: bool,
     /// Edges in point order; zero-length edges are dropped.
     pub edges: Vec<SymbolicEdge>,
