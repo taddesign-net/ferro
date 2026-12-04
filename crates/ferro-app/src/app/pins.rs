@@ -18,7 +18,7 @@ impl FerroApp {
     /// Pin or unpin the selection: one `set_pinned`, one undo step named
     /// "Pin" or "Unpin".
     pub(crate) fn pin_selection(&mut self, pinned: bool) {
-        let mut ids: Vec<ElementId> = self.selection.iter().copied().collect();
+        let mut ids: Vec<ElementId> = self.interaction.selection().iter().copied().collect();
         if ids.is_empty() {
             self.say(
                 if pinned {
@@ -57,7 +57,8 @@ impl FerroApp {
     pub(crate) fn pin_menu(&mut self, ui: &mut egui::Ui) {
         let doc = self.doc();
         let any = |p: bool| {
-            self.selection
+            self.interaction
+                .selection()
                 .iter()
                 .any(|id| doc.get(*id).is_some_and(|e| e.pinned == p))
         };
@@ -88,7 +89,7 @@ impl FerroApp {
     ) {
         let doc = self.doc();
         let mut names: Vec<String> = Vec::new();
-        let mut ids: Vec<ElementId> = self.selection.iter().copied().collect();
+        let mut ids: Vec<ElementId> = self.interaction.selection().iter().copied().collect();
         ids.sort();
         for e in ids
             .iter()

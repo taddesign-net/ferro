@@ -149,8 +149,8 @@ impl HandleState {
 /// point on edge*). Returns `true` when something was cancelled: the
 /// caller then does not treat Esc as "clear the selection".
 pub fn cancel(app: &mut FerroApp) -> bool {
-    if app.tool.awaits_text() {
-        app.tool.cancel_note();
+    if app.interaction.tool().awaits_text() {
+        app.interaction.tool_mut().cancel_note();
         app.handles.note = None;
         app.vcb.clear();
         return true;
@@ -218,15 +218,15 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
         }
         return true;
     }
-    app.tool.view = app.active_view();
-    if app.tool.work_plane_set {
-        if let Some(host) = app.tool.work_plane_pending.take() {
+    app.interaction.tool_mut().view = app.active_view();
+    if app.interaction.tool().work_plane_set {
+        if let Some(host) = app.interaction.tool_mut().work_plane_pending.take() {
             app.set_work_plane_host(host);
         }
         app.set_tool(ToolKind::Select);
         // A work plane is not drawn: selecting it would only switch tabs.
         let doc = app.session.doc();
-        app.selection.retain(|id| {
+        app.interaction.selection_mut().retain(|id| {
             !doc.get(*id)
                 .is_some_and(ferro_core::model::work_plane::is_work_plane)
         });
@@ -235,8 +235,9 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
         return true;
     }
     let ids = handled_selection(app);
-    let idle =
-        app.tool.kind == ToolKind::Select && !app.tool.is_active() && app.editing_form().is_none();
+    let idle = app.interaction.tool().kind == ToolKind::Select
+        && !app.interaction.tool().is_active()
+        && app.editing_form().is_none();
     if !idle || ids.is_empty() {
         app.handles.drag = None;
         app.handles.menu_for = None;
@@ -543,7 +544,8 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
 fn handled_selection(app: &FerroApp) -> Vec<ElementId> {
     let doc = app.doc();
     let mut ids: Vec<ElementId> = app
-        .selection
+        .interaction
+        .selection()
         .iter()
         .copied()
         .filter(|id| !app.scene.hidden.contains(id))
@@ -566,7 +568,7 @@ const NOTE_WIDTH: f32 = 240.0;
 /// one `create_text_note`; Esc drops the note; Ctrl / Cmd + B, I, U toggle
 /// the format. `true` while it is open: the viewport does not pick.
 fn note_editor(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) -> bool {
-    let Some(anchor) = app.tool.text_anchor() else {
+    let Some(anchor) = app.interaction.tool().text_anchor() else {
         app.handles.note = None;
         return false;
     };
@@ -592,7 +594,7 @@ fn note_editor(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) -> bo
     });
     for (key, flag) in [(egui::Key::B, 0), (egui::Key::I, 1), (egui::Key::U, 2)] {
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, key)) {
-            let f = app.tool.note_format_mut();
+            let f = app.interaction.tool_mut().note_format_mut();
             let v = match flag {
                 0 => &mut f.bold,
                 1 => &mut f.italic,
@@ -601,7 +603,7 @@ fn note_editor(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) -> bo
             *v = if v.unwrap_or(false) { None } else { Some(true) };
         }
     }
-    let format = *app.tool.note_format_mut();
+    let format = *app.interaction.tool_mut().note_format_mut();
     let id = egui::Id::unique("text_note_in_place_editor");
     let mut ok = false;
     let area = egui::Area::new(id.with("area"))
@@ -638,7 +640,7 @@ fn note_editor(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) -> bo
                 .is_some_and(|p| viewport_rect.contains(p) && !area.response.rect.contains(p))
     });
     if esc {
-        app.tool.cancel_note();
+        app.interaction.tool_mut().cancel_note();
         app.handles.note = None;
         app.vcb.clear();
         return true;
@@ -646,7 +648,7 @@ fn note_editor(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) -> bo
     if commit_key || ok || (outside && !fresh) {
         let text = app.handles.note.take().unwrap_or_default();
         if text.trim().is_empty() {
-            app.tool.cancel_note();
+            app.interaction.tool_mut().cancel_note();
         } else {
             app.vcb = text;
             app.apply_vcb();
@@ -810,10 +812,10 @@ fn apply(app: &mut FerroApp, a: MenuAction, corner: Point3) {
             app.say("Move: click a base point, then the destination", false);
         }
         MenuAction::Copy => {
-            let mut ids: Vec<ElementId> = app.selection.iter().copied().collect();
+            let mut ids: Vec<ElementId> = app.interaction.selection().iter().copied().collect();
             ids.sort();
             app.set_tool(ToolKind::Move);
-            app.tool.start_paste(ids, corner);
+            app.interaction.tool_mut().start_paste(ids, corner);
             app.say(
                 "Copy: click where the handle corner goes, or type a distance",
                 false,
@@ -1083,11 +1085,11 @@ fn draw_on_from(app: &mut FerroApp, element: ElementId, index: u32) {
     else {
         return;
     };
-    app.selection.clear();
+    app.interaction.selection_mut().clear();
     app.handles = HandleState::default();
     app.set_tool(kind);
-    app.tool.set_method_key(&key);
-    app.tool.seed_pick(pick);
+    app.interaction.tool_mut().set_method_key(&key);
+    app.interaction.tool_mut().seed_pick(pick);
 }
 
 /// Begin dragging `g`.
@@ -2343,11 +2345,12 @@ mod tests {
         let args = serde_json::json!({"start": [0, 0, 0], "end": [4000, 0, 0]});
         assert!(app.run(AnyCommand::from_tool("create_wall", &args).unwrap()));
         let id = *app
-            .selection
+            .interaction
+            .selection()
             .iter()
             .find(|id| app.doc().get(**id).is_some_and(|e| e.as_wall().is_some()))
             .unwrap();
-        app.selection = [id].into_iter().collect();
+        *app.interaction.selection_mut() = [id].into_iter().collect();
         let mut time = 0.0;
         let mut step = |app: &mut FerroApp, events: Vec<egui::Event>| {
             time += 0.05;
@@ -2392,7 +2395,7 @@ mod tests {
             w.curve.end()
         );
         assert!(w.curve.start().is_almost_equal(Point3::ORIGIN));
-        assert!(app.selection.contains(&id));
+        assert!(app.interaction.selection().contains(&id));
         // Esc during a drag cancels it and keeps the selection.
         let end = fc
             .project(grips_of(app.doc(), app.doc().get(id).unwrap())[1].at)
@@ -2422,7 +2425,10 @@ mod tests {
         step(&mut app, vec![]);
         assert!(app.handles.drag.is_none());
         assert_eq!(app.doc().get(id), Some(&before), "nothing ran");
-        assert!(app.selection.contains(&id), "Esc kept the selection");
+        assert!(
+            app.interaction.selection().contains(&id),
+            "Esc kept the selection"
+        );
         // The handle button opens the radial menu; its Flip runs set_wall.
         let ids = handled_selection(&app);
         let (corner, _) = top_corner_of(&app, &ids, &fc).unwrap();

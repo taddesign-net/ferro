@@ -19,14 +19,14 @@
 //!   the camera into the view.
 //! * Undo brings back the selection from before the step, redo the one
 //!   after it (Revit keeps what was being worked on selected), minus
-//!   elements that no longer exist ([`SelectionSteps`]).
+//!   elements that no longer exist (`ferro_interaction::selection::SelectionSteps`).
 
 use super::{design_options, python, FerroApp};
 use crate::tools::ToolKind;
 use crate::ui::registry;
 use eframe::egui::{self, Event, Key};
 use ferro_core::ops::view_commands::ViewTypeName;
-use ferro_core::ElementId;
+use ferro_interaction::Input;
 
 /// What an undo / redo key press asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -212,16 +212,18 @@ pub struct EditBase {
     pub redo: usize,
 }
 
-pub use ferro_interaction::selection::SelectionSteps;
-
 impl FerroApp {
-    /// Notice undo steps added since the last frame (see [`SelectionSteps`]).
+    /// Notice undo steps added since the last frame, so undo and redo
+    /// restore the selection around them (`Interaction::observe`); editing
+    /// whose element is gone ends.
     pub(crate) fn observe_selection_steps(&mut self) {
-        let names = self.session.undo_names();
-        if self.session.in_group() {
-            return;
+        let left = self.interaction.observe(&self.session);
+        if left
+            .iter()
+            .any(|c| matches!(c, ferro_interaction::interaction::Change::EditingLeft(_)))
+        {
+            crate::ui::type_edit::leave(self);
         }
-        self.sel_steps.observe(&names, &self.selection);
     }
 
     /// Undo one step (Ctrl+Z, Quick Access Undo, the `undo` tool).
@@ -237,7 +239,7 @@ impl FerroApp {
     /// Start counting the steps of an edit (Form, Type or element editing)
     /// unless one is already being counted.
     pub(crate) fn begin_edit_history(&mut self) {
-        if self.editing.is_none() {
+        if self.interaction.editing().is_none() {
             self.edit_base = EditBase {
                 undo: self.session.undo_depth(),
                 redo: self.session.redo_depth(),
@@ -247,7 +249,7 @@ impl FerroApp {
 
     /// Undo steps made since editing started (0 when not editing).
     pub(crate) fn edit_steps(&self) -> usize {
-        if self.editing.is_none() {
+        if self.interaction.editing().is_none() {
             return 0;
         }
         self.session
@@ -259,7 +261,7 @@ impl FerroApp {
     /// undo list); while editing only the edit's own steps.
     pub(crate) fn undo_list(&self) -> Vec<String> {
         let names = self.session.undo_names();
-        let n = if self.editing.is_some() {
+        let n = if self.interaction.editing().is_some() {
             self.edit_steps()
         } else {
             names.len()
@@ -271,7 +273,7 @@ impl FerroApp {
     /// list); while editing not the ones from before the edit.
     pub(crate) fn redo_list(&self) -> Vec<String> {
         let names = self.session.redo_names();
-        let n = if self.editing.is_some() {
+        let n = if self.interaction.editing().is_some() {
             names.len().saturating_sub(self.edit_base.redo)
         } else {
             names.len()
@@ -294,7 +296,7 @@ impl FerroApp {
         self.handles.dragging()
             || self.section_grip.drag.is_some()
             || self.section_grip.box_drag.is_some()
-            || self.tool.is_active()
+            || self.interaction.tool().is_active()
     }
 
     /// Take back what is not committed yet (see the module rules); `true`
@@ -310,14 +312,14 @@ impl FerroApp {
             self.say("Undo: drag cancelled", false);
             return true;
         }
-        if !self.tool.is_active() {
+        if !self.interaction.tool().is_active() {
             return false;
         }
-        if self.tool.kind.is_chain() || self.tool.kind.has_methods() {
-            self.tool.backspace();
+        if self.interaction.tool().kind.is_chain() || self.interaction.tool().kind.has_methods() {
+            self.interaction.tool_mut().backspace();
             self.say("Undo: last point removed", false);
         } else {
-            self.tool.cancel();
+            self.interaction.tool_mut().cancel();
             self.say("Undo: unfinished input dropped", false);
         }
         self.vcb.clear();
@@ -337,10 +339,10 @@ impl FerroApp {
         if self.undo_uncommitted() {
             return;
         }
-        self.tool.cancel();
+        self.interaction.tool_mut().cancel();
         let allowed = self.undo_list().len();
         if allowed == 0 {
-            let msg = if self.editing.is_some() && self.session.can_undo() {
+            let msg = if self.interaction.editing().is_some() && self.session.can_undo() {
                 "Nothing more to undo in this edit: Finish or Cancel it first"
             } else {
                 "Nothing to undo"
@@ -350,7 +352,7 @@ impl FerroApp {
         }
         self.observe_selection_steps();
         let mut names = Vec::new();
-        let mut restore = None;
+        let mut last = String::new();
         for _ in 0..n.min(allowed) {
             let Some(raw) = self.session.undo_name().map(str::to_string) else {
                 break;
@@ -358,11 +360,12 @@ impl FerroApp {
             if self.session.undo().is_none() {
                 break;
             }
-            let depth = self.session.undo_depth();
-            restore = self.sel_steps.before(depth, &raw).map(<[_]>::to_vec);
             names.push(step_label(&raw));
+            last = raw;
         }
-        self.after_history_move("Undo", &names, restore);
+        let depth = self.session.undo_depth();
+        let moved = Input::Undone { step: last, depth };
+        self.after_history_move("Undo", &names, moved);
     }
 
     /// Redo `n` steps (the Quick Access redo list).
@@ -373,7 +376,7 @@ impl FerroApp {
         if self.proposal.is_some() {
             return;
         }
-        self.tool.cancel();
+        self.interaction.tool_mut().cancel();
         let allowed = self.redo_list().len();
         if allowed == 0 {
             self.say("Nothing to redo", false);
@@ -381,7 +384,7 @@ impl FerroApp {
         }
         self.observe_selection_steps();
         let mut names = Vec::new();
-        let mut restore = None;
+        let mut last = String::new();
         for _ in 0..n.min(allowed) {
             let Some(raw) = self.session.redo_name().map(str::to_string) else {
                 break;
@@ -389,32 +392,23 @@ impl FerroApp {
             if self.session.redo().is_none() {
                 break;
             }
-            let depth = self.session.undo_depth();
-            restore = self.sel_steps.after(depth, &raw).map(<[_]>::to_vec);
             names.push(step_label(&raw));
+            last = raw;
         }
-        self.after_history_move("Redo", &names, restore);
+        let depth = self.session.undo_depth();
+        let moved = Input::Redone { step: last, depth };
+        self.after_history_move("Redo", &names, moved);
     }
 
-    /// Redraw, forget a Move-copy that can no longer be amended, restore
-    /// the step's selection (`restore`, else keep what still exists), say
-    /// what moved and autosave.
-    fn after_history_move(
-        &mut self,
-        verb: &str,
-        names: &[String],
-        restore: Option<Vec<ElementId>>,
-    ) {
+    /// Redraw, forget a Move-copy that can no longer be amended, tell
+    /// `Interaction` (`moved`: [`Input::Undone`] or [`Input::Redone`] for
+    /// the last step), which restores that step's selection or keeps what
+    /// still exists, say what moved and autosave.
+    fn after_history_move(&mut self, verb: &str, names: &[String], moved: Input) {
         self.refresh_view();
         self.last_copy = None;
-        if let Some(sel) = restore {
-            self.selection = sel.into_iter().collect();
-            self.sub_sel.clear();
-        }
         let doc = design_options::view_doc(&self.session, &self.options);
-        self.selection.retain(|id| doc.contains(*id));
-        self.sel_steps
-            .moved(self.session.undo_depth(), &self.selection);
+        self.interaction.input(doc, moved);
         match names {
             [] => return,
             [one] => self.say(format!("{verb} {one}"), false),
@@ -458,7 +452,7 @@ mod tests {
         let c = create_view_of(ViewTypeName::SectionView);
         assert_eq!(command_step_label(&c), Some("New Section"));
         let other: ferro_core::AnyCommand =
-            ferro_core::ops::view_commands::SetView::new(ElementId(1)).into();
+            ferro_core::ops::view_commands::SetView::new(ferro_core::ElementId(1)).into();
         assert_eq!(command_step_label(&other), None);
     }
 

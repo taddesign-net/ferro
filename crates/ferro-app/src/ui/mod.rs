@@ -230,9 +230,9 @@ mod tests {
             .into(),
         );
         frames(&mut app, 2);
-        assert!(!app.selection.is_empty());
+        assert!(!app.interaction.selection().is_empty());
         assert_eq!(app.ribbon.tab, ribbon::RibbonTab::Contextual);
-        app.selection.clear();
+        app.interaction.selection_mut().clear();
         frames(&mut app, 2);
         assert_ne!(app.ribbon.tab, ribbon::RibbonTab::Contextual);
         for p in dock::DockPanel::ALL {
@@ -289,7 +289,7 @@ mod tests {
                 .into(),
             );
             frames(&mut app, 3);
-            assert!(!app.selection.is_empty());
+            assert!(!app.interaction.selection().is_empty());
             assert_eq!(app.ribbon.tab, ribbon::RibbonTab::Contextual);
             assert_eq!(app.viewport_rect, before, "selection at width {width}");
             for t in ribbon::RibbonTab::FIXED {
@@ -314,7 +314,7 @@ mod tests {
                     }
                 }
             }
-            app.selection.clear();
+            app.interaction.selection_mut().clear();
             frames(&mut app, 2);
             assert_eq!(app.viewport_rect, before, "no selection at width {width}");
         }
@@ -474,7 +474,7 @@ mod tests {
         let args = json!({"origin": {"x": 0, "y": 1000, "z": 0}, "width": 1000, "depth": 1000, "height": 1000});
         assert!(app.run(AnyCommand::from_tool("create_box", &args).unwrap()));
         assert_eq!(app.status.as_ref().and_then(|s| s.action), None);
-        app.selection.clear();
+        app.interaction.selection_mut().clear();
         step(&mut app, vec![]);
 
         // Clear (the status link runs the same path): one set_view step.

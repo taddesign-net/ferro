@@ -1646,7 +1646,7 @@ impl FerroApp {
         }
         if ok {
             if let Some(user) = user {
-                self.selection = [user].into_iter().collect();
+                *self.interaction.selection_mut() = [user].into_iter().collect();
             }
             self.say(format!("Created type {name}"), false);
         }

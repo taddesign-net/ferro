@@ -49,20 +49,6 @@ fn level_z(doc: &Document, level: Option<ElementId>) -> f64 {
         .map_or(0.0, |l| l.elevation.mm())
 }
 
-/// Defaults of the structure and datum entries (ADR 0015 §5): a 3 m column
-/// and a 6 m beam at the origin of the active level, footings and a
-/// foundation slab, a 20 m grid (named by the sequence) and a vertical
-/// reference plane.
-mod structure {
-    use ferro_core::model::ElementBody;
-    use ferro_core::{AnyCommand, Document, ElementId};
-    use serde_json::{json, Value};
-
-    fn cmd(name: &str, args: Value) -> Option<AnyCommand> {
-        AnyCommand::from_tool(name, &args).ok()
-    }
-}
-
 /// Index of the entry with stable id `id`.
 pub(crate) fn index_of(id: &str) -> Option<u16> {
     ENTRIES

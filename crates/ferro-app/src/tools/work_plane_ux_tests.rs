@@ -56,7 +56,7 @@ fn work_plane_ux_first_set_creates_the_3d_view_in_one_step() {
     let (wp, _) = work_plane::active(app.session.doc(), Some(view)).expect("work plane");
     assert!(app.has_work_plane());
     assert!(
-        app.selection.is_empty(),
+        app.interaction.selection().is_empty(),
         "the work plane is not left selected"
     );
     // Undo and redo are plain.

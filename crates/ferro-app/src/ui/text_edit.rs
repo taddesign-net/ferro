@@ -75,7 +75,7 @@ impl FerroApp {
         let Some(text) = content_of(self.doc(), id) else {
             return false;
         };
-        self.selection = std::iter::once(id).collect();
+        *self.interaction.selection_mut() = std::iter::once(id).collect();
         self.text_edit = Some(TextEditState {
             note: id,
             buffer: text,

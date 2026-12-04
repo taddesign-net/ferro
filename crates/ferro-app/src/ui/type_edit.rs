@@ -207,7 +207,7 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
     // A ghosted element cannot be picked while editing, so it cannot be
     // double-clicked into either (Revit Edit Group): editing it would
     // carry this edit's steps into the next one.
-    if app.editing.is_some() && !editable(app, element) {
+    if app.interaction.editing().is_some() && !editable(app, element) {
         app.say(
             "Finish (FE) or cancel (Esc) this edit before editing another element",
             false,
@@ -218,7 +218,7 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
         return;
     }
     // A text note edits its text in place (ADR 0016 §9), not its type.
-    if app.editing.is_none() && app.open_text_edit(element) {
+    if app.interaction.editing().is_none() && app.open_text_edit(element) {
         return;
     }
     let target = edit_target(app.doc(), element);
@@ -229,9 +229,9 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
     }
     match target {
         Some(EditState::Form(e)) => {
-            app.editing = Some(EditState::Form(e));
-            app.sub_sel.clear();
-            app.selection.clear();
+            app.interaction.set_editing(Some(EditState::Form(e)));
+            app.interaction.sub_selection_mut().clear();
+            app.interaction.selection_mut().clear();
             app.say(
                 "Editing the Form: click faces, edges or corners; Move stretches them; FE or Enter finishes, Esc cancels",
                 false,
@@ -244,13 +244,13 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
                 .get(element)
                 .is_some_and(|e| e.type_id == Some(type_id))
             {
-                app.selection = std::iter::once(element).collect();
+                *app.interaction.selection_mut() = std::iter::once(element).collect();
             }
         }
         Some(EditState::Element(e)) => {
-            app.editing = Some(EditState::Element(e));
-            app.sub_sel.clear();
-            app.selection = std::iter::once(e).collect();
+            app.interaction.set_editing(Some(EditState::Element(e)));
+            app.interaction.sub_selection_mut().clear();
+            *app.interaction.selection_mut() = std::iter::once(e).collect();
             // Its grips and Properties edit it: show Properties, not a
             // Type panel left open by an earlier type edit.
             open_panel(app, DockPanel::Properties);
@@ -275,7 +275,7 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
 /// Whether `element` may be picked while editing: the edited Form or
 /// element, or an instance of the edited type. Anything when not editing.
 pub fn editable(app: &FerroApp, element: ElementId) -> bool {
-    ferro_interaction::editing::editable(app.doc(), app.editing, element)
+    ferro_interaction::editing::editable(app.doc(), app.interaction.editing(), element)
 }
 
 /// Leave editing and undo every step made since it started (the banner's
@@ -285,7 +285,7 @@ pub fn cancel(app: &mut FerroApp) {
     let n = app.edit_steps();
     if n > 0 {
         // Unfinished input first, so undo goes straight to the steps.
-        app.tool.cancel();
+        app.interaction.tool_mut().cancel();
         crate::ui::handles::cancel(app);
         app.undo_steps(n);
     }
@@ -304,10 +304,11 @@ pub fn cancel(app: &mut FerroApp) {
 
 /// Enter (or switch) Type editing of `type_id` and focus the Type panel.
 pub fn enter_type(app: &mut FerroApp, category: Category, type_id: ElementId) {
-    let was = app.editing;
+    let was = app.interaction.editing();
     app.begin_edit_history();
-    app.editing = Some(EditState::Type { category, type_id });
-    app.sub_sel.clear();
+    app.interaction
+        .set_editing(Some(EditState::Type { category, type_id }));
+    app.interaction.sub_selection_mut().clear();
     open_panel(app, DockPanel::Type);
     if !matches!(was, Some(EditState::Type { .. })) {
         let name = app
@@ -336,7 +337,7 @@ pub fn finish(app: &mut FerroApp) {
 
 /// The undo step name of the current edit.
 fn edit_step_name(app: &FerroApp) -> String {
-    let name = match app.editing {
+    let name = match app.interaction.editing() {
         Some(EditState::Form(e)) | Some(EditState::Element(e)) => {
             format!("Edit {}", edited_label(app, e))
         }
@@ -359,7 +360,7 @@ fn edited_label(app: &FerroApp, id: ElementId) -> String {
     let Some(e) = app.doc().get(id) else {
         return String::new();
     };
-    let form = e.as_form().is_some() && app.converted_direct != Some(id);
+    let form = e.as_form().is_some() && app.interaction.converted_direct() != Some(id);
     match &e.name {
         Some(n) if form => format!("Form {n}"),
         None if form => format!("Form {}", e.id),
@@ -371,15 +372,15 @@ fn edited_label(app: &FerroApp, id: ElementId) -> String {
 /// Leave editing without touching the undo steps (the edited element is
 /// gone, a new document).
 pub fn leave(app: &mut FerroApp) {
-    app.editing = None;
+    app.interaction.set_editing(None);
     app.edit_base = Default::default();
-    app.converted_direct = None;
-    app.sub_sel.clear();
+    app.interaction.set_converted_direct(None);
+    app.interaction.sub_selection_mut().clear();
 }
 
 /// Drop a Type editing state whose type no longer exists (undo, delete).
 fn validate(app: &mut FerroApp) {
-    let gone = match app.editing {
+    let gone = match app.interaction.editing() {
         Some(EditState::Type { category, type_id }) => !app
             .doc()
             .get(type_id)
@@ -396,21 +397,21 @@ fn validate(app: &mut FerroApp) {
 
 /// Opacity to draw `element` with while something is edited (`Some(a)`,
 /// `a` in 0..1 = ghosted: translucent and desaturated), or `None` to draw
-/// it normally. Consulted by the viewport only while `app.editing` is set.
+/// it normally. Consulted by the viewport only while `app.interaction.editing()` is set.
 ///
 /// Type editing: instances of the edited type and selected elements are
 /// drawn normally, everything else at [`GHOST_TYPE`]. Form and element
 /// editing: the edited element is drawn normally, the rest at
 /// [`GHOST_FORM`].
 pub fn ghost_alpha(app: &FerroApp, element: ElementId) -> Option<f32> {
-    match app.editing? {
+    match app.interaction.editing()? {
         EditState::Form(f) | EditState::Element(f) => (element != f).then_some(GHOST_FORM),
         EditState::Type { type_id, .. } => {
             let instance = app
                 .doc()
                 .get(element)
                 .is_some_and(|e| e.type_id == Some(type_id));
-            (!instance && !app.selection.contains(&element)).then_some(GHOST_TYPE)
+            (!instance && !app.interaction.selection().contains(&element)).then_some(GHOST_TYPE)
         }
     }
 }
@@ -419,21 +420,22 @@ pub fn ghost_alpha(app: &FerroApp, element: ElementId) -> Option<f32> {
 /// editing the selection plus the edited type's instances; otherwise
 /// `None` (the selection alone).
 pub fn highlighted(app: &FerroApp) -> Option<HashSet<ElementId>> {
-    let Some(EditState::Type { type_id, .. }) = app.editing else {
+    let Some(EditState::Type { type_id, .. }) = app.interaction.editing() else {
         return None;
     };
-    let mut set = app.selection.clone();
+    let mut set = app.interaction.selection().clone();
     set.extend(instances_of(app.doc(), type_id));
     Some(set)
 }
 
 /// The edited element(s) to emphasise: the Form or element, or the selected instances in Type editing.
 pub fn emphasized(app: &FerroApp) -> HashSet<ElementId> {
-    match app.editing {
+    match app.interaction.editing() {
         None => HashSet::new(),
         Some(EditState::Form(e)) | Some(EditState::Element(e)) => std::iter::once(e).collect(),
         Some(EditState::Type { type_id, .. }) => app
-            .selection
+            .interaction
+            .selection()
             .iter()
             .copied()
             .filter(|e| {
@@ -447,7 +449,7 @@ pub fn emphasized(app: &FerroApp) -> HashSet<ElementId> {
 
 /// The one edited parametric wall, floor, roof or ceiling that the banner's *Edit freely* would freeze.
 pub fn free_target(app: &FerroApp) -> Option<ElementId> {
-    let e = match app.editing? {
+    let e = match app.interaction.editing()? {
         EditState::Form(_) => return None,
         EditState::Element(e) => e,
         EditState::Type { .. } => {
@@ -501,26 +503,28 @@ pub fn auto_edit_freely(app: &mut FerroApp, snap: Option<ferro_snap::SnapResult>
     let Some(e) = free_target(app) else {
         return false;
     };
-    if !edits_directly(app.tool.kind) || app.tool.is_active() {
+    if !edits_directly(app.interaction.tool().kind) || app.interaction.tool().is_active() {
         return false;
     }
     // Move converts only to move vertices, edges or faces (ADR 0030
     // amendment 1 §1); with nothing sub-selected it moves the element.
-    if app.tool.kind == crate::tools::ToolKind::Move && app.sub_sel.is_empty() {
+    if app.interaction.tool().kind == crate::tools::ToolKind::Move
+        && app.interaction.sub_selection().is_empty()
+    {
         return false;
     }
     if snap.and_then(|s| s.element) != Some(e) || edit_free_state(app.doc(), e).is_err() {
         return false;
     }
-    let tool = app.tool.fresh();
+    let tool = app.interaction.tool().fresh();
     // The body keeps its ids when frozen: the sub-selection stays.
-    let sub = app.sub_sel.clone();
+    let sub = app.interaction.sub_selection().to_vec();
     edit_freely(app, e);
     if app.editing_form() != Some(e) {
         return false;
     }
-    app.sub_sel = sub;
-    app.tool = tool;
+    *app.interaction.sub_selection_mut() = sub;
+    *app.interaction.tool_mut() = tool;
     true
 }
 
@@ -543,10 +547,10 @@ pub fn edit_freely(app: &mut FerroApp, element: ElementId) {
         source: ferro_core::model::GeometrySource::Direct,
     };
     if app.run(cmd.into()) {
-        app.editing = Some(EditState::Form(element));
-        app.converted_direct = Some(element);
-        app.selection.clear();
-        app.sub_sel.clear();
+        app.interaction.set_editing(Some(EditState::Form(element)));
+        app.interaction.set_converted_direct(Some(element));
+        app.interaction.selection_mut().clear();
+        app.interaction.sub_selection_mut().clear();
         app.say(
             "Converted to Direct: draw on its faces, push / pull, move faces and edges; category, type and data stay; Properties › Make parametric reverts; FE finishes, Esc cancels",
             false,
@@ -560,9 +564,9 @@ pub fn edit_freely(app: &mut FerroApp, element: ElementId) {
 pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) {
     let accent = crate::theme::of(ui).accent;
     validate(app);
-    let text = match app.editing {
+    let text = match app.interaction.editing() {
         None => return,
-        Some(EditState::Form(e)) if app.converted_direct == Some(e) => format!(
+        Some(EditState::Form(e)) if app.interaction.converted_direct() == Some(e) => format!(
             "Editing {}  —  Converted to Direct · Make parametric to revert  —",
             edited_label(app, e)
         ),
@@ -585,7 +589,7 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
     let cancel_label = "Cancel (Esc)";
     let free = free_target(app);
     let free_label = "Edit freely";
-    let edit_type = match app.editing {
+    let edit_type = match app.interaction.editing() {
         Some(EditState::Element(e)) => type_target(app.doc(), e),
         _ => None,
     };
@@ -758,7 +762,7 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
 /// Bottom of the banner drawn by [`banner`] in a viewport whose top is
 /// `top`, or `top` when nothing is edited (the command prompt goes below).
 pub fn banner_bottom(app: &FerroApp, top: f32) -> f32 {
-    if app.editing.is_some() {
+    if app.interaction.editing().is_some() {
         top + 44.0
     } else {
         top
@@ -791,11 +795,11 @@ fn browse_id() -> egui::Id {
 pub fn type_panel(app: &mut FerroApp, ui: &mut egui::Ui) {
     let accent = crate::theme::of(ui).accent;
     validate(app);
-    let editing = match app.editing {
+    let editing = match app.interaction.editing() {
         Some(EditState::Type { category, type_id }) => Some((category, type_id)),
         _ => None,
     };
-    let sel: Vec<ElementId> = app.selection.iter().copied().collect();
+    let sel: Vec<ElementId> = app.interaction.selection().iter().copied().collect();
     if let Some(t) = editing
         .is_none()
         .then(|| crate::ui::routing_editor::target(app.doc(), &sel))
@@ -1075,7 +1079,8 @@ fn edited_body(
     let swappable: Vec<ElementId> = {
         let doc = app.doc();
         let mut v: Vec<ElementId> = app
-            .selection
+            .interaction
+            .selection()
             .iter()
             .copied()
             .filter(|id| {
@@ -1377,7 +1382,7 @@ fn in_group(app: &mut FerroApp, name: &str, f: impl FnOnce(&mut FerroApp) -> boo
         app.say("Wait for the running script to finish", true);
         return false;
     }
-    let keep = app.selection.clone();
+    let keep = app.interaction.selection().clone();
     let opened = app.session.begin_group(name, app.ctx());
     let ok = f(app);
     if opened {
@@ -1388,7 +1393,7 @@ fn in_group(app: &mut FerroApp, name: &str, f: impl FnOnce(&mut FerroApp) -> boo
         }
         app.refresh_view();
     }
-    app.selection = keep;
+    *app.interaction.selection_mut() = keep;
     ok
 }
 
@@ -1431,7 +1436,8 @@ fn duplicate_type(
     // As in Revit, the selected instances take the new type.
     let mut picked: Vec<ElementId> = {
         let doc = app.doc();
-        app.selection
+        app.interaction
+            .selection()
             .iter()
             .copied()
             .filter(|id| doc.get(*id).is_some_and(|e| e.type_id == Some(type_id)))
@@ -1738,14 +1744,17 @@ mod tests {
         )));
         let walls_a = instances_of(app.doc(), a);
         let wall_b = instances_of(app.doc(), b)[0];
-        app.selection.clear();
+        app.interaction.selection_mut().clear();
         // A double-click edits the element; Edit Type edits its type.
         on_double_click(&mut app, walls_a[0]);
-        assert_eq!(app.editing, Some(EditState::Element(walls_a[0])));
+        assert_eq!(
+            app.interaction.editing(),
+            Some(EditState::Element(walls_a[0]))
+        );
         finish(&mut app);
         enter_type(&mut app, Category::Walls, a);
         assert_eq!(
-            app.editing,
+            app.interaction.editing(),
             Some(EditState::Type {
                 category: Category::Walls,
                 type_id: a
@@ -1760,7 +1769,7 @@ mod tests {
         // A ghosted wall of another type cannot be double-clicked into.
         on_double_click(&mut app, wall_b);
         assert_eq!(
-            app.editing,
+            app.interaction.editing(),
             Some(EditState::Type {
                 category: Category::Walls,
                 type_id: a
@@ -1797,7 +1806,7 @@ mod tests {
         assert!((thick(&app) - 265.0).abs() < 1e-9);
         assert_eq!(instances_of(app.doc(), a), walls_a);
         assert_eq!(
-            app.editing,
+            app.interaction.editing(),
             Some(EditState::Type {
                 category: Category::Walls,
                 type_id: a
@@ -1808,7 +1817,7 @@ mod tests {
         frames(&mut app, 2);
         assert!((thick(&app) - 200.0).abs() < 1e-9, "one undo step");
         assert_eq!(
-            app.editing,
+            app.interaction.editing(),
             Some(EditState::Type {
                 category: Category::Walls,
                 type_id: a
@@ -1825,27 +1834,32 @@ mod tests {
             .expect("st")
             .layers
             .clone();
-        app.selection = [walls_a[0]].into_iter().collect();
+        *app.interaction.selection_mut() = [walls_a[0]].into_iter().collect();
         let depth = app.session.undo_depth();
         duplicate_type(&mut app, Category::Walls, a, layers);
         let copy = type_named(app.doc(), Category::Walls, "A 2").expect("copy");
-        assert!(matches!(app.editing, Some(EditState::Type { type_id, .. }) if type_id == copy));
+        assert!(
+            matches!(app.interaction.editing(), Some(EditState::Type { type_id, .. }) if type_id == copy)
+        );
         assert_eq!(
             instances_of(app.doc(), copy),
             vec![walls_a[0]],
             "the selected instance takes the copy, as in Revit"
         );
         assert_eq!(app.session.undo_depth(), depth + 1, "one undo step");
-        app.selection = [wall_b].into_iter().collect();
+        *app.interaction.selection_mut() = [wall_b].into_iter().collect();
         swap_to(&mut app, copy, &[wall_b]);
         let mut both = vec![walls_a[0], wall_b];
         both.sort();
         assert_eq!(instances_of(app.doc(), copy), both);
-        assert!(app.selection.contains(&wall_b), "selection kept");
+        assert!(
+            app.interaction.selection().contains(&wall_b),
+            "selection kept"
+        );
         frames(&mut app, 2);
 
         // Esc leaves.
-        app.selection.clear();
+        app.interaction.selection_mut().clear();
         finish(&mut app);
         frames(&mut app, 2);
         assert!(app.scene.ghost.is_empty());

@@ -77,8 +77,8 @@ impl FerroApp {
                             .into(),
                         )
                     {
-                        self.material = self.selection.iter().next().copied();
-                        self.selection.clear();
+                        self.material = self.interaction.selection().iter().next().copied();
+                        self.interaction.selection_mut().clear();
                         self.set_tool(ToolKind::Paint);
                         self.new_material_name = format!("Material {}", mats.len() + 2);
                     }

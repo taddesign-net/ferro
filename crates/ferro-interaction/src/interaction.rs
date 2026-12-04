@@ -289,6 +289,48 @@ impl Interaction {
         self.asked.as_ref()
     }
 
+    /// Interim host bridge (ADR 0038 §9 step 2): the running tool, for the
+    /// host's tool paths not driven through [`Interaction::input`] yet;
+    /// removed as steps 3, 4 and 8+ move those paths here.
+    pub fn tool_mut(&mut self) -> &mut ToolState {
+        &mut self.tool
+    }
+
+    /// Interim host bridge (step 2): the running tool with the selection
+    /// and sub-selection its `ToolCtx` reads, borrowed together for the
+    /// host's tool dispatch; removed by steps 3, 4 and 8+.
+    pub fn tool_parts_mut(&mut self) -> (&mut ToolState, &HashSet<ElementId>, &[SubPick]) {
+        (&mut self.tool, &self.selection, &self.sub_selection)
+    }
+
+    /// Interim host bridge (step 2): the selection, for host paths not
+    /// sending [`Input::Select`] yet; removed by steps 3, 4 and 8+.
+    pub fn selection_mut(&mut self) -> &mut HashSet<ElementId> {
+        &mut self.selection
+    }
+
+    /// Interim host bridge (step 2): the sub-selection, for host paths not
+    /// driven through [`Interaction::input`] yet; removed by steps 3, 4 and 8+.
+    pub fn sub_selection_mut(&mut self) -> &mut Vec<SubPick> {
+        &mut self.sub_selection
+    }
+
+    /// Interim host bridge (step 2): set the editing state from the host's
+    /// own enter / leave paths; removed by steps 4 and 8+. Starting an
+    /// edit from none counts its undo steps from here.
+    pub fn set_editing(&mut self, editing: Option<EditState>) {
+        if self.editing.is_none() && editing.is_some() {
+            self.begin_edit();
+        }
+        self.editing = editing;
+    }
+
+    /// Interim host bridge (step 2): note that *Edit freely* converted the
+    /// edited element to Direct (`None` clears it); removed by step 8+.
+    pub fn set_converted_direct(&mut self, element: Option<ElementId>) {
+        self.converted_direct = element;
+    }
+
     /// Notice the undo steps the host ran since the last call, from any
     /// source (tools, panels, agents), so undo restores the selection
     /// around them; also ends editing whose element is gone.

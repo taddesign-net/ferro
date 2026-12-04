@@ -138,7 +138,7 @@ impl FerroApp {
             .and_then(|p| overlay_pick(&hits, p));
         for s in &shapes {
             let e = s.hit.element;
-            let stroke = if self.selection.contains(&e) {
+            let stroke = if self.interaction.selection().contains(&e) {
                 Stroke::new(1.6, theme.accent)
             } else if hovered == Some(e) {
                 Stroke::new(1.6, theme.accent.gamma_multiply(0.7))

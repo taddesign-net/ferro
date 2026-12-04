@@ -554,7 +554,8 @@ pub(crate) fn toggle_lock_to_selection(ctx: &egui::Context) {
 /// The selection's bounding box, if anything with geometry is selected.
 fn selection_box(app: &FerroApp) -> Option<BoundingBox3> {
     let doc = app.doc();
-    app.selection
+    app.interaction
+        .selection()
         .iter()
         .filter_map(|id| doc.get(*id).and_then(|e| e.bounding_box()))
         .reduce(|a, b| a.union(b))
@@ -1822,7 +1823,7 @@ fn orbit_pivot(app: &FerroApp) -> Point3 {
 /// With *Lock to Selection* both orbit about the selection.
 /// `resp` is the viewport's response, `rect` its rect.
 pub(crate) fn navigate(app: &mut FerroApp, ctx: &egui::Context, resp: &Response, rect: Rect) {
-    let locked = locked_to_selection(ctx) && !app.selection.is_empty();
+    let locked = locked_to_selection(ctx) && !app.interaction.selection().is_empty();
     let revit = app.settings.orbit_style == OrbitStyle::Revit;
     let pivot_id = Id::unique("ferro_orbit_pivot");
     let shift = ctx.input(|i| i.modifiers.shift);

@@ -22,18 +22,20 @@ impl crate::app::FerroApp {
     /// `cmd` as one step, while that commit is still the last step; if
     /// `cmd` fails the commit comes back.
     pub(crate) fn amend_last(&mut self, cmd: AnyCommand) {
-        let last =
-            self.tool.amend_depth() == Some(self.session.undo_depth()) && !self.session.can_redo();
+        let last = self.interaction.tool().amend_depth() == Some(self.session.undo_depth())
+            && !self.session.can_redo();
         if !last {
             self.say("Nothing to amend: the last step is not this tool's", true);
             return;
         }
         // Undo cancels the tool: keep the base so a next value amends again.
-        let base = self.tool.amend.take();
+        let base = self.interaction.tool_mut().amend.take();
         self.undo();
         if self.run(cmd) {
-            self.tool.amend = base;
-            self.tool.committed(self.session.undo_depth());
+            self.interaction.tool_mut().amend = base;
+            self.interaction
+                .tool_mut()
+                .committed(self.session.undo_depth());
         } else {
             self.redo();
         }
@@ -95,7 +97,7 @@ impl crate::app::FerroApp {
             }
         }
         let doc = self.session.doc();
-        self.selection.retain(|id| {
+        self.interaction.selection_mut().retain(|id| {
             !doc.get(*id)
                 .is_some_and(ferro_core::model::work_plane::is_work_plane)
         });
@@ -105,7 +107,7 @@ impl crate::app::FerroApp {
     /// A click on the running tool's own button: start it again at its
     /// first pick (options, method and the amendable last step kept).
     pub(crate) fn restart_tool(&mut self) {
-        self.tool = self.tool.fresh();
+        *self.interaction.tool_mut() = self.interaction.tool().fresh();
         self.vcb.clear();
     }
 
@@ -113,8 +115,10 @@ impl crate::app::FerroApp {
     /// its commits made, so the drawing buttons are enabled again at once
     /// (they start only with nothing selected).
     pub(crate) fn drop_drawn_selection(&mut self) {
-        if crate::ui::tool_strip::is_drawing_tool(self.tool.kind) && self.editing.is_none() {
-            self.selection.clear();
+        if crate::ui::tool_strip::is_drawing_tool(self.interaction.tool().kind)
+            && self.interaction.editing().is_none()
+        {
+            self.interaction.selection_mut().clear();
         }
     }
 
@@ -122,7 +126,7 @@ impl crate::app::FerroApp {
     /// Form editing or an element with geometry in Element editing (ADR
     /// 0030 §2).
     pub(crate) fn sub_editing(&self) -> Option<ElementId> {
-        ferro_interaction::editing::sub_editing(self.doc(), self.editing)
+        ferro_interaction::editing::sub_editing(self.doc(), self.interaction.editing())
     }
 
     /// Select by type in editing (ADR 0030 amendment 3 §10): the faces,
@@ -132,8 +136,9 @@ impl crate::app::FerroApp {
             self.say("Select by type works while editing an element", true);
             return;
         };
-        self.sub_sel = sub::of_kind(self.doc(), e, &self.sub_sel, kind);
-        let n = self.sub_sel.len();
+        *self.interaction.sub_selection_mut() =
+            sub::of_kind(self.doc(), e, self.interaction.sub_selection(), kind);
+        let n = self.interaction.sub_selection().len();
         let noun = kind.plural();
         let noun = if n == 1 {
             &noun[..noun.len() - 1]
@@ -147,7 +152,7 @@ impl crate::app::FerroApp {
     pub(crate) fn sub_under(&self, snap: Option<SnapResult>) -> Option<SubPick> {
         let e = self.sub_editing()?;
         let c = sub::candidates(self.doc(), e, &snap?);
-        let (base, i) = self.tool.sub_tab;
+        let (base, i) = self.interaction.tool().sub_tab;
         if c.first().copied() != base {
             return c.first().copied();
         }
@@ -168,10 +173,10 @@ impl crate::app::FerroApp {
             return true;
         };
         let n = c.len();
-        let (base, i) = self.tool.sub_tab;
+        let (base, i) = self.interaction.tool().sub_tab;
         let i = if base == Some(first) { i } else { 0 };
         let i = if back { (i + n - 1) % n } else { (i + 1) % n };
-        self.tool.sub_tab = (Some(first), i);
+        self.interaction.tool_mut().sub_tab = (Some(first), i);
         true
     }
 
@@ -185,18 +190,18 @@ impl crate::app::FerroApp {
 
     /// Space while placing a component turns it 90°; `true` when used.
     pub(crate) fn space_rotates(&mut self) -> bool {
-        if self.tool.kind != ToolKind::FamilyPlace {
+        if self.interaction.tool().kind != ToolKind::FamilyPlace {
             return false;
         }
-        if family_place::wall_hosted(self.doc(), self.tool.opts.family_type) {
+        if family_place::wall_hosted(self.doc(), self.interaction.tool().opts.family_type) {
             self.say(
                 "A wall-hosted component follows its wall: Space does not turn it.",
                 false,
             );
             return true;
         }
-        family_place::rotate_quarter(&mut self.tool);
-        self.tool_options.family_rotation = self.tool.opts.family_rotation;
+        family_place::rotate_quarter(self.interaction.tool_mut());
+        self.tool_options.family_rotation = self.interaction.tool().opts.family_rotation;
         true
     }
 
@@ -204,7 +209,7 @@ impl crate::app::FerroApp {
     /// tool remembers for its own button.
     pub(crate) fn set_tool_method(&mut self, k: ToolKind, key: &str) {
         self.set_tool(k);
-        self.tool.set_method_key(key);
+        self.interaction.tool_mut().set_method_key(key);
     }
 }
 

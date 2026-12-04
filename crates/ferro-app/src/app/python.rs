@@ -430,7 +430,9 @@ impl FerroApp {
                     self.proposal = None;
                 }
                 self.refresh_view();
-                self.selection.retain(|id| self.session.doc().contains(*id));
+                self.interaction
+                    .selection_mut()
+                    .retain(|id| self.session.doc().contains(*id));
                 let text = if end == RunEnd::Cancelled {
                     format!(
                         "Stopped {}'s Python script; nothing was changed",

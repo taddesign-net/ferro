@@ -254,7 +254,7 @@ fn option_ui(app: &mut FerroApp, ui: &mut egui::Ui, o: ToolOption) -> Option<f64
         | ToolOption::MepSlope
         | ToolOption::MepJustification
         | ToolOption::MepInherit => {
-            if let Some(t) = MepTool::of(app.tool.kind) {
+            if let Some(t) = MepTool::of(app.interaction.tool().kind) {
                 let add = mep_option_ui(app, ui, o, t, &mut opts.mep[t.index()]);
                 if let Some(c) = add {
                     opts.mep[t.index()].system_type = add_system_type(app, t, c);
@@ -686,11 +686,13 @@ pub fn options_bar(app: &mut FerroApp, ui: &mut egui::Ui) {
     );
     child.set_clip_rect(rect);
     let ui = &mut child;
-    let kind = app.tool.kind;
+    let kind = app.interaction.tool().kind;
     if kind == ToolKind::Select {
-        let what = match app.editing {
+        let what = match app.interaction.editing() {
             // A wall or floor converted to Direct is still that element.
-            Some(EditState::Form(e)) if app.converted_direct == Some(e) => "Editing element",
+            Some(EditState::Form(e)) if app.interaction.converted_direct() == Some(e) => {
+                "Editing element"
+            }
             Some(EditState::Form(_)) => "Editing Form",
             Some(EditState::Type { .. }) => "Editing type",
             Some(EditState::Element(_)) => "Editing element",
@@ -698,7 +700,7 @@ pub fn options_bar(app: &mut FerroApp, ui: &mut egui::Ui) {
         };
         ui.label(typography::strong_text(what).color(theme.primary));
         ui.separator();
-        let hint = if app.editing.is_some() {
+        let hint = if app.interaction.editing().is_some() {
             "Only what is edited can be picked · Push/Pull or a drawing tool on it edits it freely · \
              FE or Enter finishes · Esc cancels and undoes the edit"
         } else {
@@ -723,7 +725,8 @@ pub fn options_bar(app: &mut FerroApp, ui: &mut egui::Ui) {
     {
         app.end_command();
     }
-    let pending = app.tool.awaiting_confirm() || (kind.is_chain() && app.tool.is_active());
+    let pending = app.interaction.tool().awaiting_confirm()
+        || (kind.is_chain() && app.interaction.tool().is_active());
     if pending
         && end
             .button("Finish")
@@ -763,7 +766,7 @@ fn tool_row(app: &mut FerroApp, ui: &mut egui::Ui, kind: ToolKind) {
     chip.show(ui, |ui| {
         ui.label(
             // Copy and Paste run as a Move placing a copy.
-            RichText::new(if app.tool.is_paste() {
+            RichText::new(if app.interaction.tool().is_paste() {
                 "Modify | Copy".to_string()
             } else {
                 format!("Modify | {}", kind.label())
@@ -775,7 +778,12 @@ fn tool_row(app: &mut FerroApp, ui: &mut egui::Ui, kind: ToolKind) {
     let methods = kind.methods();
     if !methods.is_empty() {
         ui.separator();
-        let current = app.tool.method().map(|m| m.label).unwrap_or_default();
+        let current = app
+            .interaction
+            .tool()
+            .method()
+            .map(|m| m.label)
+            .unwrap_or_default();
         let mut chosen = None;
         egui::ComboBox::from_id_salt("tool_method")
             .selected_text(current)

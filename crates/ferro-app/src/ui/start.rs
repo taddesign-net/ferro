@@ -301,7 +301,7 @@ pub fn new_from_template(app: &mut FerroApp, t: ProjectTemplate) {
             );
         }
     }
-    app.selection.clear();
+    app.interaction.selection_mut().clear();
     app.saved = app.session.doc().clone();
     app.active_level = app.doc().levels().first().map(|e| e.id);
     app.suggest_level_name();

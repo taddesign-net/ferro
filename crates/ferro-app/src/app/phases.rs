@@ -354,7 +354,7 @@ impl FerroApp {
 
     /// Mark the selection existing, demolished or new (one `set_renovation_status`).
     pub(crate) fn renovate(&mut self, status: RenovationStatus) {
-        let mut elements: Vec<ElementId> = self.selection.iter().copied().collect();
+        let mut elements: Vec<ElementId> = self.interaction.selection().iter().copied().collect();
         elements.sort();
         if elements.is_empty() {
             self.say("Select elements first", true);

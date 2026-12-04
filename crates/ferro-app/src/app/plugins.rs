@@ -340,7 +340,9 @@ impl FerroApp {
                 let code = body["failures"][0]["code"].as_str().unwrap_or("");
                 crate::report::record(format!("plugin command failed {code}"));
                 self.refresh_view();
-                self.selection.retain(|id| self.session.doc().contains(*id));
+                self.interaction
+                    .selection_mut()
+                    .retain(|id| self.session.doc().contains(*id));
                 let text = if end == RunEnd::Cancelled {
                     format!("Stopped {label}; nothing was changed")
                 } else {

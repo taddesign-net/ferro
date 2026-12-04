@@ -34,8 +34,8 @@ impl FerroApp {
         if self.doc().get(w.instance).is_none() {
             return;
         }
-        let editing_it = self.editing == Some(EditState::Element(w.instance));
-        if !editing_it && self.editing.is_some() {
+        let editing_it = self.interaction.editing() == Some(EditState::Element(w.instance));
+        if !editing_it && self.interaction.editing().is_some() {
             type_edit::finish(self);
         }
         self.begin_edit_history();
@@ -50,7 +50,7 @@ impl FerroApp {
         if !editing_it {
             type_edit::on_double_click(self, w.instance);
         }
-        if self.editing == Some(EditState::Element(w.instance)) {
+        if self.interaction.editing() == Some(EditState::Element(w.instance)) {
             self.edit_base = base;
             self.say(
                 format!(

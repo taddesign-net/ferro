@@ -383,7 +383,7 @@ impl FerroApp {
             }
             SearchAction::Element(id) => {
                 self.end_command();
-                self.selection = std::iter::once(id).collect();
+                *self.interaction.selection_mut() = std::iter::once(id).collect();
             }
             SearchAction::Command(c) => self.run_app_command(c),
             SearchAction::ToolMethod(tool, key) => self.set_tool_method(tool, key),

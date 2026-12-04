@@ -17,13 +17,13 @@ impl FerroApp {
     /// collapsible section; the type's own rows follow.
     pub(crate) fn properties_ui(&mut self, ui: &mut egui::Ui) {
         let u = self.doc().project().settings.units.clone();
-        if self.selection.is_empty() && self.section_grip.selected {
+        if self.interaction.selection().is_empty() && self.section_grip.selected {
             if let Some(p) = self.section {
                 self.section_plane_properties(ui, p);
                 return;
             }
         }
-        if self.selection.is_empty() {
+        if self.interaction.selection().is_empty() {
             panel::empty(
                 ui,
                 "Nothing selected.",
@@ -31,8 +31,8 @@ impl FerroApp {
             );
             return;
         }
-        if self.selection.len() > 1 {
-            let mut ids: Vec<ElementId> = self.selection.iter().copied().collect();
+        if self.interaction.selection().len() > 1 {
+            let mut ids: Vec<ElementId> = self.interaction.selection().iter().copied().collect();
             ids.sort();
             let categories: Vec<Category> = ids
                 .iter()
@@ -48,11 +48,11 @@ impl FerroApp {
             });
             return;
         }
-        let Some(&id) = self.selection.iter().next() else {
+        let Some(&id) = self.interaction.selection().iter().next() else {
             return;
         };
         let Some(e) = self.doc().get(id).cloned() else {
-            self.selection.clear();
+            self.interaction.selection_mut().clear();
             return;
         };
         self.type_selector_ui(ui, &e);
@@ -176,7 +176,7 @@ impl FerroApp {
                         crate::ui::type_edit::enter_type(self, category, t)
                     }
                     Some((t, None)) => {
-                        self.selection = [t].into_iter().collect();
+                        *self.interaction.selection_mut() = [t].into_iter().collect();
                         // An MEP curve type's routing preferences are in the Type panel.
                         if crate::ui::routing_editor::target(self.doc(), &[t]).is_some() {
                             crate::ui::dock::open_panel(self, crate::ui::dock::DockPanel::Type);
