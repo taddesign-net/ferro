@@ -1,6 +1,7 @@
 # 0023. UI script driver
 
 - **Status:** Accepted (2026-11-25, owner asked for it; dev and QA only)
+- **Amended by:** ADR 0038 §8 (tool, selection and view-state behaviour is tested in the `ferro-interaction` harness; UI scripts stay for visuals and the egui adapter)
 - **Date:** 2026-11-25
 - **Affects:** D-92 (this ADR), ADR 0022 (the registry draws the buttons the
   driver clicks), team docs qa-release and app-ui

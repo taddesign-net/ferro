@@ -1,8 +1,8 @@
 # 0038. Headless interaction layer
 
-- **Status:** Proposed (coordinator, 2026-12-04; director-approved request 2026-12-03, TREE M7-26.1);
-  reviewed by drawing-tools, app-ui, ai-agents and viewport-render (2026-12-04), all
-  findings folded in
+- **Status:** Accepted (director, 2026-12-04: "đồng ý ADR 0038, cho làm bước đầu luôn");
+  drafted by coordinator (TREE M7-26.1), reviewed by drawing-tools, app-ui, ai-agents and
+  viewport-render (2026-12-04), all findings folded in
 - **Date:** 2026-12-04
 - **Affects:** D-107 (this ADR); amends D-72 (where the tool state machines live) and
   ADR 0022 (`Run::ToolMethod`, HQ todo #25, folded in here); ADR 0023 (what UI scripts
