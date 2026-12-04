@@ -670,7 +670,7 @@ fn rect_corners(a: Point3, b: Point3) -> Result<Vec<Point3>, String> {
 }
 
 /// The edge of an element's geometry through the pick (within 0.5 mm).
-pub(super) fn edge_of(doc: &Document, p: &Pick) -> Option<(Point3, Point3)> {
+pub fn edge_of(doc: &Document, p: &Pick) -> Option<(Point3, Point3)> {
     let body = doc.get(p.element?)?.geometry()?;
     body.edges()
         .find(|(_, a, b)| {
@@ -1161,7 +1161,7 @@ fn level_pick_face(i: &MethodInput) -> Built {
 
 /// The Level tool's typed values: `3000 *4` adds 4 levels 3000 apart above
 /// the top level. `None` lets the shared grammar handle the text.
-pub(super) fn level_typed(
+pub fn level_typed(
     t: &mut ToolState,
     ctx: &ToolCtx,
     values: &[VcbValue],

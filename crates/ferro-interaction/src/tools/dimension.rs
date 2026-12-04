@@ -68,7 +68,7 @@ fn reference(doc: &Document, p: &Pick) -> Option<Reference> {
 /// References picked on walls, openings or points, then a click off them
 /// that places the line: a linear dimension across the first wall, else
 /// aligned; one segment per pair of references.
-pub(super) fn references(i: &MethodInput) -> Built {
+pub fn references(i: &MethodInput) -> Built {
     let picks = i.picks;
     let mut refs: Vec<Reference> = picks
         .iter()

@@ -1,0 +1,15 @@
+[package]
+name = "ferro-interaction"
+description = "Headless interaction layer (ADR 0038): tool state machines, abstract input to commands plus state; no window, no GPU."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ferro-core = { path = "../ferro-core" }
+ferro-snap = { path = "../ferro-snap" }
+serde_json.workspace = true
+
+[dev-dependencies]
+ferro-kernel = { path = "../ferro-kernel" }

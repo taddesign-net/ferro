@@ -523,7 +523,7 @@ impl ToolState {
 
     /// Add `pick`; a `Fixed` method commits at its count. A pick within
     /// `VERTEX_TOL` of the previous one is dropped.
-    pub(super) fn add_pick(&mut self, ctx: &ToolCtx, pick: Pick) -> ToolEvent {
+    pub fn add_pick(&mut self, ctx: &ToolCtx, pick: Pick) -> ToolEvent {
         let Some(m) = self.method() else {
             return ToolEvent::None;
         };
@@ -551,7 +551,7 @@ impl ToolState {
     }
 
     /// A click while a method runs.
-    pub(super) fn method_click(&mut self, ctx: &ToolCtx) -> ToolEvent {
+    pub fn method_click(&mut self, ctx: &ToolCtx) -> ToolEvent {
         let Some(m) = self.method() else {
             return ToolEvent::None;
         };
@@ -588,7 +588,7 @@ impl ToolState {
     }
 
     /// Backspace: drop the last pick (Planar mode ends below 3 picks).
-    pub(super) fn method_backspace(&mut self) {
+    pub fn method_backspace(&mut self) {
         self.run.picks.pop();
         self.refresh_planar();
     }
@@ -638,7 +638,7 @@ impl ToolState {
     }
 
     /// Enter in the value box while a method runs (§5).
-    pub(super) fn method_typed(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
+    pub fn method_typed(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
         let text = match super::mep::pretyped(self, text, ctx)? {
             super::mep::Typed::Rest(t) => t,
             super::mep::Typed::Done(ev) => return Ok(*ev),
@@ -769,7 +769,7 @@ impl ToolState {
     /// The chain drawn so far and the rubber band to the cursor. None for
     /// an element-pick method: its picks are edges or faces, not a path
     /// (lines between the clicked points drew a shape that is not built).
-    pub(super) fn method_rubber_band(&self, ctx: &ToolCtx) -> Vec<(Point3, Point3)> {
+    pub fn method_rubber_band(&self, ctx: &ToolCtx) -> Vec<(Point3, Point3)> {
         if self.picks_elements() {
             return Vec::new();
         }
@@ -792,7 +792,7 @@ impl ToolState {
     }
 
     /// Distance from the last pick to the cursor (none for element picks).
-    pub(super) fn method_measurement(&self, ctx: &ToolCtx) -> Option<f64> {
+    pub fn method_measurement(&self, ctx: &ToolCtx) -> Option<f64> {
         if self.picks_elements() {
             return None;
         }
@@ -801,7 +801,7 @@ impl ToolState {
     }
 
     /// The method's hint for the next pick, with its label.
-    pub(super) fn method_hint(&self) -> String {
+    pub fn method_hint(&self) -> String {
         let Some(m) = self.method() else {
             return String::new();
         };

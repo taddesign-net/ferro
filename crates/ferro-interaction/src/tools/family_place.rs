@@ -400,7 +400,7 @@ fn two_points(i: &MethodInput) -> Built {
 
 /// Typed values the Component tool reads: a bare length or `w=` is the
 /// width of the type to place (mm), `<45` or `r=45` the rotation.
-pub(super) fn typed(t: &mut ToolState, doc: &Document, values: &[VcbValue]) -> Option<ToolEvent> {
+pub fn typed(t: &mut ToolState, doc: &Document, values: &[VcbValue]) -> Option<ToolEvent> {
     let turns = |v: &VcbValue| {
         matches!(v, VcbValue::Angle { length: None, .. })
             || matches!(v, VcbValue::Field { key, .. } if key == "r")

@@ -77,7 +77,7 @@ pub fn offset_polyline(points: &[Point2], closed: bool, d: f64) -> Option<Vec<Po
 
 /// Parameter along the line `start + t·dir` of the point closest to `ray`.
 /// `None` when the ray runs along the line.
-pub(super) fn line_param(start: Point3, dir: UnitVec3, ray: &Ray) -> Option<f64> {
+pub fn line_param(start: Point3, dir: UnitVec3, ray: &Ray) -> Option<f64> {
     let u = dir.as_vec();
     let r = ray.dir.as_vec();
     let w = ray.origin - start;
@@ -102,6 +102,6 @@ pub fn constrained(v: Vec3) -> Vec3 {
 }
 
 /// Length of `a`-`b` in plan (mm).
-pub(super) fn plan_len(a: Point3, b: Point3) -> f64 {
+pub fn plan_len(a: Point3, b: Point3) -> f64 {
     ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt()
 }

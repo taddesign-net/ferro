@@ -791,7 +791,7 @@ fn divide(i: &MethodInput) -> Built {
 /// value (Fillet radius, Chamfer distances, Offset distance, Extend length,
 /// Rebuild / Divide count) and, when the cursor gives the last pick, uses
 /// it at once. `Ok(None)` leaves the text to the method engine.
-pub(super) fn typed(
+pub fn typed(
     t: &mut ToolState,
     ctx: &ToolCtx,
     values: &[VcbValue],

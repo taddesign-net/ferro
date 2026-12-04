@@ -4,6 +4,7 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 
 ## Owns
 - `crates/ferro-snap/**`
+- `crates/ferro-interaction/**` (ADR 0038 §10), except `src/editing.rs` and `src/view_state.rs` ([app-ui](app-ui.md)) and `src/projection.rs` ([viewport-render](viewport-render.md), drawing-tools reviews). Tools use app-ui's modules through their `pub` API only.
 - `crates/ferro-app/src/tools/**`
 - `crates/ferro-app/src/ui/handles.rs`
 - `crates/ferro-app/src/ui/tool_strip.rs`: the behaviour. Its layout belongs to [app-ui](app-ui.md).
@@ -99,6 +100,7 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 ## Verify
 ```
 cargo test -p ferro-snap --test scenarios
+cargo test -p ferro-interaction
 cargo test -p ferro-app tools
 cargo test -p ferro-app -- --ignored
 ```

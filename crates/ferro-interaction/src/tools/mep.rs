@@ -442,7 +442,7 @@ fn target_of(t: MepTool, doc: &Document, p: &Pick) -> Option<Target> {
 /// by `ferro-snap` in screen pixels), else the point of a same-domain
 /// curve's centre line nearest the cursor ray when a curve is hovered.
 /// `None` for other tools or when neither is under the cursor.
-pub(super) fn cursor_pick(state: &ToolState, ctx: &ToolCtx) -> Option<Pick> {
+pub fn cursor_pick(state: &ToolState, ctx: &ToolCtx) -> Option<Pick> {
     let t = MepTool::of(state.kind)?;
     if let Some(c) = ctx.connector.filter(|c| c.domain == t.domain()) {
         return Some(Pick {
@@ -490,7 +490,7 @@ fn closest_to_ray(ctx: &ToolCtx, a: Point3, b: Point3) -> Option<Point3> {
 
 /// The z of the work plane: the last pick's when the run keeps the
 /// elevation it inherited, else the level plus the middle elevation.
-pub(super) fn work_z(state: &ToolState, level_z: f64) -> Option<f64> {
+pub fn work_z(state: &ToolState, level_z: f64) -> Option<f64> {
     let t = MepTool::of(state.kind)?;
     let o = &state.opts.mep[t.index()];
     let picked = state.picks().last().map(|p| p.point.z);
@@ -510,7 +510,7 @@ fn stub_length(size: &MepSize) -> f64 {
 /// Where a run leaving a connector at `origin` along `dir` turns towards
 /// `other`: on the axis, as far out as `other` (at least `stub`). `None`
 /// when `other` already lies on the axis in front of the connector.
-pub(super) fn approach(origin: Point3, dir: Vec3, other: Point3, stub: f64) -> Option<Point3> {
+pub fn approach(origin: Point3, dir: Vec3, other: Point3, stub: f64) -> Option<Point3> {
     let v = other - origin;
     let along = v.dot(dir);
     let off = (v - dir * along).length();
@@ -524,7 +524,7 @@ pub(super) fn approach(origin: Point3, dir: Vec3, other: Point3, stub: f64) -> O
 /// where a branch from `p` meets it square (a tee only turns 90°). `None`
 /// when `p` lies on the line, or the foot is off the body or within
 /// `SHORT_CURVE_TOL` of an end (no room for a tee there).
-pub(super) fn square_onto(a: Point3, b: Point3, p: Point3) -> Option<Point3> {
+pub fn square_onto(a: Point3, b: Point3, p: Point3) -> Option<Point3> {
     let ab = b - a;
     let len = ab.length();
     if len < SHORT_CURVE_TOL {
@@ -802,7 +802,7 @@ fn line_of(doc: &Document, p: &Pick) -> Option<(Point3, Point3)> {
 }
 
 /// Segments joined end to end into open chains, first segment first.
-pub(super) fn chains(mut segs: Vec<(Point3, Point3)>) -> Vec<Vec<Point3>> {
+pub fn chains(mut segs: Vec<(Point3, Point3)>) -> Vec<Vec<Point3>> {
     let mut out = Vec::new();
     while !segs.is_empty() {
         let (a, b) = segs.remove(0);
@@ -904,7 +904,7 @@ fn run_through(
 
 /// Where the centre lines `p`–`q` and `r`–`s` meet (the corner a fitting
 /// sits on); `None` when they are parallel.
-pub(super) fn corner_of(p: Point3, q: Point3, r: Point3, s: Point3) -> Option<Point3> {
+pub fn corner_of(p: Point3, q: Point3, r: Point3, s: Point3) -> Option<Point3> {
     let (u, v, w) = (q - p, s - r, p - r);
     let (a, b, c, d, e) = (u.dot(u), u.dot(v), v.dot(v), u.dot(w), v.dot(w));
     let den = a * c - b * b;
@@ -936,12 +936,7 @@ fn run_points(segs: &[(Point3, Point3)]) -> Vec<Point3> {
 /// risers only goes along `side`. `normals[j]` is the unit side of leg
 /// `j` (`pts[j]`–`pts[j + 1]`), `None` for a riser; `side` is horizontal
 /// and unit.
-pub(super) fn offset_run(
-    pts: &[Point3],
-    side: Vec3,
-    normals: &[Option<Vec3>],
-    d: f64,
-) -> Vec<Point3> {
+pub fn offset_run(pts: &[Point3], side: Vec3, normals: &[Option<Vec3>], d: f64) -> Vec<Point3> {
     pts.iter()
         .enumerate()
         .map(|(k, p)| {
@@ -1081,7 +1076,7 @@ fn build_flex(t: MepTool, i: &MethodInput) -> Built {
 // ------------------------------------------------------------- typed
 
 /// What [`pretyped`] left of the value box text.
-pub(super) enum Typed {
+pub enum Typed {
     /// Text for the method engine (all of it when no MEP field was typed).
     Rest(String),
     /// Every token was an MEP field; this is the result.
@@ -1160,7 +1155,7 @@ fn parallel_spacing(
 /// (`0` turns it off), `t=` type by name. Returns the text left for the
 /// method engine, or the event when nothing is left; fails with the
 /// message the cursor shows.
-pub(super) fn pretyped(state: &mut ToolState, text: &str, ctx: &ToolCtx) -> Result<Typed, String> {
+pub fn pretyped(state: &mut ToolState, text: &str, ctx: &ToolCtx) -> Result<Typed, String> {
     let Some(t) = MepTool::of(state.kind) else {
         return Ok(Typed::Rest(text.to_string()));
     };
