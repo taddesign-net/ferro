@@ -29,6 +29,7 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - Put model logic in the app.
 
 ## Lessons
+- **A tool's keys and method order drive qa/ui scripts** (2026-12-05, M7-26.12): M7-7.13.8.1 made Enter a new line in the Text tool (Ctrl+Enter places the note) and M7-7.13.8.2 put `dimension.references` first in the Dimension Tab order, but `qa/ui/draw_building.json` and `draw_more_methods.json` still pressed plain Enter and one Tab. No note was made, the waiting Text tool blocked the Dimension button, and two typed points fed the three-point method. When you change a tool's keys or its methods' order, grep `qa/ui/` for the tool's registry id and update its scripts in the same PR.
 - **Integration merges: keep main's TREE** (2026-12-04, integrate-1205): merging older verified branches into main pulled their stale TREE lines in through hunks that did not conflict (leaves back to `[ ]`, a duplicated M8 leaf), and `lint.py` failed. Their marks were already in main, so `git checkout <main> -- docs/tasks/TREE.md` fixed it. After resolving, diff the TREE against main before ferro-check.
 - **An ADR's type names still go through the glossary lint** (2026-12-04, M7-26.2): ADR 0038 §4 names `Commit`, but the glossary lists `Commit` under Don't use (Change set), and `lint.py` refused the struct. Run `python3 scripts/lint.py` as soon as a new type exists, and send the naming clash to coordinator rather than inventing a synonym.
 

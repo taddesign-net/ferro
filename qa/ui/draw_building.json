@@ -371,7 +371,10 @@
   },
   {
    "do": "key",
-   "name": "Enter"
+   "name": "Enter",
+   "mods": [
+    "cmd"
+   ]
   },
   {
    "do": "wait_frames",
@@ -392,6 +395,10 @@
   {
    "do": "assert",
    "tool_active": "dimension"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
   },
   {
    "do": "text",
