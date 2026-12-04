@@ -61,6 +61,7 @@ Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
 - M7-7.13.6 (annotation to IFC and Revit):
   - Only IfcOpenShell `--rules` (see M5-15.13) catches value rules such as `IfcFontWeight.WR1`: bold is `'700'`, never `'bold'`, even where an ADR names the word.
   - An untracked file with public items makes `scripts/ferro-check` fail on `docs/api/TREE.md out of date`. Move work in progress out before a check of another branch.
+- M7-24.12.2 (soft / hidden edges, format 13): keys that join an unreleased shared step skip files already saved at that version, so the step's data rewrite also runs on a file at that version that lacks the key (`migrate()`'s `version == 13` guard). Write migrations on the raw JSON, not through a core type's load fallback: the fallback may go, the migration must not. Compare migrated documents by saved text: `Document.version` counts edits and differs after a reload.
 
 ## Interfaces
 - [bim-model](bim-model.md): every new field or element.
