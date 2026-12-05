@@ -197,6 +197,19 @@ pub fn install(ctx: &egui::Context) {
     ctx.set_theme(egui::Theme::Light);
 }
 
+/// Add `slider` with a rail that shows on the window fill: the rail in the
+/// line colour, the part up to the handle in the accent.
+pub fn slider(ui: &mut egui::Ui, slider: egui::Slider<'_>) -> egui::Response {
+    ui.scope(|ui| {
+        // The rail takes the resting button fill, which is the window fill.
+        let line = for_mode(ui.visuals().dark_mode).line;
+        ui.visuals_mut().widgets.inactive.bg_fill = line;
+        ui.spacing_mut().slider_width = spacing::SLIDER_WIDTH;
+        ui.add(slider.trailing_fill(true))
+    })
+    .inner
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

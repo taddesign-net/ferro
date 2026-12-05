@@ -1,5 +1,5 @@
-//! The View Cube (glossary, ADR 0010 §6, ADR 0028), top right of the
-//! viewport, and its orbit settings (`app.settings.orbit_style`, saved with
+//! The View Cube (glossary, ADR 0010 §6, ADR 0028), in a corner of the
+//! viewport sized and placed by `app.settings.view_cube`, and its orbit settings (`app.settings.orbit_style`, saved with
 //! `app.settings.save()`).
 //!
 //! The cube is a small box drawn in its own fixed perspective from the
@@ -17,7 +17,7 @@
 //! viewport calls it.
 
 use crate::app::FerroApp;
-use crate::app_settings::{HomeView, OrbitStyle};
+use crate::app_settings::{HomeView, OrbitStyle, ViewCubePosition, ViewCubeSettings};
 use crate::camera::{OrbitCamera, TOP_PITCH_DEG};
 use crate::scene;
 use eframe::egui::{
@@ -29,7 +29,7 @@ use ferro_core::{BoundingBox3, ElementId, Point3, Vec3};
 use ferro_snap::SnapResult;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-/// Half the cube's edge on screen at its centre, points.
+/// Half the cube's edge on screen at its centre at Normal size, points.
 const HALF: f32 = 20.0;
 /// The cube's eye: 3.5 cube sizes (7 half-edges) from its centre, so the
 /// cube fills about a 30° field of view (ADR 0028 §1).
@@ -58,12 +58,69 @@ const HOME_YAW_DEG: f64 = -60.0;
 const HOME_PITCH_DEG: f64 = 30.0;
 /// Gap between the cube's box and the viewport edge, points.
 const MARGIN: f32 = 10.0;
-/// Half the side of the square holding cube, ring, Home and ▾, points.
-const REACH: f32 = 2.45 * HALF;
-/// The orbit style switch under the ring: top offset from the cube centre
-/// and size, points.
-const SWITCH_TOP: f32 = REACH + 4.0;
+/// Half the side of the square holding cube, ring, Home and ▾, in half-edges.
+const REACH: f32 = 2.45;
+/// Gap between that square and the orbit style switch under it, points.
+const SWITCH_GAP: f32 = 4.0;
+/// The orbit style switch's size, points.
 const SWITCH_SIZE: Vec2 = Vec2::new(96.0, 16.0);
+
+/// Where and how large the cube draws in a viewport (`ViewCubeSettings`
+/// size and position).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Layout {
+    /// Screen centre of the cube.
+    center: Pos2,
+    /// Half the cube's edge on screen, points.
+    half: f32,
+}
+
+impl Layout {
+    fn new(viewport_rect: Rect, s: &ViewCubeSettings) -> Layout {
+        let half = HALF * s.size.scale();
+        let reach = REACH * half;
+        let w = reach.max(SWITCH_SIZE.x * 0.5);
+        let below = reach + SWITCH_GAP + SWITCH_SIZE.y;
+        let r = viewport_rect;
+        let (x, y) = match s.position {
+            ViewCubePosition::TopRight => (r.right() - MARGIN - w, r.top() + MARGIN + reach),
+            ViewCubePosition::TopLeft => (r.left() + MARGIN + w, r.top() + MARGIN + reach),
+            ViewCubePosition::BottomRight => (r.right() - MARGIN - w, r.bottom() - MARGIN - below),
+            ViewCubePosition::BottomLeft => (r.left() + MARGIN + w, r.bottom() - MARGIN - below),
+        };
+        Layout {
+            center: Pos2::new(x, y),
+            half,
+        }
+    }
+
+    /// Half the side of the square holding cube, ring, Home and ▾, points.
+    fn reach(&self) -> f32 {
+        REACH * self.half
+    }
+
+    /// Screen point of cube-local `v` (half-edges).
+    fn at(&self, v: Vec2) -> Pos2 {
+        self.center + v * self.half
+    }
+
+    /// The orbit style switch's rect.
+    fn switch_rect(&self) -> Rect {
+        Rect::from_min_size(
+            self.center + Vec2::new(-SWITCH_SIZE.x * 0.5, self.reach() + SWITCH_GAP),
+            SWITCH_SIZE,
+        )
+    }
+
+    /// The box of cube, ring, Home and ▾ buttons and switch.
+    fn bbox(&self) -> Rect {
+        let w = self.reach().max(SWITCH_SIZE.x * 0.5);
+        Rect::from_min_max(
+            Pos2::new(self.center.x - w, self.center.y - self.reach()),
+            Pos2::new(self.center.x + w, self.switch_rect().bottom()),
+        )
+    }
+}
 
 /// A cube direction: each component −1, 0 or 1, not all 0. A face has one
 /// non-zero component, an edge two, a corner three.
@@ -561,12 +618,12 @@ fn selection_box(app: &FerroApp) -> Option<BoundingBox3> {
         .reduce(|a, b| a.union(b))
 }
 
-/// `to`, framed on the selection when *Lock to Selection* is on.
+/// `to`, framed on the selection when *Lock to Selection* is on, else on
+/// the model when *Fit on change* is on.
 fn framed(app: &FerroApp, ctx: &egui::Context, to: Pose) -> Pose {
-    if !locked_to_selection(ctx) {
-        return to;
-    }
-    let Some(bb) = selection_box(app) else {
+    let bb = selection_box(app).filter(|_| locked_to_selection(ctx));
+    let fit = app.settings.view_cube.fit_on_change;
+    let Some(bb) = bb.or_else(|| fit.then(|| scene::doc_bounds(app.doc())).flatten()) else {
         return to;
     };
     let mut cam = app.camera.clone();
@@ -600,14 +657,29 @@ fn basis(app: &FerroApp) -> Basis {
 /// Click a face, edge or corner, or *Orient to a Direction*: animate to
 /// the view from cube direction `dir`, upright, projection kept.
 pub(crate) fn turn_to(app: &mut FerroApp, ctx: &egui::Context, dir: CubeDir) {
+    let to = framed(app, ctx, turn_pose(app, dir));
+    animate_to(app, ctx, to);
+}
+
+/// The camera's pose turned to look from cube direction `dir`, upright.
+fn turn_pose(app: &FerroApp, dir: CubeDir) -> Pose {
     let fr = front(app);
     let (yaw, pitch) = target_view(dir, app.camera.yaw - fr);
     let mut to = Pose::of(&app.camera);
     to.yaw = yaw + fr;
     to.pitch = pitch;
     to.roll = 0.0;
-    let to = framed(app, ctx, to);
-    animate_to(app, ctx, to);
+    to
+}
+
+/// The face, edge or corner direction closest to the cube's eye
+/// (*Snap to closest view*).
+fn closest_dir(b: &Basis) -> CubeDir {
+    let cos = |d: CubeDir| dot(f(d), b.eye) / dot(f(d), f(d)).sqrt();
+    all_dirs()
+        .into_iter()
+        .max_by(|x, y| cos(*x).total_cmp(&cos(*y)))
+        .unwrap_or([0, -1, 0])
 }
 
 /// A side of the face-on cube on screen.
@@ -914,34 +986,25 @@ fn over_at(b: &Basis, local: Vec2, compass: bool) -> Option<Over> {
         .or_else(|| compass.then(|| ring_hit(b, local)).flatten())
 }
 
-/// Screen centre of the cube in a viewport rect.
-fn cube_center(viewport_rect: Rect) -> Pos2 {
-    Pos2::new(
-        viewport_rect.right() - MARGIN - REACH,
-        viewport_rect.top() + MARGIN + REACH,
-    )
-}
-
-/// The orbit style switch's rect for a cube centre.
-fn switch_rect(center: Pos2) -> Rect {
-    Rect::from_min_size(
-        center + Vec2::new(-SWITCH_SIZE.x * 0.5, SWITCH_TOP),
-        SWITCH_SIZE,
-    )
-}
-
 /// The screen rect the View Cube's box (cube, ring, Home and menu buttons,
 /// orbit style switch) takes in `viewport_rect`, so overlays such as the
 /// command prompt keep clear of it.
-pub fn cube_box(viewport_rect: Rect) -> Rect {
-    let c = cube_center(viewport_rect);
-    Rect::from_min_max(
-        c - Vec2::splat(REACH),
-        Pos2::new(c.x + REACH, switch_rect(c).bottom()),
-    )
+pub fn cube_box(viewport_rect: Rect, s: &ViewCubeSettings) -> Rect {
+    Layout::new(viewport_rect, s).bbox()
 }
 
-/// Draw the View Cube in the top-right corner of `viewport_rect` and
+/// Opacity of the cube: 1 while active, else the settings' idle opacity.
+fn cube_opacity(active: bool, s: &ViewCubeSettings) -> f32 {
+    if active {
+        1.0
+    } else if s.idle_opacity.is_finite() {
+        s.idle_opacity.clamp(0.0, 1.0)
+    } else {
+        1.0
+    }
+}
+
+/// Draw the View Cube in its corner of `viewport_rect` and
 /// handle its clicks (turning `app.camera`). Called last in the viewport,
 /// so it paints over the model and overlays; its widgets, created after
 /// the viewport's, get the pointer first.
@@ -949,13 +1012,16 @@ pub fn view_cube(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rec
     let ctx = ui.ctx().clone();
     tick(app, &ctx);
     dialogs(app, &ctx, viewport_rect);
-    if viewport_rect.width() < 2.0 * REACH + 2.0 * MARGIN + 40.0
-        || viewport_rect.height() < cube_box(viewport_rect).height() + 2.0 * MARGIN
+    let lay = Layout::new(viewport_rect, &app.settings.view_cube);
+    let bbox = lay.bbox();
+    if viewport_rect.width() < bbox.width() + 2.0 * MARGIN + 40.0
+        || viewport_rect.height() < bbox.height() + 2.0 * MARGIN
     {
         return;
     }
-    let center = cube_center(viewport_rect);
-    let area = Rect::from_center_size(center, Vec2::splat(2.0 * REACH));
+    let center = lay.center;
+    let reach = lay.reach();
+    let area = Rect::from_center_size(center, Vec2::splat(2.0 * reach));
     let id = Id::unique("ferro_view_cube");
     let b = basis(app);
     let compass = app.settings.view_cube.show_compass;
@@ -964,23 +1030,24 @@ pub fn view_cube(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rec
     let pointer = ctx.input(|i| i.pointer.hover_pos()).filter(|p| {
         viewport_rect.contains(*p) && ctx.layer_id_at(*p).is_none_or(|l| l == ui.layer_id())
     });
-    let over = pointer.and_then(|p| over_at(&b, (p - center) / HALF, compass));
-    let dragging = ctx.is_being_dragged(id);
+    let over = pointer.and_then(|p| over_at(&b, (p - center) / lay.half, compass));
+    let dragging = ctx.is_being_dragged(id) || ctx.drag_stopped_id() == Some(id);
     if over.is_some() || dragging {
         // A user grabbing the cube takes the camera from any animation.
         if ctx.input(|i| i.pointer.any_pressed()) {
             cancel_animation(&ctx);
         }
     } else if ctx.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta != Vec2::ZERO)
-        && pointer.is_some_and(|p| !cube_box(viewport_rect).contains(p))
+        && pointer.is_some_and(|p| !bbox.contains(p))
     {
         cancel_animation(&ctx);
     }
 
     let painter = ui.painter_at(viewport_rect);
     let active = over.is_some() || dragging;
-    paint(ui, &painter, &b, center, over, active, compass);
-    note_cells(ui, &b, center, compass);
+    let opacity = cube_opacity(active, &app.settings.view_cube);
+    paint(ui, &painter, &b, lay, over, (active, opacity), compass);
+    note_cells(ui, &b, lay, compass);
 
     // The cube's widget exists only while the pointer is over the cube,
     // ring or a control (or dragging it), so the rest of the box stays the
@@ -994,7 +1061,7 @@ pub fn view_cube(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rec
 
     // Home button, top left of the box.
     let home_rect = Rect::from_center_size(
-        center + Vec2::new(-REACH + 9.0, -REACH + 9.0),
+        center + Vec2::new(-reach + 9.0, -reach + 9.0),
         Vec2::splat(18.0),
     );
     let home = ui
@@ -1009,7 +1076,7 @@ pub fn view_cube(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rec
     // Options menu, bottom right of the cube's square (right-click the
     // cube opens the same menu).
     let menu_rect = Rect::from_center_size(
-        center + Vec2::new(REACH - 8.0, REACH - 8.0),
+        center + Vec2::new(reach - 8.0, reach - 8.0),
         Vec2::splat(16.0),
     );
     let menu = ui
@@ -1022,16 +1089,16 @@ pub fn view_cube(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rec
     }
     egui::Popup::menu(&menu).show(|ui| context_menu(app, ui));
 
-    orbit_switch(app, ui, &painter, switch_rect(center));
+    orbit_switch(app, ui, &painter, lay.switch_rect());
 }
 
 /// Record a clickable point of every visible face, edge and corner cell,
 /// compass letter and face-on control for the UI script driver (ADR 0023):
 /// `view_cube:top`, `view_cube:top_front_right`, `view_cube:compass:n`,
 /// `view_cube:turn:right`, `view_cube:roll:cw`.
-fn note_cells(ui: &egui::Ui, b: &Basis, center: Pos2, compass: bool) {
+fn note_cells(ui: &egui::Ui, b: &Basis, lay: Layout, compass: bool) {
     let note = |key: &str, label: &str, local: Vec2| {
-        let at = center + local * HALF;
+        let at = lay.at(local);
         super::drawn::note(ui, key, label, Rect::from_center_size(at, Vec2::splat(4.0)));
     };
     for d in all_dirs() {
@@ -1106,16 +1173,30 @@ fn cube_input(
         let ring = matches!(over, Some(Over::Ring(_)));
         ctx.data_mut(|d| d.insert_temp(mode_id, ring));
     }
+    let ring = ctx.data(|m| m.get_temp::<bool>(mode_id)).unwrap_or(false);
     if resp.dragged() {
         cancel_animation(ctx);
         let d = resp.drag_delta();
-        let ring = ctx.data(|m| m.get_temp::<bool>(mode_id)).unwrap_or(false);
-        let dy = if ring { 0.0 } else { d.y as f64 };
+        let (dx, dy) = (d.x as f64, if ring { 0.0 } else { d.y as f64 });
+        let upright = ring || app.settings.view_cube.keep_upright;
+        let turn = |c: &mut OrbitCamera| {
+            if upright {
+                c.orbit(dx, dy)
+            } else {
+                c.tumble(dx, dy)
+            }
+        };
         match selection_box(app).filter(|_| locked_to_selection(ctx)) {
-            Some(bb) => orbit_about(&mut app.camera, bb.center(), d.x as f64, dy),
-            None => app.camera.orbit(d.x as f64, dy),
+            Some(bb) => turn_about(&mut app.camera, bb.center(), turn),
+            None => turn(&mut app.camera),
         }
         ctx.request_repaint();
+        return;
+    }
+    if resp.drag_stopped() && !ring && app.settings.view_cube.snap_to_closest {
+        let dir = closest_dir(&basis(app));
+        let to = turn_pose(app, dir);
+        animate_to(app, ctx, to);
         return;
     }
     let tip = match over {
@@ -1138,6 +1219,7 @@ fn cube_input(
             let (yaw, _) = target_view(d, app.camera.yaw - fr);
             let mut to = Pose::of(&app.camera);
             to.yaw = yaw + fr;
+            let to = framed(app, ctx, to);
             animate_to(app, ctx, to);
         }
         Some(Over::Turn(side)) => turn_adjacent(app, ctx, side),
@@ -1411,8 +1493,19 @@ fn dialogs(app: &mut FerroApp, ctx: &egui::Context, viewport_rect: Rect) {
     }
     if st.options {
         let mut open = true;
+        let bx = cube_box(viewport_rect, &app.settings.view_cube);
+        let x = if bx.center().x > viewport_rect.center().x {
+            bx.left() - 200.0
+        } else {
+            bx.right() + 8.0
+        };
+        let y = if bx.center().y < viewport_rect.center().y {
+            bx.bottom() + 8.0
+        } else {
+            bx.top() - 300.0
+        };
         egui::Window::new("View Cube Options")
-            .default_pos(cube_box(viewport_rect).left_bottom() + Vec2::new(-200.0, 8.0))
+            .default_pos(Pos2::new(x, y.max(viewport_rect.top())))
             .collapsible(false)
             .resizable(false)
             .open(&mut open)
@@ -1421,6 +1514,10 @@ fn dialogs(app: &mut FerroApp, ctx: &egui::Context, viewport_rect: Rect) {
                 if ui.checkbox(&mut show, "Show compass").changed() {
                     toggle_compass(app);
                 }
+                if crate::settings_window::view_cube_section(ui, &mut app.settings.view_cube) {
+                    save_settings(app);
+                }
+                ui.separator();
                 ui.label("Orbit style");
                 for s in OrbitStyle::ALL {
                     if ui.radio(app.settings.orbit_style == s, s.label()).clicked() {
@@ -1506,18 +1603,18 @@ fn paint(
     ui: &egui::Ui,
     painter: &egui::Painter,
     b: &Basis,
-    center: Pos2,
+    lay: Layout,
     over: Option<Over>,
-    active: bool,
+    (active, opacity): (bool, f32),
     compass: bool,
 ) {
     let accent = crate::theme::of_painter(painter).accent;
-    let opacity = if active { 1.0 } else { 0.72 };
     let pal = palette(ui.visuals().dark_mode, opacity);
-    let to_screen = |v: Vec2| center + v * HALF;
+    let to_screen = |v: Vec2| lay.at(v);
 
     if compass {
-        paint_ring(painter, b, &pal, accent, over, active, to_screen);
+        let font = 10.0 * lay.half / HALF;
+        paint_ring(painter, b, &pal, accent, over, (active, font), to_screen);
     }
 
     // Faces seen from outside; the cube is convex, so they never overlap.
@@ -1551,7 +1648,7 @@ fn paint(
             }
         }
         if b.facing(nf) > 0.15 {
-            face_label(ui, painter, face, b, center, pal.text);
+            face_label(ui, painter, face, b, lay, pal.text);
         }
         let mut outline = quad.to_vec();
         outline.push(quad[0]);
@@ -1570,7 +1667,7 @@ fn paint_ring(
     pal: &Palette,
     accent: Color32,
     over: Option<Over>,
-    active: bool,
+    (active, font): (bool, f32),
     to_screen: impl Fn(Vec2) -> Pos2,
 ) {
     let ring_hover = matches!(over, Some(Over::Ring(_)));
@@ -1614,7 +1711,7 @@ fn paint_ring(
             p,
             egui::Align2::CENTER_CENTER,
             label,
-            egui::FontId::proportional(10.0),
+            egui::FontId::proportional(font),
             color,
         );
     }
@@ -1682,7 +1779,7 @@ fn face_label(
     painter: &egui::Painter,
     face: &Face,
     b: &Basis,
-    center: Pos2,
+    lay: Layout,
     color: Color32,
 ) {
     let galley = painter.layout_no_wrap(
@@ -1705,7 +1802,7 @@ fn face_label(
             let g = row.pos + v.pos.to_vec2();
             let u = (g.x - size.x * 0.5) as f64 * k;
             let w = -(g.y - size.y * 0.5) as f64 * k;
-            let p = center + b.project(face.at(u, w)) * HALF;
+            let p = lay.at(b.project(face.at(u, w)));
             mesh.vertices.push(egui::epaint::Vertex {
                 pos: p,
                 uv: Pos2::new(v.uv.x * uv_scale.x, v.uv.y * uv_scale.y),
@@ -1797,11 +1894,16 @@ fn paint_chevron(painter: &egui::Painter, r: Rect, hovered: bool, dark: bool) {
 /// Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
 /// the target: the pivot keeps its place on screen (Revit orbit).
 pub(crate) fn orbit_about(cam: &mut OrbitCamera, pivot: Point3, dx: f64, dy: f64) {
+    turn_about(cam, pivot, |c| c.orbit(dx, dy));
+}
+
+/// Turn `cam` by `turn`, keeping `pivot` where it is on screen.
+fn turn_about(cam: &mut OrbitCamera, pivot: Point3, turn: impl FnOnce(&mut OrbitCamera)) {
     let before = Basis::new(cam.yaw, cam.pitch, cam.roll);
     let o = cam.target - pivot;
     let o = [o.x, o.y, o.z];
     let (os, ou, oe) = (dot(o, before.right), dot(o, before.up), dot(o, before.eye));
-    cam.orbit(dx, dy);
+    turn(cam);
     let after = Basis::new(cam.yaw, cam.pitch, cam.roll);
     let v = |k: usize| after.right[k] * os + after.up[k] * ou + after.eye[k] * oe;
     cam.target = pivot + Vec3::new(v(0), v(1), v(2));
@@ -2343,7 +2445,8 @@ mod tests {
         let vr = app.viewport_rect.unwrap_or(Rect::NOTHING);
         app.camera.set_view(-60.0, 30.0);
         let b = Basis::of(&app.camera, 0.0);
-        let p = cube_center(vr) + b.project([0.0, -1.0, 0.0]) * HALF;
+        let lay = Layout::new(vr, &app.settings.view_cube);
+        let p = lay.at(b.project([0.0, -1.0, 0.0]));
         let button = |pressed| egui::Event::PointerButton {
             pos: p,
             button: PointerButton::Primary,
@@ -2358,6 +2461,73 @@ mod tests {
         }
         assert!(close(app.camera.yaw, deg(-90.0)), "{}", app.camera.yaw);
         assert!(close(app.camera.pitch, 0.0), "{}", app.camera.pitch);
+    }
+
+    #[test]
+    fn layout_follows_size_and_corner() {
+        let vr = Rect::from_min_size(Pos2::new(100.0, 50.0), Vec2::new(1000.0, 700.0));
+        let mut s = ViewCubeSettings::default();
+        // Normal, top right: today's place and size.
+        let n = Layout::new(vr, &s);
+        assert_eq!(n.half, HALF);
+        assert!((n.center.x - (vr.right() - MARGIN - REACH * HALF)).abs() < 1e-4);
+        assert!((n.center.y - (vr.top() + MARGIN + REACH * HALF)).abs() < 1e-4);
+        for size in crate::app_settings::ViewCubeSize::ALL {
+            s.size = size;
+            for position in ViewCubePosition::ALL {
+                s.position = position;
+                let l = Layout::new(vr, &s);
+                let b = cube_box(vr, &s);
+                assert!((l.half - HALF * size.scale()).abs() < 1e-4);
+                // The whole box sits MARGIN inside its own corner.
+                assert!(
+                    vr.shrink(MARGIN - 1e-3).contains_rect(b),
+                    "{size:?} {position:?}"
+                );
+                let (right, bottom) = match position {
+                    ViewCubePosition::TopRight => (true, false),
+                    ViewCubePosition::TopLeft => (false, false),
+                    ViewCubePosition::BottomRight => (true, true),
+                    ViewCubePosition::BottomLeft => (false, true),
+                };
+                let gap_x = if right {
+                    vr.right() - b.right()
+                } else {
+                    b.left() - vr.left()
+                };
+                let gap_y = if bottom {
+                    vr.bottom() - b.bottom()
+                } else {
+                    b.top() - vr.top()
+                };
+                assert!((gap_x - MARGIN).abs() < 1e-3 && (gap_y - MARGIN).abs() < 1e-3);
+                assert!(b.contains_rect(l.switch_rect()));
+            }
+        }
+        s.position = ViewCubePosition::TopRight;
+        s.size = crate::app_settings::ViewCubeSize::Large;
+        assert!(cube_box(vr, &s).width() > cube_box(vr, &ViewCubeSettings::default()).width());
+    }
+
+    #[test]
+    fn idle_opacity_is_clamped_on_read() {
+        let mut s = ViewCubeSettings::default();
+        assert!((cube_opacity(false, &s) - 0.72).abs() < 1e-6);
+        assert_eq!(cube_opacity(true, &s), 1.0);
+        for (v, want) in [(-0.5, 0.0), (0.3, 0.3), (7.0, 1.0), (f32::NAN, 1.0)] {
+            s.idle_opacity = v;
+            assert!((cube_opacity(false, &s) - want).abs() < 1e-6, "{v}");
+        }
+    }
+
+    #[test]
+    fn closest_dir_snaps_to_the_nearest_face_edge_or_corner() {
+        assert_eq!(closest_dir(&view(-90.0, 5.0)), [0, -1, 0]);
+        assert_eq!(closest_dir(&view(-45.0, 3.0)), [1, -1, 0]);
+        assert_eq!(closest_dir(&view(-45.0, 33.0)), [1, -1, 1]);
+        assert_eq!(closest_dir(&view(10.0, 80.0)), [0, 0, 1]);
+        // Rolled views snap by direction alone.
+        assert_eq!(closest_dir(&Basis::new(deg(-90.0), 0.0, 1.0)), [0, -1, 0]);
     }
 
     #[test]

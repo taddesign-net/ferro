@@ -633,7 +633,8 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
     let size = Vec2::new(text_w + type_w + free_w + button_w + cancel_w + 48.0, 30.0);
     let top = viewport_rect.top() + 10.0;
     // Centred in the part left of the View Cube when it fits there.
-    let left_of_cube = crate::ui::view_cube::cube_box(viewport_rect).left() - 8.0;
+    let left_of_cube =
+        crate::ui::view_cube::cube_box(viewport_rect, &app.settings.view_cube).left() - 8.0;
     let cx = if left_of_cube - viewport_rect.left() >= size.x + 8.0 {
         (viewport_rect.left() + left_of_cube) / 2.0
     } else {
