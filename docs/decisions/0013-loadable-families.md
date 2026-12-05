@@ -519,7 +519,9 @@ and an `IfcRelDefinesByType`:
   can go into any project or deliverable without attribution. The app stays
   MPL-2.0 (D-22). Third-party packs state their own licence in
   `pack.json`. No shipped family may derive from Revit or manufacturer
-  content (D-66).
+  content (D-66),
+  except content Ta.D owns, which ships only in the Ta.D pack
+  `library/tad/` (ADR 0039).
 - **Place and draw UX** is the plan in
   [`docs/families/README.md`](../families/README.md#place-and-draw-ux):
   - a Library dock panel (category → family → type thumbnails, search);

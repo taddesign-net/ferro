@@ -32,6 +32,30 @@ against the cited standard before release. Each family ships its types as a type
 | Site | (`Site`, `Planting`, `Parking`, new) | Tree (3 sizes), palm, shrub, hedge, parking stall, car, motorbike, bench, lamp post, bollard, fence panel, gate | Height, Spread / Width, Length · stall 2500×5000, motorbike stall 700×2000, tree 4000 / 6000 / 9000 |
 | Annotation symbols | (annotation categories, new) | Level head, grid bubble, section head, elevation mark, callout head, north arrow, door / window / room / wall tags, spot elevation, title block A0–A4 | Text height, Bubble size, Sheet size · TCVN sheet sizes A0–A4 |
 
+## TaD Library Management plan (ADR 0039, M7-7.12.28–.37)
+
+The director's *TaD Library Management* workbook (about 2,255 rows in 10 tabs) is the
+target list. The workbook stays outside the repository; this table keeps only shapes and
+counts. Route A rebuilds rows as generator families in `library/standard/` (CC0-1.0);
+route B converts the 201 `.rfa` families Ta.D owns into `library/tad/`. Names are kind and
+size, never a brand or a designer. One family per shape; a row that differs only in size is
+a `FamilyType`. Each family assigns a material parameter per part (`material` on its
+forms: wood, metal, fabric, glass, ceramic) and has coarse, medium and fine forms.
+
+| Wave · leaf | Tab (rows) | Shapes (families) |
+|---|---|---|
+| 1 · .31 | Tables & Desks (624) | dining table rectangular (exists), round pedestal, trestle; coffee table rectangular, round, with shelf; side table square, round; nightstand with drawers, open; desk (exists), writing desk with drawers, L desk; conference table rectangular, racetrack, round; outdoor slatted table; bistro table; children's table; changing table; display table |
+| 2 · .32 | Beds & Sleepers (105) | bed (exists), platform bed, upholstered headboard bed, bunk bed, loft bed, crib, toddler bed, daybed, sofa bed / futon, headboard (wall), divan |
+| 3 · .33 | Storage Furniture (398; about 100 by route B) | bookcase (exists), ladder bookcase, cube unit, wardrobe (exists), dresser, chest, TV stand, sideboard / credenza, display cabinet, file cabinet, storage cabinet, shoe rack, coat rack, hall tree, umbrella stand, kitchen cart, makeup vanity, jewellery armoire, outdoor planter |
+| 3 · .34 | Chairs & Seating (99; about 100 by route B) | sofa (exists), loveseat, sectional L, modular unit, armchair, side chair, lounge chair, recliner, rocking chair, office chair, bench, bar / counter stool, ottoman / pouf, outdoor chair |
+| 4 · .35 | Bathroom (35), Support & Utility (18), Bedroom (4) | trash can round / square, bath mat, soap dispenser, clothes rack, drying rack, floor mirror, plant stand, pedestal, towel stand, valet stand, patio umbrella, storage box |
+| 5 · .36 | Living Room (410) | vase (revolve profiles: bottle, round, cylinder, flared), plant pot round / square, picture frame (wall), wall mirror rectangular / round / arched, wall clock, table mirror |
+| 5 · .37 | Kitchen (461), Dining (101) | plate, bowl, mug, drinking / wine / beer / cocktail glass, carafe, teapot, kettle, cooking pot, pan, baking dish, cutting board, knife block, tray, jar, food container, dish rack, paper towel holder, napkin holder, kitchen trash can |
+
+Route B (.29, .30): the Revit add-in exports each Ta.D family at fine detail as a Direct
+`.ffa` (one fixed form per material), its types, materials and preview; families then
+rename and file them by the table above.
+
 ## Place and draw UX
 
 - **Palette:** a library panel (categories → families → type thumbnails), searchable, drag or click to arm.
