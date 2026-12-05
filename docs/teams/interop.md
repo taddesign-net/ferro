@@ -62,6 +62,7 @@ Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
   - Only IfcOpenShell `--rules` (see M5-15.13) catches value rules such as `IfcFontWeight.WR1`: bold is `'700'`, never `'bold'`, even where an ADR names the word.
   - An untracked file with public items makes `scripts/ferro-check` fail on `docs/api/TREE.md out of date`. Move work in progress out before a check of another branch.
 - M7-24.12.2 (soft / hidden edges, format 13): keys that join an unreleased shared step skip files already saved at that version, so the step's data rewrite also runs on a file at that version that lacks the key (`migrate()`'s `version == 13` guard). Write migrations on the raw JSON, not through a core type's load fallback: the fallback may go, the migration must not. Compare migrated documents by saved text: `Document.version` counts edits and differs after a reload.
+- M7-7.12.21 (`.ffa` v2): writers always write the current `.ffa` version, so a bump breaks `every_library_family_reads_and_writes_back_byte_identical` until every bundled file and every `scripts/gen_*.py` writes it too (one regeneration commit for families). Prove the edit is only the version with each generator's `--check`, and grep tests for a hard-coded `"format_version": <n>` replace (library.rs had one).
 
 ## Interfaces
 - [bim-model](bim-model.md): every new field or element.

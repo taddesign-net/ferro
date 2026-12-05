@@ -83,7 +83,7 @@ def package(name, label, sizes, defaults, forms, types):
                           "values": dict(sorted(values.items()))})
     return {
         "format": "ferro-family",
-        "format_version": 1,
+        "format_version": 2,
         "app_version": "0.1.0",
         "family": {
             "uid": uid(base),

@@ -92,7 +92,7 @@ def u_frame(depth):
 def package(category, name, label, params, forms, types):
     return {
         "format": "ferro-family",
-        "format_version": 1,
+        "format_version": 2,
         "app_version": "0.1.0",
         "family": {
             "uid": uid(f"ferro.family.{category}.{name}"),

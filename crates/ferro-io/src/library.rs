@@ -640,7 +640,11 @@ mod tests {
         put(
             user.path(),
             "c_newer.ffa",
-            &door_text().replacen("\"format_version\": 1", "\"format_version\": 99", 1),
+            &door_text().replacen(
+                &format!("\"format_version\": {}", crate::FFA_FORMAT_VERSION),
+                "\"format_version\": 99",
+                1,
+            ),
         );
         put(user.path(), "d_ok.ffa", &door_variant(1, "Fine Door"));
         put(user.path(), "notes.txt", "ignored");
