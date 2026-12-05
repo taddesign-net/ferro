@@ -69,6 +69,13 @@ archive/changes/<seq>.* change sets and claims up to base_seq, moved by compact_
   resolution, `Side::Mine` or `Side::Theirs`; otherwise the sync stops with
   `ferro.worksharing.sync_conflict` and the list, and nothing is written.
   Theirs on an element I deleted brings the element back first.
+- A delete on one side against a change on the other to the deleted element
+  or to anything that refers to it, directly or through one another (a door
+  in the wall, the door's tag, a relationship row), is one conflict entry
+  (rule A, director 2026-12-05). It is listed at the other side's
+  reference path (inside the body for a tag) and any of its paths takes a
+  resolution: one side wins for the whole group, so no choice leaves a
+  dangling reference. Two sides given within one entry are refused.
 - My change set is `diff_results(central now, merged)`: one exclusive
   write, the commit point. Then compaction when due
   (`compact_after`, default 100 sets after the base), relinquishing, and one
