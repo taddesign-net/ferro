@@ -3429,6 +3429,17 @@ fn ux_library_update_available_reloads_only_on_click() {
         serde_json::to_string_pretty(&v).expect("json"),
     )
     .expect("write");
+    // Its own folders, not `FERRO_HOME`: parallel tests rewrite that variable.
+    h.app.library.roots = Some(
+        ferro_io::library_sources()
+            .into_iter()
+            .filter(|r| r.source != ferro_io::LibrarySource::User)
+            .chain([ferro_io::LibraryRoot {
+                path: h.home.join("families"),
+                source: ferro_io::LibrarySource::User,
+            }])
+            .collect(),
+    );
     h.app.library.refresh();
     let door = |h: &mut Harness| {
         let doc = h.app.session.doc().clone();
