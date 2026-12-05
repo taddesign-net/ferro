@@ -1308,3 +1308,85 @@ fn basic_door_handle_moves_to_the_other_jamb_under_flip_hand_at_medium_and_fine(
         );
     }
 }
+
+#[test]
+fn bundled_terminals_and_fixtures_connect_every_connector_to_a_pipe_or_duct_of_its_size() {
+    use crate::math::Point3;
+    use crate::model::family::{builtin, BUILTIN_MEP_TERMINALS};
+    use crate::model::mep::{self, ConnectorDomain, ConnectorShape};
+    use crate::ops::{AnyCommand, ExecContext, SequentialIds};
+    use crate::{Document, Session};
+    let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+    let run = |s: &mut Session, tool: &str, args: Value| {
+        let cmd = AnyCommand::from_tool(tool, &args).expect("arguments");
+        s.execute(cmd, &ExecContext::user())
+            .unwrap_or_else(|e| panic!("{tool} {args}: {e:?}"))
+    };
+    let level = run(
+        &mut s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    )
+    .output["element"]
+        .clone();
+    for (k, (_, name, text)) in BUILTIN_MEP_TERMINALS.iter().enumerate() {
+        let pkg = builtin(text).expect("bundled family parses");
+        let o = run(
+            &mut s,
+            "load_family",
+            json!({"family": serde_json::to_value(&pkg).unwrap()}),
+        );
+        let types: Vec<ElementId> = serde_json::from_value(o.output["types"].clone()).unwrap();
+        for (j, (tid, t)) in types.iter().zip(&pkg.types).enumerate() {
+            let what = format!("{name} {}", t.name);
+            let at = Point3::new(3000.0 * j as f64, 6000.0 * k as f64, 3000.0);
+            let o = run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": tid, "point": at, "level": level}),
+            );
+            let e: ElementId = serde_json::from_value(o.output["element"].clone()).unwrap();
+            let cs = mep::connectors_of(s.doc(), s.doc().get(e).unwrap());
+            assert_eq!(
+                cs.len(),
+                pkg.family.mep.as_ref().unwrap().connectors.len(),
+                "{what}"
+            );
+            for c in cs {
+                let end = c.origin + c.direction.as_vec() * 1000.0;
+                let (tool, size) = match (c.domain, c.shape) {
+                    (ConnectorDomain::Piping, ConnectorShape::Round { diameter }) => {
+                        ("create_pipe", json!({"diameter": diameter}))
+                    }
+                    (ConnectorDomain::Duct, ConnectorShape::Round { diameter }) => {
+                        ("create_duct", json!({"diameter": diameter}))
+                    }
+                    (ConnectorDomain::Duct, ConnectorShape::Rectangular { width, height }) => {
+                        ("create_duct", json!({"width": width, "height": height}))
+                    }
+                    other => panic!("{what}: connector {other:?}"),
+                };
+                let o = run(
+                    &mut s,
+                    tool,
+                    json!({"level": level, "points": [c.origin, end], "size": size,
+                           "start": {"element": e, "connector": c.index}}),
+                );
+                assert!(
+                    o.warnings.is_empty(),
+                    "{what} {:?}: {:?}",
+                    c.name,
+                    o.warnings
+                );
+                let curve: ElementId =
+                    serde_json::from_value(o.output["curves"][0].clone()).unwrap();
+                assert_eq!(
+                    mep::resolve::connected_to(s.doc(), e, c.index),
+                    vec![(curve, 0)],
+                    "{what} {:?}",
+                    c.name
+                );
+            }
+        }
+    }
+}

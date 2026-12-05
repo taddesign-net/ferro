@@ -678,3 +678,189 @@ fn bundled_cabinets_take_one_door_below_600_wide_and_two_from_600() {
         assert_eq!(faces(600.0), faces(1200.0), "{name}: two doors from 600");
     }
 }
+
+/// Every combination of the min and max of a family's type length
+/// parameters, plus its catalog types.
+fn types_and_extremes(pkg: &FamilyPackage) -> Vec<(String, FamilyInputs)> {
+    let def = &pkg.family;
+    let mut cases: Vec<(String, FamilyInputs)> = pkg
+        .types
+        .iter()
+        .map(|t| (t.name.clone(), catalog_inputs(def, t)))
+        .collect();
+    let ranged: Vec<(String, f64, f64)> = def
+        .parameters
+        .iter()
+        .filter(|p| p.scope == ParameterScope::Type)
+        .filter_map(|p| {
+            let mm = |v: &FamilyValue| value_of(p, v).ok().and_then(|e| e.mm());
+            Some((p.key.clone(), mm(p.min.as_ref()?)?, mm(p.max.as_ref()?)?))
+        })
+        .collect();
+    for corner in 0..1u32 << ranged.len() {
+        let mut i = FamilyInputs::default();
+        for (k, (key, lo, hi)) in ranged.iter().enumerate() {
+            let v = if corner >> k & 1 == 0 { *lo } else { *hi };
+            i.type_values.extend(with_type(key, v).type_values);
+        }
+        cases.push((format!("extreme {corner:b}"), i));
+    }
+    cases
+}
+
+/// `true` when `p` lies on a planar face of `body` whose outward normal is
+/// `dir`, inside the face's bounds.
+fn on_face_facing(body: &crate::topo::Body, p: Point3, dir: Vec3) -> bool {
+    body.face_ids().any(|f| {
+        let (Ok(n), Ok(pts)) = (body.face_normal(f), body.face_points(f)) else {
+            return false;
+        };
+        if n.as_vec().dot(dir) < 1.0 - 1e-9 || pts.is_empty() {
+            return false;
+        }
+        let on_plane = tol::eq_len((p - pts[0]).dot(n.as_vec()), 0.0);
+        let within = |a: fn(&Point3) -> f64| {
+            let lo = pts.iter().map(a).fold(f64::INFINITY, f64::min);
+            let hi = pts.iter().map(a).fold(f64::NEG_INFINITY, f64::max);
+            a(&p) > lo - tol::VERTEX_TOL && a(&p) < hi + tol::VERTEX_TOL
+        };
+        on_plane && within(|q| q.x) && within(|q| q.y) && within(|q| q.z)
+    })
+}
+
+#[test]
+fn bundled_terminals_and_fixtures_flex_all_types_and_extremes_with_their_connectors_on_the_body() {
+    use crate::model::mep::{fitting, ConnectorDomain, FlowDirection, SystemClassification};
+    for (folder, name, text) in BUILTIN_MEP_TERMINALS {
+        let pkg = builtin(text).unwrap_or_else(|| panic!("{name} parses"));
+        let def = &pkg.family;
+        def.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        let (category, host) = match folder {
+            "mep/air_terminals" => (Category::AirTerminals, FamilyHost::WorkPlane),
+            "mep/sprinklers" => (Category::Sprinklers, FamilyHost::WorkPlane),
+            _ => (Category::PlumbingFixtures, FamilyHost::Level),
+        };
+        assert_eq!((def.category, def.host), (category, host), "{name}");
+        let mep = def.mep.as_ref().expect("connectors");
+        assert!(
+            !mep.connectors.is_empty() && mep.part_type.is_none(),
+            "{name}"
+        );
+        for c in &mep.connectors {
+            let air = category == Category::AirTerminals;
+            assert_eq!(c.domain == ConnectorDomain::Duct, air, "{name} {}", c.name);
+            assert_ne!(c.flow, FlowDirection::Bidirectional, "{name} {}", c.name);
+            assert!(c.classification.is_some(), "{name} {}", c.name);
+        }
+        assert!(pkg.types.len() >= 2, "{name}");
+        for (case, inputs) in types_and_extremes(&pkg) {
+            let mut faces = Vec::new();
+            for detail in [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine] {
+                let what = format!("{name} {case} {detail:?}");
+                let r = regenerate_family(def, &inputs, detail, None)
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                assert!(r.body.is_closed(), "{what}");
+                r.body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                let local = fitting::local_directions(def, &inputs).expect("connectors");
+                for ((o, d), c) in local.iter().zip(&mep.connectors) {
+                    assert!(
+                        on_face_facing(&r.body, *o, d.as_vec()),
+                        "{what}: connector {} at {o:?} sits on a face facing {d:?}",
+                        c.name
+                    );
+                }
+                faces.push(r.body.face_ids().count());
+            }
+            assert!(
+                faces[0] < faces[1] && faces[1] < faces[2],
+                "{name} {case}: each level adds parts {faces:?}"
+            );
+        }
+    }
+    let class = |name: &str, c: &str| {
+        let text = BUILTIN_MEP_TERMINALS
+            .iter()
+            .find(|f| f.1 == name)
+            .expect(name)
+            .2;
+        let def = builtin(text).expect(name).family;
+        let m = def.mep.expect("connectors");
+        let c = m.connectors.into_iter().find(|x| x.name == c).expect(c);
+        (c.flow, c.classification)
+    };
+    use FlowDirection::{In, Out};
+    use SystemClassification as S;
+    assert_eq!(class("supply_diffuser", "supply"), (In, Some(S::SupplyAir)));
+    assert_eq!(class("return_grille", "return"), (Out, Some(S::ReturnAir)));
+    assert_eq!(
+        class("pendent_sprinkler", "inlet"),
+        (In, Some(S::FireProtectionWet))
+    );
+    assert_eq!(class("wc", "waste"), (Out, Some(S::Sanitary)));
+    assert_eq!(class("sink", "hot_water"), (In, Some(S::DomesticHotWater)));
+    assert_eq!(class("floor_drain", "outlet"), (Out, Some(S::Sanitary)));
+}
+
+#[test]
+fn bundled_sprinklers_hang_below_or_stand_above_their_inlet() {
+    for (name, below) in [("pendent_sprinkler", true), ("upright_sprinkler", false)] {
+        let text = BUILTIN_MEP_TERMINALS
+            .iter()
+            .find(|f| f.1 == name)
+            .expect(name)
+            .2;
+        let def = builtin(text).expect(name).family;
+        let inputs = FamilyInputs::default();
+        let b = regenerate_family(&def, &inputs, DetailLevel::Fine, None)
+            .expect("regenerates")
+            .body
+            .bounding_box()
+            .expect("bounds");
+        let (o, d) = crate::model::mep::fitting::local_directions(&def, &inputs).expect("inlet")[0];
+        assert!(tol::eq_len(o.z, 0.0), "{name}: inlet at the origin");
+        if below {
+            assert!(
+                tol::eq_len(b.max.z, 0.0) && b.min.z < -50.0,
+                "{name}: {b:?}"
+            );
+            assert!(d.as_vec().is_almost_equal(Vec3::Z), "{name}: pipe above");
+        } else {
+            assert!(tol::eq_len(b.min.z, 0.0) && b.max.z > 50.0, "{name}: {b:?}");
+            assert!(d.as_vec().is_almost_equal(-Vec3::Z), "{name}: pipe below");
+        }
+    }
+}
+
+#[test]
+fn bundled_fixture_drains_follow_tcvn_4474_and_nothing_else_claims_a_standard() {
+    let size = |def: &FamilyDefinition, values: &BTreeMap<String, FamilyValue>, n: &str| {
+        let p = def.parameter(n).expect(n);
+        let v = values.get(n).or(p.default.as_ref()).expect("a value");
+        value_of(p, v).ok().and_then(|e| e.mm()).expect("a length")
+    };
+    for (folder, name, text) in BUILTIN_MEP_TERMINALS {
+        let pkg = builtin(text).expect(name);
+        let def = &pkg.family;
+        if folder != "plumbing" {
+            assert!(def.standards.is_empty(), "{name}: nominal sizes");
+            continue;
+        }
+        assert_eq!(def.standards, ["TCVN 4474:1987"], "{name}");
+        let (param, allowed): (&str, &[f64]) = match name {
+            "sink" => ("Waste diameter", &[50.0]),
+            "wc" => ("Waste diameter", &[100.0]),
+            _ => ("Outlet diameter", &[50.0, 75.0, 100.0]),
+        };
+        let empty = BTreeMap::new();
+        let all = pkg.types.iter().map(|t| &t.values).chain([&empty]);
+        for values in all {
+            let d = size(def, values, param);
+            assert!(
+                allowed.iter().any(|a| tol::eq_len(*a, d)),
+                "{name}: {param} {d} is a TCVN 4474 drain size"
+            );
+        }
+    }
+}

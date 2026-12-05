@@ -2333,6 +2333,7 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - const `BUILTIN_FURNITURE` — The bundled furniture compiled in, as `(name, .ffa text)` of
 - const `BUILTIN_CASEWORK` — The bundled casework compiled in, as `(name, .ffa text)` of
 - const `BUILTIN_ACCESSORIES` — The bundled MEP accessories compiled in, as `(folder, name, .ffa text)`
+- const `BUILTIN_MEP_TERMINALS` — The bundled MEP terminals and plumbing fixtures compiled in, as
 - fn `builtin` — A built-in family package parsed from its `.ffa` text; `None` only if
 - fn `basic_door` — The built-in Basic Door.
 - fn `basic_window` — The built-in Basic Window.
@@ -2516,7 +2517,7 @@ Joins (ADR 0004 §5, M5-5.2; Foundation §3.8): wall-end joins and geometry join
 
 MEP (ADR 0019): connectors, MEP curves and their types, systems, connectors on families with the built-in fittings, automatic fittings at nodes and connected elements that follow a move.
 
-- fn `is_connector_category` — `true` for categories whose families may carry connectors: the MEP
+- fn `is_connector_category` — `true` for categories whose families may carry connectors (ADR 0019
 - fn `is_system_category` — `true` for the three MEP system categories.
 - fn `connectors_of` — The connectors of any element (ADR 0019 §3): an MEP curve's two ends, a
 - fn `check_connection` — Check an MEP connection row against `doc` (ADR 0019 §5): a `connect`
