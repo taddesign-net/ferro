@@ -1,0 +1,335 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "dbe8c5cd-7838-8de2-b8f0-a9d7131be633",
+    "name": "Ferro Return Grille",
+    "category": "air_terminals",
+    "kind": "model",
+    "host": "work_plane",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Neck width",
+        "key": "ferro.mep.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 100.0,
+        "max": 2000.0
+      },
+      {
+        "name": "Neck height",
+        "key": "ferro.mep.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 300.0,
+        "min": 100.0,
+        "max": 1000.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "body_coarse",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-([Neck width] + 100mm) / 2",
+            "-([Neck height] + 100mm) / 2"
+          ],
+          [
+            "([Neck width] + 100mm) / 2",
+            "-([Neck height] + 100mm) / 2"
+          ],
+          [
+            "([Neck width] + 100mm) / 2",
+            "([Neck height] + 100mm) / 2"
+          ],
+          [
+            "-([Neck width] + 100mm) / 2",
+            "([Neck height] + 100mm) / 2"
+          ]
+        ],
+        "start": "-25mm",
+        "end": "-1mm",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "frame",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-([Neck width] + 100mm) / 2",
+            "-([Neck height] + 100mm) / 2"
+          ],
+          [
+            "([Neck width] + 100mm) / 2",
+            "-([Neck height] + 100mm) / 2"
+          ],
+          [
+            "([Neck width] + 100mm) / 2",
+            "([Neck height] + 100mm) / 2"
+          ],
+          [
+            "-([Neck width] + 100mm) / 2",
+            "([Neck height] + 100mm) / 2"
+          ]
+        ],
+        "start": "-25mm",
+        "end": "-20mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "core",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-([Neck width]) / 2",
+            "-([Neck height]) / 2"
+          ],
+          [
+            "([Neck width]) / 2",
+            "-([Neck height]) / 2"
+          ],
+          [
+            "([Neck width]) / 2",
+            "([Neck height]) / 2"
+          ],
+          [
+            "-([Neck width]) / 2",
+            "([Neck height]) / 2"
+          ]
+        ],
+        "start": "-19mm",
+        "end": "-1mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "blade_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-([Neck width]) / 2",
+            "(-3) * [Neck height] / 8 - (min(10mm, [Neck height] / 12)) / 2"
+          ],
+          [
+            "([Neck width]) / 2",
+            "(-3) * [Neck height] / 8 - (min(10mm, [Neck height] / 12)) / 2"
+          ],
+          [
+            "([Neck width]) / 2",
+            "(-3) * [Neck height] / 8 + (min(10mm, [Neck height] / 12)) / 2"
+          ],
+          [
+            "-([Neck width]) / 2",
+            "(-3) * [Neck height] / 8 + (min(10mm, [Neck height] / 12)) / 2"
+          ]
+        ],
+        "start": "-31mm",
+        "end": "-26mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "blade_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-([Neck width]) / 2",
+            "(-1) * [Neck height] / 8 - (min(10mm, [Neck height] / 12)) / 2"
+          ],
+          [
+            "([Neck width]) / 2",
+            "(-1) * [Neck height] / 8 - (min(10mm, [Neck height] / 12)) / 2"
+          ],
+          [
+            "([Neck width]) / 2",
+            "(-1) * [Neck height] / 8 + (min(10mm, [Neck height] / 12)) / 2"
+          ],
+          [
+            "-([Neck width]) / 2",
+            "(-1) * [Neck height] / 8 + (min(10mm, [Neck height] / 12)) / 2"
+          ]
+        ],
+        "start": "-31mm",
+        "end": "-26mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "blade_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-([Neck width]) / 2",
+            "(1) * [Neck height] / 8 - (min(10mm, [Neck height] / 12)) / 2"
+          ],
+          [
+            "([Neck width]) / 2",
+            "(1) * [Neck height] / 8 - (min(10mm, [Neck height] / 12)) / 2"
+          ],
+          [
+            "([Neck width]) / 2",
+            "(1) * [Neck height] / 8 + (min(10mm, [Neck height] / 12)) / 2"
+          ],
+          [
+            "-([Neck width]) / 2",
+            "(1) * [Neck height] / 8 + (min(10mm, [Neck height] / 12)) / 2"
+          ]
+        ],
+        "start": "-31mm",
+        "end": "-26mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "blade_4",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-([Neck width]) / 2",
+            "(3) * [Neck height] / 8 - (min(10mm, [Neck height] / 12)) / 2"
+          ],
+          [
+            "([Neck width]) / 2",
+            "(3) * [Neck height] / 8 - (min(10mm, [Neck height] / 12)) / 2"
+          ],
+          [
+            "([Neck width]) / 2",
+            "(3) * [Neck height] / 8 + (min(10mm, [Neck height] / 12)) / 2"
+          ],
+          [
+            "-([Neck width]) / 2",
+            "(3) * [Neck height] / 8 + (min(10mm, [Neck height] / 12)) / 2"
+          ]
+        ],
+        "start": "-31mm",
+        "end": "-26mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "neck",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-([Neck width]) / 2",
+            "-([Neck height]) / 2"
+          ],
+          [
+            "([Neck width]) / 2",
+            "-([Neck height]) / 2"
+          ],
+          [
+            "([Neck width]) / 2",
+            "([Neck height]) / 2"
+          ],
+          [
+            "-([Neck width]) / 2",
+            "([Neck height]) / 2"
+          ]
+        ],
+        "start": "0mm",
+        "end": "100mm",
+        "detail": [
+          "coarse",
+          "medium",
+          "fine"
+        ]
+      }
+    ],
+    "mep": {
+      "connectors": [
+        {
+          "name": "return",
+          "domain": "duct",
+          "shape": "rectangular",
+          "origin": [
+            0.0,
+            0.0,
+            "100mm"
+          ],
+          "direction": "+z",
+          "size": {
+            "width": "Neck width",
+            "height": "Neck height"
+          },
+          "flow": "out",
+          "classification": "return_air"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "300 × 150",
+      "values": {
+        "Neck height": 150.0,
+        "Neck width": 300.0
+      }
+    },
+    {
+      "name": "400 × 200",
+      "values": {
+        "Neck height": 200.0,
+        "Neck width": 400.0
+      }
+    },
+    {
+      "name": "600 × 300",
+      "values": {
+        "Neck height": 300.0,
+        "Neck width": 600.0
+      }
+    },
+    {
+      "name": "600 × 600",
+      "values": {
+        "Neck height": 600.0,
+        "Neck width": 600.0
+      }
+    },
+    {
+      "name": "1000 × 300",
+      "values": {
+        "Neck height": 300.0,
+        "Neck width": 1000.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAC5ElEQVR42u3cvZHqMBQF4O2MTEWQEzFDC55hRgU4oQNq2NARZWwtevbTajHyn2TdK1nSOUo25HyLZfti+PpCEARBEARBEARBEARBEARBEARBELKIkzjVXL4Tql9dhQi6/EU91UvJ2hDG5c2qBmGufDUIa+UthKbQ8nK1/AeCKgjBlH95rGIOhz3li0EIKZ89AkX5bBEoy2eHwFE+GwTO8llcJ4hmOH/zAhz6OkE0rfpW13oRBoCfflWLYACqRRgDVIlgA1SHMAdQFcISwBjhWTLCGsAb4RIB4ZIGYQsgJsIzBYILQNEIrgDFIvgAJEA4HQ4gDsJv/Rjvgj0AvAi6/Fnd1e3IADwI7/KPfh0eQCO0RAi6/O23fBQA0QzToDAAvUIRTPnHx2IFMJMgSQIQgjBfnhVgPAajAxiW756wXJ4NwJ4B0gL4bIzr5VkA5gagw53YtX/ZcRG2y5MDLE1/5f8XGxPBrTwpwNroWx8CbSQE6VyeDGBr7v/eA7gQzNlBjz1cyxMBbH/oMbys9q+0/p9RIxhcn/KEAFt7sj4mr8wIrXd9GgDzVF9yhEQAx0FICHAMhJ0AHfkH4akQdgJQD0XSIewDkBzzwTQIewHGQ1LCCWF8hBCAEUKXBEHOIPgOUnwB9PEv50alKRBewQg+ALr8uV9yaV5MjNDwI7gCmPJ36xBgRjA3TQOCZEFwARiXf6wAsCMIBoQtALv8vf9bOLwjhWIZmdEjrAHMl5cuzxTQA4QiLJ0ilwDCyrOPzV0R2k2EOYCbNSW4HaX8HgRhIdiHgw0wLS+OVZ4aoZ2UzaA85cZoALIrT4UwAGRbngYh8/LhCOf8y4cgfO4BGZffe53w3gMKKD+9mXYrdSmpvO9EQTrd2GT9fUMR9ISIKOMbp2LXEyKirO8cC68nRIr7OQ43hELLuyEUXn4doZLy8wiVlZ8iVFh+gtDV/QtU9ZZHEARBEARBEARBEARBEARBEARBGPIPEPoUv1g5OF0AAAAASUVORK5CYII="
+}

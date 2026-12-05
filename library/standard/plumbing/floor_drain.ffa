@@ -1,0 +1,271 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "ea28ec9e-1dca-89ca-8d41-6418fc9d9ee4",
+    "name": "Ferro Floor Drain",
+    "category": "plumbing_fixtures",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 150.0,
+        "min": 80.0,
+        "max": 300.0
+      },
+      {
+        "name": "Outlet diameter",
+        "key": "ferro.mep.diameter",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 100.0,
+        "min": 40.0,
+        "max": 150.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "body_coarse",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width) / 2",
+            "-(Width) / 2"
+          ],
+          [
+            "(Width) / 2",
+            "-(Width) / 2"
+          ],
+          [
+            "(Width) / 2",
+            "(Width) / 2"
+          ],
+          [
+            "-(Width) / 2",
+            "(Width) / 2"
+          ]
+        ],
+        "start": "-60mm",
+        "end": "0mm",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "grate",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width) / 2",
+            "-(Width) / 2"
+          ],
+          [
+            "(Width) / 2",
+            "-(Width) / 2"
+          ],
+          [
+            "(Width) / 2",
+            "(Width) / 2"
+          ],
+          [
+            "-(Width) / 2",
+            "(Width) / 2"
+          ]
+        ],
+        "start": "-8mm",
+        "end": "0mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(0.8 * Width) / 2",
+            "-(0.8 * Width) / 2"
+          ],
+          [
+            "(0.8 * Width) / 2",
+            "-(0.8 * Width) / 2"
+          ],
+          [
+            "(0.8 * Width) / 2",
+            "(0.8 * Width) / 2"
+          ],
+          [
+            "-(0.8 * Width) / 2",
+            "(0.8 * Width) / 2"
+          ]
+        ],
+        "start": "-60mm",
+        "end": "-9mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "lug_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-0.5 * Width",
+            "-0.05 * Width"
+          ],
+          [
+            "-0.4 * Width - 1mm",
+            "-0.05 * Width"
+          ],
+          [
+            "-0.4 * Width - 1mm",
+            "0.05 * Width"
+          ],
+          [
+            "-0.5 * Width",
+            "0.05 * Width"
+          ]
+        ],
+        "start": "-30mm",
+        "end": "-9mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "lug_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "0.4 * Width + 1mm",
+            "-0.05 * Width"
+          ],
+          [
+            "0.5 * Width",
+            "-0.05 * Width"
+          ],
+          [
+            "0.5 * Width",
+            "0.05 * Width"
+          ],
+          [
+            "0.4 * Width + 1mm",
+            "0.05 * Width"
+          ]
+        ],
+        "start": "-30mm",
+        "end": "-9mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "outlet",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "([Outlet diameter]) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "([Outlet diameter]) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-([Outlet diameter]) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-([Outlet diameter]) / 2"
+            ]
+          }
+        ],
+        "start": "-160mm",
+        "end": "-61mm",
+        "detail": [
+          "coarse",
+          "medium",
+          "fine"
+        ]
+      }
+    ],
+    "standards": [
+      "TCVN 4474:1987"
+    ],
+    "mep": {
+      "connectors": [
+        {
+          "name": "outlet",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            0.0,
+            0.0,
+            "-160mm"
+          ],
+          "direction": "-z",
+          "size": {
+            "diameter": "Outlet diameter"
+          },
+          "flow": "out",
+          "classification": "sanitary"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "DN 50 · 100 × 100",
+      "values": {
+        "Outlet diameter": 50.0,
+        "Width": 100.0
+      }
+    },
+    {
+      "name": "DN 100 · 150 × 150",
+      "values": {
+        "Outlet diameter": 100.0,
+        "Width": 150.0
+      }
+    },
+    {
+      "name": "DN 100 · 200 × 200",
+      "values": {
+        "Outlet diameter": 100.0,
+        "Width": 200.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADPklEQVR42u3du2rjQBTGcb9ZOj2EtltwsZgMeQOBIV2KTBEH0vsZgmEhVZ7A5eJui32Ls5LGsmRJo5s9mjNH3wyEXCDk/4ste3SxVysMDAwMDAwMHyN6iL7S+bDceFqnM6LFIRTxe/pO535ZCNfxxVwIgol/rsWXCM+SEYr4754pEmFovEiEsfGiEKbGi0C4NT5ohHvFB4kQJfeNryEk3OPJRfwVAjFFcB3PGmGueJYIc8ezQvAVzwLBd7xXBC7xXhC4xc+KkMWvGcaXCGuXCJnwnm18uVsl+zudAUSM//+VO4IrgBNpxggmXtHOJcCJKUIZv3MJ8Hkm4IVwHb+jrTOAdJm7YYbQjI/zZbPTHR1cEGzxjnecNBE+06/mRsji4zR55ngeCJ7j7duEORBs8Z7WgzrfBsyF0B6v0ultQawvG0LXCLb47HPvAK4RuuLZALhC6ItnBWBHWE9YRZozBvri2QGUCPoGhGa8Mlv7dO74A5TPEKcgtMVHlXVeIADTEGzxm/R7xTovIIBxCLZ4nf8WFSrAMARbfPbxFD5AN4I93gQLAbAj2OPFAbQh6OtndI3HeXEAdQRdPp9vfZIjEsAkbXIEbVZz6d1AtaQJBrBtA7oBtrIA6tuAdoDidmJWAvHSAKqrANstRTiASVSdPxUP0McDAAB4O0tIewdQPs8VMwdIdGUX2JwAWxPv+xzi5lGiOQC8HQ26N8IUAGbxtyGMBWAaPx1hDADz+GkIQwECiR+PMAQgsPhxCH0AgcZXEJJuhC6Ac3wS+qVzyTvZEWwAxXFA5tcIDQP4R3/pzYLQBlA9CCoGIJuvLQh1gPoRYFEAf+hIL1Q/zU51Hv4WB3CsIZS7O9uP/YsEONKBkjNCubvziT7adopKBTicEczM4j+WB2AQiviFAhwq+QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAoADvkwFEnCq7WqnJADGtJIzo63ESQOzrVeLcEPweBbCVlG8IInodDKD8vUagQ4L8CpJf9NIJoMK+QmTIY0J2auxPSi7z6TJ/cH4HkTvfFpLLNBfFFHOZb72IgYGBgYHha/wHjFWi98c0WMQAAAAASUVORK5CYII="
+}

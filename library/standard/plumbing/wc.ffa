@@ -1,0 +1,304 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "2ed38a8a-ba62-857e-b76e-ac52a1658287",
+    "name": "Ferro WC",
+    "category": "plumbing_fixtures",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 380.0,
+        "min": 340.0,
+        "max": 450.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 700.0,
+        "min": 600.0,
+        "max": 800.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 780.0,
+        "min": 650.0,
+        "max": 900.0
+      },
+      {
+        "name": "Outlet distance",
+        "key": "plumbing.outlet_distance",
+        "uid": "340e69a3-b961-8b84-ba0b-8b2da1db5e28",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 305.0,
+        "min": 200.0,
+        "max": 400.0
+      },
+      {
+        "name": "Waste diameter",
+        "key": "plumbing.waste_diameter",
+        "uid": "75a8b1cb-fa2c-858e-9830-118a1c44ecb3",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 100.0,
+        "min": 75.0,
+        "max": 110.0
+      },
+      {
+        "name": "Supply diameter",
+        "key": "plumbing.supply_diameter",
+        "uid": "9ca81899-1531-8410-acbc-2d1d90444822",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 15.0,
+        "min": 10.0,
+        "max": 25.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "body_coarse",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "0mm"
+          ],
+          [
+            "Width / 2",
+            "0mm"
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": "0mm",
+        "end": "Height",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "pan",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-0.45 * Width",
+            "50mm"
+          ],
+          [
+            "0.45 * Width",
+            "50mm"
+          ],
+          [
+            "0.45 * Width",
+            "Depth"
+          ],
+          [
+            "-0.45 * Width",
+            "Depth"
+          ]
+        ],
+        "start": "0mm",
+        "end": "400mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "cistern",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "0mm"
+          ],
+          [
+            "Width / 2",
+            "0mm"
+          ],
+          [
+            "Width / 2",
+            "180mm"
+          ],
+          [
+            "-Width / 2",
+            "180mm"
+          ]
+        ],
+        "start": "400mm + 1mm",
+        "end": "Height",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "seat",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "180mm + 1mm"
+          ],
+          [
+            "Width / 2",
+            "180mm + 1mm"
+          ],
+          [
+            "Width / 2",
+            "Depth - 10mm"
+          ],
+          [
+            "-Width / 2",
+            "Depth - 10mm"
+          ]
+        ],
+        "start": "400mm + 1mm",
+        "end": "400mm + 21mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "flush_button",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "0mm + (40mm) / 2",
+              "180mm / 2"
+            ],
+            "through": [
+              "0mm",
+              "180mm / 2 + (40mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "0mm - (40mm) / 2",
+              "180mm / 2"
+            ],
+            "through": [
+              "0mm",
+              "180mm / 2 - (40mm) / 2"
+            ]
+          }
+        ],
+        "start": "Height + 1mm",
+        "end": "Height + 8mm",
+        "detail": [
+          "fine"
+        ]
+      }
+    ],
+    "standards": [
+      "TCVN 4474:1987"
+    ],
+    "mep": {
+      "connectors": [
+        {
+          "name": "waste",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            0.0,
+            "[Outlet distance]",
+            0.0
+          ],
+          "direction": "-z",
+          "size": {
+            "diameter": "Waste diameter"
+          },
+          "flow": "out",
+          "classification": "sanitary"
+        },
+        {
+          "name": "cold_water",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "-(Width) / 2 + 60mm",
+            0.0,
+            "0.75 * Height"
+          ],
+          "direction": "-y",
+          "size": {
+            "diameter": "Supply diameter"
+          },
+          "flow": "in",
+          "classification": "domestic_cold_water"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "360 × 650",
+      "values": {
+        "Depth": 650.0,
+        "Width": 360.0
+      }
+    },
+    {
+      "name": "380 × 700",
+      "values": {
+        "Depth": 700.0,
+        "Width": 380.0
+      }
+    },
+    {
+      "name": "400 × 750",
+      "values": {
+        "Depth": 750.0,
+        "Width": 400.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADK0lEQVR42u3dS5KCMBSF4d6ZMxbh3BFVdwtWWcUCMnEHrMGho16Ga0kTAg1IwiMGbx4nDHv0fyq2egk/P1hYWFhYWFjhrOJUPJvjlG+8rORFFjI7hD7+tz3qvBCK6zj+Ny+EJl7O4weEKmWE5fjhSBJha3yiCCr/sjk+QYTiWkpFUG+IrlJEKK5CvqRYQajav6uXSp0aggZ4rSDov6i3wyq1l8MAMCDMI/Wjbz9ZdgjX6AF6hHlo1R712olRRocwB7AjbHx3iAvBDPAJQmQEdgAXBPUMODdHMgB7EHT8Td4lpQWwBWGIv6cJsIQwjU8YYI5QG+ITB9AIpey/LpvHZwCgjkeDYI7PBEA9D8iSDwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIQN8CzzBdDjMeqLbpEfgI6vR7/pinwAxvHTH7ZF+gCmeBeEKAGW4vciRAagB6C3DMNtRYgIYF/8gHBZRIgEwC1+OiUuYgX4LH4NwQ5wC2FExk/8EoIZoI3nzvcbb0OYAyQcb0KYAmQQ/44wAOj45sQn2eOrg+OnCDSKVxBsANOrvL6Vf9YDkaMXAgsATzw1j3wxiWcB4Is/z+IZAPSlTqHEswCUjtPcrvFkeNozPwOE80i773iec0D3ofUohD3xTACl7BEe3fiqr/iqi94azwTw6sL9IrjEswG8PCO4xrMCvCMIR4RP4tkBpgjlboRP44MAcEUYx9tH4CMB2IvgKz4oAI0g3hDm3xP4jA8OYHyFjwmhv9bHV3ygAGaEI+IDBpgjHBEfOMAYoWg/0PqOjwBAHerRp/ZT/f2AIwIA4fgvDgAAAAAAAAAAAAAAAAAAAAAAAADW2cBcAdgmxEIAYB2P4wZgnw3kBAhjMJIJgEKI5wKgkPaL/DYAhbZZ5jcBKMSdQr8FQKFuk1rIx+EAFPIesWpSsNyFsA+AYtggVyMI7wAU0+7AempYeAOgGPcJ34awDkAx7xS/jrAMQCncMGEZwQ5AKd03xI5gBqB07xwjVgEo/XsHCQvALe34EcJzQOgBuk/z2dw/7NQjiP+rfjK9g1w3Qpv1PQRzjcfCwsLCwgp5/QF44koVnQwRBwAAAABJRU5ErkJggg=="
+}

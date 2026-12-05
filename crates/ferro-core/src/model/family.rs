@@ -2507,6 +2507,46 @@ pub const BUILTIN_ACCESSORIES: [(&str, &str, &str); 4] = [
     ),
 ];
 
+/// The bundled MEP terminals and plumbing fixtures compiled in, as
+/// `(folder, name, .ffa text)` of `library/standard/<folder>/<name>.ffa`.
+pub const BUILTIN_MEP_TERMINALS: [(&str, &str, &str); 7] = [
+    (
+        "mep/air_terminals",
+        "supply_diffuser",
+        include_str!("../../../../library/standard/mep/air_terminals/supply_diffuser.ffa"),
+    ),
+    (
+        "mep/air_terminals",
+        "return_grille",
+        include_str!("../../../../library/standard/mep/air_terminals/return_grille.ffa"),
+    ),
+    (
+        "mep/sprinklers",
+        "pendent_sprinkler",
+        include_str!("../../../../library/standard/mep/sprinklers/pendent_sprinkler.ffa"),
+    ),
+    (
+        "mep/sprinklers",
+        "upright_sprinkler",
+        include_str!("../../../../library/standard/mep/sprinklers/upright_sprinkler.ffa"),
+    ),
+    (
+        "plumbing",
+        "sink",
+        include_str!("../../../../library/standard/plumbing/sink.ffa"),
+    ),
+    (
+        "plumbing",
+        "wc",
+        include_str!("../../../../library/standard/plumbing/wc.ffa"),
+    ),
+    (
+        "plumbing",
+        "floor_drain",
+        include_str!("../../../../library/standard/plumbing/floor_drain.ffa"),
+    ),
+];
+
 /// A built-in family package parsed from its `.ffa` text; `None` only if
 /// the compiled-in text is broken (a test guards it).
 pub fn builtin(text: &str) -> Option<FamilyPackage> {

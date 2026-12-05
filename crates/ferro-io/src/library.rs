@@ -147,7 +147,7 @@ pub fn library_sources() -> Vec<LibraryRoot> {
 }
 
 /// The families compiled into `ferro-core` (doors and windows, furniture,
-/// casework, the MEP fittings and accessories) with their `library` ids under `standard/` and previews.
+/// casework, the MEP fittings, accessories, terminals and plumbing fixtures) with their `library` ids under `standard/` and previews.
 fn compiled_in() -> Vec<(String, FamilyPackage, Option<String>)> {
     use ferro_core::model::mep::fitting::BUILTIN_FITTINGS;
     let mut out: Vec<(String, &str)> = fam::BUILTIN_DOORS_WINDOWS
@@ -173,6 +173,11 @@ fn compiled_in() -> Vec<(String, FamilyPackage, Option<String>)> {
         fam::BUILTIN_ACCESSORIES
             .iter()
             .map(|(d, n, t)| (format!("standard/mep/{d}/{n}"), *t)),
+    );
+    out.extend(
+        fam::BUILTIN_MEP_TERMINALS
+            .iter()
+            .map(|(d, n, t)| (format!("standard/{d}/{n}"), *t)),
     );
     out.into_iter()
         .filter_map(|(id, t)| {
@@ -748,7 +753,8 @@ mod tests {
             + fam::BUILTIN_FURNITURE.len()
             + fam::BUILTIN_CASEWORK.len()
             + ferro_core::model::mep::fitting::BUILTIN_FITTINGS.len()
-            + fam::BUILTIN_ACCESSORIES.len();
+            + fam::BUILTIN_ACCESSORIES.len()
+            + fam::BUILTIN_MEP_TERMINALS.len();
         assert_eq!(index.families.len(), compiled);
         for f in &index.families {
             let url = f
