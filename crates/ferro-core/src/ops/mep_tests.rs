@@ -1262,3 +1262,50 @@ fn an_up_along_the_pipe_puts_the_connectors_off_its_axis_and_is_refused() {
     assert_eq!(e[0].code, "ferro.mep.cannot_connect");
     assert_eq!(snapshot(&s), before);
 }
+
+/// `fixture_family` as a family of `category`, with its own uid and name.
+fn fixture_family_in(category: &str, k: u32) -> Value {
+    let mut v = fixture_family();
+    v["family"]["category"] = json!(category);
+    v["family"]["uid"] = json!(format!("01934d2c-0000-7000-8000-00000000f2{k:02}"));
+    v["family"]["name"] = json!(format!("Fixture {category}"));
+    v
+}
+
+/// Load a fixture of `category`, place it and run a pipe down from its
+/// outlet: the instance carries its connector and the pipe connects to it.
+fn equipment_connects(category: &str, k: u32) {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let o = run(
+        &mut s,
+        "load_family",
+        json!({"family": fixture_family_in(category, k)}),
+    );
+    let t = ids(&o.output["types"])[0];
+    let x = 1000.0 * f64::from(k);
+    let fixture = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": p(x, 0.0, 0.0), "level": l}),
+    ));
+    let e = s.doc().get(fixture).expect("fixture");
+    assert_eq!(e.category.to_string(), category);
+    let cs = mep::connectors_of(s.doc(), e);
+    assert_eq!(cs.len(), 1, "{category}");
+    let (a, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(x, 0.0, 0.0), p(x, 0.0, -1000.0)],
+               "start": {"element": fixture}}),
+    );
+    assert_eq!(
+        mep::resolve::connected_to(s.doc(), fixture, cs[0].index),
+        vec![(a[0], 0)],
+        "{category}"
+    );
+}
+
+#[test]
+fn plumbing_fixture_families_carry_connectors_and_connect_to_a_pipe() {
+    equipment_connects("plumbing_fixtures", 1);
+}
