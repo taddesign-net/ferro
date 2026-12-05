@@ -560,6 +560,7 @@ fn expect_error_passes_only_a_refusal_with_that_code() {
     assert_eq!(l[1]["ok"], false);
     assert_eq!(l[1]["as_expected"], true);
     assert_eq!(l[1]["expected_error"], "ferro.mep.curve_too_short");
+    assert!(l[1].get("unexpected").is_none(), "{}", l[1]);
     let summary = &l[l.len() - 1]["summary"];
     assert_eq!(
         (summary["failed"].clone(), summary["elements"].clone()),
@@ -575,7 +576,35 @@ fn expect_error_passes_only_a_refusal_with_that_code() {
         let l = lines(&o);
         assert_eq!(l[1]["as_expected"], false, "{name}");
         assert_eq!(l[l.len() - 1]["summary"]["failed"], 1, "{name}");
+        let wrong = l[1]["unexpected"].to_string();
+        assert!(
+            wrong.contains(&format!("not refused with {expect}")),
+            "{name}: {wrong}"
+        );
     }
+    // A call that went through also changed the document: both are named.
+    let o = run(
+        "changed.json",
+        &format!("[{level}, {}]", pipe(3000.0, "ferro.mep.curve_too_short")),
+    );
+    let wrong = lines(&o)[1]["unexpected"].to_string();
+    assert!(
+        wrong.contains("undo depth: 1 → 2") && wrong.contains("/elements/"),
+        "{wrong}"
+    );
+    // `bench` checks the same: the refusal passes, the call that went
+    // through stops it with the same line.
+    let o = cli(&["bench", s(&d.join("refused.json")), "--repeat", "2"]);
+    assert_eq!(code(&o), 0, "{}", String::from_utf8_lossy(&o.stdout));
+    let o = cli(&["bench", s(&d.join("not-refused.json")), "--repeat", "2"]);
+    assert_eq!(code(&o), 1);
+    let l = lines(&o);
+    assert_eq!(l[0]["as_expected"], false, "{}", l[0]);
+    assert!(
+        l[0]["unexpected"].to_string().contains("undo depth"),
+        "{}",
+        l[0]
+    );
     // Only a code string is accepted.
     let o = run(
         "bad.json",

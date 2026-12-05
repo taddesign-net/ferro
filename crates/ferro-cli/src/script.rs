@@ -236,6 +236,66 @@ pub fn refused_with(r: &Result<Value, Value>, code: &str) -> bool {
     })
 }
 
+/// What a refused call must leave unchanged: undo depth, version, fingerprint.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Snapshot {
+    undo_depth: usize,
+    version: u64,
+    fingerprint: Value,
+}
+
+impl Snapshot {
+    /// The current state of `server`'s session.
+    pub fn of(server: &Server) -> Self {
+        let doc = server.session.doc();
+        Snapshot {
+            undo_depth: server.session.undo_depth(),
+            version: doc.version(),
+            fingerprint: crate::fingerprint::fingerprint(doc),
+        }
+    }
+
+    /// What changed from `self` to `after`, one line each; empty = nothing.
+    pub fn changes(&self, after: &Snapshot) -> Vec<String> {
+        let mut out = Vec::new();
+        if after.undo_depth != self.undo_depth {
+            out.push(format!(
+                "undo depth: {} → {}",
+                self.undo_depth, after.undo_depth
+            ));
+        }
+        if after.version != self.version {
+            out.push(format!("version: {} → {}", self.version, after.version));
+        }
+        out.extend(crate::fingerprint::differences(
+            &self.fingerprint,
+            &after.fingerprint,
+            0.0,
+        ));
+        out
+    }
+}
+
+/// Check an `expect_error` step: refused with `code` and nothing changed.
+/// `Err` lists what is wrong, one line each.
+pub fn check_refusal(
+    r: &Result<Value, Value>,
+    code: &str,
+    before: &Snapshot,
+    after: &Snapshot,
+) -> Result<(), Vec<String>> {
+    let mut wrong = Vec::new();
+    if !refused_with(r, code) {
+        wrong.push(format!("not refused with {code}"));
+    }
+    wrong.extend(before.changes(after));
+    if wrong.is_empty() {
+        Ok(())
+    } else {
+        Err(wrong)
+    }
+}
+
 /// A failure entry in the kernel's JSON shape.
 pub fn failure(code: &str, message: &str) -> Value {
     json!({"severity": "error", "code": code, "message": message, "elements": []})
@@ -321,19 +381,21 @@ pub fn run(steps: &[Step], io: &Io, opts: &RunOpts) -> ExitCode {
     let mut failed = 0;
     let mut calls = 0;
     for (i, step) in steps.iter().enumerate() {
-        let before = (server.session.undo_depth(), server.session.doc().len());
+        let before = step.expect_error.as_ref().map(|_| Snapshot::of(&server));
         let r = runner.step(&mut server, step);
         calls += 1;
         let mut out = line(Some(i), &step.tool, &r);
-        let passed = match &step.expect_error {
-            None => r.is_ok(),
-            Some(code) => {
-                let after = (server.session.undo_depth(), server.session.doc().len());
-                let ok = refused_with(&r, code) && after == before;
+        let passed = match (&step.expect_error, &before) {
+            (Some(code), Some(before)) => {
+                let check = check_refusal(&r, code, before, &Snapshot::of(&server));
                 out["expected_error"] = json!(code);
-                out["as_expected"] = json!(ok);
-                ok
+                out["as_expected"] = json!(check.is_ok());
+                if let Err(wrong) = &check {
+                    out["unexpected"] = json!(wrong);
+                }
+                check.is_ok()
             }
+            _ => r.is_ok(),
         };
         crate::outln!("{}", out);
         if !passed {
@@ -442,6 +504,83 @@ mod tests {
         // A step cannot refer to itself.
         let own = parse(r#"[{"tool":"get_element","args":{"element":{"$ref":"6.x"}}}]"#).unwrap();
         assert!(r.step(&mut server, &own[0]).is_err());
+    }
+
+    fn ok(server: &mut Server, tool: &str, args: Value) -> Value {
+        server
+            .call(tool, &args)
+            .unwrap_or_else(|e| panic!("{tool}: {e}"))
+    }
+
+    fn bad_ref(server: &mut Server) -> Result<Value, Value> {
+        let s =
+            parse(r#"[{"tool":"get_element","args":{"element":{"$ref":"x.result"}}}]"#).unwrap();
+        Runner::default().step(server, &s[0])
+    }
+
+    #[test]
+    fn a_clean_refusal_passes_the_check() {
+        let mut server = Server::headless(actor());
+        ok(
+            &mut server,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        );
+        let before = Snapshot::of(&server);
+        let r = bad_ref(&mut server);
+        let after = Snapshot::of(&server);
+        assert_eq!(check_refusal(&r, codes::BAD_REF, &before, &after), Ok(()));
+        let wrong = check_refusal(&r, codes::TOOL_ERROR, &before, &after).unwrap_err();
+        assert_eq!(wrong, [format!("not refused with {}", codes::TOOL_ERROR)]);
+        // A refusal on an empty document (no elements, version 0).
+        let mut empty = Server::headless(actor());
+        let before = Snapshot::of(&empty);
+        let r = bad_ref(&mut empty);
+        assert!(check_refusal(&r, codes::BAD_REF, &before, &Snapshot::of(&empty)).is_ok());
+    }
+
+    #[test]
+    fn a_half_applied_refusal_fails_the_check() {
+        let mut server = Server::headless(actor());
+        ok(
+            &mut server,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        );
+        let before = Snapshot::of(&server);
+        let r = bad_ref(&mut server);
+        // The refused call left an element behind.
+        ok(
+            &mut server,
+            "create_level",
+            json!({"name": "L2", "elevation": 3000}),
+        );
+        let wrong = check_refusal(&r, codes::BAD_REF, &before, &Snapshot::of(&server)).unwrap_err();
+        assert!(
+            wrong.iter().any(|w| w.starts_with("undo depth")),
+            "{wrong:?}"
+        );
+        assert!(
+            wrong.iter().any(|w| w.starts_with("/elements/")),
+            "{wrong:?}"
+        );
+
+        // The undo depth and element count stay the same (L2 undone, L1
+        // replaced by another level): only the fingerprint shows it.
+        ok(&mut server, "undo", json!({}));
+        let before = Snapshot::of(&server);
+        let shape = |s: &Server| (s.session.undo_depth(), s.session.doc().len());
+        let old = shape(&server);
+        let r = bad_ref(&mut server);
+        ok(&mut server, "undo", json!({}));
+        ok(
+            &mut server,
+            "create_level",
+            json!({"name": "Other", "elevation": 0}),
+        );
+        assert_eq!(shape(&server), old);
+        let wrong = check_refusal(&r, codes::BAD_REF, &before, &Snapshot::of(&server)).unwrap_err();
+        assert_eq!(wrong, [r#"/elements/1/name: "L1" → "Other""#], "{wrong:?}");
     }
 
     #[test]
