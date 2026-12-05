@@ -875,6 +875,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [ ] M7-7.12.35 families: wave 4, Bathroom, Support & Utility, Bedroom objects (plan row 5), as .31 · verify: bim-model
     - [ ] M7-7.12.36 families: wave 5, Living Room decor (plan row 6): revolve vases and pots, face-hosted frames, mirrors, clocks · verify: bim-model
     - [ ] M7-7.12.37 families: wave 5, Kitchen and Dining tableware (plan row 7), revolve families with size types · verify: bim-model
+    - [~] M7-7.12.38 coordinator: ADR 0040 *family part materials and multi-form bodies* (from M7-7.12.29 and .31: form `material` binding to `.ffa` `materials`, load import, drawing per part, per-form validation, Direct with several forms) @coordinator · branch `m7/coord-tad-library` · status: Proposed, on the director's list; no code until accepted; split into families / interop / bim-model / viewport-render leaves on acceptance · verify: families
   - [ ] M7-7.13 Annotation: text notes, dimensions, tags ([ADR 0016](../decisions/0016-annotation-text-notes-dimensions-tags.md))
     - [x] M7-7.13.1 ADR 0016, glossary terms @agent-annotation · branch `m7/w1-annotation`
     - [x] M7-7.13.2 bim-model: categories `TextNotes`, `Dimensions`, `AnnotationTags`; `AnnotationScope`; `TextNote` + `TextNoteType` bodies, `display_text`; `create_text_note`, `set_text_note`, type commands (ADR 0018); `annotation` failure codes; view / tagged-element deletion cascade; spec 03 §3.9, §3.11 and 04 (ADR 0016 §1–§4) @bim-model-wp7 · branch `m7/w2-annotation`
