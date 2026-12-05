@@ -19,7 +19,10 @@ mod sync;
 mod sync_lock;
 
 pub use borrow::{element_ownership, relinquish_elements, CentralOwnership, Relinquished};
-pub use central::{Central, CentralInfo, OwnershipMode, CENTRAL_FORMAT, CENTRAL_FORMAT_VERSION};
+pub use central::{
+    Central, CentralInfo, Compacted, OwnershipMode, ReadSets, CENTRAL_FORMAT,
+    CENTRAL_FORMAT_VERSION,
+};
 pub use change_set::{Author, ChangeSet, CHANGE_SET_FORMAT, CHANGE_SET_FORMAT_VERSION};
 pub use history::{get_blame, get_element_history, BlameLine, HistoryEntry};
 pub use local::{central_state, create_central, create_local, detach, local_changes};
@@ -30,8 +33,8 @@ pub use request::{
 };
 pub use share::{check_share, cloud_drive_marker};
 pub use sync::{
-    reload_central, synchronize_central, Conflict, Relinquish, Side, SyncError, SyncOptions,
-    Synced, COMPACT_AFTER,
+    compact_central, reload_central, synchronize_central, Conflict, Relinquish, Side, SyncError,
+    SyncOptions, Synced, COMPACT_AFTER,
 };
 pub use sync_lock::{SyncGuard, SYNC_LOCK_STALE};
 

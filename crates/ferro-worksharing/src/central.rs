@@ -43,6 +43,27 @@ pub struct Central {
     root: PathBuf,
 }
 
+/// What [`Central::compact`] archived.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Compacted {
+    /// The base the central builds on; everything before it is archived.
+    pub base_seq: u64,
+    /// Seqs of the change sets moved to `archive/changes/`.
+    pub change_sets: Vec<u64>,
+    /// Seqs of the bases moved to `archive/base/`.
+    pub bases: Vec<u64>,
+}
+
+/// What [`Central::read_after`] read.
+#[derive(Debug, Clone)]
+pub struct ReadSets {
+    /// The change sets in order, up to `blocked`.
+    pub sets: Vec<ChangeSet>,
+    /// The seq of a fresh claim the reading stopped at: a sync still
+    /// writing, or one that died less than a stale period ago.
+    pub blocked: Option<u64>,
+}
+
 impl Central {
     /// Make a new central at `root` (absent or empty) with `base` as `base/0.fro`.
     pub fn create(root: &Path, project: Uid, base: &Document) -> Result<Central, Failure> {
@@ -160,7 +181,7 @@ impl Central {
 
     /// Read the base snapshot `base/<seq>.fro`.
     pub fn read_base(&self, seq: u64) -> Result<Document, Failure> {
-        let path = self.base_path(seq);
+        let path = self.or_archived(self.base_path(seq));
         if !path.is_file() {
             return Err(failure(
                 INVALID_CENTRAL,
@@ -197,22 +218,123 @@ impl Central {
         res
     }
 
+    /// The seqs of `changes/*.{ext}`, archived ones included.
     fn seqs(&self, ext: &str) -> Result<Vec<u64>, Failure> {
         let mut out: Vec<u64> = list(&self.root.join("changes"), ext)?
             .iter()
             .filter_map(|s| s.parse().ok())
             .collect();
+        let archived = self.archive("changes");
+        if archived.is_dir() {
+            out.extend(
+                list(&archived, ext)?
+                    .iter()
+                    .filter_map(|s| s.parse::<u64>().ok()),
+            );
+        }
         out.sort_unstable();
+        out.dedup();
+        Ok(out)
+    }
+
+    /// `archive/<folder>`.
+    fn archive(&self, folder: &str) -> PathBuf {
+        self.root.join("archive").join(folder)
+    }
+
+    /// `path` (under `base/` or `changes/`), or its archived copy when only
+    /// that exists.
+    fn or_archived(&self, path: PathBuf) -> PathBuf {
+        if path.exists() {
+            return path;
+        }
+        let folder = path
+            .parent()
+            .and_then(Path::file_name)
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        match path.file_name() {
+            Some(name) => {
+                let archived = self.archive(&folder).join(name);
+                if archived.exists() {
+                    archived
+                } else {
+                    path
+                }
+            }
+            None => path,
+        }
+    }
+
+    /// Move change sets, claims and bases older than `base_seq` into
+    /// `archive/` (`compact_central`, ADR 0020 §4.8; under `sync.lock`).
+    /// Nothing is deleted, and readers still find archived files. Refused
+    /// with `central_busy` while a fresh claim has no change set.
+    pub fn compact(&self, guard: &SyncGuard) -> Result<Compacted, Failure> {
+        self.check_guard(guard)?;
+        let base_seq = self.info()?.base_seq;
+        let changes = self.root.join("changes");
+        let written: Vec<u64> = list(&changes, "json")?
+            .iter()
+            .filter_map(|s| s.parse().ok())
+            .collect();
+        for claim in list(&changes, "claim")?
+            .iter()
+            .filter_map(|s| s.parse::<u64>().ok())
+        {
+            if !written.contains(&claim) && !is_stale(&self.claim_path(claim)) {
+                return Err(failure(
+                    CENTRAL_BUSY,
+                    format!("change set {claim} is still being written; nothing was archived"),
+                ));
+            }
+        }
+        let mut out = Compacted {
+            base_seq,
+            change_sets: Vec::new(),
+            bases: Vec::new(),
+        };
+        for (folder, ext, keep) in [
+            ("changes", "json", base_seq + 1),
+            ("changes", "claim", base_seq + 1),
+            ("base", "fro", base_seq),
+        ] {
+            let dir = self.root.join(folder);
+            let to = self.archive(folder);
+            for seq in list(&dir, ext)?
+                .iter()
+                .filter_map(|s| s.parse::<u64>().ok())
+            {
+                if seq >= keep {
+                    continue;
+                }
+                fs::create_dir_all(&to).map_err(|e| unreachable(&to, e))?;
+                let name = format!("{seq}.{ext}");
+                fs::rename(dir.join(&name), to.join(&name)).map_err(|e| unreachable(&dir, e))?;
+                match ext {
+                    "json" => out.change_sets.push(seq),
+                    "fro" => out.bases.push(seq),
+                    _ => {}
+                }
+            }
+        }
+        out.change_sets.sort_unstable();
+        out.bases.sort_unstable();
         Ok(out)
     }
 
     /// The change sets after `seq`, oldest first; stops at a sync still writing.
     pub fn change_sets_after(&self, seq: u64) -> Result<Vec<ChangeSet>, Failure> {
+        Ok(self.read_after(seq)?.sets)
+    }
+
+    /// The change sets after `seq` up to a fresh claim, and that claim.
+    pub fn read_after(&self, seq: u64) -> Result<ReadSets, Failure> {
         let written = self.seqs("json")?;
         let claims: BTreeMap<u64, PathBuf> = self
             .seqs("claim")?
             .into_iter()
-            .map(|s| (s, self.claim_path(s)))
+            .map(|s| (s, self.or_archived(self.claim_path(s))))
             .collect();
         let mut out = Vec::new();
         let mut want = seq + 1;
@@ -223,14 +345,13 @@ impl Central {
             .unwrap_or(0);
         while want <= last {
             if written.binary_search(&want).is_ok() {
-                let path = self.change_set_path(want);
-                let bytes = read_optional(&path)?.ok_or_else(|| {
-                    failure(INVALID_CENTRAL, format!("{} vanished", path.display()))
-                })?;
-                out.push(ChangeSet::from_bytes(&bytes, want)?);
+                out.push(self.read_change_set(want)?);
             } else if let Some(claim) = claims.get(&want) {
                 if !is_stale(claim) {
-                    break;
+                    return Ok(ReadSets {
+                        sets: out,
+                        blocked: Some(want),
+                    });
                 }
             } else {
                 return Err(failure(
@@ -240,7 +361,17 @@ impl Central {
             }
             want += 1;
         }
-        Ok(out)
+        Ok(ReadSets {
+            sets: out,
+            blocked: None,
+        })
+    }
+
+    fn read_change_set(&self, seq: u64) -> Result<ChangeSet, Failure> {
+        let path = self.or_archived(self.change_set_path(seq));
+        let bytes = read_optional(&path)?
+            .ok_or_else(|| failure(INVALID_CENTRAL, format!("{} vanished", path.display())))?;
+        ChangeSet::from_bytes(&bytes, seq)
     }
 
     /// Highest seq claimed or written, or the base seq when there is none.

@@ -13,6 +13,8 @@ changes/<seq>.json      the change set (format "ferro-change-set", version 1)
 locks/<key>.json        one ownership record {key, owner {user, local_copy}, since}
 requests/<uid>.json     editing request {uid, from, to, elements, message, since, expires, status}
 sync.lock               {owner, token, since} while a sync runs
+archive/base/<seq>.fro  bases before base_seq, moved by compact_central
+archive/changes/<seq>.* change sets and claims up to base_seq, moved by compact_central
 ```
 
 - Writes: a `.tmp-<uuid>` temp file in the same folder, `fsync`, rename.
@@ -24,6 +26,16 @@ sync.lock               {owner, token, since} while a sync runs
   a claim with no change set, so they never skip a sync still writing.
   A claim older than `SYNC_LOCK_STALE` (600 s) with no change set came
   from a killed sync and is skipped.
+  A sync with changes whose pull stops at a fresh claim writes nothing and
+  fails with `central_busy` (writing past sets it has not read would skip
+  merging them); a sync with nothing to write pulls up to the claim.
+- `compact_central` (under `sync.lock`) moves bases before `base_seq` and
+  change sets and claims up to it into `archive/`; it never deletes and
+  refuses with `central_busy` while a fresh claim has no change set. Every
+  reader (pull, `read_base`, history, blame) falls back to `archive/`, so a
+  copy synced before the base still pulls. A second call moves nothing.
+- An edit both copies made (the same element deleted twice) is not a
+  conflict and is not applied a second time.
 - `sync.lock` older than 600 s (by its `since`, or by file time when
   unreadable) is broken: renamed aside under a unique name, then removed.
   `since` is the writer's clock while claims are aged by the share's file
