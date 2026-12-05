@@ -45,7 +45,7 @@ forms: wood, metal, fabric, glass, ceramic) and has coarse, medium and fine form
 | Wave · leaf | Tab (rows) | Shapes (families) |
 |---|---|---|
 | 1 · .31 | Tables & Desks (624) | dining table rectangular (exists), round pedestal, trestle; coffee table rectangular, round, with shelf; side table square, round; nightstand with drawers, open; desk (exists), writing desk with drawers, L desk; conference table rectangular, racetrack, round; outdoor slatted table; bistro table; children's table; changing table; display table |
-| 2 · .32 | Beds & Sleepers (105) | bed (exists), platform bed, upholstered headboard bed, bunk bed, loft bed, crib, toddler bed, daybed, sofa bed / futon, headboard (wall), divan |
+| 2 · .32 | Beds & Sleepers (105) | bed (exists), platform bed, upholstered headboard bed, bunk bed, loft bed, crib, toddler bed, daybed, sofa bed / futon, headboard (level, hung by its Offset), divan |
 | 3 · .33 | Storage Furniture (398; about 100 by route B) | bookcase (exists), ladder bookcase, cube unit, wardrobe (exists), dresser, chest, TV stand, sideboard / credenza, display cabinet, file cabinet, storage cabinet, shoe rack, coat rack, hall tree, umbrella stand, kitchen cart, makeup vanity, jewellery armoire, outdoor planter |
 | 3 · .34 | Chairs & Seating (99; about 100 by route B) | sofa (exists), loveseat, sectional L, modular unit, armchair, side chair, lounge chair, recliner, rocking chair, office chair, bench, bar / counter stool, ottoman / pouf, outdoor chair |
 | 4 · .35 | Bathroom (35), Support & Utility (18), Bedroom (4) | trash can round / square, bath mat, soap dispenser, clothes rack, drying rack, floor mirror, plant stand, pedestal, towel stand, valet stand, patio umbrella, storage box |
