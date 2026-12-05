@@ -96,24 +96,24 @@
         "normal": "z",
         "profile": [
           [
-            "-Width / 2",
+            "-[Width] / 2",
             "0mm"
           ],
           [
-            "Width / 2",
+            "[Width] / 2",
             "0mm"
           ],
           [
-            "Width / 2",
-            "Depth"
+            "[Width] / 2",
+            "[Depth]"
           ],
           [
-            "-Width / 2",
-            "Depth"
+            "-[Width] / 2",
+            "[Depth]"
           ]
         ],
         "start": "0mm",
-        "end": "Height",
+        "end": "[Height]",
         "detail": [
           "coarse"
         ]
@@ -124,20 +124,20 @@
         "normal": "z",
         "profile": [
           [
-            "-0.45 * Width",
+            "-0.45 * [Width]",
             "50mm"
           ],
           [
-            "0.45 * Width",
+            "0.45 * [Width]",
             "50mm"
           ],
           [
-            "0.45 * Width",
-            "Depth"
+            "0.45 * [Width]",
+            "[Depth]"
           ],
           [
-            "-0.45 * Width",
-            "Depth"
+            "-0.45 * [Width]",
+            "[Depth]"
           ]
         ],
         "start": "0mm",
@@ -153,24 +153,24 @@
         "normal": "z",
         "profile": [
           [
-            "-Width / 2",
+            "-[Width] / 2",
             "0mm"
           ],
           [
-            "Width / 2",
+            "[Width] / 2",
             "0mm"
           ],
           [
-            "Width / 2",
+            "[Width] / 2",
             "180mm"
           ],
           [
-            "-Width / 2",
+            "-[Width] / 2",
             "180mm"
           ]
         ],
         "start": "400mm + 1mm",
-        "end": "Height",
+        "end": "[Height]",
         "detail": [
           "medium",
           "fine"
@@ -182,20 +182,20 @@
         "normal": "z",
         "profile": [
           [
-            "-Width / 2",
+            "-[Width] / 2",
             "180mm + 1mm"
           ],
           [
-            "Width / 2",
+            "[Width] / 2",
             "180mm + 1mm"
           ],
           [
-            "Width / 2",
-            "Depth - 10mm"
+            "[Width] / 2",
+            "[Depth] - 10mm"
           ],
           [
-            "-Width / 2",
-            "Depth - 10mm"
+            "-[Width] / 2",
+            "[Depth] - 10mm"
           ]
         ],
         "start": "400mm + 1mm",
@@ -230,8 +230,8 @@
             ]
           }
         ],
-        "start": "Height + 1mm",
-        "end": "Height + 8mm",
+        "start": "[Height] + 1mm",
+        "end": "[Height] + 8mm",
         "detail": [
           "fine"
         ]
@@ -263,9 +263,9 @@
           "domain": "piping",
           "shape": "round",
           "origin": [
-            "-(Width) / 2 + 60mm",
+            "-([Width]) / 2 + 60mm",
             0.0,
-            "0.75 * Height"
+            "0.75 * [Height]"
           ],
           "direction": "-y",
           "size": {

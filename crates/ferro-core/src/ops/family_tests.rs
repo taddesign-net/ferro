@@ -1557,9 +1557,9 @@ fn a_reload_whose_symbolic_lines_cannot_regenerate_is_refused() {
 }
 
 #[test]
-fn bundled_terminals_and_fixtures_connect_every_connector_to_a_pipe_or_duct_of_its_size() {
+fn bundled_mep_families_connect_every_pipe_and_duct_connector_to_a_curve_of_its_size() {
     use crate::math::Point3;
-    use crate::model::family::{builtin, BUILTIN_MEP_TERMINALS};
+    use crate::model::family::{builtin, BUILTIN_MEP_EQUIPMENT, BUILTIN_MEP_TERMINALS};
     use crate::model::mep::{self, ConnectorDomain, ConnectorShape};
     use crate::ops::{AnyCommand, ExecContext, SequentialIds};
     use crate::{Document, Session};
@@ -1576,7 +1576,8 @@ fn bundled_terminals_and_fixtures_connect_every_connector_to_a_pipe_or_duct_of_i
     )
     .output["element"]
         .clone();
-    for (k, (_, name, text)) in BUILTIN_MEP_TERMINALS.iter().enumerate() {
+    let all = BUILTIN_MEP_TERMINALS.iter().chain(&BUILTIN_MEP_EQUIPMENT);
+    for (k, (_, name, text)) in all.enumerate() {
         let pkg = builtin(text).expect("bundled family parses");
         let o = run(
             &mut s,
@@ -1600,6 +1601,11 @@ fn bundled_terminals_and_fixtures_connect_every_connector_to_a_pipe_or_duct_of_i
                 "{what}"
             );
             for c in cs {
+                if c.domain == ConnectorDomain::Electrical {
+                    // No wire curve to connect (ADR 0019 §3).
+                    assert_eq!(c.shape, ConnectorShape::None, "{what}");
+                    continue;
+                }
                 let end = c.origin + c.direction.as_vec() * 1000.0;
                 let (tool, size) = match (c.domain, c.shape) {
                     (ConnectorDomain::Piping, ConnectorShape::Round { diameter }) => {

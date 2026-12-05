@@ -1305,13 +1305,16 @@ fn on_face_facing(body: &crate::topo::Body, p: Point3, dir: Vec3) -> bool {
 #[test]
 fn bundled_terminals_and_fixtures_flex_all_types_and_extremes_with_their_connectors_on_the_body() {
     use crate::model::mep::{fitting, ConnectorDomain, FlowDirection, SystemClassification};
-    for (folder, name, text) in BUILTIN_MEP_TERMINALS {
+    for (folder, name, text) in BUILTIN_MEP_TERMINALS.iter().chain(&BUILTIN_MEP_EQUIPMENT) {
         let pkg = builtin(text).unwrap_or_else(|| panic!("{name} parses"));
         let def = &pkg.family;
         def.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
-        let (category, host) = match folder {
+        let (category, host) = match *folder {
             "mep/air_terminals" => (Category::AirTerminals, FamilyHost::WorkPlane),
             "mep/sprinklers" => (Category::Sprinklers, FamilyHost::WorkPlane),
+            "mep/mechanical_equipment" => (Category::MechanicalEquipment, FamilyHost::Level),
+            "mep/lighting_fixtures" => (Category::LightingFixtures, FamilyHost::WorkPlane),
+            "mep/electrical_equipment" => (Category::ElectricalEquipment, FamilyHost::Level),
             _ => (Category::PlumbingFixtures, FamilyHost::Level),
         };
         assert_eq!((def.category, def.host), (category, host), "{name}");
@@ -1321,9 +1324,20 @@ fn bundled_terminals_and_fixtures_flex_all_types_and_extremes_with_their_connect
             "{name}"
         );
         for c in &mep.connectors {
-            let air = category == Category::AirTerminals;
-            assert_eq!(c.domain == ConnectorDomain::Duct, air, "{name} {}", c.name);
-            assert_ne!(c.flow, FlowDirection::Bidirectional, "{name} {}", c.name);
+            let want: &[ConnectorDomain] = match category {
+                Category::AirTerminals => &[ConnectorDomain::Duct],
+                Category::MechanicalEquipment => &[ConnectorDomain::Duct, ConnectorDomain::Piping],
+                Category::LightingFixtures | Category::ElectricalEquipment => {
+                    &[ConnectorDomain::Electrical]
+                }
+                _ => &[ConnectorDomain::Piping],
+            };
+            assert!(want.contains(&c.domain), "{name} {}", c.name);
+            let electrical = c.domain == ConnectorDomain::Electrical;
+            let both = c.flow == FlowDirection::Bidirectional;
+            assert_eq!(both, electrical, "{name} {}", c.name);
+            let none = c.shape == fitting::ConnectorShapeKind::None;
+            assert_eq!(none, electrical, "{name} {}", c.name);
             assert!(c.classification.is_some(), "{name} {}", c.name);
         }
         assert!(pkg.types.len() >= 2, "{name}");
@@ -1356,6 +1370,7 @@ fn bundled_terminals_and_fixtures_flex_all_types_and_extremes_with_their_connect
     let class = |name: &str, c: &str| {
         let text = BUILTIN_MEP_TERMINALS
             .iter()
+            .chain(&BUILTIN_MEP_EQUIPMENT)
             .find(|f| f.1 == name)
             .expect(name)
             .2;
@@ -1375,6 +1390,28 @@ fn bundled_terminals_and_fixtures_flex_all_types_and_extremes_with_their_connect
     assert_eq!(class("wc", "waste"), (Out, Some(S::Sanitary)));
     assert_eq!(class("sink", "hot_water"), (In, Some(S::DomesticHotWater)));
     assert_eq!(class("floor_drain", "outlet"), (Out, Some(S::Sanitary)));
+    assert_eq!(
+        class("fan_coil_unit", "supply_air"),
+        (Out, Some(S::SupplyAir))
+    );
+    assert_eq!(
+        class("fan_coil_unit", "return_air"),
+        (In, Some(S::ReturnAir))
+    );
+    assert_eq!(
+        class("air_handling_unit", "chilled_water_supply"),
+        (In, Some(S::SupplyHydronic))
+    );
+    assert_eq!(
+        class("air_handling_unit", "chilled_water_return"),
+        (Out, Some(S::ReturnHydronic))
+    );
+    let both = FlowDirection::Bidirectional;
+    assert_eq!(
+        class("recessed_panel_light", "power"),
+        (both, Some(S::Lighting))
+    );
+    assert_eq!(class("panel_board", "power"), (both, Some(S::Power)));
 }
 
 #[test]
@@ -1414,15 +1451,15 @@ fn bundled_fixture_drains_follow_tcvn_4474_and_nothing_else_claims_a_standard() 
         let v = values.get(n).or(p.default.as_ref()).expect("a value");
         value_of(p, v).ok().and_then(|e| e.mm()).expect("a length")
     };
-    for (folder, name, text) in BUILTIN_MEP_TERMINALS {
+    for (folder, name, text) in BUILTIN_MEP_TERMINALS.iter().chain(&BUILTIN_MEP_EQUIPMENT) {
         let pkg = builtin(text).expect(name);
         let def = &pkg.family;
-        if folder != "plumbing" {
+        if *folder != "plumbing" {
             assert!(def.standards.is_empty(), "{name}: nominal sizes");
             continue;
         }
         assert_eq!(def.standards, ["TCVN 4474:1987"], "{name}");
-        let (param, allowed): (&str, &[f64]) = match name {
+        let (param, allowed): (&str, &[f64]) = match *name {
             "sink" => ("Waste diameter", &[50.0]),
             "wc" => ("Waste diameter", &[100.0]),
             _ => ("Outlet diameter", &[50.0, 75.0, 100.0]),

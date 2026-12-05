@@ -2547,6 +2547,31 @@ pub const BUILTIN_MEP_TERMINALS: [(&str, &str, &str); 7] = [
     ),
 ];
 
+/// The bundled MEP equipment and lighting fixtures compiled in, as
+/// `(folder, name, .ffa text)` of `library/standard/<folder>/<name>.ffa`.
+pub const BUILTIN_MEP_EQUIPMENT: [(&str, &str, &str); 4] = [
+    (
+        "mep/mechanical_equipment",
+        "fan_coil_unit",
+        include_str!("../../../../library/standard/mep/mechanical_equipment/fan_coil_unit.ffa"),
+    ),
+    (
+        "mep/mechanical_equipment",
+        "air_handling_unit",
+        include_str!("../../../../library/standard/mep/mechanical_equipment/air_handling_unit.ffa"),
+    ),
+    (
+        "mep/lighting_fixtures",
+        "recessed_panel_light",
+        include_str!("../../../../library/standard/mep/lighting_fixtures/recessed_panel_light.ffa"),
+    ),
+    (
+        "mep/electrical_equipment",
+        "panel_board",
+        include_str!("../../../../library/standard/mep/electrical_equipment/panel_board.ffa"),
+    ),
+];
+
 /// A built-in family package parsed from its `.ffa` text; `None` only if
 /// the compiled-in text is broken (a test guards it).
 pub fn builtin(text: &str) -> Option<FamilyPackage> {

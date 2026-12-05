@@ -85,19 +85,19 @@
         "normal": "z",
         "profile": [
           [
-            "-Width / 2",
+            "-[Width] / 2",
             "0mm"
           ],
           [
-            "Width / 2",
+            "[Width] / 2",
             "0mm"
           ],
           [
-            "Width / 2",
+            "[Width] / 2",
             "100mm"
           ],
           [
-            "-Width / 2",
+            "-[Width] / 2",
             "100mm"
           ]
         ],
@@ -115,20 +115,20 @@
         "normal": "z",
         "profile": [
           [
-            "-Width / 2",
+            "-[Width] / 2",
             "100mm + 1mm"
           ],
           [
-            "Width / 2",
+            "[Width] / 2",
             "100mm + 1mm"
           ],
           [
-            "Width / 2",
-            "Depth"
+            "[Width] / 2",
+            "[Depth]"
           ],
           [
-            "-Width / 2",
-            "Depth"
+            "-[Width] / 2",
+            "[Depth]"
           ]
         ],
         "start": "[Mounting height] - 200mm",
@@ -143,20 +143,20 @@
         "normal": "z",
         "profile": [
           [
-            "-Width / 2",
-            "Depth - 40mm"
+            "-[Width] / 2",
+            "[Depth] - 40mm"
           ],
           [
-            "Width / 2",
-            "Depth - 40mm"
+            "[Width] / 2",
+            "[Depth] - 40mm"
           ],
           [
-            "Width / 2",
-            "Depth"
+            "[Width] / 2",
+            "[Depth]"
           ],
           [
-            "-Width / 2",
-            "Depth"
+            "-[Width] / 2",
+            "[Depth]"
           ]
         ],
         "start": "[Mounting height] - 10mm",
@@ -172,20 +172,20 @@
         "normal": "z",
         "profile": [
           [
-            "-Width / 2",
+            "-[Width] / 2",
             "100mm + 1mm"
           ],
           [
-            "-Width / 2 + 40mm",
+            "-[Width] / 2 + 40mm",
             "100mm + 1mm"
           ],
           [
-            "-Width / 2 + 40mm",
-            "Depth - 40mm - 1mm"
+            "-[Width] / 2 + 40mm",
+            "[Depth] - 40mm - 1mm"
           ],
           [
-            "-Width / 2",
-            "Depth - 40mm - 1mm"
+            "-[Width] / 2",
+            "[Depth] - 40mm - 1mm"
           ]
         ],
         "start": "[Mounting height] - 10mm",
@@ -201,20 +201,20 @@
         "normal": "z",
         "profile": [
           [
-            "Width / 2 - 40mm",
+            "[Width] / 2 - 40mm",
             "100mm + 1mm"
           ],
           [
-            "Width / 2",
+            "[Width] / 2",
             "100mm + 1mm"
           ],
           [
-            "Width / 2",
-            "Depth - 40mm - 1mm"
+            "[Width] / 2",
+            "[Depth] - 40mm - 1mm"
           ],
           [
-            "Width / 2 - 40mm",
-            "Depth - 40mm - 1mm"
+            "[Width] / 2 - 40mm",
+            "[Depth] - 40mm - 1mm"
           ]
         ],
         "start": "[Mounting height] - 10mm",
@@ -230,20 +230,20 @@
         "normal": "z",
         "profile": [
           [
-            "-Width / 2 + 40mm",
+            "-[Width] / 2 + 40mm",
             "100mm + 1mm"
           ],
           [
-            "Width / 2 - 40mm",
+            "[Width] / 2 - 40mm",
             "100mm + 1mm"
           ],
           [
-            "Width / 2 - 40mm",
-            "Depth - 40mm - 1mm"
+            "[Width] / 2 - 40mm",
+            "[Depth] - 40mm - 1mm"
           ],
           [
-            "-Width / 2 + 40mm",
-            "Depth - 40mm - 1mm"
+            "-[Width] / 2 + 40mm",
+            "[Depth] - 40mm - 1mm"
           ]
         ],
         "start": "[Mounting height] - 200mm",
@@ -325,7 +325,7 @@
           "shape": "round",
           "origin": [
             0.0,
-            "Depth / 2",
+            "[Depth] / 2",
             "[Mounting height] - 200mm"
           ],
           "direction": "-z",
