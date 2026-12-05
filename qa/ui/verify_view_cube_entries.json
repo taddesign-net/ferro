@@ -248,11 +248,12 @@
    "name": "13-options-settings-view-cube"
   },
   {
-   "do": "click",
-   "at": [
-    1144,
-    385
-   ]
+   "do": "hover",
+   "id": "view_cube:options"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
   },
   {
    "do": "wait_frames",
