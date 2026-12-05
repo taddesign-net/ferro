@@ -9893,17 +9893,20 @@ def export_glb(*, path: str) -> Dict[str, Any]:
     return _call("export_glb", {"path": path})
 
 
-def export_ifc(*, path: str) -> Dict[str, Any]:
+def export_ifc(*, path: str, view_annotation: bool = False) -> Dict[str, Any]:
     """Export to IFC4 (walls, slabs, doors, windows with openings, types with material
-    layers, storeys, base quantities; millimetres).
+    layers, storeys, base quantities, model text notes and dimensions as IfcAnnotation;
+    millimetres).
 
     Args:
         path: Text.
+        view_annotation: Also export view-scope text notes, dimensions and annotation
+            tags (IFC has no views). Default False.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
     """
-    return _call("export_ifc", {"path": path})
+    return _call("export_ifc", {"path": path, "view_annotation": view_annotation})
 
 
 def run_python(

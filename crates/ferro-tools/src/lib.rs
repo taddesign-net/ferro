@@ -1666,8 +1666,11 @@ pub fn file_tools() -> Vec<Value> {
         ),
         tool(
             "export_ifc",
-            "Export to IFC4 (walls, slabs, doors, windows with openings, types with material layers, storeys, base quantities; millimetres).",
-            json!({"path":{"type":"string"}}),
+            "Export to IFC4 (walls, slabs, doors, windows with openings, types with material layers, storeys, base quantities, model text notes and dimensions as IfcAnnotation; millimetres).",
+            json!({
+                "path":{"type":"string"},
+                "view_annotation":{"type":"boolean","default":false,"description":"Also export view-scope text notes, dimensions and annotation tags (IFC has no views)"}
+            }),
             &["path"],
         ),
     ]
