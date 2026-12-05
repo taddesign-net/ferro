@@ -121,6 +121,22 @@ fn rule_for(i: &EndInfo, part: FittingPartType) -> Option<ElementId> {
     pick(group(&t.routing, part), i.size.nominal())
 }
 
+/// As [`rule_for`], skipping rules whose family is not of part type `part`
+/// (a tap listed before a tee in the junction group).
+fn rule_of_part(doc: &Document, i: &EndInfo, part: FittingPartType) -> Option<ElementId> {
+    let t = i.curve_type.as_ref()?;
+    group(&t.routing, part)
+        .iter()
+        .filter(|r| r.fits(i.size.nominal()))
+        .map(|r| r.family_type)
+        .find(|ft| {
+            doc.get(*ft)
+                .and_then(|te| crate::model::family_type::definition_of(doc, te))
+                .and_then(|d| d.mep.as_ref()?.part_type)
+                == Some(part)
+        })
+}
+
 fn quantity(spec: QuantitySpec, value: f64) -> ParamValue {
     Evaluated::Number { value, spec }.to_param()
 }
@@ -690,4 +706,204 @@ pub fn node_of(doc: &Document, at: NodeEnd) -> (Vec<NodeEnd>, Option<ElementId>)
         }
     }
     (ends, fitting)
+}
+
+/// A fitting changed in place (ADR 0019 amendment 4): the node plan, whose
+/// single fitting reuses `fitting` with a new family type, and the chained
+/// transitions that go.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChangePlan {
+    pub fitting: ElementId,
+    pub plan: NodePlan,
+    pub gone: Vec<ElementId>,
+}
+
+/// What a fitting connector reaches: a curve end (and the transition
+/// chained between them), nothing, or another element.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Reach {
+    Open,
+    Curve(NodeEnd, Option<ElementId>),
+    Other,
+}
+
+fn reach(doc: &Document, f: ElementId, index: u32) -> Reach {
+    let joined = connected_to(doc, f, index);
+    let Some(&(o, oi)) = joined.first() else {
+        return Reach::Open;
+    };
+    let Some(oe) = doc.get(o) else {
+        return Reach::Other;
+    };
+    if matches!(oe.body, ElementBody::MepCurve(_)) {
+        return Reach::Curve(NodeEnd { curve: o, end: oi }, None);
+    }
+    if fitting::part_type_of(doc, oe) == Some(FittingPartType::Transition) {
+        let far = connected_to(doc, o, 1 - oi.min(1));
+        if let Some(&(y, yi)) = far.first() {
+            if doc
+                .get(y)
+                .is_some_and(|y| matches!(y.body, ElementBody::MepCurve(_)))
+            {
+                return Reach::Curve(NodeEnd { curve: y, end: yi }, Some(o));
+            }
+        }
+    }
+    Reach::Other
+}
+
+fn reach_info(doc: &Document, r: Reach) -> Option<EndInfo> {
+    match r {
+        Reach::Curve(at, _) => info(doc, at),
+        _ => None,
+    }
+}
+
+fn chained(rs: &[Reach]) -> Vec<ElementId> {
+    rs.iter()
+        .filter_map(|r| match r {
+            Reach::Curve(_, t) => *t,
+            _ => None,
+        })
+        .collect()
+}
+
+fn info_point(i: &EndInfo) -> Point3 {
+    match &i.element.body {
+        ElementBody::MepCurve(c) => node_point(c, i.at.end),
+        _ => Point3::ORIGIN,
+    }
+}
+
+fn size_text(s: &MepSize) -> String {
+    format!("{} mm", crate::math::format_number(s.nominal()))
+}
+
+/// The fitting element and part type, `Err` (a reason) when `f` is not a
+/// fitting of `want`.
+fn fitting_of(doc: &Document, f: ElementId, want: FittingPartType) -> Result<Element, String> {
+    let e = doc.get(f).ok_or_else(|| format!("{f} is missing"))?;
+    match fitting::part_type_of(doc, e) {
+        Some(p) if p == want => Ok(e.clone()),
+        _ => Err(format!(
+            "{} is not {}",
+            e.label(),
+            if want == FittingPartType::Elbow {
+                "an elbow"
+            } else {
+                "a tee"
+            }
+        )),
+    }
+}
+
+/// Upgrade an elbow to a tee (ADR 0019 amendment 4): the curve at `c1`
+/// stays the main run, the curve at `c2` becomes the branch `c3`, and the
+/// new `c2` is left open, in line with `c1`. The tee is the first
+/// `junction` rule of `c1`'s curve type that fits its size and is a tee. `Err` (a
+/// reason) when `f` is not an elbow joined to two curves, when no rule fits
+/// or when the family cannot make the tee.
+pub fn upgrade_plan(doc: &Document, f: ElementId) -> Result<ChangePlan, String> {
+    let e = fitting_of(doc, f, FittingPartType::Elbow)?;
+    let rs = [reach(doc, f, 0), reach(doc, f, 1)];
+    let (Some(a), Some(b)) = (reach_info(doc, rs[0]), reach_info(doc, rs[1])) else {
+        return Err(format!(
+            "{} needs a curve on both connectors to become a tee",
+            e.label()
+        ));
+    };
+    let ft = rule_of_part(doc, &a, FittingPartType::Tee)
+        .ok_or_else(|| format!("the type has no tee rule for {}", size_text(&a.size)))?;
+    let run_on = Want {
+        dir: -a.out,
+        size: a.size,
+        up: a.up,
+    };
+    let mut tee = place(
+        doc,
+        ft,
+        info_point(&a),
+        &[(&a).into(), run_on, (&b).into()],
+        None,
+        e.level_id,
+    )?;
+    tee.reuse = Some(f);
+    Ok(ChangePlan {
+        fitting: f,
+        plan: NodePlan {
+            fittings: vec![tee],
+            rows: vec![
+                row(Target::New(0, 0), curve_target(&a)),
+                row(Target::New(0, 2), curve_target(&b)),
+            ],
+            warnings: Vec::new(),
+        },
+        gone: chained(&rs),
+    })
+}
+
+/// Downgrade a tee to an elbow (ADR 0019 amendment 4): the tee needs
+/// exactly one open connector, a run end (`c1` or `c2`); the elbow is the
+/// first `elbow` rule of the remaining run curve's type that fits its size
+/// and joins that curve to the branch (through a transition when their
+/// sizes differ). `Err` (a reason) otherwise.
+pub fn downgrade_plan(doc: &Document, f: ElementId) -> Result<ChangePlan, String> {
+    let e = fitting_of(doc, f, FittingPartType::Tee)?;
+    let rs = [reach(doc, f, 0), reach(doc, f, 1), reach(doc, f, 2)];
+    if rs.contains(&Reach::Other) {
+        return Err(format!(
+            "{} is joined to an element that is not a curve",
+            e.label()
+        ));
+    }
+    let open: Vec<usize> = (0..3).filter(|i| rs[*i] == Reach::Open).collect();
+    let run = match open.as_slice() {
+        [0] => 1,
+        [1] => 0,
+        [] => return Err(format!("{} has no open connector", e.label())),
+        [2] => return Err(format!("{}'s branch is open, not a run end", e.label())),
+        _ => return Err(format!("{} has more than one open connector", e.label())),
+    };
+    let (Some(r), Some(br)) = (reach_info(doc, rs[run]), reach_info(doc, rs[2])) else {
+        return Err(format!("{} is not joined to curves", e.label()));
+    };
+    let ft = rule_of_part(doc, &r, FittingPartType::Elbow)
+        .ok_or_else(|| format!("the type has no elbow rule for {}", size_text(&r.size)))?;
+    let point = info_point(&r);
+    let theta = (-r.out.dot(br.out)).clamp(-1.0, 1.0).acos();
+    let want_br = Want {
+        size: r.size,
+        ..Want::from(&br)
+    };
+    let mut elbow = place(
+        doc,
+        ft,
+        point,
+        &[(&r).into(), want_br],
+        Some(theta),
+        e.level_id,
+    )?;
+    elbow.reuse = Some(f);
+    let mut plan = NodePlan {
+        fittings: vec![elbow],
+        rows: vec![row(Target::New(0, 0), curve_target(&r))],
+        warnings: Vec::new(),
+    };
+    if same_size(&r.size, &br.size) {
+        plan.rows.push(row(Target::New(0, 1), curve_target(&br)));
+    } else {
+        let at = planned_connector(doc, &plan.fittings[0], 1).unwrap_or(point);
+        if !chain_transition(doc, &mut plan, (0, 1), at, r.size, &br) {
+            return Err(format!(
+                "no transition fits between {} and {}",
+                size_text(&r.size),
+                size_text(&br.size)
+            ));
+        }
+    }
+    Ok(ChangePlan {
+        fitting: f,
+        plan,
+        gone: chained(&rs),
+    })
 }

@@ -352,12 +352,16 @@ fn apply_plan(tx: &mut Transaction, plan: &NodePlan) -> Result<Vec<ElementId>, C
         let id = match f.reuse {
             Some(r) => {
                 let params = f.params.clone();
-                let (p, rot, up) = (f.point, f.rotation, f.up);
+                let (p, rot, up, t) = (f.point, f.rotation, f.up, f.family_type);
                 tx.modify(r, |e| {
+                    e.type_id = Some(t);
                     if let ElementBody::FamilyInstance(fi) = &mut e.body {
                         fi.point = p;
                         fi.rotation = rot;
                         fi.up = Some(up);
+                        // The plan places the fitting unflipped, as new ones.
+                        fi.flip_facing = false;
+                        fi.flip_hand = false;
                     }
                     e.params.extend(params);
                     Ok(())
@@ -2256,6 +2260,93 @@ impl Command for RegenerateMepFittings {
             out.extend(reresolve(tx, at, false)?);
         }
         Ok(json!({ "fittings": out }))
+    }
+}
+
+/// Change a fitting in place by a [`resolve::ChangePlan`] (ADR 0019
+/// amendment 4): the fitting keeps its id; its rows and chained
+/// transitions go, its old family's instance parameters are dropped, and
+/// the plan gives its new type, placement and rows.
+fn change_fitting(
+    tx: &mut Transaction,
+    element: ElementId,
+    planner: fn(&Document, ElementId) -> Result<resolve::ChangePlan, String>,
+) -> Result<CommandOutput, CommandError> {
+    tx.element(element)?;
+    let curves: Vec<ElementId> = fitting_curves(tx.doc(), element)
+        .into_iter()
+        .map(|(c, _)| c)
+        .collect();
+    prepare_routing(tx, &curves)?;
+    let change = planner(tx.doc(), element)
+        .map_err(|why| err("ferro.mep.fitting_not_changeable", why).on(element))?;
+    let old_keys: Vec<String> = tx
+        .doc()
+        .get(element)
+        .and_then(|e| {
+            let te = tx.doc().get(e.type_id?)?;
+            crate::model::family_type::definition_of(tx.doc(), te)
+        })
+        .map(|d| d.parameters.iter().map(|p| p.key.clone()).collect())
+        .unwrap_or_default();
+    for g in change.gone.iter().chain(std::iter::once(&element)) {
+        for u in rows_of(tx.doc(), *g) {
+            tx.remove_relationship(u)?;
+        }
+    }
+    for g in &change.gone {
+        tx.delete(*g)?;
+    }
+    tx.modify(element, |e| {
+        e.params.retain(|k, _| !old_keys.contains(k));
+        Ok(())
+    })?;
+    let fittings = apply_plan(tx, &change.plan)?;
+    let part = change.plan.fittings.first().map(|f| f.part);
+    Ok(json!({
+        "element": element,
+        "part": part,
+        "fittings": fittings,
+        "deleted": change.gone,
+    }))
+}
+
+/// Upgrade an elbow to a tee (Revit `+` on a fitting, ADR 0019 amendment
+/// 4): the fitting keeps its id and becomes the first `junction` rule of
+/// the curve type at its `c1` that fits the size; the curve at `c1` stays
+/// the main run, the curve at `c2` becomes the branch `c3`, and the new
+/// `c2` is left open, in line with `c1`. Fails with
+/// `ferro.mep.fitting_not_changeable` (not an elbow joined to two curves,
+/// no rule for the size, or a family that cannot make it) or
+/// `ferro.model.not_found`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UpgradeFitting {
+    pub element: ElementId,
+}
+
+impl Command for UpgradeFitting {
+    const NAME: &'static str = "upgrade_fitting";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        change_fitting(tx, self.element, resolve::upgrade_plan)
+    }
+}
+
+/// Downgrade a tee to an elbow (Revit `−` on a fitting, ADR 0019 amendment
+/// 4): the tee needs exactly one open connector, a run end; the fitting
+/// keeps its id and becomes the first `elbow` rule that fits the size,
+/// joining the remaining run curve to the branch (with a transition when
+/// their sizes differ). Fails with `ferro.mep.fitting_not_changeable` (not
+/// a tee, open connectors other than one run end, no rule for the size, or
+/// a family that cannot make it) or `ferro.model.not_found`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DowngradeFitting {
+    pub element: ElementId,
+}
+
+impl Command for DowngradeFitting {
+    const NAME: &'static str = "downgrade_fitting";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        change_fitting(tx, self.element, resolve::downgrade_plan)
     }
 }
 

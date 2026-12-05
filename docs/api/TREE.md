@@ -2637,6 +2637,9 @@ Automatic fittings at nodes (ADR 0019 §7.5), as a pure plan: which fittings go 
 - fn `cap_plan` — A cap on an open curve end (Revit *Cap Open Ends*), from the cap rule of
 - fn `connected_to` — The connector of `e` connected to curve end `at`, through an MEP
 - fn `node_of` — The curve ends at the node of curve end `at` and the fitting there:
+- struct `ChangePlan` — A fitting changed in place (ADR 0019 amendment 4): the node plan, whose
+- fn `upgrade_plan` — Upgrade an elbow to a tee (ADR 0019 amendment 4): the curve at `c1`
+- fn `downgrade_plan` — Downgrade a tee to an elbow (ADR 0019 amendment 4): the tee needs
 
 ### `ferro_core::model::mep::system`
 
@@ -3312,6 +3315,8 @@ MEP commands (ADR 0019 §9): pipes, ducts, cable trays, conduits and flex curves
 - struct `ConnectMep` — Connect two MEP elements (ADR 0019 §9, verb `connect`, Revit *Connect
 - struct `CreateMepCaps` — Cap open curve ends (ADR 0019 §9, Revit *Cap Open Ends*) with the cap
 - struct `RegenerateMepFittings` — Re-apply routing preferences (ADR 0019 §7.3) at the nodes of
+- struct `UpgradeFitting` — Upgrade an elbow to a tee (Revit `+` on a fitting, ADR 0019 amendment
+- struct `DowngradeFitting` — Downgrade a tee to an elbow (Revit `−` on a fitting, ADR 0019 amendment
 - struct `CreateMepSystemType` — Create an MEP system type (ADR 0019 §6). The category follows the
 - struct `SetMepSystemType` — Edit an MEP system type in place. A new classification must stay in the
 - struct `CreateMepSystem` — Create a system (ADR 0019 §6, Revit *Create System*) of `system_type`
