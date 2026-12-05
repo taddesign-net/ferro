@@ -9857,6 +9857,29 @@ def reload_central(*, resolutions: Optional[Dict[str, Any]] = None) -> Dict[str,
     return _call("reload_central", args)
 
 
+def compact_central(*, wait_s: Optional[float] = None) -> Dict[str, Any]:
+    """Compact Central (ADR 0020 §4.8): under the central's sync lock, move the change
+    sets and bases older than the central's current base into its archive/ folder. It
+    archives, never deletes: copies synced before the base still pull from archive/, and
+    get_element_history and get_blame still read archived sets. The open model and its
+    undo are unchanged. Calling it again with nothing new before the base moves nothing.
+    Refused with ferro.worksharing.central_busy, moving nothing, while another sync
+    holds the lock past `wait_s` or is still writing a change set. Returns base_seq,
+    change_sets (archived seqs), bases (archived seqs).
+
+    Args:
+        wait_s: Seconds to wait for another sync to finish (default 30). minimum=0.
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if wait_s is not None:
+        args["wait_s"] = wait_s
+    return _call("compact_central", args)
+
+
 def relinquish_elements(*, elements: Optional[Sequence[ElementId]] = None) -> Dict[str, Any]:
     """Give back ownership of `elements`, or of everything this copy holds when omitted.
     Refused with ferro.worksharing.unsynced_changes, releasing nothing, when one has
@@ -10242,6 +10265,7 @@ TOOL_NAMES = (
     "create_local",
     "synchronize_central",
     "reload_central",
+    "compact_central",
     "relinquish_elements",
     "request_elements",
     "set_editing_request",

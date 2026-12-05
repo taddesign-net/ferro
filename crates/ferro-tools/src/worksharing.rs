@@ -19,12 +19,16 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+/// How long `compact_central` waits for the sync lock by default.
+const COMPACT_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// The worksharing tool and query names, in [`tools`] order.
 pub const NAMES: &[&str] = &[
     "create_central",
     "create_local",
     "synchronize_central",
     "reload_central",
+    "compact_central",
     "relinquish_elements",
     "request_elements",
     "set_editing_request",
@@ -205,6 +209,9 @@ pub fn tools() -> Vec<Value> {
         crate::tool("reload_central", "Reload Latest (ADR 0020 §4.5): pull and merge the others' changes as a sync does, write nothing to the central, and save the local copy; this copy's changes stay unsynchronised. Undo is cleared. Conflicts as synchronize_central.",
             json!({"resolutions": resolutions}),
             &[]),
+        crate::tool("compact_central", "Compact Central (ADR 0020 §4.8): under the central's sync lock, move the change sets and bases older than the central's current base into its archive/ folder. It archives, never deletes: copies synced before the base still pull from archive/, and get_element_history and get_blame still read archived sets. The open model and its undo are unchanged. Calling it again with nothing new before the base moves nothing. Refused with ferro.worksharing.central_busy, moving nothing, while another sync holds the lock past `wait_s` or is still writing a change set. Returns base_seq, change_sets (archived seqs), bases (archived seqs).",
+            json!({"wait_s": {"type": "number", "minimum": 0, "description": "Seconds to wait for another sync to finish (default 30)"}}),
+            &[]),
         crate::tool("relinquish_elements", "Give back ownership of `elements`, or of everything this copy holds when omitted. Refused with ferro.worksharing.unsynced_changes, releasing nothing, when one has changes not yet synchronised. Returns released (ownership keys) and through_workset (elements held only through an editable workset, kept).",
             json!({"elements": elements.clone()}),
             &[]),
@@ -352,6 +359,22 @@ fn on_local(
                 "compacted": synced.compacted,
                 "synced_seq": synced.local.synced_seq,
                 "warnings": failures_json(&synced.warnings),
+            }))
+        }
+        "compact_central" => {
+            let wait = match args.get("wait_s") {
+                None | Some(Value::Null) => COMPACT_WAIT,
+                Some(v) => match v.as_f64().map(std::time::Duration::try_from_secs_f64) {
+                    Some(Ok(d)) => d,
+                    _ => return err("wait_s must be a number of seconds, 0 or more".into()),
+                },
+            };
+            let done =
+                ferro_worksharing::compact_central(&w.path, wait).map_err(|f| refused(&f))?;
+            Ok(json!({
+                "base_seq": done.base_seq,
+                "change_sets": done.change_sets,
+                "bases": done.bases,
             }))
         }
         "relinquish_elements" => {

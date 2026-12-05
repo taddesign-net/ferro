@@ -350,3 +350,105 @@ fn worksharing_proposal_without_a_central_commits() {
     reject_proposal(&mut d.s, None);
     assert_eq!(d.name(w), "Free", "rejected");
 }
+
+fn files(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .map(|d| {
+            d.flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    names
+}
+
+/// ADR 0020 §4.8, §8: `compact_central` archives the change sets and bases
+/// before the base and never deletes; a copy synced before it still pulls;
+/// a second call moves nothing; a busy central refuses and moves nothing.
+#[test]
+fn worksharing_compact_central_archives_and_never_deletes() {
+    use ferro_worksharing::{Owner, CENTRAL_BUSY};
+    let dir = tempfile::tempdir().unwrap();
+    let (mut an, mut binh, w1, w2, central) = shared(dir.path());
+    let names = tools();
+    let t = names
+        .iter()
+        .find(|t| t["name"] == "compact_central")
+        .expect("compact_central is listed");
+    let d = t["description"].as_str().unwrap_or_default();
+    assert!(d.contains("archives, never deletes") && d.contains(CENTRAL_BUSY));
+
+    // An writes set 1, and the sync moves the base to 1 (as auto-compaction does).
+    let id = an.id(w1);
+    an.ok("set_name", json!({"element": id, "name": "A"}));
+    let path = an.ws.as_ref().unwrap().path().to_path_buf();
+    let options = SyncOptions {
+        compact_after: 1,
+        ..SyncOptions::default()
+    };
+    let r = ferro_worksharing::synchronize_central(
+        &path,
+        an.s.doc(),
+        an.s.journal(),
+        &options,
+        an.s.kernel(),
+    )
+    .unwrap();
+    assert_eq!((r.written, r.compacted), (Some(1), Some(1)));
+    let c = Central::open(&central).unwrap();
+    let live = files(&c.root().join("changes"));
+    assert!(live.contains(&"1.json".to_string()), "{live:?}");
+
+    // Binh, synced at 0, compacts: set 1 and base 0 move to archive/.
+    let id2 = binh.id(w2);
+    binh.ok("set_name", json!({"element": id2, "name": "B"}));
+    let (doc, depth) = (binh.s.doc().clone(), binh.s.undo_depth());
+    let r = binh.ok("compact_central", json!({"wait_s": 0.2}));
+    assert_eq!(r, json!({"base_seq": 1, "change_sets": [1], "bases": [0]}));
+    assert_eq!(
+        files(&c.root().join("archive").join("changes")),
+        ["1.claim", "1.json"]
+    );
+    assert_eq!(files(&c.root().join("archive").join("base")), ["0.fro"]);
+    assert!(!files(&c.root().join("changes")).contains(&"1.json".to_string()));
+    assert!(c.base_path(1).exists(), "the current base stays");
+    assert_eq!(
+        (binh.s.doc(), binh.s.undo_depth()),
+        (&doc, depth),
+        "the model is unchanged"
+    );
+
+    // History still reads the archived set; Binh still pulls it.
+    let h = binh.ok("get_element_history", json!({"element": w1.to_string()}));
+    assert_eq!(h["history"].as_array().map(Vec::len), Some(1), "{h}");
+    let r = binh.ok("synchronize_central", json!({"comment": "after compact"}));
+    assert_eq!((&r["pulled"], &r["written"]), (&json!([1]), &json!(2)));
+    assert_eq!(binh.name(w1), "A");
+
+    // Nothing new before the base: nothing moves.
+    let r = binh.ok("compact_central", json!({}));
+    assert_eq!((&r["change_sets"], &r["bases"]), (&json!([]), &json!([])));
+
+    // Another sync holds the lock: refused, nothing moves.
+    let other = Owner {
+        user: "other".into(),
+        local_copy: Uid(7),
+    };
+    let guard = c
+        .lock_sync(&other, std::time::Duration::from_millis(100))
+        .unwrap();
+    let before = files(&c.root().join("archive").join("changes"));
+    let e = binh.fail("compact_central", json!({"wait_s": 0.1}));
+    assert_eq!(code(&e), CENTRAL_BUSY, "{e}");
+    assert_eq!(files(&c.root().join("archive").join("changes")), before);
+    drop(guard);
+
+    // Bad waits and a model that is not workshared.
+    for wait in [json!(-1), json!("soon"), json!(1e300)] {
+        let e = binh.fail("compact_central", json!({"wait_s": wait}));
+        assert!(e.to_string().contains("wait_s"), "{e}");
+    }
+    let e = Desk::new(1).fail("compact_central", json!({}));
+    assert!(e.to_string().contains("needs a workshared model"), "{e}");
+}
