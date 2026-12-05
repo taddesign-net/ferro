@@ -58,6 +58,8 @@ shows in red at the bottom left; the ✓ sits 24 px from the last pick.
 - Never add a wall-creating path that bypasses `create_walls` /
   `create_wall` / `create_arc_wall`; joins depend on them.
 - Never flatten a sloped base silently: refuse with text.
+- Arc and NURBS walls join like straight walls (ADR 0001 am. 2), but a curved
+  wall end touching a frozen wall stays square (no extension into the Form).
 
 ## Lessons
 - Clicking the top of a box used to give a wall at the level: base z now

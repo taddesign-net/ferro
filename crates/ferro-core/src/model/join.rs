@@ -83,8 +83,12 @@ pub(crate) type EndCorners = (Point2, Point2);
 
 /// Newton iterations allowed for one curved-wall corner (ADR 0001 am. 2 §2).
 pub(crate) const CORNER_ITERS: usize = 32;
-/// A corner has converged when the two faces are this close (mm).
-const CORNER_TOL: f64 = 1e-7;
+/// A corner has converged when the two faces are this close (mm): well
+/// inside `VERTEX_TOL`, and above the station-to-point noise of long NURBS
+/// curves (about 1e-5 mm through `param_at_length`).
+const CORNER_TOL: f64 = tol::VERTEX_TOL * 1e-2;
+/// Finite-difference step (mm of station) for the corner Jacobian.
+const CORNER_STEP: f64 = 1e-3;
 
 /// A wall reduced to what end joins need (plan, mm).
 #[derive(Debug, Clone)]
@@ -298,7 +302,7 @@ impl PlanWall {
 /// (ADR 0001 am. 2 §2). `None` when it does not converge in `iters` steps.
 fn refine(x: &PlanWall, ox: f64, y: &PlanWall, oy: f64, q: Point2, iters: usize) -> Option<Point2> {
     let (mut u, mut v) = (x.station_of(q), y.station_of(q));
-    let h = 1e-3;
+    let h = CORNER_STEP;
     for _ in 0..iters {
         let (fx, fy) = (x.face(u, ox), y.face(v, oy));
         let g = fx - fy;
@@ -380,7 +384,11 @@ fn butt_curved(
     if xt.perp_dot(dy).abs() < 1e-3 {
         return None; // parallel: no butt
     }
-    let inside = x.at(x.length() * 0.5).0;
+    // A point two thicknesses in from the joint tells the side, even on a
+    // hooked or > 180° curve.
+    let len = x.length();
+    let inward = (2.0 * (x.ext - x.int)).min(len);
+    let inside = x.at(if x_at_start { inward } else { len - inward }).0;
     let ny = Vec2::new(-dy.y, dy.x);
     let near_is_ext = (inside - py).dot(ny) >= 0.0;
     let face = if near_is_ext != far { y.ext } else { y.int };

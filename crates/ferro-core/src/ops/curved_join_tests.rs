@@ -410,3 +410,28 @@ fn the_join_distance_edge_is_join_tol() {
         }
     }
 }
+
+#[test]
+fn a_40_m_nurbs_wall_joins_at_its_far_end() {
+    let long = [
+        (0.0, 0.0),
+        (10000.0, 3000.0),
+        (20000.0, -2000.0),
+        (30000.0, 2500.0),
+        (40000.0, 0.0),
+    ];
+    for (deg, x0) in PLACEMENTS {
+        let at = format!("{deg}° / {x0}");
+        let tr = placed(deg, x0);
+        let mut s = session();
+        let (_, n) = nurbs_wall(&mut s, &tr, &long);
+        assert!(layout(&s, n).length() > 40000.0, "{at}");
+        let w = straight(&mut s, &tr, (40000.0, 0.0), (40000.0, -3000.0));
+        let c = corners(&s, n, 1).expect("far end mitred, not square");
+        let ln = layout(&s, n);
+        on_face(&ln, c.0, ln.ext, &at);
+        on_face(&ln, c.1, ln.int, &at);
+        shared(&s, &[n, w], c, &at);
+        opposite(&s, n, w, c, &at);
+    }
+}
