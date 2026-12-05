@@ -14,8 +14,10 @@ use std::time::Duration;
 
 /// `format` key of `central.json`.
 pub const CENTRAL_FORMAT: &str = "ferro-central";
-/// Central folder format this crate reads and writes.
-pub const CENTRAL_FORMAT_VERSION: u32 = 1;
+/// Central folder format this crate writes; version 1 is still read.
+pub const CENTRAL_FORMAT_VERSION: u32 = 2;
+/// `retain_compactions` of a new central (ADR 0020 §13.1).
+pub const DEFAULT_RETAIN_COMPACTIONS: u32 = 10;
 
 const FOLDERS: [&str; 4] = ["base", "changes", "locks", "requests"];
 
@@ -35,6 +37,12 @@ pub struct CentralInfo {
     pub ownership_mode: OwnershipMode,
     /// Seq of the newest base snapshot, `base/<base_seq>.fro`.
     pub base_seq: u64,
+    /// Archive generations `compact_central` keeps; `None` keeps all.
+    #[serde(default)]
+    pub retain_compactions: Option<u32>,
+    /// Newest change set seq whose file was deleted from the archive.
+    #[serde(default)]
+    pub removed_through: Option<u64>,
 }
 
 /// A central folder `<project>.ferro-central/` on a file share (ADR 0020 §4.1).
@@ -52,6 +60,17 @@ pub struct Compacted {
     pub change_sets: Vec<u64>,
     /// Seqs of the bases moved to `archive/base/`.
     pub bases: Vec<u64>,
+    /// What was deleted from `archive/` beyond `retain_compactions`.
+    pub removed: Removed,
+}
+
+/// Seqs of the archived change sets and bases a compaction deleted.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Removed {
+    /// Deleted `archive/changes/<seq>.json`.
+    pub change_sets: Vec<u64>,
+    /// Deleted `archive/base/<seq>.fro`.
+    pub bases: Vec<u64>,
 }
 
 /// What [`Central::read_after`] read.
@@ -65,8 +84,20 @@ pub struct ReadSets {
 }
 
 impl Central {
-    /// Make a new central at `root` (absent or empty) with `base` as `base/0.fro`.
+    /// Make a new central at `root` (absent or empty) with `base` as
+    /// `base/0.fro`, keeping [`DEFAULT_RETAIN_COMPACTIONS`] generations.
     pub fn create(root: &Path, project: Uid, base: &Document) -> Result<Central, Failure> {
+        Self::create_retaining(root, project, base, Some(DEFAULT_RETAIN_COMPACTIONS))
+    }
+
+    /// [`Central::create`] keeping `retain_compactions` archive generations
+    /// (`None`: all).
+    pub fn create_retaining(
+        root: &Path,
+        project: Uid,
+        base: &Document,
+        retain_compactions: Option<u32>,
+    ) -> Result<Central, Failure> {
         if let Ok(mut entries) = fs::read_dir(root) {
             if entries.next().is_some() {
                 return Err(failure(
@@ -91,6 +122,8 @@ impl Central {
             project,
             ownership_mode: OwnershipMode::Strict,
             base_seq: 0,
+            retain_compactions,
+            removed_through: None,
         };
         central.save_info(&info)?;
         Ok(central)
@@ -125,19 +158,25 @@ impl Central {
     /// Read and check `central.json`.
     pub fn info(&self) -> Result<CentralInfo, Failure> {
         let path = self.root.join("central.json");
-        let bytes = read_optional(&path)?
-            .ok_or_else(|| failure(INVALID_CENTRAL, format!("{} is missing", path.display())))?;
+        let Some(bytes) = read_optional(&path)? else {
+            if !self.root.is_dir() {
+                return Err(unreachable(&self.root, std::io::ErrorKind::NotFound.into()));
+            }
+            return Err(failure(
+                INVALID_CENTRAL,
+                format!("{} is missing", path.display()),
+            ));
+        };
         let bad = |why: String| failure(INVALID_CENTRAL, format!("{}: {why}", path.display()));
         let v: serde_json::Value =
             serde_json::from_slice(&bytes).map_err(|e| bad(e.to_string()))?;
         if v.get("format").and_then(|f| f.as_str()) != Some(CENTRAL_FORMAT) {
             return Err(bad("not a ferro-central".into()));
         }
-        if v.get("format_version").and_then(|f| f.as_u64())
-            != Some(u64::from(CENTRAL_FORMAT_VERSION))
-        {
+        let version = v.get("format_version").and_then(|f| f.as_u64());
+        if !version.is_some_and(|n| (1..=u64::from(CENTRAL_FORMAT_VERSION)).contains(&n)) {
             return Err(bad(format!(
-                "format_version is not {CENTRAL_FORMAT_VERSION}"
+                "format_version is not 1 to {CENTRAL_FORMAT_VERSION}"
             )));
         }
         serde_json::from_value(v).map_err(|e| bad(e.to_string()))
@@ -149,9 +188,14 @@ impl Central {
         self.save_info(info)
     }
 
+    /// Write `central.json`, always as the current format version.
     fn save_info(&self, info: &CentralInfo) -> Result<(), Failure> {
-        let mut bytes =
-            serde_json::to_vec_pretty(info).map_err(|e| failure(INVALID_CENTRAL, e.to_string()))?;
+        let info = CentralInfo {
+            format_version: CENTRAL_FORMAT_VERSION,
+            ..info.clone()
+        };
+        let mut bytes = serde_json::to_vec_pretty(&info)
+            .map_err(|e| failure(INVALID_CENTRAL, e.to_string()))?;
         bytes.push(b'\n');
         write_atomic(&self.root.join("central.json"), &bytes)
     }
@@ -267,9 +311,10 @@ impl Central {
     }
 
     /// Move change sets, claims and bases older than `base_seq` into
-    /// `archive/` (`compact_central`, ADR 0020 §4.8; under `sync.lock`).
-    /// Nothing is deleted, and readers still find archived files. Refused
-    /// with `central_busy` while a fresh claim has no change set.
+    /// `archive/` (`compact_central`, ADR 0020 §4.8; under `sync.lock`),
+    /// then delete the archive generations beyond `retain_compactions`
+    /// (§13.3). Refused with `central_busy` while a fresh claim has no
+    /// change set.
     pub fn compact(&self, guard: &SyncGuard) -> Result<Compacted, Failure> {
         self.check_guard(guard)?;
         let base_seq = self.info()?.base_seq;
@@ -293,6 +338,7 @@ impl Central {
             base_seq,
             change_sets: Vec::new(),
             bases: Vec::new(),
+            removed: Removed::default(),
         };
         for (folder, ext, keep) in [
             ("changes", "json", base_seq + 1),
@@ -320,6 +366,74 @@ impl Central {
         }
         out.change_sets.sort_unstable();
         out.bases.sort_unstable();
+        out.removed = self.remove_beyond_retention()?;
+        Ok(out)
+    }
+
+    /// Mark the archive generations beyond `retain_compactions` removed in
+    /// `central.json`, then delete every archived file marked removed (the
+    /// rest of a deletion a crash stopped included). One generation is an
+    /// archived base and the change sets up to the next base.
+    fn remove_beyond_retention(&self) -> Result<Removed, Failure> {
+        let mut info = self.info()?;
+        let bases_dir = self.archive("base");
+        let mut kept: Vec<u64> = if bases_dir.is_dir() {
+            list(&bases_dir, "fro")?
+                .iter()
+                .filter_map(|s| s.parse().ok())
+                .filter(|&b| info.removed_through.is_none_or(|r| b >= r))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        kept.sort_unstable();
+        if let Some(n) = info.retain_compactions.map(|n| n as usize) {
+            if kept.len() > n {
+                let through = match n {
+                    0 => info.base_seq,
+                    _ => kept[kept.len() - n],
+                };
+                if info.removed_through.is_none_or(|r| through > r) {
+                    info.removed_through = Some(through);
+                    self.save_info(&info)?;
+                }
+            }
+        }
+        let mut out = Removed::default();
+        let Some(through) = info.removed_through else {
+            return Ok(out);
+        };
+        for (folder, ext, gone) in [
+            ("changes", "json", through + 1),
+            ("changes", "claim", through + 1),
+            ("base", "fro", through),
+        ] {
+            let dir = self.archive(folder);
+            if !dir.is_dir() {
+                continue;
+            }
+            for seq in list(&dir, ext)?
+                .iter()
+                .filter_map(|s| s.parse::<u64>().ok())
+            {
+                if seq >= gone {
+                    continue;
+                }
+                let path = dir.join(format!("{seq}.{ext}"));
+                match fs::remove_file(&path) {
+                    Ok(()) => {}
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                    Err(e) => return Err(unreachable(&path, e)),
+                }
+                match ext {
+                    "json" => out.change_sets.push(seq),
+                    "fro" => out.bases.push(seq),
+                    _ => {}
+                }
+            }
+        }
+        out.change_sets.sort_unstable();
+        out.bases.sort_unstable();
         Ok(out)
     }
 
@@ -329,7 +443,18 @@ impl Central {
     }
 
     /// The change sets after `seq` up to a fresh claim, and that claim.
+    /// Refused with `invalid_central` when sets after `seq` were removed
+    /// (`seq` before `removed_through`).
     pub fn read_after(&self, seq: u64) -> Result<ReadSets, Failure> {
+        if let Some(r) = self.info()?.removed_through.filter(|&r| seq < r) {
+            return Err(failure(
+                INVALID_CENTRAL,
+                format!(
+                    "change sets after {seq} through {r} were removed from {}",
+                    self.root.display()
+                ),
+            ));
+        }
         let written = self.seqs("json")?;
         let claims: BTreeMap<u64, PathBuf> = self
             .seqs("claim")?

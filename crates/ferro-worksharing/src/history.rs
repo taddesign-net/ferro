@@ -3,10 +3,11 @@
 
 use crate::central::Central;
 use crate::change_set::{Author, ChangeSet};
-use ferro_core::model::change::{escape, Change};
-use ferro_core::model::Uid;
+use ferro_core::model::change::{diff_results, escape, Change};
+use ferro_core::model::{Document, Uid};
 use ferro_core::ops::Failure;
-use serde_json::Value;
+use serde::Serialize;
+use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 /// One change set that touched an element (`get_element_history`).
@@ -44,6 +45,76 @@ pub struct BlameLine {
     pub removed: bool,
 }
 
+/// Marker for change sets deleted from the archive (ADR 0020 §13.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ArchivedAndRemoved {
+    /// The central's `removed_through`.
+    pub through_seq: u64,
+}
+
+/// A path whose last setter was deleted from the archive (`get_blame`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ArchivedPath {
+    /// A property path (`/elements/<uid>/name`).
+    pub path: String,
+    /// Where its last setter went.
+    pub archived_and_removed: ArchivedAndRemoved,
+}
+
+/// An element's history with the archive-removal marker
+/// (`get_element_history`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ElementHistory {
+    /// The change sets still in the central, newest first.
+    pub entries: Vec<HistoryEntry>,
+    /// Set when the element's history reaches back past `removed_through`.
+    pub archived_and_removed: Option<ArchivedAndRemoved>,
+}
+
+/// An element's blame with the paths whose setters were removed
+/// (`get_blame`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ElementBlame {
+    /// Paths last set by a change set still in the central.
+    pub lines: Vec<BlameLine>,
+    /// Paths last set before `removed_through`.
+    pub archived_and_removed: Vec<ArchivedPath>,
+}
+
+impl ElementHistory {
+    /// The tool result rows: one per entry, newest first, then the marker.
+    pub fn to_rows(&self) -> Vec<Value> {
+        let mut rows: Vec<Value> = self
+            .entries
+            .iter()
+            .map(|h| json!({"seq": h.seq, "change_set": h.uid, "author": h.author, "time": h.time, "comment": h.comment, "paths": h.paths}))
+            .collect();
+        rows.extend(
+            self.archived_and_removed
+                .map(|m| json!({ "archived_and_removed": m })),
+        );
+        rows
+    }
+}
+
+impl ElementBlame {
+    /// The tool result rows, by path: blame lines and removed paths.
+    pub fn to_rows(&self) -> Vec<Value> {
+        let mut rows: Vec<(String, Value)> = self
+            .lines
+            .iter()
+            .map(|b| (b.path.clone(), json!({"path": b.path, "seq": b.seq, "author": b.author, "time": b.time, "comment": b.comment, "removed": b.removed})))
+            .collect();
+        rows.extend(
+            self.archived_and_removed
+                .iter()
+                .map(|a| (a.path.clone(), json!(a))),
+        );
+        rows.sort_by(|a, b| a.0.cmp(&b.0));
+        rows.into_iter().map(|(_, v)| v).collect()
+    }
+}
+
 fn element_path(element: Uid) -> String {
     format!("/elements/{element}")
 }
@@ -55,9 +126,65 @@ fn under(path: &str, prefix: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('/'))
 }
 
-/// Every change set of the central, oldest first.
+/// Every change set still in the central, oldest first.
 fn change_sets(central: &Central) -> Result<Vec<ChangeSet>, Failure> {
-    central.change_sets_after(0)
+    central.change_sets_after(central.info()?.removed_through.unwrap_or(0))
+}
+
+/// The element's leaf paths in the oldest base kept after a removal, and
+/// `removed_through`; `None` when nothing was removed or the element was
+/// not in that base (its history starts after the removal).
+fn before_removal(
+    central: &Central,
+    element: Uid,
+) -> Result<Option<(ArchivedAndRemoved, Vec<String>)>, Failure> {
+    let Some(through_seq) = central.info()?.removed_through else {
+        return Ok(None);
+    };
+    let base = central.read_base(through_seq)?;
+    let prefix = element_path(element);
+    let added =
+        diff_results(&Document::new(""), &base).map_err(|e| crate::failure(e.code, e.message))?;
+    let mut paths = Vec::new();
+    for change in &added {
+        if let Change::Set { path, value } = change {
+            if under(path, &prefix) || under(&prefix, path) {
+                leaves(path, value, &mut paths);
+            }
+        }
+    }
+    paths.retain(|p| under(p, &prefix));
+    Ok((!paths.is_empty()).then_some((ArchivedAndRemoved { through_seq }, paths)))
+}
+
+/// [`get_element_history`] with the `archived_and_removed` marker
+/// (ADR 0020 §13.5).
+pub fn element_history(central: &Central, element: Uid) -> Result<ElementHistory, Failure> {
+    Ok(ElementHistory {
+        entries: get_element_history(central, element)?,
+        archived_and_removed: before_removal(central, element)?.map(|(m, _)| m),
+    })
+}
+
+/// [`get_blame`] with the paths whose last setter was deleted from the
+/// archive (ADR 0020 §13.5).
+pub fn element_blame(central: &Central, element: Uid) -> Result<ElementBlame, Failure> {
+    let lines = get_blame(central, element)?;
+    let archived_and_removed = match before_removal(central, element)? {
+        None => Vec::new(),
+        Some((marker, paths)) => paths
+            .into_iter()
+            .filter(|p| !lines.iter().any(|l| under(p, &l.path) || under(&l.path, p)))
+            .map(|path| ArchivedPath {
+                path,
+                archived_and_removed: marker,
+            })
+            .collect(),
+    };
+    Ok(ElementBlame {
+        lines,
+        archived_and_removed,
+    })
 }
 
 /// The change sets that touched `element`, newest first, with the paths

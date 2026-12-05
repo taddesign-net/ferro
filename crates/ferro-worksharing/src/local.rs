@@ -4,7 +4,7 @@
 //! a document without worksets still makes a central, with per-element
 //! ownership only.
 
-use crate::central::Central;
+use crate::central::{Central, DEFAULT_RETAIN_COMPACTIONS};
 use crate::{failure, INVALID_CENTRAL};
 use ferro_core::algo::Kernel;
 use ferro_core::model::change::{diff_results, Change};
@@ -59,7 +59,8 @@ pub fn central_state(
 
 /// Save as central (`create_central`): `doc` becomes `base/0.fro` of a new
 /// central at `root`, and the file at `local_path` (with `journal`) its
-/// first local copy.
+/// first local copy; the central keeps [`DEFAULT_RETAIN_COMPACTIONS`]
+/// archive generations.
 pub fn create_central(
     root: &Path,
     doc: &Document,
@@ -67,7 +68,28 @@ pub fn create_central(
     local_path: &Path,
     user: &str,
 ) -> Result<(Central, LocalCopy), ferro_core::ops::Failure> {
-    let central = Central::create(root, new_uid(), doc)?;
+    create_central_retaining(
+        root,
+        doc,
+        journal,
+        local_path,
+        user,
+        Some(DEFAULT_RETAIN_COMPACTIONS),
+    )
+}
+
+/// [`create_central`] keeping `retain_compactions` archive generations
+/// (`None`: all; `Some(0)`: each `compact_central` deletes every archived
+/// generation, ADR 0020 §13.1).
+pub fn create_central_retaining(
+    root: &Path,
+    doc: &Document,
+    journal: &[JournalEntry],
+    local_path: &Path,
+    user: &str,
+    retain_compactions: Option<u32>,
+) -> Result<(Central, LocalCopy), ferro_core::ops::Failure> {
+    let central = Central::create_retaining(root, new_uid(), doc, retain_compactions)?;
     let local = LocalCopy {
         central: absolute(root),
         local_copy: new_uid(),

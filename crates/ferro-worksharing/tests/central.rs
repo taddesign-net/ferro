@@ -60,7 +60,9 @@ fn create_writes_the_layout_and_open_reads_it() {
     let opened = Central::open(c.root()).unwrap();
     let info = opened.info().unwrap();
     assert_eq!(info.format, CENTRAL_FORMAT);
-    assert_eq!(info.format_version, 1);
+    assert_eq!(info.format_version, 2);
+    assert_eq!(info.retain_compactions, Some(10));
+    assert_eq!(info.removed_through, None);
     assert_eq!(info.project, Uid::from_name("p"));
     assert_eq!(info.ownership_mode, OwnershipMode::Strict);
     assert_eq!(info.base_seq, 0);
@@ -89,7 +91,7 @@ fn create_refuses_a_folder_with_files_and_open_refuses_a_non_central() {
     let c = new_central(tmp.path());
     fs::write(
         c.root().join("central.json"),
-        r#"{"format":"ferro-central","format_version":2}"#,
+        r#"{"format":"ferro-central","format_version":3}"#,
     )
     .unwrap();
     let e = Central::open(c.root()).unwrap_err();
