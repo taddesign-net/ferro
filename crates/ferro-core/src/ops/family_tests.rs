@@ -1576,6 +1576,14 @@ fn bundled_mep_families_connect_every_pipe_and_duct_connector_to_a_curve_of_its_
     )
     .output["element"]
         .clone();
+    let drainage = serde_json::to_value(super::mep_commands::drainage_pipe_segment()).unwrap();
+    let drainage = run(
+        &mut s,
+        "create_pipe_type",
+        json!({"name": "Drainage", "segments": [drainage]}),
+    )
+    .output["element"]
+        .clone();
     let all = BUILTIN_MEP_TERMINALS.iter().chain(&BUILTIN_MEP_EQUIPMENT);
     for (k, (_, name, text)) in all.enumerate() {
         let pkg = builtin(text).expect("bundled family parses");
@@ -1619,12 +1627,16 @@ fn bundled_mep_families_connect_every_pipe_and_duct_connector_to_a_curve_of_its_
                     }
                     other => panic!("{what}: connector {other:?}"),
                 };
-                let o = run(
-                    &mut s,
-                    tool,
-                    json!({"level": level, "points": [c.origin, end], "size": size,
-                           "start": {"element": e, "connector": c.index}}),
-                );
+                let mut args = json!({"level": level, "points": [c.origin, end], "size": size,
+                                      "start": {"element": e, "connector": c.index}});
+                // Fixture drains run in PVC-U drainage pipe (M7-14.33): its sizes
+                // hold the TCVN 4474 drain diameters (75 too); a fan coil's
+                // condensate stays on the default pipe.
+                let fixture = pkg.family.category == Category::PlumbingFixtures;
+                if fixture && c.classification == Some(mep::SystemClassification::Sanitary) {
+                    args["type"] = drainage.clone();
+                }
+                let o = run(&mut s, tool, args);
                 assert!(
                     o.warnings.is_empty(),
                     "{what} {:?}: {:?}",
