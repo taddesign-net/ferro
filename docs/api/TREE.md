@@ -1266,6 +1266,7 @@ The viewport (Viewport dock tab): navigation, snapping, selection, tool interact
 - struct `SceneText` — Scene text of one frame: glyph quads (model mm, atlas uv, colour), the
 - fn `frame_outline` — The closed outline (block points) of tag frame `frame` around a block at
 - fn `plane_point` — The model point of text-block point (`u`, `v`) (points, `v` down) on a
+- fn `free_label_rect` — Where a label of `size` with its bottom-left at `at` goes so it does not
 
 ### `ferro_app::ui::visibility_graphics`
 

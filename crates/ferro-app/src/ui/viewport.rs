@@ -269,6 +269,7 @@ impl FerroApp {
             .pointer_hover_pos()
             .filter(|p| rect.contains(*p))
             .and_then(|p| overlay_pick(&hits, p));
+        let mut labels: Vec<Rect> = Vec::new();
         for (f, hit) in frames.iter().zip(&hits) {
             let width = if hovered == Some(f.element) { 2.6 } else { 1.6 };
             let stroke = egui::Stroke::new(width, theme.accent);
@@ -285,13 +286,14 @@ impl FerroApp {
                 .clone()
                 .unwrap_or_else(|| format!("Work plane {}", f.element.0));
             if let Some(at) = screen(f.outline[3]).filter(|p| rect.contains(*p)) {
-                painter.text(
-                    at + Vec2::new(4.0, -4.0),
-                    egui::Align2::LEFT_BOTTOM,
-                    &name,
+                let galley = painter.layout_no_wrap(
+                    name.clone(),
                     egui::FontId::proportional(12.0),
                     theme.accent,
                 );
+                let r = free_label_rect(at + Vec2::new(4.0, -4.0), galley.size(), &labels);
+                painter.galley(r.min, galley, theme.accent);
+                labels.push(r);
             }
             if let Some(s) = hit.segments.first() {
                 let at = Rect::from_center_size(s[0].lerp(s[1], 0.5), Vec2::splat(6.0));
@@ -2556,5 +2558,40 @@ mod scene_text_tests {
             },
         );
         assert!(near(o, Vec2::ZERO) && near(tl, Vec2::ZERO));
+    }
+}
+
+/// Where a label of `size` with its bottom-left at `at` goes so it does not
+/// overlap the labels already placed (`placed`): moved up one row at a time.
+pub(crate) fn free_label_rect(at: Pos2, size: Vec2, placed: &[Rect]) -> Rect {
+    let mut r = Rect::from_min_size(at - Vec2::new(0.0, size.y), size);
+    for _ in 0..placed.len() {
+        match placed.iter().find(|p| p.intersects(r)) {
+            Some(p) => r = r.translate(Vec2::new(0.0, p.min.y - 2.0 - r.max.y)),
+            None => break,
+        }
+    }
+    r
+}
+
+#[cfg(test)]
+mod label_tests {
+    use super::*;
+
+    #[test]
+    fn work_plane_labels_at_the_same_corner_stack_without_overlap() {
+        let size = Vec2::new(80.0, 14.0);
+        let at = Pos2::new(100.0, 200.0);
+        let a = free_label_rect(at, size, &[]);
+        let near = |p: Pos2, q: Pos2| (p - q).length() < 1e-3;
+        assert!(near(a.min, Pos2::new(100.0, 186.0)) && near(a.max, Pos2::new(180.0, 200.0)));
+        let b = free_label_rect(at, size, &[a]);
+        assert!(!b.intersects(a), "{a:?} {b:?}");
+        assert!(b.max.y <= a.min.y && (a.min.y - b.max.y - 2.0).abs() < 1e-3);
+        let c = free_label_rect(at + Vec2::new(5.0, 3.0), size, &[a, b]);
+        assert!(!c.intersects(a) && !c.intersects(b), "{c:?}");
+        // Far away: left where it is.
+        let d = free_label_rect(Pos2::new(600.0, 200.0), size, &[a, b, c]);
+        assert!(near(d.min, Pos2::new(600.0, 186.0)), "{d:?}");
     }
 }
