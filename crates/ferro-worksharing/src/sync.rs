@@ -443,6 +443,28 @@ pub fn synchronize_central(
     })
 }
 
+/// Compact Central (`compact_central`, ADR 0020 §4.8) from the local copy
+/// at `local_path`: under `sync.lock` (waiting up to `wait`), move change
+/// sets and bases older than the central's base into `archive/`. Nothing
+/// is deleted; syncs, history and blame still read archived sets. Calling
+/// it again with nothing new to archive changes nothing.
+///
+/// # Errors
+/// `central_busy` (another sync holds the lock, or a fresh claim has no
+/// change set), and the codes of opening the local copy and the central.
+pub fn compact_central(
+    local_path: &Path,
+    wait: std::time::Duration,
+) -> Result<crate::central::Compacted, Failure> {
+    let (local, central) = open(local_path)?;
+    let owner = Owner {
+        user: local.user.clone(),
+        local_copy: local.local_copy,
+    };
+    let guard = central.lock_sync(&owner, wait)?;
+    central.compact(&guard)
+}
+
 /// Reload Latest (`reload_central`, ADR 0020 §4.5): pull and merge as a
 /// sync does, write nothing to the central, and save the local copy; my
 /// changes stay unsynchronised.
@@ -475,6 +497,7 @@ pub fn reload_central(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::history::{get_blame, get_element_history};
     use crate::local::{central_state, create_central, create_local};
     use ferro_core::model::change::diff;
     use ferro_core::model::{Combination, ElementId};
@@ -827,7 +850,16 @@ mod tests {
 
     /// A dead sync's claim on seq 1, fresh; returns its path.
     fn dead_claim(o: &Office) -> PathBuf {
-        let claim = o.central.root().join("changes").join("1.claim");
+        dead_claim_at(o, 1)
+    }
+
+    /// A dead sync's claim on `seq`, fresh; returns its path.
+    fn dead_claim_at(o: &Office, seq: u64) -> PathBuf {
+        let claim = o
+            .central
+            .root()
+            .join("changes")
+            .join(format!("{seq}.claim"));
         std::fs::write(
             &claim,
             r#"{"owner":{"user":"dead","local_copy":"0"},"since":0}"#,
@@ -935,6 +967,114 @@ mod tests {
         let e = o.b.sync(&SyncOptions::default()).unwrap_err();
         assert_eq!(e.failure.code, SYNC_CONFLICT);
         assert_eq!(e.conflicts.len(), 1);
+    }
+
+    fn archived(o: &Office, folder: &str) -> Vec<String> {
+        let dir = o.central.root().join("archive").join(folder);
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .map(|d| {
+                d.flatten()
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
+            .unwrap_or_default();
+        names.sort();
+        names
+    }
+
+    /// An explicit compaction archives the sets and bases before the base;
+    /// a copy synced before it still pulls them from `archive/`, history
+    /// and blame are unchanged, a new copy opens, and a second call archives
+    /// nothing.
+    #[test]
+    fn compact_central_archives_and_an_old_copy_still_pulls() {
+        let mut o = office(false);
+        let c_path = o.central.root().parent().unwrap().join("chi.fro");
+        create_local(&o.central, &c_path, "chi", None).unwrap();
+        let mut c = Desk::open(c_path);
+        let options = SyncOptions {
+            compact_after: 3,
+            ..SyncOptions::default()
+        };
+        for (i, h) in [3100.0, 3200.0, 3300.0].into_iter().enumerate() {
+            let w = o.a.wall(i % 2);
+            run(
+                &mut o.a.s,
+                "set_wall_height",
+                json!({"wall": w, "height": h}),
+            );
+            o.a.sync(&options).unwrap();
+        }
+        assert_eq!(o.central.info().unwrap().base_seq, 3);
+        let wall = o.a.s.doc().get(o.a.wall(0)).unwrap().uid;
+        let history = get_element_history(&o.central, wall).unwrap();
+        let blame = get_blame(&o.central, wall).unwrap();
+        assert!(!history.is_empty());
+        let wait = std::time::Duration::from_millis(200);
+        let done = compact_central(&o.a.path, wait).unwrap();
+        assert_eq!(
+            (done.base_seq, done.change_sets.clone(), done.bases.clone()),
+            (3, vec![1, 2, 3], vec![0])
+        );
+        assert_eq!(
+            archived(&o, "changes"),
+            ["1.claim", "1.json", "2.claim", "2.json", "3.claim", "3.json"]
+        );
+        assert_eq!(archived(&o, "base"), ["0.fro"]);
+        assert!(o.central.base_path(3).exists(), "the current base stays");
+        assert_eq!(get_element_history(&o.central, wall).unwrap(), history);
+        assert_eq!(get_blame(&o.central, wall).unwrap(), blame);
+        // Chi synced at 0, before the base: pulls 1–3 from the archive.
+        let wc = c.wall(1);
+        run(&mut c.s, "set_name", json!({"element": wc, "name": "C"}));
+        let r = c.sync(&SyncOptions::default()).unwrap();
+        assert_eq!((r.pulled, r.written), (vec![1, 2, 3], Some(4)));
+        let r = o.b.sync(&SyncOptions::default()).unwrap();
+        assert_eq!(r.pulled, vec![1, 2, 3, 4]);
+        o.a.sync(&SyncOptions::default()).unwrap();
+        same(o.a.s.doc(), c.s.doc());
+        same(o.b.s.doc(), c.s.doc());
+        let fresh = o.central.root().parent().unwrap().join("dung.fro");
+        create_local(&o.central, &fresh, "dung", None).unwrap();
+        same(Desk::open(fresh).s.doc(), o.a.s.doc());
+        // Nothing new before the base: nothing moves.
+        let again = compact_central(&o.a.path, wait).unwrap();
+        assert_eq!((again.change_sets.len(), again.bases.len()), (0, 0));
+        assert_eq!(
+            archived(&o, "changes"),
+            ["1.claim", "1.json", "2.claim", "2.json", "3.claim", "3.json"]
+        );
+    }
+
+    /// Compaction waits for the lock and for a sync still writing: both
+    /// refuse with `central_busy` and move nothing.
+    #[test]
+    fn compact_central_refuses_while_busy() {
+        let mut o = office(false);
+        let w = o.a.wall(0);
+        run(&mut o.a.s, "set_name", json!({"element": w, "name": "A"}));
+        let options = SyncOptions {
+            compact_after: 1,
+            ..SyncOptions::default()
+        };
+        o.a.sync(&options).unwrap();
+        assert_eq!(o.central.info().unwrap().base_seq, 1);
+        let wait = std::time::Duration::from_millis(100);
+        let other = Owner {
+            user: "other".into(),
+            local_copy: Uid(7),
+        };
+        let guard = o.central.lock_sync(&other, wait).unwrap();
+        let e = compact_central(&o.b.path, wait).unwrap_err();
+        assert_eq!(e.code, CENTRAL_BUSY);
+        drop(guard);
+        let claim = dead_claim_at(&o, 2);
+        let e = compact_central(&o.b.path, wait).unwrap_err();
+        assert_eq!(e.code, CENTRAL_BUSY);
+        assert!(archived(&o, "changes").is_empty(), "nothing moved");
+        make_stale(&claim);
+        let done = compact_central(&o.b.path, wait).unwrap();
+        assert_eq!(done.change_sets, vec![1]);
     }
 
     #[test]
