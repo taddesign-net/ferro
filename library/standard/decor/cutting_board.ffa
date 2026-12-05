@@ -1,0 +1,486 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "e6cbce1d-f475-8033-b676-abc3f3271db7",
+    "name": "Cutting Board",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 380.0,
+        "min": 200.0,
+        "max": 600.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 250.0,
+        "min": 150.0,
+        "max": 400.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 25.0,
+        "min": 12.0,
+        "max": 50.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "fbdf98d5-9475-8b26-a8d9-2fe1f24f227c",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "-Width / 2",
+            "Depth / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "board",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2) + (min(20mm, 0.1 * Depth))",
+            "-(Depth / 2)"
+          ],
+          {
+            "at": [
+              "Width / 2 - (min(20mm, 0.1 * Depth))",
+              "-(Depth / 2)"
+            ],
+            "through": [
+              "Width / 2 - (0.29289322 * (min(20mm, 0.1 * Depth)))",
+              "-(Depth / 2) + (0.29289322 * (min(20mm, 0.1 * Depth)))"
+            ]
+          },
+          [
+            "Width / 2",
+            "-(Depth / 2) + (min(20mm, 0.1 * Depth))"
+          ],
+          {
+            "at": [
+              "Width / 2",
+              "Depth / 2 - (min(20mm, 0.1 * Depth))"
+            ],
+            "through": [
+              "Width / 2 - (0.29289322 * (min(20mm, 0.1 * Depth)))",
+              "Depth / 2 - (0.29289322 * (min(20mm, 0.1 * Depth)))"
+            ]
+          },
+          [
+            "Width / 2 - (min(20mm, 0.1 * Depth))",
+            "Depth / 2"
+          ],
+          {
+            "at": [
+              "-(Width / 2) + (min(20mm, 0.1 * Depth))",
+              "Depth / 2"
+            ],
+            "through": [
+              "-(Width / 2) + (0.29289322 * (min(20mm, 0.1 * Depth)))",
+              "Depth / 2 - (0.29289322 * (min(20mm, 0.1 * Depth)))"
+            ]
+          },
+          [
+            "-(Width / 2)",
+            "Depth / 2 - (min(20mm, 0.1 * Depth))"
+          ],
+          {
+            "at": [
+              "-(Width / 2)",
+              "-(Depth / 2) + (min(20mm, 0.1 * Depth))"
+            ],
+            "through": [
+              "-(Width / 2) + (0.29289322 * (min(20mm, 0.1 * Depth)))",
+              "-(Depth / 2) + (0.29289322 * (min(20mm, 0.1 * Depth)))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "board_fine",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2) + (min(20mm, 0.1 * Depth))",
+            "-(Depth / 2)"
+          ],
+          {
+            "at": [
+              "Width / 2 - (min(20mm, 0.1 * Depth))",
+              "-(Depth / 2)"
+            ],
+            "through": [
+              "Width / 2 - (0.29289322 * (min(20mm, 0.1 * Depth)))",
+              "-(Depth / 2) + (0.29289322 * (min(20mm, 0.1 * Depth)))"
+            ]
+          },
+          [
+            "Width / 2",
+            "-(Depth / 2) + (min(20mm, 0.1 * Depth))"
+          ],
+          {
+            "at": [
+              "Width / 2",
+              "Depth / 2 - (min(20mm, 0.1 * Depth))"
+            ],
+            "through": [
+              "Width / 2 - (0.29289322 * (min(20mm, 0.1 * Depth)))",
+              "Depth / 2 - (0.29289322 * (min(20mm, 0.1 * Depth)))"
+            ]
+          },
+          [
+            "Width / 2 - (min(20mm, 0.1 * Depth))",
+            "Depth / 2"
+          ],
+          {
+            "at": [
+              "-(Width / 2) + (min(20mm, 0.1 * Depth))",
+              "Depth / 2"
+            ],
+            "through": [
+              "-(Width / 2) + (0.29289322 * (min(20mm, 0.1 * Depth)))",
+              "Depth / 2 - (0.29289322 * (min(20mm, 0.1 * Depth)))"
+            ]
+          },
+          [
+            "-(Width / 2)",
+            "Depth / 2 - (min(20mm, 0.1 * Depth))"
+          ],
+          {
+            "at": [
+              "-(Width / 2)",
+              "-(Depth / 2) + (min(20mm, 0.1 * Depth))"
+            ],
+            "through": [
+              "-(Width / 2) + (0.29289322 * (min(20mm, 0.1 * Depth)))",
+              "-(Depth / 2) + (0.29289322 * (min(20mm, 0.1 * Depth)))"
+            ]
+          }
+        ],
+        "start": "min(3mm, 0.2 * Height) + 1mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "foot_fr",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "0.38 * Width",
+              "0.36 * Depth - (min(8mm, 0.04 * Depth))"
+            ],
+            "through": [
+              "0.38 * Width + (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "0.36 * Depth - (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          },
+          {
+            "at": [
+              "0.38 * Width + (min(8mm, 0.04 * Depth))",
+              "0.36 * Depth"
+            ],
+            "through": [
+              "0.38 * Width + (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "0.36 * Depth + (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          },
+          {
+            "at": [
+              "0.38 * Width",
+              "0.36 * Depth + (min(8mm, 0.04 * Depth))"
+            ],
+            "through": [
+              "0.38 * Width - (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "0.36 * Depth + (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          },
+          {
+            "at": [
+              "0.38 * Width - (min(8mm, 0.04 * Depth))",
+              "0.36 * Depth"
+            ],
+            "through": [
+              "0.38 * Width - (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "0.36 * Depth - (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "min(3mm, 0.2 * Height)",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "foot_fl",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "-0.38 * Width",
+              "0.36 * Depth - (min(8mm, 0.04 * Depth))"
+            ],
+            "through": [
+              "-0.38 * Width + (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "0.36 * Depth - (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          },
+          {
+            "at": [
+              "-0.38 * Width + (min(8mm, 0.04 * Depth))",
+              "0.36 * Depth"
+            ],
+            "through": [
+              "-0.38 * Width + (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "0.36 * Depth + (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          },
+          {
+            "at": [
+              "-0.38 * Width",
+              "0.36 * Depth + (min(8mm, 0.04 * Depth))"
+            ],
+            "through": [
+              "-0.38 * Width - (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "0.36 * Depth + (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          },
+          {
+            "at": [
+              "-0.38 * Width - (min(8mm, 0.04 * Depth))",
+              "0.36 * Depth"
+            ],
+            "through": [
+              "-0.38 * Width - (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "0.36 * Depth - (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "min(3mm, 0.2 * Height)",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "foot_br",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "0.38 * Width",
+              "-0.36 * Depth - (min(8mm, 0.04 * Depth))"
+            ],
+            "through": [
+              "0.38 * Width + (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "-0.36 * Depth - (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          },
+          {
+            "at": [
+              "0.38 * Width + (min(8mm, 0.04 * Depth))",
+              "-0.36 * Depth"
+            ],
+            "through": [
+              "0.38 * Width + (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "-0.36 * Depth + (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          },
+          {
+            "at": [
+              "0.38 * Width",
+              "-0.36 * Depth + (min(8mm, 0.04 * Depth))"
+            ],
+            "through": [
+              "0.38 * Width - (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "-0.36 * Depth + (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          },
+          {
+            "at": [
+              "0.38 * Width - (min(8mm, 0.04 * Depth))",
+              "-0.36 * Depth"
+            ],
+            "through": [
+              "0.38 * Width - (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "-0.36 * Depth - (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "min(3mm, 0.2 * Height)",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "foot_bl",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "-0.38 * Width",
+              "-0.36 * Depth - (min(8mm, 0.04 * Depth))"
+            ],
+            "through": [
+              "-0.38 * Width + (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "-0.36 * Depth - (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          },
+          {
+            "at": [
+              "-0.38 * Width + (min(8mm, 0.04 * Depth))",
+              "-0.36 * Depth"
+            ],
+            "through": [
+              "-0.38 * Width + (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "-0.36 * Depth + (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          },
+          {
+            "at": [
+              "-0.38 * Width",
+              "-0.36 * Depth + (min(8mm, 0.04 * Depth))"
+            ],
+            "through": [
+              "-0.38 * Width - (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "-0.36 * Depth + (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          },
+          {
+            "at": [
+              "-0.38 * Width - (min(8mm, 0.04 * Depth))",
+              "-0.36 * Depth"
+            ],
+            "through": [
+              "-0.38 * Width - (0.70710678 * (min(8mm, 0.04 * Depth)))",
+              "-0.36 * Depth - (0.70710678 * (min(8mm, 0.04 * Depth)))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "min(3mm, 0.2 * Height)",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "300 × 200 × 20",
+      "values": {
+        "Depth": 200.0,
+        "Height": 20.0,
+        "Width": 300.0
+      }
+    },
+    {
+      "name": "380 × 250 × 25",
+      "values": {
+        "Depth": 250.0,
+        "Height": 25.0,
+        "Width": 380.0
+      }
+    },
+    {
+      "name": "450 × 300 × 30",
+      "values": {
+        "Depth": 300.0,
+        "Height": 30.0,
+        "Width": 450.0
+      }
+    },
+    {
+      "name": "500 × 350 × 40",
+      "values": {
+        "Depth": 350.0,
+        "Height": 40.0,
+        "Width": 500.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACOElEQVR42u2bv07CQByAfTO2ewhmGwdMJ0cTEpIOTsaFBzDhBXQgLjLh5u5C3HyNny2l1kIbSnvt/fu+m9j4vvZy9I5eXQEAAAAAAAAAAAAAAAAAAABAX9S8HKGpT9RGiZLkMCLJPgWSIZdPZHs0khAipDe71MkHEeGcfBkh8i9CW/lirHyK0DTng4jQVd6LCH3lnY5w6Zz3KoJueaciDCV/FGGjJgHKWx1hLHkrI4wtb1UEU/JWRMjko/QrbA0PIxFskTcSwTb5USPYKl9GSIaLYLv80baK7giZvgvyg0UwudhZEcHFAFojZD94IicTaIqg5F1uxdX7QEMEJT/yLWuZuR9h3iPALh0eROiyraLm8SFAGSFyamHsGSHf4nz6SxBmhP3DLxGI4GWES5dI3yJE3VYGfyJkd0HXp0QvVoeoawAflsjs6k/7BKiPsEs/2R8hXwViWfYN4GKEUn6pJ4BLEaryS1noCuBChHzOl/K5vuZzZ1sj5PKLivx0qGP3IsLakgijylcjzGoiJP7Ln4sw1raKUXnTEayQNxMhPyusysfm/4o7TgRL5ceJYLn8sBEckR8qglPy1W2V/hESN+WbI7Q/flm5euV1RGiUt/O/pHojeCd/PkJyeIgq3jPzUL45wqs8yE0+s/cbGf+f5h2d8+0iFDsKX/IpH/ImL/JcUfdU/vTkoT5AHM67ho8nAbya8+0iXMtc7uWuuO6hyFcyhPqyNQAAAAAAAAAAAAAAAAAAAMAQ/AKATYGNIjwSvAAAAABJRU5ErkJggg=="
+}

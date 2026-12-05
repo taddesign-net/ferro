@@ -1,0 +1,278 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "dda6d22c-9a5a-8514-85e4-9e607ecdba07",
+    "name": "Knife Block",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 150.0,
+        "min": 100.0,
+        "max": 250.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0,
+        "min": 120.0,
+        "max": 250.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 250.0,
+        "min": 180.0,
+        "max": 320.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Handle material",
+        "key": "family.handle_material",
+        "uid": "d3d05ee8-8ea3-8f24-a629-65d2aea3709f",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "-Width / 2",
+            "Depth / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "block",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "-(Depth / 2)",
+            0.0
+          ],
+          [
+            "Depth / 2",
+            0.0
+          ],
+          [
+            "Depth / 2",
+            "0.55 * Height"
+          ],
+          [
+            "-0.4 * Depth",
+            "Height"
+          ],
+          [
+            "-(Depth / 2)",
+            "Height"
+          ]
+        ],
+        "start": "-Width / 2",
+        "end": "Width / 2",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "knife_1",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "-0.35 * Depth",
+            "0.975 * Height + 1mm"
+          ],
+          [
+            "-0.1 * Depth",
+            "0.85 * Height + 1mm"
+          ],
+          [
+            "-0.1 * Depth",
+            "0.85 * Height + 1mm + (min(20mm, 0.15 * Height))"
+          ],
+          [
+            "-0.35 * Depth",
+            "0.975 * Height + 1mm + (min(20mm, 0.15 * Height))"
+          ]
+        ],
+        "start": "-0.3 * Width - (min(6mm, 0.05 * Width))",
+        "end": "-0.3 * Width + (min(6mm, 0.05 * Width))",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "knife_2",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "-0.2 * Depth",
+            "0.9 * Height + 1mm"
+          ],
+          [
+            "0.05 * Depth",
+            "0.775 * Height + 1mm"
+          ],
+          [
+            "0.05 * Depth",
+            "0.775 * Height + 1mm + (min(20mm, 0.15 * Height))"
+          ],
+          [
+            "-0.2 * Depth",
+            "0.9 * Height + 1mm + (min(20mm, 0.15 * Height))"
+          ]
+        ],
+        "start": "-0.1 * Width - (min(6mm, 0.05 * Width))",
+        "end": "-0.1 * Width + (min(6mm, 0.05 * Width))",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "knife_3",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "-0.35 * Depth",
+            "0.975 * Height + 1mm"
+          ],
+          [
+            "-0.1 * Depth",
+            "0.85 * Height + 1mm"
+          ],
+          [
+            "-0.1 * Depth",
+            "0.85 * Height + 1mm + (min(20mm, 0.15 * Height))"
+          ],
+          [
+            "-0.35 * Depth",
+            "0.975 * Height + 1mm + (min(20mm, 0.15 * Height))"
+          ]
+        ],
+        "start": "0.1 * Width - (min(6mm, 0.05 * Width))",
+        "end": "0.1 * Width + (min(6mm, 0.05 * Width))",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "knife_4",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "-0.2 * Depth",
+            "0.9 * Height + 1mm"
+          ],
+          [
+            "0.05 * Depth",
+            "0.775 * Height + 1mm"
+          ],
+          [
+            "0.05 * Depth",
+            "0.775 * Height + 1mm + (min(20mm, 0.15 * Height))"
+          ],
+          [
+            "-0.2 * Depth",
+            "0.9 * Height + 1mm + (min(20mm, 0.15 * Height))"
+          ]
+        ],
+        "start": "0.3 * Width - (min(6mm, 0.05 * Width))",
+        "end": "0.3 * Width + (min(6mm, 0.05 * Width))",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "110 × 170 × 230",
+      "values": {
+        "Depth": 170.0,
+        "Height": 230.0,
+        "Width": 110.0
+      }
+    },
+    {
+      "name": "150 × 200 × 250",
+      "values": {
+        "Depth": 200.0,
+        "Height": 250.0,
+        "Width": 150.0
+      }
+    },
+    {
+      "name": "200 × 200 × 260",
+      "values": {
+        "Depth": 200.0,
+        "Height": 260.0,
+        "Width": 200.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEv0lEQVR42u2dQW7rIBCGe7PuOIT3XVVwhUqReoAuyA3eGbqysuoxssw5eMaAGQyxceKYwR7Qa56TVur/ef4ZwC5+e6NGjRo1atSoYWjsnV26/n5c8epDfSumDghBi/9Wf7YfDoKWr8/+P4Dgw0D4OoL8L6ZuqlV8gNBHQPfVvO4cQuf9Tvyt7w6Cfsf8/2//EJiSVr7r7h3WA9h5TmAXPpLPFbevzQBgtxCM+2GXiln5TJ1GiXF3ELT7w/BvlckHbS//3JsBQvjnq8P7LtyvOx9SoHO/k3+20eAhMJskd1Eide3nNtc7+d79ZwDAQTCft8oMmSqvDka+c/s4+Rn5jWKj7NACAH81Q9DuZ+DMhvJM+J8UA+aA2aHpLDBKjHVBMPK9XBYlPyNfBmMDHx/CjhOrhQDDv+mdPna/6F75nbGB/lTayBlNn1SV8s8J+WF1GNtD2NiQYMZg4qLC8PdeD499dYjtIYA5ZC/eFc3K5Qt77IpdWB0YKI4SmMO9WweASyrceSfIHTfBTCBdHHlw/k/1AIjlazk/XddnO5TPhoFwa4WeB2CwNHr56AHE4W/k/Khr908ksgGbGRswEP7oAaTkG787AKls4NYFxIz7awBwSY30dT13AJrR580C96MHkHY/74UYACxwv/d6nvuRAzDhz/vqDt3vBP72AOLswMB5nnY/agBm0ZPZXB/LkUGy82431cEf8wn34wbQr/qxLtCvQziHE530RNhXh9j953oAuEVPCCA90QndLgEAoeDCecr9aAH4NX8PQATLHG3S/S0AMHa/uCMfIQB4ycMBiJc5wlp/GsZ+DkCO+7ECAGv+OtdfbWa/jVb6ZDA2cIb4tNUhx/0oAYSXPPQv/xnIudnz7GcCcbKDqwJT7kcIAIb/+KJHCMDneqHGPyMz3Y8OQEp+qsvEVCjdp92PD0B0xW8eQKP4xPexWfmIAOTKvyWmQqk+735UAHLDH84Emsnwn3c/IgBL5Ptc/6z7MQFQfIF8B0FOyGeZ8lEAyHd/Xs91PxIA+naHdmX5Ilt+cQBL3T/f892PA4DiK8tni+QXBlDW/cUBlHZ/YQDl3V8aQHH3FwWAwf0FAeBwfzEAWNxfDgAS9xcCgMf9RQDENzqXlb8xAFzuLwFgYg5fRv6mALC5f3sAas0IWEf+xgB+++s8Ek34bw5AX+r8tRe7WhTyCwBYA8Ja4V8MwHMQ1pRfEMDjENYL/+IAHoGwrnwEAJZBWDf80QCAELaVjwhATiSwlcMfHYBpCPwF8hECuAdBviD80QKIIbQvko8YQAiBvST80QPwEF4lvwIAV3BLHAEgAASAABAAAkAACAABIAAEgAAQAAJAAAgAASAAz/bTkQGc+r8723AzNUwANhePCYAoIR4LAFFyD8HSAETpDRRLAhAYdo8sBUBg2TrTbHKzLQCBad9Qfaf4YxAeAyAwbpr6GITlAATmHWOXQ1gGQNSwXe4yCPkARE37h3cQLnkQ8gCIGneQN4/J+XkagKh5+/x5CNMAxB6eHTAN4T4AsaenR9yHkAYg9vr8kBhCDEDs+alSMQQI4LRv8ekS+TPsG9gc6XliPieYPSKbIz5RzkD4NIPbQz9T8KjiqVGjRo0aNXztP/yyMo1iSRFuAAAAAElFTkSuQmCC"
+}

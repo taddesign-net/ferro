@@ -1388,7 +1388,9 @@ fn bundled_decor_sits_on_a_table_top_and_a_wall_face_and_follows_a_moved_table()
     let wall = id(&run(
         &mut s,
         "create_wall",
-        json!({"start": p(0.0, 5000.0, 0.0), "end": p(30000.0, 5000.0, 0.0), "height": 3000}),
+        json!({"start": p(0.0, 5000.0, 0.0),
+               "end": p(2000.0 + 1500.0 * BUILTIN_DECOR.len() as f64, 5000.0, 0.0),
+               "height": 3000}),
     ));
     let side = face_towards(&geometry(&s, wall), -Vec3::Y);
     let face_y = geometry(&s, wall).bounding_box().expect("wall").min.y;
@@ -1413,7 +1415,11 @@ fn bundled_decor_sits_on_a_table_top_and_a_wall_face_and_follows_a_moved_table()
             );
             continue;
         }
-        let at = Point3::new(-450.0 + 70.0 * k as f64, 300.0, top_z);
+        let at = Point3::new(
+            -450.0 + 900.0 * k as f64 / BUILTIN_DECOR.len() as f64,
+            300.0,
+            top_z,
+        );
         let e = id(&run(
             &mut s,
             "place_family_instance",

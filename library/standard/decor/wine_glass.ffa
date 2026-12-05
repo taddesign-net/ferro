@@ -1,0 +1,285 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "2ad92a92-de0c-8aa3-be49-d2837769aee6",
+    "name": "Wine Glass",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Diameter",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 90.0,
+        "min": 60.0,
+        "max": 120.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 210.0,
+        "min": 150.0,
+        "max": 260.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Glass material",
+        "key": "family.glass_material",
+        "uid": "46ca47e7-14e1-8a85-b84f-2e296d672502",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "-(Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              0.0
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              0.0
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Glass material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "glass",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "0.425 * Diameter",
+            0.0
+          ],
+          [
+            "0.425 * Diameter",
+            "min(3mm, 0.02 * Height)"
+          ],
+          [
+            "min(4mm, 0.06 * Diameter)",
+            "min(3mm, 0.02 * Height) + 3mm"
+          ],
+          [
+            "min(4mm, 0.06 * Diameter)",
+            "0.45 * Height"
+          ],
+          [
+            "0.125 * Diameter",
+            "0.5 * Height"
+          ],
+          [
+            "0.35 * Diameter",
+            "0.56 * Height"
+          ],
+          [
+            "0.475 * Diameter",
+            "0.66 * Height"
+          ],
+          [
+            "0.5 * Diameter",
+            "0.74 * Height"
+          ],
+          [
+            "0.46 * Diameter",
+            "0.88 * Height"
+          ],
+          [
+            "0.4 * Diameter",
+            "Height"
+          ],
+          [
+            "1mm",
+            "Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Glass material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "glass_hollow",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "0.425 * Diameter",
+            0.0
+          ],
+          [
+            "0.425 * Diameter",
+            "min(3mm, 0.02 * Height)"
+          ],
+          [
+            "min(4mm, 0.06 * Diameter)",
+            "min(3mm, 0.02 * Height) + 3mm"
+          ],
+          [
+            "min(4mm, 0.06 * Diameter)",
+            "0.45 * Height"
+          ],
+          [
+            "0.125 * Diameter",
+            "0.5 * Height"
+          ],
+          [
+            "0.35 * Diameter",
+            "0.56 * Height"
+          ],
+          [
+            "0.475 * Diameter",
+            "0.66 * Height"
+          ],
+          [
+            "0.5 * Diameter",
+            "0.74 * Height"
+          ],
+          [
+            "0.46 * Diameter",
+            "0.88 * Height"
+          ],
+          [
+            "0.4 * Diameter",
+            "Height"
+          ],
+          [
+            "0.4 * Diameter - (min(2mm, 0.025 * Diameter))",
+            "Height"
+          ],
+          [
+            "0.46 * Diameter - (min(2mm, 0.025 * Diameter))",
+            "0.88 * Height"
+          ],
+          [
+            "0.5 * Diameter - (min(2mm, 0.025 * Diameter))",
+            "0.74 * Height"
+          ],
+          [
+            "0.475 * Diameter - (min(2mm, 0.025 * Diameter))",
+            "0.66 * Height"
+          ],
+          [
+            "0.35 * Diameter - (min(2mm, 0.025 * Diameter))",
+            "0.56 * Height"
+          ],
+          [
+            "1mm",
+            "0.5 * Height + 2mm"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Glass material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "Ø80 × 200",
+      "values": {
+        "Diameter": 80.0,
+        "Height": 200.0
+      }
+    },
+    {
+      "name": "Ø90 × 220",
+      "values": {
+        "Diameter": 90.0,
+        "Height": 220.0
+      }
+    },
+    {
+      "name": "Ø100 × 235",
+      "values": {
+        "Diameter": 100.0,
+        "Height": 235.0
+      }
+    },
+    {
+      "name": "Ø70 × 180",
+      "values": {
+        "Diameter": 70.0,
+        "Height": 180.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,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"
+}

@@ -232,6 +232,65 @@
     {
       "category": "furniture",
       "host": "face",
+      "id": "standard/decor/baking_dish",
+      "name": "Baking Dish",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADxElEQVR42u2cP27zIByGe7NsHMJ7Fn8qV4hkyaulSlFukAt07ZApZ8iUJRfhM8H/IAaDDTE474uaKq0S9XnsYAw/+vWFIAiCIAiCIAiCIAiCIAiCIAiCIAjiLeRAGDl8Mjwr2Z59gAQVkOzIhcNf2VkI2LIEcaR7QBU+q7++tyqhPc27I31R4Qt2qr8/2N/2JPTwopVMliHgT/UjF/DYlgQOvzfA0waeN1pjP7o2kHAhu4Thzwb4k9QoOw4EJC5BnPYtfNvD6+HHBSQqQf7Mv8JnI/B6AYlJmIYvNPin+nc6AYlIkDs8N/hTcxE0t4glyB2eO7ydgEglTMHTSXQXAZFJGIMXz93g3QREIsEn/HAcmIiE195+Prz5IhipBMJ+mOj1l8MvESAkHN8vgbB73UgHLwa68+A5Pn/1fAW8vVkCYf88wvP3KdORIKYyfMLLN0xRSwgHH0iC3xmF0PBBJPicVhECwsJHLYEcKlZ1b+qqoLCGj1YCOeTsVr9VPkNC5ggfqQTyFFDVjy5nAp0J30vYxyKhF3CzlLAU/ioNuFeXwOGrTsCUBF/wEUkQ3eBQgE6Cb/hIJPBusGK5IkCVEAo+Agn1SPCJehttvYR9MPjVJZgEyBLKbUqYEsDbbzdSeJ+Ev4UKrCsUeDc4JWAdCd8zJByVKVzCLAX8WiiIXcLxZfI+szoDdmQwFEpVwpG1yzjDibzMrh9wEyBLCHlxtJVw1M5i1n/hzkpA7iggHgkqPFHWJqxXBNwFrC9BhW/ntNsyDWorQCjILTvCOCS8wp+l2+1GgNOYMBkJ6uS9up5FGwHZnDuDuCUMj7YOXnz2HbrAVCSY4Eup96edgEULpTFJMMMTBV48o0sE9BLWvzrMgZ/RBZpqhNaT4AYv161Qf1Pna0lQ4Utr+AVdYAgJlbMEsbQqw8uXQTP8wi7Qv4Sbg4TzyJG/Ohz5vkIlWN1gOAm28MVzWUZfq1bMGQStLcH+yFvAB68o8CxBhc+0tSp0fXi/EsigKuncwIvNFvdn1ZIz/Ht3JIjyCj9nQinhiZqle3d/HyG8HwntWaDi8Z/+PAUUMcMvl0CacUKhqTQj8cMvkyBeQQwlGEnAz5dgFqBfos/i3YLlJqFyFkBT2H9mL8FNAE1p852QMDWtIpbmydbg7SWIdUmyRXg7CdMC6Bb2nJokmATQLe061knQCaAhaoNjlCAKNEbhd19bjCpBFbBp+DEJQwEfAa9KyBsBHwWvLr9s/L+NWM0tfSo8giAIgiAIgiAIgiAIgiAIgiAIgiBB8h+iuA9lOAzimAAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 60.0,
+          "name": "300 × 200 × 60",
+          "width": 300.0
+        },
+        {
+          "height": 65.0,
+          "name": "350 × 250 × 65",
+          "width": 350.0
+        },
+        {
+          "height": 70.0,
+          "name": "400 × 280 × 70",
+          "width": 400.0
+        },
+        {
+          "height": 60.0,
+          "name": "250 × 250 × 60",
+          "width": 250.0
+        }
+      ],
+      "uid": "cbadefd2-d252-8eef-b9d1-c8621bf41e47",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/beer_glass",
+      "name": "Beer Glass",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "height": 150.0,
+          "name": "Ø85 × 150",
+          "width": 85.0
+        },
+        {
+          "height": 160.0,
+          "name": "Ø90 × 160",
+          "width": 90.0
+        },
+        {
+          "height": 175.0,
+          "name": "Ø95 × 175",
+          "width": 95.0
+        }
+      ],
+      "uid": "8004d5eb-8e64-8e02-95b7-760728b88ea5",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
       "id": "standard/decor/bottle_vase",
       "name": "Bottle Vase",
       "pack": "standard",
@@ -259,6 +318,183 @@
         }
       ],
       "uid": "44300059-ae62-8876-ae39-63675f94cb7c",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/bowl",
+      "name": "Bowl",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "height": 60.0,
+          "name": "Ø130 × 60",
+          "width": 130.0
+        },
+        {
+          "height": 70.0,
+          "name": "Ø150 × 70",
+          "width": 150.0
+        },
+        {
+          "height": 75.0,
+          "name": "Ø160 × 75",
+          "width": 160.0
+        },
+        {
+          "height": 85.0,
+          "name": "Ø180 × 85",
+          "width": 180.0
+        }
+      ],
+      "uid": "ccb0a054-635c-83d9-bb29-de1c667dfe10",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/carafe",
+      "name": "Carafe",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFuElEQVR42u2d32scVRTH85/N2/0j9qUgtQ9BZ9snhUJHRqVgRRElm/1hNYbUUmlpkSi02mloi4ktIdI2hCWa0JimazbZtfb9eO6PufN7dpPMlrl37v2SQkMecj73nO85mR97p6bMMssss8wyy6w3u4jD5BFAefx/VQndEmGnySOW/jvPQq2BDS78gPJQN+ASvOND0DkT+N7XMPQZJh/AH6ht+AXqIg/0BQBvY/gzUgGADQSwC304iz9BQGMAH2PqZwHYh0No409oDYDurysBLDAA9yWAB0A0zwBhgX4WfMsALDMAz2FWfxskzrRseTbqUwZgAXvAl/L7Nc37ADyFT7KmAJYZGhcAb4S3YBVWYAk+gPPwHsoW4kXh6twEeRF8hjlAAdyGW3AVNRORDdqPxNMSwGIKgBpM6b4IPGNFcBuVBECqAGAxE4BbDQAvsOuvwK9VzQAbAewggsfoAzdQbVSlPKAhAKzhBLiImkOFu4ABUAUA21UH8KcBYABgF6g4gGUDwAAwAAyA6gEgzigAml8QMQAMAAMA/xY0AKoM4F4uAFd/AL1cADMGgAFgAOgNwBsJQO+bo+dgFACt7wwQZxn2RwDQuhGehf9QL3MBaJwDxPkNwx/CIcuBRxEAjSrkAN//AQOwA89Q91E3UR2U9jnA9/9fDP8lhr+J4a9JAHMIoKl7DhB4LQrAB/BYArgSA6DhbXJifc0K4FAUwEYCQCv+rJBez40T75UogH3pAFEAnfijEp5W+99m++8XwDgAtMoBvv+8AHaFAyQBNHXNAbr/r0UBcAfYlE2QA7iZCkCbHPD3PyiAjVQArRgAbXKA7z8vgMABkgA6CQBa3CfiAxDff14A4wPQYiCqi/0fyBa4mQmgmUCg/FBMrA4LP1wA4R7gA7iSAUB5IyTOEF7JAtg9MgDlL5G1MHyqQcIB0gB0UgAobYTEeSgAHEgHOCoApY2QTgB8//uIgDvAVi6ARloReMoXwAEC6MNzpmgP8AFk9wGFi4AbIFU/BKALT5niANo4CbZSM0BZI6yL8Ics/J4A8ERoSei6UFMoDYCS0wCdAAIH6MPeCQAoOQ0QL1oAf58AgJJG2IoUgO8Afx0TgHJGGEwAg4gDdEX4vycAzAsA6Tao3DRARPh+C9w7IQDFrhMTqyUBRB1gfSSA2cwiUMgIiTOIFIDvAIEFZgPIcgGlpoF6rACKAaDMNECcTqwA9hI94DgAlHmELpgAhjEA3UQTDAAEjbCRXQRqTANNuf9xBzgpACWmgWAC8AsgALA+FoDZTABKTAPBBBB3gMAC8wFku4AC00B4AhhMAEDpp4FwARzEhqAiAJS+CPyLYGkO0E1pgmEA82PYYOk7AUkUQK9oAOV2gU6OAxQDoOStcDZRAGkOMApAU2UAw8gMGDhAZQDsRwqgggB6DMFBjgM8gYepAK6GACg6DhOLAujJ8LMALKUCuD4mgBKPQsThAHrs4zGjBVAgAKf0AF6wu4C9DAcYB0BTBwA7sA1b1QZA3wvYwH+3qgPgnxQAVOuwiuLhr2YCuCwdIHcYVhHAGqwIPYIHcIfprgRwDb5n+iYnbG0ArIAHP4U0F1LbADAADAADQGkAYhCeMAAocQY0Jg6g3IOQ9UYAlPnCOIF77PXoSQEo/QfvEosimBQAGn7pH5Og54jcEQC6hQJw1Th/hOYAga/Eu0HFAbD5R/Cr8JgMsc7gr/puoQBq/OgFVZ4SIt48nMZf+fNCANjiaB6lHpYk3ofwHYMwDT8eG4Ardt6lEFR7VpQ4pxFBCy6w2r0EF48EwBY1T8+jclU9d4Ta4VuI4Gf8Oi9OETmDIC5nAriIAdfkeSOuzAGFX5ziB+tcQAjXUF/A+yiSI1sEHvJ99d8c5OfLnWLBUwwLIy5+2n4e6HX2XHC+4CmoS33EDM5XDYLzB6f0XeKwxcSBixU6dNEss8wyyyyzyrH+B7FUtNEKGIMAAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 220.0,
+          "name": "Ø100 × 220",
+          "width": 100.0
+        },
+        {
+          "height": 260.0,
+          "name": "Ø120 × 260",
+          "width": 120.0
+        },
+        {
+          "height": 300.0,
+          "name": "Ø140 × 300",
+          "width": 140.0
+        }
+      ],
+      "uid": "b3370047-d4f0-8311-a6cf-8356b3e19024",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/cocktail_glass",
+      "name": "Cocktail Glass",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "height": 170.0,
+          "name": "Ø110 × 170",
+          "width": 110.0
+        },
+        {
+          "height": 180.0,
+          "name": "Ø120 × 180",
+          "width": 120.0
+        },
+        {
+          "height": 160.0,
+          "name": "Ø100 × 160",
+          "width": 100.0
+        }
+      ],
+      "uid": "258daeb2-1466-8663-a3b7-e1904666aa3d",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/cooking_pot",
+      "name": "Cooking Pot with Lid",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "height": 140.0,
+          "name": "Ø160 × 140",
+          "width": 160.0
+        },
+        {
+          "height": 170.0,
+          "name": "Ø200 × 170",
+          "width": 200.0
+        },
+        {
+          "height": 200.0,
+          "name": "Ø240 × 200",
+          "width": 240.0
+        },
+        {
+          "height": 240.0,
+          "name": "Ø280 × 240",
+          "width": 280.0
+        }
+      ],
+      "uid": "c9d7fea3-e177-8ae3-99f8-040108f35820",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/cup_and_saucer",
+      "name": "Cup and Saucer",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "height": 60.0,
+          "name": "Ø120 × 60",
+          "width": 120.0
+        },
+        {
+          "height": 80.0,
+          "name": "Ø150 × 80",
+          "width": 150.0
+        },
+        {
+          "height": 85.0,
+          "name": "Ø160 × 85",
+          "width": 160.0
+        }
+      ],
+      "uid": "84c9615a-b3cf-8115-adce-f1ad4aa6266c",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/cutting_board",
+      "name": "Cutting Board",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACOElEQVR42u2bv07CQByAfTO2ewhmGwdMJ0cTEpIOTsaFBzDhBXQgLjLh5u5C3HyNny2l1kIbSnvt/fu+m9j4vvZy9I5eXQEAAAAAAAAAAAAAAAAAAABAX9S8HKGpT9RGiZLkMCLJPgWSIZdPZHs0khAipDe71MkHEeGcfBkh8i9CW/lirHyK0DTng4jQVd6LCH3lnY5w6Zz3KoJueaciDCV/FGGjJgHKWx1hLHkrI4wtb1UEU/JWRMjko/QrbA0PIxFskTcSwTb5USPYKl9GSIaLYLv80baK7giZvgvyg0UwudhZEcHFAFojZD94IicTaIqg5F1uxdX7QEMEJT/yLWuZuR9h3iPALh0eROiyraLm8SFAGSFyamHsGSHf4nz6SxBmhP3DLxGI4GWES5dI3yJE3VYGfyJkd0HXp0QvVoeoawAflsjs6k/7BKiPsEs/2R8hXwViWfYN4GKEUn6pJ4BLEaryS1noCuBChHzOl/K5vuZzZ1sj5PKLivx0qGP3IsLakgijylcjzGoiJP7Ln4sw1raKUXnTEayQNxMhPyusysfm/4o7TgRL5ceJYLn8sBEckR8qglPy1W2V/hESN+WbI7Q/flm5euV1RGiUt/O/pHojeCd/PkJyeIgq3jPzUL45wqs8yE0+s/cbGf+f5h2d8+0iFDsKX/IpH/ImL/JcUfdU/vTkoT5AHM67ho8nAbya8+0iXMtc7uWuuO6hyFcyhPqyNQAAAAAAAAAAAAAAAAAAAMAQ/AKATYGNIjwSvAAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 20.0,
+          "name": "300 × 200 × 20",
+          "width": 300.0
+        },
+        {
+          "height": 25.0,
+          "name": "380 × 250 × 25",
+          "width": 380.0
+        },
+        {
+          "height": 30.0,
+          "name": "450 × 300 × 30",
+          "width": 450.0
+        },
+        {
+          "height": 40.0,
+          "name": "500 × 350 × 40",
+          "width": 500.0
+        }
+      ],
+      "uid": "e6cbce1d-f475-8033-b676-abc3f3271db7",
       "version": 1
     },
     {
@@ -295,6 +531,70 @@
     },
     {
       "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/dish_rack",
+      "name": "Dish Drying Rack",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFUklEQVR42u2cQXLrIAxA/82yyyGyzyozXMEzmeEA3eQGPUOXXvUYPUu+U4eABAgBSmo7kje/tR3zno0QOP3//mloaGhoaGhoaGhoaGhoaGhoaGhoaDwn9sP+Om3DO8O7bXhn+PeSAODHGfxtJGDU+efUnu2h7+53GyB6AZuWkIaPBWxSAoAfMVIsYFMSEPwulxM42WKD8LSAWELuM1YLXxaQGDR3G4LnCbgfNa5CQh08X0DbZy8evk7AoiW0N6xOwCIl9DWoXsCiJPQ3pE3AIiTINKBdwJ9KkLqwG+OX0Ja2Cw798L0CXioBwveuChyu5+tFRMBLJDwD/hIJmK6yW6AE2T7v4aEAd5WFPQlSk5EUvBfgmn0Q6RD0GkTthz0R3gmYm2umn4xQRqBWoVoFdJU6afjL9Nv5s839ZxMvkPXlhP5lFbRy31Dp5+DN7wPv4aGAxx0cRDvx0CZgqO1Vvk/n4PcRvBfgzz4ILYd1SPCncHtVK3y4z51tBNcDGyXAw0sSeuBvGeFwhWcbvIg+vFxC6tD0x0jDQwES84YmCbnD8IqtPPz9vDFMpmKDJF8CdQh8xysNH57r9koJgONbswAswYjCu7PDvWDecLvyKPAE9An4PWZMSXDNp+HTe1PwoQAP0F3ciwgY9sEAdvu3udL1Xwv8vXAeHIBpyAn51/PdAuAoftuk4R8zh8fZdTOHVOITFoAlGFF4k+xkaBAe6rL+EwTctkNCgjR8KCAoz4a6IU9AgLs4bhh8EuThH3sGX4EYZskmJiAsjHHD4pyQzgiGNRAalhqTeLzpYqdLAJgVJAXQOaG+Cijlk7hw5lUxDQL8BY7Xz6slBIS52wPJw3sBcJzvfjET5c3gsb/Bf09bWYBB3UEePu5yhpm+KwSk4LEA10AsINxXqv3bCqi4s4kKyMGHAkLAlABagiy8rIAxD+8EeLDjtOUFpHNCaSzIw5+JNCsngIC/bUd0hC0KMOBJaJ1Mn5MlV7TkvhMRkIO3CT02GgZNU07gwufqhN6v6aEnIFZgM/tsVAiZ6pzAhz9n6ssLY0GfJeAj2QlsQYyHt6SAGRUCScDP17FT246EBJaAn2mDEiyZFcJL2t/fxMAmqhpwTuiFdwJwi6AEtgAsgQ8PBaTurS+bKMBa+FAAfGJDCSwBXw8FP5nuQMF7AbnhCtaN58TI0AKffQKABI6A6ZDTBE5LyMPPAg5gLyXg4l6JPYDb4FM5wMbdgfeNhNlTXgIFn1ITjwJxiuTWCbSAfbJl+ImoWFHLSUjDf2fUxHVAeowozRnpzZAtCyVULit+sHLCZ5B2bNQlcCWYHySplaTcdkZdjsavXFnmSKAzwjc63ooKqIVv+k5KuTvkGxDXEPFkulVAPXzH67aUhBO4t7x5Q2oy3SKgDb7zfWMs4QtIsIx5A55MtwgIz/6sghf4Wta8LE1LoEtni46uE9B+5x/jRP93UObVoryEutI5fsFqROAPz4HnSjgW7zyuEgx7YsSBPz8TnivBFuGdAEPODLvhxyf+KWZZggUT67jpsNNgAWV4W4J/1d8U0DmBnxHi0pizQPdn8FjCF2OIpOaT+2hytAJ4KOFUlECVznBKvCJ4voSaecPK4LkS+PMGLvy9wyzvr0tP7JxgC3JWBV8rIbzzaQErhOdLgI99LGDF8HkJeEXB9/l8BWnWCR9IGCgJToEXAO/8Zc3weNGdkoDL59U+9q0S8l+rucNv4z9c4kjYLDxHwubh8xJO2+vzdRI+8GR42/DxevNHOBl+D3go4eQmw2/9/46+J7yGhoaGhoaGhoaGhoaGhoaGhoaGxiviPwxZih+q/MGUAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 150.0,
+          "name": "400 × 300 × 150",
+          "width": 400.0
+        },
+        {
+          "height": 160.0,
+          "name": "450 × 320 × 160",
+          "width": 450.0
+        },
+        {
+          "height": 180.0,
+          "name": "500 × 350 × 180",
+          "width": 500.0
+        }
+      ],
+      "uid": "420ef000-85dc-8bfd-b3fe-2cd722eb188e",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/drinking_glass",
+      "name": "Drinking Glass",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFBklEQVR42u3dT2vcRhQAcH2zvc2HUC49dAkN3TGlvQWiILOQHkpKYTcxTS8lhh5KSEKgxa07DcRQgkNbSAKmIRsSm4C/xOv8kVajldb6Y+28t9LMu8Q2Yef9ZjSaGWmlIPDFF1988cUXX9wUFuVCMJAh8r/tX9IjnZhKFcYwlTEGBunP9r9zf1P/Z9STtKcrqTL4ahk3lsFWWKbbS2ESH1tph8BlzOHHQvxSiOdwS8ZViyKhi7aj3UVW8TTtLOoBZJFSLPuPINwX0nY3VeUQ51JvB6DiX3gCt/MjRkQy+XEyhIUrrX55gBMdt+EaZJ9CCMF0e1Ot9alfHiBlMAhkDgfT9vu65eOK9LsA+A9+h4n8tH0K/aBJ23cF8BZOZcxo9AMm6rd9twCndj8QiOkfyQqENZPvFkDFBEwNUAhU599vmH7XAB9hJxl/nBPIoz8ZhuYbB3i1FuBcRjoEOx4JVPrTxum3Azi5EOBcrxoUgeP2V8ceJwFwV48ETvsAi8xHxiQAnoJpDodzAiZMp5uTADiH5IAUjkcATgbgrutRQHU5LIDTNQBHbgGmrc4BmwJI6+MU4Agd4MwCOHIN0PY0eK8S4M/aAB9XT4NuAdQwGJIA2EmGQKcAE90HWGOC7gF2ljVxCRCd6ZXYfuPJUNcATyFbkrmcCEmAdgTdAtjpIwAcLk8/MQrAHyuf7xzAJqi7J9Qc4EUpgNkPyvMjAJzBb8mlr3HNftAcYHVL1KS/3BG0PtUpwCwBeA8L+A6yfeFNA7zVG2HpZow9D+F4AAv4FT5f9oPwwunR5QCySyPFg4673SLPAyySflB1Yaw9wOrFsSIyd7kjVAawkNX8Bj5LKrmuL7QBSNt9fGEPQwI4ywG81GEYpoVL480A8pfIp5UHFyEAFQ8lQ/HmiBC+sG6NsAGy2yR2c3cGpDdJ8MpzDDEAFc9k3E/O1cxKZmz9Lgv79pgsbV57kuUYYFID4FgTpKEobsJ1+KSQuh1XZB/ZaZB2FqFbANYYQMUBPCrED4XYa7HRMnd7XUDtCxcB3uACuL04lk2GF1agAkQeAAfgvQfwAMMEmJEC4M4BRuQAXN8qRQ3A+T1CHqAE4PUQAT6sXQ0MBKBqQdxbAEYKgHkA9wARKYDIA3gAD4AF8G6oAIeFueAbJIAYB6B6NeAKgKMAjEgBYHxviBJAEGwFgKgFcKe/AM9qAcz7A3Dcb4AJGYAQB6BsPYgDwJAABBkAnO+Olq0GXuMARGQATjyAB/AAAwKYkQDg+ADvhglQNhnGAQgCD+ABiADkdwX/GR5A1Y5AzwAmJABCPABGAoAhAojiTRIIAAIPIKraEXACEHkAD+ABsAAO0QFiXIBZxa7g5gE4KsCoakfACQDmgzWbAhxUAuxtz0S4znpw8AB/DR3g2AP0HIChAzBkgAgdAPnRyslUCAuA4z9jfIIKEEKAXdJNkfLVwKYBEDdDsoPgWzQATuMh+0w8RgGIKbR/SnDoHIBQ+mY+8MoxAIOAUlHPmn4gzwBuAGL3zxKvRSCuSoRNA8Tq2ZFU3zWjXrdxC55vEIBTf9+Q6gefwq5E+Lt0R+AyAJxy26/0A8HAMHQDoFPXL2ULtqcYhl1Z/QMZoiVAbDq92NJ30OkXruknRF2XMdfp/yTj51KA72Xye/rbArF+iNbyVWvb/M45CyKh+DIXXyfJZtGTl+1VUFz0wsU+pu2LL7744osvNMv/kmbI4oIMyG4AAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 90.0,
+          "name": "Ø75 × 90",
+          "width": 75.0
+        },
+        {
+          "height": 100.0,
+          "name": "Ø80 × 100",
+          "width": 80.0
+        },
+        {
+          "height": 85.0,
+          "name": "Ø85 × 85",
+          "width": 85.0
+        },
+        {
+          "height": 150.0,
+          "name": "Ø70 × 150",
+          "width": 70.0
+        },
+        {
+          "height": 160.0,
+          "name": "Ø65 × 160",
+          "width": 65.0
+        }
+      ],
+      "uid": "76adcb17-ed28-8d04-b572-f93d0aa8b7a9",
+      "version": 1
+    },
+    {
+      "category": "furniture",
       "host": "level",
       "id": "standard/decor/floor_vase",
       "name": "Floor Vase",
@@ -318,6 +618,70 @@
         }
       ],
       "uid": "b0ca7d36-6c84-849c-8483-425dad4eee42",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/food_container",
+      "name": "Food Container with Lid",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEm0lEQVR42u2cO47bMBCG92bu5hDq3ViAriDAALsAghoX6dWkXsClqz2Eiz0LY5qi9eJL4lDP+YUgwSaI9X2i+Bhy9+uLQqFQKBQKhUKhUCgUCoVCoVAoFORADhzyI8Nzxs/8gBLgBA8B//O+qmNJ6ML/7FuCbOav62SD36mED3wNNYRnn2t3EgT8+Y2S8CvPuEDvw8uvsLob1ElQ7WazT17A3wS+Ab6PzF6/9yQ8NiZhCnwX+bxdCSHw4yS8PmltrwcGvK+Ez2etpWVgwvtIgDxtRpelJTTwGRq8UwIv+e/r1yokKPhbDd++XQl/ngTvkpDy+zokiA+3wVcB8DYJbC0S5POPB2/7P9sS0qUkwCzwPhLubQn5bB3gfPAjJcRdTYihSNc1xYYfKyHiar778dWM8H4SxJwkggAdvLhgZnjzMCsllK8rwxZggpcCllKgm2ixelaKKsAMLwWkC7wEbgmIHSFYAWXD27UEqOdcJkA1QU2DJ78rlSDgfj8TT+aUAHuTILvAkiSQhJNaj29BQjWoNyNsxAH/5pfeYpQ5R4c1SQjceQBe8OcmJVQ4EiAXAp6bkyDuAWUjrhFgk1ANQNUsPV1EgoRF2Y3sCuhLuNdTIf3McRkJqpSa4GzJinHgObi6EppNUZOEdCYJEi57L43ODkEjusGn9mokQKdYqZcA0SUo+Mw5hRdVbQQBjQR4zxPa1Zm5JYyDv42rHtgEyEsJ+O2VqJhVQoUKn9TN3g9+VEcIj2KEgDESwhfTdnhWiw6A148DLgHzSFCVoMTyyvV3sprDO9EFxJVgg1e9vNrEUfBiK3dS2Qzyy0QBfQkVigR/+Nu7t88++9hTBZwgQEBbAnPWlipUeClAwtftIJ+4IAoTIC5xU34FtsoD3nDqsAcvBTR/jihA1QzsAsC7ylihwCMK+HYoKJwSxM2Vn7WDTULZK8eyGs0MfzbA9wVMrgq4xwG3BNkCytYCyi2hOYpje/JnI/xQwOR9YR8BUsLFIEHc5IV3C2x2CX/4X/7PuLBhlma/oIBmfVBqBBS9dmKXwOrnq580s3c7ssMjCriMEKCXoAQ8R0iwD4dlB05/XVv/Jmj7FEYKGEpoCwiTwOpewSXg+n55svAxYKqALmZfQF9R6T0RUqcTbQL68IsJaNcMEl442knpnAipKW1ieQV08AgCLgEKBGbBC6+XRVdvrj4H8Rs8fQswwdezgOknyuQOUREkwb/H6EpgA/ib9hXIHINi8AEKeUx2bgk6+KEA25NHE7CMhKuxS1MCfOAnL4WXlCDrzeYuLbX87U3XBT7QT43Hl2B+q69eE2GkMWA5CeCJt4iAOSTgCUjiHaaVJ0mKlQsImgUsJwFTQPzT5BEkbEpADAlYAq5zCcCWACjwSeweIJ4EwIFf5luzMSTAVuG7Ei7Osjq2gFXAY0iAaXO+9f1EgqkSYA/wIRJgL/BTJcCe4KdIgL3Bj5UAe4QfIwH2Ct+SkNskwJ7hu2UVvQQwwT82+iN3xkqAY8CbJcB+m72fBDgW/FACHA++KwGOCd8puh8VnkKhUCgUCoVCoVAoFAqFQqFQKBHzHzLfaG+RmnjAAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 60.0,
+          "name": "150 × 100 × 60",
+          "width": 150.0
+        },
+        {
+          "height": 80.0,
+          "name": "200 × 150 × 80",
+          "width": 200.0
+        },
+        {
+          "height": 100.0,
+          "name": "250 × 180 × 100",
+          "width": 250.0
+        },
+        {
+          "height": 120.0,
+          "name": "300 × 200 × 120",
+          "width": 300.0
+        }
+      ],
+      "uid": "94c6f157-bc7b-8330-b484-9544166d19dc",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/frying_pan",
+      "name": "Frying Pan",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFUUlEQVR42u2bz2sbRxTH/Z/pNn/EkkAvcqEmm7SBHgztUhPXJLTBPlhRK9ImlURMaupDG5eGJCJY/kFDyaGHNg4UUiiBtInr1PfXNzM7uzM7u1qtLGnH2vf9EgzBdvT9zLw3O7OTuTkSiUQikUgkEolEIpFIJBKJRCKRSCQSiUQikaotFrCgqtFrrMegDgzwa62i4duwg75SLQhmeOm2nAnVKAYMimO+YzmEUKsAgFVIzgDlShQDg+fobAiyLc40gAWB4Dl+TYcw4x1BNsFVuIcI7mVCmPFikBAWCEIehJlfHoeDwGZ7eRwGwswvjzaEK+nL4yw/K+ZDaBOESjwr5kOowMYpG0JYBlXYOaZBYLGrcX5gQmDgiUWyA31YriIEBr4Y/WUE0EcMox6n4W8MQkOme+p7HILAvQBrohwMCEGB2ImgH0X+BD6NPJ+Ko3wIgfhjQRjcFOXPxL6MvgZ34YeEH8K+5d/gOvo913qPghCXw3IGBPzOnh77tuZ8AE8RQGyOIsIQlI5B9oUFG0ItOe4edo4GfGWEHwUA91/4XetaWTjRHCWETgyhF095H5YwPHdrTACk1+FChMEJCGvR8tgHNe4qunRzDAAOIwDSTQWh5gCEtRCCGvmG5SSArVwAyfH/IwHgH8R9yYV5EM8EOfaNVCe7wN3CAF4kABwJ992YB7ItssTE1906NQAz/qsQwFE8D2oOx7e7QFEAh1YBHGl+v1wE+fHtLtDNAfA0pwPo8Y/hpEwEctnLi293gWIAXmQUAPdbBKAQlAFgQOsb1AVU9G34Cf0YfhbOApBdAP+K+CdwUM5JhRz/RgEAHdhAb8Ejw7vwi+Ff4Rn8jk7vAPb4c98sYw7w+veHAtAUsWNvDwRwqPlZogO8Shl/6TIAQD6AJo7+LfS3WvxF+Bj7Bre59X0Xrgrzt5cxgj+HGH8FYKpFgI9AOQXQwol5K3QbYy/CO+Jj1nHnoLwbuav9rQSyiv7RiP/SAHBi+Oa0nwvzO4CKfxXOhXtHPXCeORD5gL0eAfgbXhsLoAUAnFoCmxj9chi9WyC6aYnhAmJ4ifG536SMfylLYV4PkAepo0c3MfB/bSdE8Noa/5MyFsJBTwH+GMPrEC4KCG8sAHulAMjoAkti7McbXpmXwxe4AB4bCP7DhlvGMhikzQEevz6R8Ko5Mox7bCAIx3/6D8Ms5RxgsvEVgj0BQD4J7EcHpiUch8wnzoEmH19H8DZqf15ZZ0OstwLxcuhPrPbtXnBJzIEDsfx5HEA5JwJ8DsxHheAXetQ5nRnG34tOIks8KGfBBm5s1fP8NAHEHciDuTLFevvwJDyvH2XtXx7pZ1hUen75x+Mr+JH6sBnNgu5EAag9ghcuuw7cb2a9DfFq5Al8NtFi6EbvH+LXL54bNxnnsSH1hR/j3l+91a2PDUM3mvTm/mMJnLlHMC/KgAO4jz6AlegD1wtuhHetUwL7jWPDnekfl8GdcA48EAjuI4oOXDOuPEgU3SGqXI8to/vp+02XruqwXkebA9Lb2Br5yW+Qdvsj6hZZ12V8a8wdjq8jeKAh2NTMUbS0yzHcMuo5+MBw/kGr5+Y1bolAnwPfGwg2oY0IdN+B2/AlNIc6XXY+vmyHdXiYOQdsAK3C4Zdc/59N/JV5SwOwlUBwOgDe2biryoLzcAP3CKoRjgeAf7auaPITo0X4ziqCr0cAII7ZzuL9VF4O5+FD+Aad1QWaOdH9s35FW12cu4j+XKAYBgB/BvBm615yfGXWN3xDjHJsz5UrslOAkeI5EolEIpFIJBKJRCKRSCQSiUQikUgkEolEIpFIRfQ/FJys/wiRrlgAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 40.0,
+          "name": "380 × 200 × 40",
+          "width": 380.0
+        },
+        {
+          "height": 45.0,
+          "name": "440 × 240 × 45",
+          "width": 440.0
+        },
+        {
+          "height": 50.0,
+          "name": "500 × 280 × 50",
+          "width": 500.0
+        },
+        {
+          "height": 55.0,
+          "name": "560 × 320 × 55",
+          "width": 560.0
+        }
+      ],
+      "uid": "998b6ee2-1284-8182-93b9-f869111f8a55",
       "version": 1
     },
     {
@@ -350,6 +714,146 @@
         }
       ],
       "uid": "8ae61d71-bd8a-8c68-abe7-ea0e2a2013b7",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/kettle",
+      "name": "Kettle",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "height": 220.0,
+          "name": "260 × 180 × 220",
+          "width": 260.0
+        },
+        {
+          "height": 240.0,
+          "name": "290 × 200 × 240",
+          "width": 290.0
+        },
+        {
+          "height": 260.0,
+          "name": "320 × 220 × 260",
+          "width": 320.0
+        }
+      ],
+      "uid": "ad9c0520-87f0-8311-a6e9-356323118a67",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/knife_block",
+      "name": "Knife Block",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEv0lEQVR42u2dQW7rIBCGe7PuOIT3XVVwhUqReoAuyA3eGbqysuoxssw5eMaAGQyxceKYwR7Qa56TVur/ef4ZwC5+e6NGjRo1atSoYWjsnV26/n5c8epDfSumDghBi/9Wf7YfDoKWr8/+P4Dgw0D4OoL8L6ZuqlV8gNBHQPfVvO4cQuf9Tvyt7w6Cfsf8/2//EJiSVr7r7h3WA9h5TmAXPpLPFbevzQBgtxCM+2GXiln5TJ1GiXF3ELT7w/BvlckHbS//3JsBQvjnq8P7LtyvOx9SoHO/k3+20eAhMJskd1Eide3nNtc7+d79ZwDAQTCft8oMmSqvDka+c/s4+Rn5jWKj7NACAH81Q9DuZ+DMhvJM+J8UA+aA2aHpLDBKjHVBMPK9XBYlPyNfBmMDHx/CjhOrhQDDv+mdPna/6F75nbGB/lTayBlNn1SV8s8J+WF1GNtD2NiQYMZg4qLC8PdeD499dYjtIYA5ZC/eFc3K5Qt77IpdWB0YKI4SmMO9WweASyrceSfIHTfBTCBdHHlw/k/1AIjlazk/XddnO5TPhoFwa4WeB2CwNHr56AHE4W/k/Khr908ksgGbGRswEP7oAaTkG787AKls4NYFxIz7awBwSY30dT13AJrR580C96MHkHY/74UYACxwv/d6nvuRAzDhz/vqDt3vBP72AOLswMB5nnY/agBm0ZPZXB/LkUGy82431cEf8wn34wbQr/qxLtCvQziHE530RNhXh9j953oAuEVPCCA90QndLgEAoeDCecr9aAH4NX8PQATLHG3S/S0AMHa/uCMfIQB4ycMBiJc5wlp/GsZ+DkCO+7ECAGv+OtdfbWa/jVb6ZDA2cIb4tNUhx/0oAYSXPPQv/xnIudnz7GcCcbKDqwJT7kcIAIb/+KJHCMDneqHGPyMz3Y8OQEp+qsvEVCjdp92PD0B0xW8eQKP4xPexWfmIAOTKvyWmQqk+735UAHLDH84Emsnwn3c/IgBL5Ptc/6z7MQFQfIF8B0FOyGeZ8lEAyHd/Xs91PxIA+naHdmX5Ilt+cQBL3T/f892PA4DiK8tni+QXBlDW/cUBlHZ/YQDl3V8aQHH3FwWAwf0FAeBwfzEAWNxfDgAS9xcCgMf9RQDENzqXlb8xAFzuLwFgYg5fRv6mALC5f3sAas0IWEf+xgB+++s8Ek34bw5AX+r8tRe7WhTyCwBYA8Ja4V8MwHMQ1pRfEMDjENYL/+IAHoGwrnwEAJZBWDf80QCAELaVjwhATiSwlcMfHYBpCPwF8hECuAdBviD80QKIIbQvko8YQAiBvST80QPwEF4lvwIAV3BLHAEgAASAABAAAkAACAABIAAEgAAQAAJAAAgAASAAz/bTkQGc+r8723AzNUwANhePCYAoIR4LAFFyD8HSAETpDRRLAhAYdo8sBUBg2TrTbHKzLQCBad9Qfaf4YxAeAyAwbpr6GITlAATmHWOXQ1gGQNSwXe4yCPkARE37h3cQLnkQ8gCIGneQN4/J+XkagKh5+/x5CNMAxB6eHTAN4T4AsaenR9yHkAYg9vr8kBhCDEDs+alSMQQI4LRv8ekS+TPsG9gc6XliPieYPSKbIz5RzkD4NIPbQz9T8KjiqVGjRo0aNXztP/yyMo1iSRFuAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 230.0,
+          "name": "110 × 170 × 230",
+          "width": 110.0
+        },
+        {
+          "height": 250.0,
+          "name": "150 × 200 × 250",
+          "width": 150.0
+        },
+        {
+          "height": 260.0,
+          "name": "200 × 200 × 260",
+          "width": 200.0
+        }
+      ],
+      "uid": "dda6d22c-9a5a-8514-85e4-9e607ecdba07",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/mug",
+      "name": "Mug",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFK0lEQVR42u3dT4vbRhQAcH8z3eZD6FAIxDnErFqSQyAQTFWcQKEBQ/A2aaHtwYEUegktPqRZkYPTXtpCA2lK8WFDEvtbvM7/P7IdedfSzNjz5t0WJ9b7zcyTNZI9vR42bNiwYcOGzW8jw1oAD/dv2bElnVmpwsiJKcxrf+nL15GK/avD722eTJ+nNqfpbkgU7NeMnFdaFNmh9XlVT1sk8xnc1PE9jx/hFxoP4Y6OaxvQxEQ5lOHOB7oY3CLtgkYJExrfyLRNCAA7fudxj4ahmKsxU0XMQFPn/T7Vh5vTxCdO7A5g4j6skcY3JcSgV0NW9HpZS/6yAP/QeKoZ2Dv0Y5sQbNj36aHNZb9vSn0/ABH34Tr9/6ccgU+HLI6+lwc1akh+fwAWD0BNM1ETIki/r4dl8dHk2wF4C8/gxJ0MWdD01YDMG5NvC+AtR7AmXRUw/ZFMv9gp/fYAWJyEJjB9kO+YfrsAv4LpgAAEpLp4+u0CvIfKPidk3k98c1n5J8EAVg6BZ4ARByANp72uAVa0+qgj8ToGiH7bSWCAU1MKh17rv5gAeUCADxxgBXoyVt7Kn6r/o51Pf10ArDSA1yrA0h9EBqCmo6f0ZzCGGKbAqj4FwEPtH8CCxlgOu7BFcOUUQT8AtPcFwCmEPw0qAHUkOXQ+/EX/C4D+pSZB2wD2B6ECOj/1zTTAUl+NkWAfhUX65ii6BqBpL2QQCqDe/CLXgm0DFPoIWCd0DqDSn3EA4a+uxsoAAEXtarRTAFX/1Tlg6czA0c6joL0FkRP53uZqtFuAykyAAQcwBGZJrPQE4C6JlV4AdAFcyN5eytPQMzD3Avwuio5qBbhDAHb1v1gDEASqR+yl0a6WxZ/yZXG9ClR7n04BxlYFyDXAUgJsWKndUhP2vzEy3boC7Q2gsACWVlV+4NzCavPW2HWo33LbNMYCAZxbBPVbWG3eHJ1uIfUDUCuBLsC5RnBvYfWtByD6a7fH6wAPa7fHifMABWmoLSxy8PAhaMGv/9YBzh0AEV/C3Q2pbH48wn1EwmXLG1MXQcICsHAB/oLfeDymEHe3PiAz3/KQTC5H2u4RAcBrHnUAE59bz4GwML1/w4nygqsM3gHKjwIohHWA5/DzWjyB79ZiEjvApBGAxZ8I8FLHwQPM9gQQcbgAwzECIED8AMMOAQZpA9jngWQBZs5ySHoAek1wnCjAMHWAjFhLYjbAuzQATBmcyTLYDPD3kQHoKrArwOsjA9CfBYhzOZwMgDkVDpwFkZQA5CQYJwsg7w+JMpgggJkE6QLIj0PpAujHZBIFMA9KFakCqDpAEgbgH4gSBhBjIG2A4WALwJs0ANgY2AzwX0CA0vcXJi4D8KJDgMLvt4kvB/ASARDgaACGCIAACIAACBAXQJY4QK+HAAiAAAiAAAiAAAiAAD4B3qcOsGwd4NvUAR4hAAIgwAEAnKUOMEGAuAByvwC9XmwA3n9Uk0QFUPr/pWlzHogBoPD/68KmCsQAQHxXAHsShAcow/yyMMm+igQgD9H/nKA6iwAgD/rr4pQgLEDQ9AXBvwEBSohgjwFCkwgDUMSxzwTbXuMqvPEMUMa1zQb7NskTeOUNII9lgw23GlyFH+CPzgHKsLtKNEwGenB3YC4Z2gYo2ayPse/rFYHAFToW5q0CFIez25SsCZThNtyCGY2zPQBYr+dxbq60KwOBTyiEoHgMPzUAPIKvZdoFmM34eofd+L5zlUjnUye+gFOeqoncSvvodh5MdMNFbNiwYcOGLbb2P+UuCd8a0yRLAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 95.0,
+          "name": "Ø80 × 95",
+          "width": 80.0
+        },
+        {
+          "height": 100.0,
+          "name": "Ø85 × 100",
+          "width": 85.0
+        },
+        {
+          "height": 110.0,
+          "name": "Ø90 × 110",
+          "width": 90.0
+        },
+        {
+          "height": 90.0,
+          "name": "Ø100 × 90",
+          "width": 100.0
+        }
+      ],
+      "uid": "e17548da-a50a-8bb1-9c05-d261b186d9d3",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/napkin_holder",
+      "name": "Napkin Holder",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFhklEQVR42u3dy2vbMBwH8P5nufmPyKEQmFkhkBwGvY1AOrNCoeBLIJdBGVnZYLsVHzMGvfQw9g/kb9H0sCw5kR96y7YketlYtu/H8k+PJN7VVWyxxRZbbLHF5rIlG9gB7JuzPht78BkMeUTRb8A/2H+Ch1rHKMdRMlTXHPccJBf9AXwHb/DnHpRjYzam634kIZcw+knY8xLlfmwMJDwKXjRErzMsYez3MP4bZnhfMgx54MNIJ8leZ7gD7xDCbIjlrhz2hTQBY7gDv2G/w8VxYMM+BQfwCn8yDYQCEz5BgqehjAM+POuZ1khIYHg2DgJGEIfXR7gYB5vBhddHYOPgKbxx0C+8LkIRZlGUC6+LQMbBF/gn9yEQqIXnEZLGlWFzR+NgD158E5DwmVJ0XQRK8AIWfgj0rrwJhKIicD4K2MYGbV9vavu5FIbJlFjkERDBR9ejgIVPzvbxD3h3/xeu3skuToVBFqFOYHlaZCt7srM77+R36PblvtzFZZYRagT2lsnsuucd/7T6Lo4wpNIMMgiIYGGXAMZvOcZomqt5BpWxkEG4fgiM4KMNAnTt1Vbv9HznG/hTruBlq8KhJwIl+AVuzRKgoa+6gxMvXlNrCEtwDZ5hvzY3I5Chf9LuBV68sp2cfGHsh5CYJUBDPzcQX7STU1lAdSMg6EcI8Ghiu6x+eNHnZniHEV6NI+Q8wUwT4GSh59zNoLqQJghNl4dWAlQMAwSg2xgyDhYK80I3gqFiaA+AFsWXcjurup1qQkCvfosJtDZJNgHIdVpUBKnyLlKMUJioBLYB6ocaqcZWWoSAas2zHoF9AHMEIgSuEoBgAXiChSbBJQJdFs3VKoEbADJY6dGW/vkSj4AqwQf42p/UbgNXAPzR1kJjThAhkFfeq40BdwD1HX1q5IyRIiQw/J6cHc8CBjg/1DgYREjgLbAHa/lS6BaAEvzAdTs1Fn9ejQHp28A1AKnbt+XUZWJSXIEd/EFFdq1SCn0A8Cu4TOsdBhR+VwLkaqXQB0B9O3vQDE8B0GpjTUvhJnCA+gpObtifh2cAhUop9AXAE6TS9/xOCIBesyqFm+AB+O1sqhGeB6BjQKIU+gOoF8ODcngeAFUXyenQJwDZJD23EmSd4esAJzwdrnGlGABAeyXIhAWvC6DAi6LtUAD4U/5UKfw5AHpF9GuDASCV4Cv4XN0GcuEHD3CqtrNr/P6ybPgRALD5WyX8KAD4NdxuigD8Gm4+TYATt4bbThOAbWfn0wQ4lUcae4UxMBIANh0m0wTgp8PVNAH47ewkAVRL4YgA6MneXGoMjAqgKM/5JwtASuFuygA5ngMiQASIABHACUAxdQDznxYeGMCy44EXE6gBRfVVqHzKRTAcBI+zQBgInqdB/wgBrAP8IjgGyFu/E+gDwS3Api2kHwSnACEiOAcIDcELQEgI3gBKhKNvBK8A7Ev0/hC8A/hGCALAJ0IwAP0RzJ4oBAXQjVBUJwqFRwD+bzcO4BpBDmCL30fiv0pnBYAhNIU0h9AfgITPyk8U06eWoTfXExsArhD6AayEj2zJuIc9WX7Ikj2EboBV4/Nq2CfLLQLYRmgH6BN+Zx/AJkIzAH/Pd32nwAGALQQxgEx4hwA2EC4BmsM3f7jaIYBphDrASiG8BwB2oqCPwACaC157+JXdadA2AgXQCe/5ecR6CBRAMfwxkIcxqyNQAKXwYT2Mux2h6URBBDDA8H0QxMcq5wAZ/uTgIMPXEfqeLfEAWfktwAGHlz90RwBbXARHE14OYVltaLctpwCD/S96+iE0FbyBh++HsGz4qPxIwncj5IKrP7Lw7QjnACMN34zAA4w8vPgtWQowkfCX7zyQdcB82P/xlt6xSjKlKy9EmGr42GKLLbbYYrPX/gMv39mAqps1owAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 120.0,
+          "name": "150 × 70 × 120",
+          "width": 150.0
+        },
+        {
+          "height": 130.0,
+          "name": "180 × 80 × 130",
+          "width": 180.0
+        },
+        {
+          "height": 150.0,
+          "name": "200 × 90 × 150",
+          "width": 200.0
+        }
+      ],
+      "uid": "7603a276-1654-8fba-971a-a2e5eccf822e",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/paper_towel_holder",
+      "name": "Paper Towel Holder",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEOklEQVR42u2dz0sbQRTH/c9ymz9i8dAe1oIlq+ihUNDFpasV2tBDjNZQ2st6KaUgtQd/NJSiPZUKPQgiFISCUGrxL3h9M7OZTGzqbjUrM+H7vqAmWWHfZ95787KHN2NjMBgMBoPBbstETcRGHUGsjvVObbTdlu5SSKlRxuq9CklfMWIotOPa7f0SslDE/q+7CvJyjv8NIk8QX2NBOi+DfP8GyjSGjpdhHxY4n3UzvvC60Ld0kGufFa6tyDM9pHJXexMHcvWLAz+kNkUKQMC/wxLJ4EkUcOErdF+XtwP6Tof0hl5QQmVKpULgfkEsdkRYWqL5vtfF4DxY/2L3A17zhO5RTLMc/hG/3qQtqpdA4HwMiDgtUfkTarECuksPlPsTdEQntFtiR0hdrwNFAHT2RwpAi/9aoGn++VkBaJaoBN4D6O79gYoCQXu0rgBs0mSpnsADAKJw+7OLno6AnsLiGuA+gHKb4CCl/vcCIl6lMm1QeglDmW+KmaoezgM4K9XXXUchV46WDwDOVIubDdX5TBXOli8AzlRTkw7N/dS47w2AU9ohMRQIqdU6eQVAqtvaZDd5GGLaJg8BnHKHp1uc8k8E7aeCgbXy3gLQatAi9T8THuR077lwdGndvQdwxO2u1AaDWKC5gW3QDHeF0YA1HykAUnv0ztJLS+sFzgMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFTtfk1Q5QDcnSkpatO0VjkAOYHSUQQiXmcXqgfg7EQ5Qee3AqDl5mxZmf+/qU2rlQKIcgAOJoGI23RBB3yDVQLQw7WcTAI5TPOCJVQMVANAzinMdwJ3ARzw7XUqAZCYsXrOAmgrBG2+webQAURmsF7k6mhVPTBdIpCjcutDBRCYmZJ6ELuj22DErksA5/Rc3WZzKACivrGKgYLhaCMUKQTn9EtpSt14gzavDSAxJxC0LPcDd78PiI684Sn6lCP4mE+Mn2QM/wtAtbyscXpkcOhEcPikCdkM7Sqnp9j9n/RDacWMTFxkbVwJINGtbq5ZeqW0ZqpA4vqAfYmgSTsKQicHILVNz1j2/Mi7NKc0ozTe99lD1tPceaml3PnIhzMmJII6I9ATZVd4vSWAEzrOtUVPaNlIj8ztap7/622u18r1ZY4CXQJ1Anhy5pDsCepmoqzEcGzpG32x9MHSe+O+1Kw1iD/w7qCdWm8HaOQY7qs0OKbDfwLYZrdl+N8xp8/0dgIPz5vqHrTVoK+q+ssSOGFluk4CHfy9dwNrpG7k+2FbeTp0ejuABKGr/1xfEZzJ94Hu7m9c9/24NSsauqcLGtel1uixQSAljOOje/JgfOWBi/EYDAaDwWCw27I/RuMvRVCHqzYAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 300.0,
+          "name": "Ø150 × 300",
+          "width": 150.0
+        },
+        {
+          "height": 330.0,
+          "name": "Ø160 × 330",
+          "width": 160.0
+        },
+        {
+          "height": 350.0,
+          "name": "Ø170 × 350",
+          "width": 170.0
+        }
+      ],
+      "uid": "42c15029-504d-8358-8f79-6e7168a8eec5",
       "version": 1
     },
     {
@@ -407,6 +911,60 @@
         }
       ],
       "uid": "752cd8c7-d59a-883a-b3a2-ccb9bb5a80b4",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/pitcher",
+      "name": "Pitcher",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAGPUlEQVR42u3dXW/bVBgH8Hyz3J0P4VsUtBHq3iBN3BAULQIJTRBEomVq1TFWGGxindSqdBr1ukJHaNmYupJ1pS+0aapF7Wd4eM7xsXPy4rfUdh4nPv+LSlOX5Px83uzUx5lMWtKSlrSkJS1pia+wLCsoARH1X7LjXG3wnfGhEFWX1crJnx8p+Rg+UdIhyFkQSWboPuY6pghVzB0lD2BZyZ+YH+FzTHd7SGLlDbXqZsWtuANYWYQvVQQjYUfebMJaT9WDAOyKLMIHnS5RSMyxLzlWPigAzzJMWQQG8TEBhzz8oDnR7KuOCQpwAE14AtYrkyZgBv+Qzsd+eABOMCUJSFd/Hj+ge/WDAzRlVoF3rhzVAZEVcqLve1V/eIAzWLM6QoHk8S8hgO5Z/eEB2pibYDITHPwY/O7r+F8OYE2+DzUAMVfz/l+NGKAt3odYJ+DHvwy52ABK5ACMMgLE0wXa8n0IAfDjzz+8eWTCGgRfuQyC88QAjDwe/7yYoEq+OsHcJQCmzQ5AaT3Ij38eV39Tsg1ongAzQwNMS2QNSHWAfdH3K/CrnAk03wC34R4seQAcyOqfYvWZXGrphAAKZQFQRYBTQeB+JshzE27ZuQsPlfwGG5jBAFPytfkoQwkAVACTwOt8sOYI8MzOJuwoABX7Vc3WRQpgXwIwAXAKv8CHHu3glg+AOraBV4jQUK4GdF6PDAAr5LH65S6AQ8zXyiVQvY/BL8DP8IVyiVRtUQxIjQBl2S87ADw3lKu7WheDN8B3cB2uKP+/tzslAuA1ZkEydF8bLjkAfIPVvt73+4O6EZllkDkEDgbYFQQ8N6zFS6DoLsMoIYB9HwCvcXrjuQslDwpN+fbALaQBjhwBzDyGR0p+gFklNV9nk2QBzJXA8eQA8C9AOEA+ZgCdDkDZXgZV7bXgxALoKUAtJoAiVYCLyRsEVQANAdpxAQBBAIYA50hw0rUYnjiAc2jFAKBRBKiJ6vM2cNwHsBUygE4PoGgDvMM20BIL4igBSAyDKoDeA9CC5iQAMAVgvQegBXs4EzQiAaAzESoAFwMAzDTgr/EH0GyAM1n9ExtgD7axDWzBH5iNsACAFIBuT4Ln9vE/6gMw8wxWRJZhCXMfvhWZF5lNHsCyvB4w7QrwcgCAmYey6kEBSE2EZTEHuAFsjTsAsyfB+AAIrQRUgHeTBsAkwLrjJBgNAKmJsKzMATECGGTmgREB0BkGlxWAs9gAyJwS8++H+ydBFaARCQCdr8g9AbYjAiDyh1L8C1L3VUBkAETmAYONBKBI6QuyC9dlUDQAdFYC2fAA5oMBGGSGwREBAGGAfUeAldAAyPy9aM1jHRgVAJVT4qz7KqB7HRguAJEzwv5JMAWIBaBIBWB9RABVai2gbVf/ZJJaQCZTcV0FjP0YwAHaIwIgsg6oQDMFaPlcCI8lABO3tLSUxANAZinMDPOuniMfC+EwAQjdNWACHMIBHF8SoJa86wEdgP8Q4ADbQfMSALPJB+BpwK4DwPPxBHjSA7At0vC8HDIuANnKQACeHXgJ9UgAdEo3UDsDbMMmrIs8x4QMkCUGcGwDvBkAYGYFFkQWZX6C2zIzIrXkLYM6AM0AAFa+lxWfSTbA1KQDsBEAaKQACn4BVkMDILWflH+A9fAACgQBDicdwFoJ7A0NUE0qgNtSKAqAIrW9pOIG0KntKBc/QCaTAlAqrOdsIGoAjRxAz0ogagBy22paw6AFsBMpgE5xU03muBYMH4DkzrLM+HfCAQpfKbNAlAA60V1ls3l4C/ueZwOhANDcXZohQAP+iRyA7N7SvBO8EXeK7kYIUKS71T4HeCvvFt6GvyMC0Clvs292ApOgjnkhGMIFILy5Op8Kl2yATUFQx58b8DRMAMrPmlA7wQsJUIc1eCyyinnac1k0KIBO/TkTDJb6AOoSwMwjuCfzAHMHasG+EocM7cJXA+oo4AbAMxfwb0IS8Ngdlr0aEYCWpMesLAwcBYYHKCbrUTv8LpKrcD8kgCI/9pC4Z07xe4nexyr2AiwFApCVT+KzpjrPGfsMK6qOAn4B9HF43phgEI/d+hTjD4DvK6ol4bFKATtEwYR4D64pmRNbpVvR5HPF+G9nxrW4P3Axk5a0pCUtaUlLWuIp/wMzVPzrpK6TBwAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 180.0,
+          "name": "Ø110 × 180",
+          "width": 110.0
+        },
+        {
+          "height": 220.0,
+          "name": "Ø130 × 220",
+          "width": 130.0
+        },
+        {
+          "height": 250.0,
+          "name": "Ø150 × 250",
+          "width": 150.0
+        }
+      ],
+      "uid": "621a113e-c4a2-861a-b8fd-b67e62a98351",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/placemat",
+      "name": "Placemat",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACFUlEQVR42u2bQZaDIBAFc7PsuInnyIqjcI6sci6HGcJojOaJQBrpKhez8Tn8opPQqJcLAAAAAAAAAAAAAAAAAAAAAADkY67mZq56w9/NOIxm9H/1SQjh3fjwh9UmwZe9jxzCx0OJhFj2v4U/LBR0LyGGd7O4aiSE8MbHe4/bvYQ48/ZT4a+q8cets7J3miTEsl/GVSFhmvn1uF1LWJb946OErbgnlRDLfu+cdyUhhLezoSqSMA//OlQFEmL47aHWkPA8+9bUzOdL+HyNxiT4nu7vC29fgKEvCaGhtQeG2oGEGP74UPMkhLOFJMSyz5+v9bhNS4gzn1q0Q1UJG78lpZvpZdm7YvM1VKimChLW/nm5+TqBhK0dnSjB6pJQa6hpEoa1feVvSag4X0n9QNIiW1ZCvaYICUg40G71JyFe49GXhCNfrvYcEiRWBI1JcEiQk7C2e1n9jlBjC+SX/eviTbSchLRfGFN3fzk00UX6++IrAls7/D4JMsuiZ/jvPYEQJbSxNjQyj18ECbILZCsVXk7CdA3x8CUlpP0YWrmyT5dQekXw/6lv75GrLQkll0XNhq8vwbUf/piEPVvxJwpfQ8LpwudIeD3bnTd8voQOwudJMD0+XbxHQkcznyZhuk2v4A2D97uRol2dlIT5ixbP+HreN5skfG0fp10JKsPPJOh9zRIAAAAAAAAAAAAAAAAAAAAAoCw/E0kz0QsukxwAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 3.0,
+          "name": "450 × 300 × 3",
+          "width": 450.0
+        },
+        {
+          "height": 3.0,
+          "name": "400 × 300 × 3",
+          "width": 400.0
+        },
+        {
+          "height": 4.0,
+          "name": "450 × 330 × 4",
+          "width": 450.0
+        }
+      ],
+      "uid": "c809d500-9bfb-8330-af57-1a9ef24d1cff",
       "version": 1
     },
     {
@@ -486,6 +1044,43 @@
     {
       "category": "furniture",
       "host": "face",
+      "id": "standard/decor/plate",
+      "name": "Plate",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAH4klEQVR42u1ba28TRxTln+Xb/girlSjUQIPiIsQ3BBYWRqAgxBfaQoigqdyWR14EYUKIN01iIE0CBNOghldEBa1aAuQX3N6Z2dmZ2Z1Zr+NXkO45soSMnfU59zGPnd2xg0AgEAgEAoFAIBAIBAKBQCAQCAQCgUAgEAgEAoFAIDQPLx8hWBj5zOcuuccUWjRYgmqEpcgnIsb0fF6x9tkPz3Ih1QTOIxfgfuJn2N/ICiP8bZwXPN6+irUuYRY57+QyPIxwIeAivqJWeMqKnu0kPZBdMmT7yDucFe39exH+HuEiLAVcgVXOZeRCrFiC4ujpdrr7LNVLDtkVmOHxn7UIdxmguMz5CI2wW1ESpeF3pSww7r6ocvlzZuAWlCOyFecaNmApMEBRWvEMuagVRmBDT8dTvhRKn4JxZBml/xaTLtmoActOPkYTXiJXQhtKnSoJGXeV8lMY9/Ew8hVMf5cB8w0ZsOiU/wgNYKxxG56hDbGS6GlfxeMl9JQfh5s87jr9BnOgsfhL+ZKr8Ce3QZUENyHfptjLyFfgWpDyNrosqDZtQFS+suElrGPXkJnQ8jwwYz8GV+AGJn/FSXsniDfCE8iTyPoNUFa/iyuwBm/w1YY8wNhrVV9B8cMoXnA6tQU/wXFkdPb/NRTgFOyNvX8Kea0B+U8CvkITlsyO0GwesMQvhuJZ7G+F8gWTLNBl74TDMMhnCSbjcR6Bs7A/ZoU79k80rvI8WAqHSFYMTclXsS8bsddpy4MCRlfKPozGCZZTGVBDCYJnQyv2QX8K+SoPanoe+E1UvpQ/Yom94l1N+uVA+iH8xliEE6kMWA0NkHwN5wIbhuuIV3nwXG+J+S3WvpR/FX6BSRzrpxIo4i6k98MQ51iMaQxYi/Et53RgQ38d+YLrODJoFvQ0JX8Ibgd0m7AbL/Mlih/SeL0lBrwIDBA8B314pW8Sxdc43zZjgRr2JlDIjdAAuwmDeIEMtpyhCEsxA8p1DajFDHhjGMA4A9/iFUcTxDM+w0/+oQ2LDTY/8cW7MflxE1jsc/Ad8mLMglYYEJX/D7xHnrfkQS1CZsGyssDfkvxhi3zByTD2BS6fMWrAFUcbvIzfETwV8JqjBb6OGfA+4KyWBzUHX2zFAi+cT13G5nc7gbvC2Eued+YAGw71yU7RvQfIhz9X/P8NDVB5UEvgOn5H6klVBl4+G670BjFly075A/gHC4Z8xkuG/H6UvRPS7RDGdwH3oxHThvx3hvz3sMFljSZaYORAPkUByJ85jjO5ssY08vUyOISjghBeSiXctk/MjOjDzh9Nf8lPyHoWrIetsJimCNTwN4gDYDlGJT9nlc9aYX8ovdoCShumg/an+JEb8In/mtHEPqCGwxTjfzU0oOzkLmx9dvkF/B9vy1FPygYPm96sRT7jgcROoHeBOvMB1QHGEwy4gH/ILl+Ir7aJwgQh/4MmnzEpB4z5QD51B7jqNOCoNf4FMLfL2kGxyJ3F5mfK38QcOJ1QBKm7gIrfzziGuwsgXv+5tsY+mgcDEfmb+I67CJ6jBeq7KQ0Yg19x/aeoGxDv/yz6pY7Il82sasjfhHv4ni5anyGuwdPUBviyCd6BHw0DdHpdlW9asBnScy6OXoVbJHU3SNgegLzIQGoD9B3DTpH1Al3+pwQD/tJHgXzdYdBVBLoBOaP6Oy9fWDAQyv/IJ8V2+WYB1F0Wq2i6DThqGNCp5mdrhkL+BxwVzuMoUM+AVIti1QXcRXDUKAKvK/JFQkv5G/jv02kKwE+1E1gMG+GoswgKLSmAYlPZk8Up2QbnHP6ilQjlLbRFvQDyqZbDqqeXHBZcCC1ozgCvqfzJYuJL+cPWXWO2KaJti0HqewG6Ba4yyGyDEmDy/8Mg9DvuGpjyG9gT0iNz3WGBXBB1eg6gzwU24G+Uv88h/6mRaQ3dH/C0sd09JRIW5Lo2CnwP7xLkr4XVn02f/vp8oJ4FYlXg8QVwqQvxz0GF3yxhB6sehXTJ39KdAWXBFIwkLI29LvQBcdXrsTNmgo/Ds0RblC8HRH2BO863te2rw05PhrNh7G3iH5p3iLd+o9zz+4Id3DR5kO3YcjibKvZipznT7P1hD4QJpdCEMes+4STkeSYU29gPxMbYXn6kgp0kdIsvSfHNyZe9oI+boJJ8JDSBCdd5EW1oTy6IuJ+EK5bTJEL8Y6NAMkJ+aw7KiG7QZ+RBBSYi4hXzQVdoRTbIzfG9lqM06kzZAyP2meYq331Iqi8S3UkcDF0mTMEx5G6wHaNNJ1vU8B5+kug+CnTJfxDJkky7DsuJPDgDXqTSJ2O5wI5M6FRWxG+J2W+RSdkmF2Jxr0aOSuZaH/t4HvSiCb3G6MBuo95yiFecDm6MFgweNzjHWY1Jj5tw39gXYHHPtS/2tqOyzITeyEb4HZhBC1wG+FbOWXnPIZ8drnsQ2STPcPEdPj0uc6HXUhIiI6JW+A0ZYFrAZNsGRI9HPdPZw9Lx4/LMhDNahdusqDRswLxDtuwSOZXy3X2KRJbEiZD250aq2ilj8xC14mzCvpGSLbgtHpiwPzIjjdijnQsoNjAU6o9PZcMGp8neXo/MuB+a2hMYcQyOcH4VOxJrOx3C+AUc5DwQyM5s/4em6j82d8TgD3ATX+xfTOhJuISvgwY/28fm6MFJAoFAIBAIBAKBQCAQCAQCgUAgEAgEAoFAIBAIBAJhW+F/paxug3JhcuoAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 18.0,
+          "name": "Ø160 × 18",
+          "width": 160.0
+        },
+        {
+          "height": 20.0,
+          "name": "Ø200 × 20",
+          "width": 200.0
+        },
+        {
+          "height": 22.0,
+          "name": "Ø230 × 22",
+          "width": 230.0
+        },
+        {
+          "height": 25.0,
+          "name": "Ø270 × 25",
+          "width": 270.0
+        },
+        {
+          "height": 28.0,
+          "name": "Ø300 × 28",
+          "width": 300.0
+        }
+      ],
+      "uid": "9e309711-a79b-8ce9-8c84-75a9cf8cac5c",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
       "id": "standard/decor/round_wall_mirror",
       "name": "Round Wall Mirror",
       "pack": "standard",
@@ -522,6 +1117,161 @@
     {
       "category": "furniture",
       "host": "face",
+      "id": "standard/decor/salad_bowl",
+      "name": "Salad Bowl",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "height": 80.0,
+          "name": "Ø240 × 80",
+          "width": 240.0
+        },
+        {
+          "height": 90.0,
+          "name": "Ø280 × 90",
+          "width": 280.0
+        },
+        {
+          "height": 110.0,
+          "name": "Ø320 × 110",
+          "width": 320.0
+        }
+      ],
+      "uid": "900501d2-70eb-8b35-b67e-9ec7a54769d6",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/serving_bowl",
+      "name": "Serving Bowl",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "height": 90.0,
+          "name": "Ø220 × 90",
+          "width": 220.0
+        },
+        {
+          "height": 100.0,
+          "name": "Ø250 × 100",
+          "width": 250.0
+        },
+        {
+          "height": 120.0,
+          "name": "Ø300 × 120",
+          "width": 300.0
+        },
+        {
+          "height": 140.0,
+          "name": "Ø350 × 140",
+          "width": 350.0
+        }
+      ],
+      "uid": "a69733fa-ec1b-82a2-88ef-1e16c25f93d9",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/serving_tray",
+      "name": "Serving Tray",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADTUlEQVR42u2cTXKDIBiGc7PuOIR7V5nxCplxhgNkkxt4hiyz6jF6Fqt+EkVARVF+fB+maVfG9xHQwJfebgAAAAAAAAAAAAAAAAAAAAAAAABwB3uwmj2uHL7Om9ZKYD+XDE+vnP76XETC+Mpnzc/9ShLa8CJsVpf1q/n9V79TldDEfcyFf/UC/lKUMBrlzQSnDz8WQBKeaUig8Lz+bRqXJrpCCj8VQC1yCXStqy581YUYwr80TRUQsQTb8CTgrVUQnQTq9nbhi254tDfCJQk8bAnmMZ8pY34cnnoL6VqSUIUqQczv28KLFqkEeczPz/bUSk14OwnBDAf7Ca/sHnz14QcJfFECC0OCGPXcWfihRSGBNSdy/56Ku/DRSKBPcbzv/m7Db5Bw7rJK82z/OTp8sBJEeHrLY8MHJ8EmPHcUXpbw9Cehue1ZhP89pNF7e5DQXPnad/h1Et791OxUAl15FkB4TxKYdMDCc3gPEphywOKg2T5QCUx7wMJzeDsJVb86uUuAxqrX6KdJYMaulXsY+2YJ+arhsEECW7QaioRqhYTcXgJb1bXCkcBcSzAJCHk4OJVgXrjWHTBBCe3i1z0xCe9+MUe0VSuAqUiYXP1uc2b1MqidBN8PSerdQT6/9mHOQkAKEtTlW0sBsUowL9xvEBCbBPGcol/B3CggFgnz4XcKGLZFn7MS5I3u8ySI8GK212/Y7RQQqoQhPPsu0Fb9Tc+5gNAkTMMPzwOZIqCkvvFxWCXgVwKXwudS+LK/3kqBhsuNNRsJtBPsTgKXlsVF8QWfFOVJ4T9H7SCcLqHShtcV5Y3CH7mleqYE/ZhXwxf9neC0/eT1EsTp20uYm/BKTTnW6ZvpR0oIPry8pepWgjzbU/zK2O1ZAAU1GyTwFbN91t3JRa1KoOG3S1CXVabhh2Lbp/SkH1x4FxJ04XUCgg2/T8L4WyalptqYBAQffo8EU/Vp0dcbZ7GEn0p4L0i4f3tAuVh2Hd03DEjC8rIK65cvX7MFGpF++W6NBKZ8klPD32JmSYJJQBLh10jQCUgq/JKEqYAkw89JGAtIOrxJghBQnF8YHYYEEnCh8CMJD6pTzOqr/6eBq4YHAAAAAAAAAAAAAAAAAAAAAAAAjuEftZvYX2PyDggAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 40.0,
+          "name": "350 × 250 × 40",
+          "width": 350.0
+        },
+        {
+          "height": 45.0,
+          "name": "450 × 300 × 45",
+          "width": 450.0
+        },
+        {
+          "height": 50.0,
+          "name": "500 × 350 × 50",
+          "width": 500.0
+        },
+        {
+          "height": 50.0,
+          "name": "600 × 400 × 50",
+          "width": 600.0
+        }
+      ],
+      "uid": "a71c81a6-2c1b-82a2-88ef-1e3fae40de11",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/soup_plate",
+      "name": "Soup Plate",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "height": 40.0,
+          "name": "Ø200 × 40",
+          "width": 200.0
+        },
+        {
+          "height": 45.0,
+          "name": "Ø230 × 45",
+          "width": 230.0
+        },
+        {
+          "height": 50.0,
+          "name": "Ø250 × 50",
+          "width": 250.0
+        },
+        {
+          "height": 60.0,
+          "name": "Ø220 × 60",
+          "width": 220.0
+        }
+      ],
+      "uid": "31587523-67eb-8936-8221-94e1fc15ac24",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/storage_jar",
+      "name": "Storage Jar with Lid",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAGaUlEQVR42u2d/WscRRjH85/db/NHHCJYuraUZo0tKCLhcEvSWiGC1ku52MQKOYwU0mqQgLUbU880SjFJxRKoxJxtCLFtkja/Pz4z+3Ize3u7s3mb2fDMl7bcNRz7/cwzz8w84Wb6+qhRo0aNGjVqx9NYhdUk+QxQvvJe5WQaj+06MCRpEiW/dqCD5KQYl2y3NKWiKHOwowXey619ikeHwFC2gYHm/aDXs83JQyErHpwgFsoCgZvPth6Et5MY+U4OBg6hDGNew0jaTwRYNMDVStz33ATLwJP9v9bHAbefl9aSeYGHfnK8532GpQgw8Wnke5Yw6HS9ZhpzAyKolNL+EDQyxzkPcFdjvWAhAuY7GvO6A7thFAz1mOw8qIPeJ1k2DJjWwqaBAF7CPHweLG/iaTB45Qr7dfxX57MYWDb56SxwWwjgBTyHdfgbVmAaLqE+QHkwKqwH8rQWzVZNiKw2pAVgF/UcNhDAKgJ4CHOoW6gvFQB10Pu0EgIYg20JwGIM4KYCwC0jAEfvkeE+Avg3E4AHTAuAYxcAvSTI8/w82l9H+0kAo7F9RzMJWgbA0dzpMziPs0AaABeqmr3fsm1XwGo+MO19fzTtXY5ngYvxtKhbJ+ArBqsAbEIRBMXqAen267YB2MQQZvuu/RQRw6FStxFAgGDySM1PxvYtAzAqADyDa7mVnYOYd8SCOVot2ASgEgFow4/QXyCdtQpUinnfe9Jyyar9IIsBtAUEdoiRENUQPWW5bNdmyB/AHukAaMMT+A5GCk1tWVOmmzBfx1io2rMhZv4YPiRHIAN4LDQC5+KN72TBKZKJoHcT1mP7fBD4Voz/AdgB/ofB3S4AXH9AE4ZRag1A/k2R/F5UG+judXm3UBdzQdV8Hgjs78Jr/JvP0NdSASzEGoaPYDDUW6FZBm/AhVADqT1eV/aKcjYwjIBXAnmRYw+1EyLoxxTYG8AC/AQziiYUNTLNeyL0vUQ0GETAamNo+7UA8Eog2IHrAsJRAKhKqwAlImoG018rtL8nBgHXFvwM7+CjjuA8cFgAPBH41dSs4JlMhSwM/w6ClwhgK4bAMRwUgBvOBl7PyDC2ImCVdyX7AYIXIYAteApr8Jl4+KuY+pqFAXhiJmCpYd81NCqGMkASwF4cAQEArlnEcD7M9nwyzAMQ2Q7WAF6O+RBAzRAAlrD/CrYxBv4TANYkPYIl1Ceos/HUF2gQpz71napAUC8gZhLAAwXADgLYFpVfFcCSonuxPNT7qKlY9cLyTAJw4Uai/7djBG0NAFxTiooDcE0OgVGQs8C2pC3YQD2Ff44cQNXcSiAohUYIdhUAG5LWYEWyv5AJYEKy1shZF0aLI88cgKAUeqNH/3cArAr9iVrJBdCAcVRTaFxzX2AQQIDgQZz+uvt/A5fFq5KWYTHUr3AfdRs1g5NloOnQeqCvc9OfZ7I6GJVCR/FBflESoApgtQeAQLOKVADNHPuu2fJoBGATvhAFkQjCZuoAiPQwE8D3CQDjGbvCzmrBOIBnYSm0kdL/SQCLmQBmNQB0b4wsABCVQgdgLnMAFAXQzK0IWASAqz8Mzch++8AAGuqSJ/61iKUA2qIQykTV7l7KAFjOBTCdMgi8nH2hZQC4oqL4p6iDAHgPlV4YtxxAVBQfhreFgXMIYkYbwAjafrPA3tBaAI/DIohcFmeI5LKkmqRT8c+4mrWAkgDoiJdABhVdUDSh7AZOKICsihABIAAEgAAQAAJAAAgAASAABIAAEAACQAAIAAEgAASAABAAAkAACAABIAAEgAAQAAJAAAgAASAABIAAEAACQABsAeBbAcAz+bU5GwAY/AK9awWAqrnzZJgVAAweqBNlAZMAjJ4qJ58gZQqA4ROlmL9uGIDhs4RY5SqsGwRgwYlizL9lDIBnw1lSrHIWHsETIwCqdpwoxxH8Dn8dO4CqPQfqscoZ+A2WRBwcF4CqZecJ+mdgSkA4DgCeTYfpdaKAwRVEMA8tWD5SAK6NFyxEccCgKY5LnsOssHwEADzb75rhcXAaLoUQWnAXdVgAgi9Pl+C2oeB6rdNwExHMwh2hH0IU+wMQfGm+VNduRRdt1fDx70j6Br5CTcK3sRqxrvc8R66El22pGBh8iKrHAGT1Oj4vOlHsRFzAJ0AEdwvCRUUfh2Y7Yp0L907izYPK1YrpFy7W+qhRo0aNGjVqx9P+Bzj1bqZZeY1DAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 150.0,
+          "name": "Ø100 × 150",
+          "width": 100.0
+        },
+        {
+          "height": 180.0,
+          "name": "Ø120 × 180",
+          "width": 120.0
+        },
+        {
+          "height": 250.0,
+          "name": "Ø140 × 250",
+          "width": 140.0
+        },
+        {
+          "height": 120.0,
+          "name": "Ø90 × 120",
+          "width": 90.0
+        }
+      ],
+      "uid": "f61d7fd5-6056-84cf-a67b-ef3cfaee6133",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
       "id": "standard/decor/table_mirror",
       "name": "Table Mirror",
       "pack": "standard",
@@ -549,6 +1299,33 @@
         }
       ],
       "uid": "4b1d0713-e127-8563-b593-a5604e0ccdb6",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/teapot",
+      "name": "Teapot",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "height": 130.0,
+          "name": "220 × 130 × 130",
+          "width": 220.0
+        },
+        {
+          "height": 150.0,
+          "name": "260 × 150 × 150",
+          "width": 260.0
+        },
+        {
+          "height": 170.0,
+          "name": "290 × 170 × 170",
+          "width": 290.0
+        }
+      ],
+      "uid": "b973e6b6-94f0-8311-a708-60f466c22169",
       "version": 1
     },
     {
@@ -659,6 +1436,38 @@
         }
       ],
       "uid": "22a1fc33-43d7-832c-9bc9-c741f6e25d86",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "face",
+      "id": "standard/decor/wine_glass",
+      "name": "Wine Glass",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAF1ElEQVR42u2dbW8bRRDH8838bj+E1TdVEqUKcES8QVRCp5xTN0EC8VClTQpKqGgbEhEQVCoPTa4xdmonblMoKBIJTSNQIFUDfINhbndv786+Oye2hZj17F+y8mC/mN/Ozsyud/eGhrhx48aNGzdu/10TBeFq+QJQvvm9YLvpocl5QhxWm14EBzVrtKJ1ByZRwzZiQJf3Q9Nn2xQBWJOqwgyMhRAKdvS9NMdLMT4dQBO1HHqCS7/30Qwnw/hsAE3YhXcUgoLV5ucBsABB4P7FXPPbAaxpAD8hgF/gJdrDoHP/ZwP4QfrAe9IHBgLAin0AThMB0gDUJYBHEsC7lKNAXgK8ZvSZ0XpbGPySdjIU/j8wAelhcN7oc6MNKR82DYBx/WnhE40Af6NUHzqnBrABDRz/O1gPqk8G7yYZBUThugRwgsarQtg7NYBVuKA/o97tUIwCwlUAXsAxXDVzPUdjyAJwA0qx985GAFySESAEcAy/w9fwcmzSO6F1Ca7ARa3ov8W2wEkwCghQAI41gAOpt1AXMtcCWqfKMQD0osCEND8EcKC1o7UpE16wAvA6agm1kFstFIFoBDjJBRBoSSsfALkoINxaLAL0DsAjByARAo+0+XtdAyAXBgX8JQE8T4TAXQNgrQ3AUicAQAzASUoOGCAAc+j8LwyAwz4AcCgBEAUF4LglBPYGgFA5LNwQwBH8GQPwpDcALiEA3xsAR/BHWxLsBoBHC8BJDMBvmP724WmPAGZJAfAVgCOpZwhA6SHqUfcA6FQCQprfDqBp9C18p3VL62ZnAHTywKsdAXxjdNOoEwBCE6K5VAC7xvxKKoCPbKkEwiT4vAXAk54BEAmDURmkAOz1D0CB1BDoPwAyMeDKoAN4BYuf/gMglAWEe2jM7x8AUqXwIU6Bn5lCeEAB7MOvaH5UBu0MEoAPEMBTY3prHdgNAGLrwhGAn+Ex/IivvQMgtiocecBjrU1Uo2sA1FaFcRActADYMFqDr4wWjOZt+mIkmBLvtQCoGgB3YdUo+p74mj1rwmpG8HYLgHrXAByau4SEfwvN7h2AR3aLTGEMw95WzwCKdPeKCvc21DDm38fXbgF4tDdMC/SBGkb9YPXvHhp+78wACO8TVT5Qlj6gFkDDHYGrsewf7Ri8akf6aw+FD4wP3DEIPjSy6kvx9DZmfODuGQEUYciGJgqj6OrKB77QABY7AvAoR/92BAJKiUHwSQcADvWzImmxQMAwTng6AZA9b8fYT8sJwW7ANxJRoK3fwcpzg4nh4ArfwX4uwRwq7HVHnSC1/exo5AsjcBGu69wf4LC839Niwhws6erPs3XM5w+FEXhfArAq4Z09JA5A2MsGsI/l0TytBW8GwAAYAANgAAyAATAABsAAGAADYAAMgAEwAAbAABgAA2AADIABMAAGwAAYAANgAKc1PLxc3TcA/IG4XF0aLvcDlOESahRCAKMwBaXoIj37QISmX4bb8uRQoCoiCAFMwQbc11oMNszYhSEwfgyNr2spALUEAGW8D+tanrpn3rWh79GQT2EL1UApBA8kgrIBUEqYH94usmDH3eIzsI3aMmoYBHEAfsL0SJPE7xZH14+OS27HUAQYIgBeqvFKw4Rvlnbj5icVoJg2ACYzzdcIqF6sPCNvDsrSDIxLAMUOACbpXqz8MFfL+lEao3BDxoBsBEQHgYCVHPNVNKjLiqAi64DWLBDPBkQBZA2Bpja/IQHUJIKKLoaiWmA9lgmIxoA0H2jGckFYFlUTCAIIEYZFuscnVPnb6vjJVFjXVWGIoBIrihUE0nuJ1eRmJdH3UVEUL4yrMQQVg+BjPT0iXggH5dCyNn67pSKMZgZJBME16yPh7JB4MeyHEKYTJXE9FYBCMIWpUdjztKkgFgTPihjXGKZj/V+PTY+repVAyHNjRbvOEUSHI8qx2+Qvo8qJvzhg8SGK+IrQm6jz+NN5OIev5+A1lGPvilDGmuDgPXCRGzdu3Lhx+3+1fwG5zzAzxCzW1QAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 200.0,
+          "name": "Ø80 × 200",
+          "width": 80.0
+        },
+        {
+          "height": 220.0,
+          "name": "Ø90 × 220",
+          "width": 90.0
+        },
+        {
+          "height": 235.0,
+          "name": "Ø100 × 235",
+          "width": 100.0
+        },
+        {
+          "height": 180.0,
+          "name": "Ø70 × 180",
+          "width": 70.0
+        }
+      ],
+      "uid": "2ad92a92-de0c-8aa3-be49-d2837769aee6",
       "version": 1
     },
     {

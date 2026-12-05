@@ -1,0 +1,259 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "7603a276-1654-8fba-971a-a2e5eccf822e",
+    "name": "Napkin Holder",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 180.0,
+        "min": 120.0,
+        "max": 250.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 80.0,
+        "min": 50.0,
+        "max": 120.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 130.0,
+        "min": 80.0,
+        "max": 200.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Fabric material",
+        "key": "family.fabric_material",
+        "uid": "8bd2bce9-cc59-8f9a-9321-2f0f8a8df74d",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "-Width / 2",
+            "Depth / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "base",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "-Width / 2",
+            "Depth / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "min(12mm, 0.1 * Height)",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "side_front",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "-Width / 2",
+            "min(12mm, 0.1 * Height) + 1mm"
+          ],
+          [
+            "Width / 2",
+            "min(12mm, 0.1 * Height) + 1mm"
+          ],
+          {
+            "at": [
+              "Width / 2",
+              "0.7 * Height"
+            ],
+            "through": [
+              0.0,
+              "Height"
+            ]
+          },
+          [
+            "-Width / 2",
+            "0.7 * Height"
+          ]
+        ],
+        "start": "Depth / 2 - (min(6mm, 0.1 * Depth))",
+        "end": "Depth / 2",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "side_back",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "-Width / 2",
+            "min(12mm, 0.1 * Height) + 1mm"
+          ],
+          [
+            "Width / 2",
+            "min(12mm, 0.1 * Height) + 1mm"
+          ],
+          {
+            "at": [
+              "Width / 2",
+              "0.7 * Height"
+            ],
+            "through": [
+              0.0,
+              "Height"
+            ]
+          },
+          [
+            "-Width / 2",
+            "0.7 * Height"
+          ]
+        ],
+        "start": "-(Depth / 2)",
+        "end": "min(6mm, 0.1 * Depth) - (Depth / 2)",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "napkins",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-0.42 * Width",
+            "-(Depth / 2 - (min(6mm, 0.1 * Depth) + 1mm))"
+          ],
+          [
+            "0.42 * Width",
+            "-(Depth / 2 - (min(6mm, 0.1 * Depth) + 1mm))"
+          ],
+          [
+            "0.42 * Width",
+            "Depth / 2 - (min(6mm, 0.1 * Depth) + 1mm)"
+          ],
+          [
+            "-0.42 * Width",
+            "Depth / 2 - (min(6mm, 0.1 * Depth) + 1mm)"
+          ]
+        ],
+        "start": "min(12mm, 0.1 * Height) + 1mm",
+        "end": "0.8 * Height",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "150 × 70 × 120",
+      "values": {
+        "Depth": 70.0,
+        "Height": 120.0,
+        "Width": 150.0
+      }
+    },
+    {
+      "name": "180 × 80 × 130",
+      "values": {
+        "Depth": 80.0,
+        "Height": 130.0,
+        "Width": 180.0
+      }
+    },
+    {
+      "name": "200 × 90 × 150",
+      "values": {
+        "Depth": 90.0,
+        "Height": 150.0,
+        "Width": 200.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFhklEQVR42u3dy2vbMBwH8P5nufmPyKEQmFkhkBwGvY1AOrNCoeBLIJdBGVnZYLsVHzMGvfQw9g/kb9H0sCw5kR96y7YketlYtu/H8k+PJN7VVWyxxRZbbLHF5rIlG9gB7JuzPht78BkMeUTRb8A/2H+Ch1rHKMdRMlTXHPccJBf9AXwHb/DnHpRjYzam634kIZcw+knY8xLlfmwMJDwKXjRErzMsYez3MP4bZnhfMgx54MNIJ8leZ7gD7xDCbIjlrhz2hTQBY7gDv2G/w8VxYMM+BQfwCn8yDYQCEz5BgqehjAM+POuZ1khIYHg2DgJGEIfXR7gYB5vBhddHYOPgKbxx0C+8LkIRZlGUC6+LQMbBF/gn9yEQqIXnEZLGlWFzR+NgD158E5DwmVJ0XQRK8AIWfgj0rrwJhKIicD4K2MYGbV9vavu5FIbJlFjkERDBR9ejgIVPzvbxD3h3/xeu3skuToVBFqFOYHlaZCt7srM77+R36PblvtzFZZYRagT2lsnsuucd/7T6Lo4wpNIMMgiIYGGXAMZvOcZomqt5BpWxkEG4fgiM4KMNAnTt1Vbv9HznG/hTruBlq8KhJwIl+AVuzRKgoa+6gxMvXlNrCEtwDZ5hvzY3I5Chf9LuBV68sp2cfGHsh5CYJUBDPzcQX7STU1lAdSMg6EcI8Ghiu6x+eNHnZniHEV6NI+Q8wUwT4GSh59zNoLqQJghNl4dWAlQMAwSg2xgyDhYK80I3gqFiaA+AFsWXcjurup1qQkCvfosJtDZJNgHIdVpUBKnyLlKMUJioBLYB6ocaqcZWWoSAas2zHoF9AHMEIgSuEoBgAXiChSbBJQJdFs3VKoEbADJY6dGW/vkSj4AqwQf42p/UbgNXAPzR1kJjThAhkFfeq40BdwD1HX1q5IyRIiQw/J6cHc8CBjg/1DgYREjgLbAHa/lS6BaAEvzAdTs1Fn9ejQHp28A1AKnbt+XUZWJSXIEd/EFFdq1SCn0A8Cu4TOsdBhR+VwLkaqXQB0B9O3vQDE8B0GpjTUvhJnCA+gpObtifh2cAhUop9AXAE6TS9/xOCIBesyqFm+AB+O1sqhGeB6BjQKIU+gOoF8ODcngeAFUXyenQJwDZJD23EmSd4esAJzwdrnGlGABAeyXIhAWvC6DAi6LtUAD4U/5UKfw5AHpF9GuDASCV4Cv4XN0GcuEHD3CqtrNr/P6ybPgRALD5WyX8KAD4NdxuigD8Gm4+TYATt4bbThOAbWfn0wQ4lUcae4UxMBIANh0m0wTgp8PVNAH47ewkAVRL4YgA6MneXGoMjAqgKM/5JwtASuFuygA5ngMiQASIABHACUAxdQDznxYeGMCy44EXE6gBRfVVqHzKRTAcBI+zQBgInqdB/wgBrAP8IjgGyFu/E+gDwS3Api2kHwSnACEiOAcIDcELQEgI3gBKhKNvBK8A7Ev0/hC8A/hGCALAJ0IwAP0RzJ4oBAXQjVBUJwqFRwD+bzcO4BpBDmCL30fiv0pnBYAhNIU0h9AfgITPyk8U06eWoTfXExsArhD6AayEj2zJuIc9WX7Ikj2EboBV4/Nq2CfLLQLYRmgH6BN+Zx/AJkIzAH/Pd32nwAGALQQxgEx4hwA2EC4BmsM3f7jaIYBphDrASiG8BwB2oqCPwACaC157+JXdadA2AgXQCe/5ecR6CBRAMfwxkIcxqyNQAKXwYT2Mux2h6URBBDDA8H0QxMcq5wAZ/uTgIMPXEfqeLfEAWfktwAGHlz90RwBbXARHE14OYVltaLctpwCD/S96+iE0FbyBh++HsGz4qPxIwncj5IKrP7Lw7QjnACMN34zAA4w8vPgtWQowkfCX7zyQdcB82P/xlt6xSjKlKy9EmGr42GKLLbbYYrPX/gMv39mAqps1owAAAABJRU5ErkJggg=="
+}

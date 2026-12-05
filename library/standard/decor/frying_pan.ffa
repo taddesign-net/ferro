@@ -1,0 +1,368 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "998b6ee2-1284-8182-93b9-f869111f8a55",
+    "name": "Frying Pan",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 460.0,
+        "min": 380.0,
+        "max": 620.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 260.0,
+        "min": 160.0,
+        "max": 320.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 50.0,
+        "min": 30.0,
+        "max": 80.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "367bf4e9-7b12-87bd-920d-899a67536eb6",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Handle material",
+        "key": "family.handle_material",
+        "uid": "8be8d795-3f85-8792-97e4-5f4762d02401",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "reference_planes": [
+      {
+        "name": "pan_axis",
+        "normal": "x",
+        "from": "center_lr",
+        "value": "-Width / 2 + Depth / 2"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "-Width / 2",
+            "Depth / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Frame material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "pan",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "-Width / 2 + Depth / 2 + 1mm",
+            0.0
+          ],
+          [
+            "-Width / 2 + Depth / 2 + (0.39 * Depth)",
+            0.0
+          ],
+          [
+            "-Width / 2 + Depth / 2 + (Depth / 2)",
+            "Height"
+          ],
+          [
+            "-Width / 2 + Depth / 2 + 1mm",
+            "Height"
+          ]
+        ],
+        "axis": [
+          "pan_axis",
+          "center_fb"
+        ],
+        "material": "Frame material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "pan_hollow",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "-Width / 2 + Depth / 2 + 1mm",
+            0.0
+          ],
+          [
+            "-Width / 2 + Depth / 2 + (0.39 * Depth)",
+            0.0
+          ],
+          [
+            "-Width / 2 + Depth / 2 + (0.42 * Depth)",
+            "0.15 * Height"
+          ],
+          [
+            "-Width / 2 + Depth / 2 + (Depth / 2)",
+            "Height - (min(4mm, 0.08 * Height))"
+          ],
+          [
+            "-Width / 2 + Depth / 2 + (Depth / 2)",
+            "Height"
+          ],
+          [
+            "-Width / 2 + Depth / 2 + (Depth / 2) - (min(3mm, 0.015 * Depth))",
+            "Height"
+          ],
+          [
+            "-Width / 2 + Depth / 2 + (0.42 * Depth) - (min(3mm, 0.015 * Depth))",
+            "0.15 * Height + (min(4mm, 0.08 * Height))"
+          ],
+          [
+            "-Width / 2 + Depth / 2 + (0.39 * Depth) - (min(3mm, 0.015 * Depth))",
+            "min(4mm, 0.08 * Height)"
+          ],
+          [
+            "-Width / 2 + Depth / 2 + 1mm",
+            "min(4mm, 0.08 * Height)"
+          ]
+        ],
+        "axis": [
+          "pan_axis",
+          "center_fb"
+        ],
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "handle",
+        "kind": "blend",
+        "normal": "x",
+        "profile": [
+          [
+            "-(min(12mm, 0.05 * Depth))",
+            "0.6 * Height"
+          ],
+          [
+            "min(12mm, 0.05 * Depth)",
+            "0.6 * Height"
+          ],
+          [
+            "min(12mm, 0.05 * Depth)",
+            "0.8 * Height"
+          ],
+          [
+            "-(min(12mm, 0.05 * Depth))",
+            "0.8 * Height"
+          ]
+        ],
+        "top_profile": [
+          [
+            "-(min(16mm, 0.07 * Depth))",
+            "0.75 * Height"
+          ],
+          [
+            "min(16mm, 0.07 * Depth)",
+            "0.75 * Height"
+          ],
+          [
+            "min(16mm, 0.07 * Depth)",
+            "Height"
+          ],
+          [
+            "-(min(16mm, 0.07 * Depth))",
+            "Height"
+          ]
+        ],
+        "start": "-Width / 2 + Depth / 2 + (Depth / 2 + 1mm)",
+        "end": "Width / 2",
+        "material": "Handle material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "handle_neck",
+        "kind": "blend",
+        "normal": "x",
+        "profile": [
+          [
+            "-(0.6 * (min(12mm, 0.05 * Depth)))",
+            "0.62 * Height"
+          ],
+          [
+            "0.6 * (min(12mm, 0.05 * Depth))",
+            "0.62 * Height"
+          ],
+          [
+            "0.6 * (min(12mm, 0.05 * Depth))",
+            "0.76 * Height"
+          ],
+          [
+            "-(0.6 * (min(12mm, 0.05 * Depth)))",
+            "0.76 * Height"
+          ]
+        ],
+        "top_profile": [
+          [
+            "-(0.6 * (min(12mm, 0.05 * Depth)))",
+            "(0.62 + 0.13 * (Width / 2 - (min(120mm, 0.6 * (Width - Depth))) - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm))) / (Width / 2 - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm)))) * Height"
+          ],
+          [
+            "0.6 * (min(12mm, 0.05 * Depth))",
+            "(0.62 + 0.13 * (Width / 2 - (min(120mm, 0.6 * (Width - Depth))) - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm))) / (Width / 2 - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm)))) * Height"
+          ],
+          [
+            "0.6 * (min(12mm, 0.05 * Depth))",
+            "(0.76 + 0.13 * (Width / 2 - (min(120mm, 0.6 * (Width - Depth))) - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm))) / (Width / 2 - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm)))) * Height"
+          ],
+          [
+            "-(0.6 * (min(12mm, 0.05 * Depth)))",
+            "(0.76 + 0.13 * (Width / 2 - (min(120mm, 0.6 * (Width - Depth))) - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm))) / (Width / 2 - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm)))) * Height"
+          ]
+        ],
+        "start": "-Width / 2 + Depth / 2 + (Depth / 2 + 1mm)",
+        "end": "Width / 2 - (min(120mm, 0.6 * (Width - Depth))) - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_grip",
+        "kind": "blend",
+        "normal": "x",
+        "profile": [
+          [
+            "-(min(12mm, 0.05 * Depth))",
+            "(0.6 + 0.15 * (Width / 2 - (min(120mm, 0.6 * (Width - Depth))) - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm))) / (Width / 2 - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm)))) * Height"
+          ],
+          [
+            "min(12mm, 0.05 * Depth)",
+            "(0.6 + 0.15 * (Width / 2 - (min(120mm, 0.6 * (Width - Depth))) - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm))) / (Width / 2 - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm)))) * Height"
+          ],
+          [
+            "min(12mm, 0.05 * Depth)",
+            "(0.8 + 0.2 * (Width / 2 - (min(120mm, 0.6 * (Width - Depth))) - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm))) / (Width / 2 - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm)))) * Height"
+          ],
+          [
+            "-(min(12mm, 0.05 * Depth))",
+            "(0.8 + 0.2 * (Width / 2 - (min(120mm, 0.6 * (Width - Depth))) - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm))) / (Width / 2 - (-Width / 2 + Depth / 2 + (Depth / 2 + 1mm)))) * Height"
+          ]
+        ],
+        "top_profile": [
+          [
+            "-(min(16mm, 0.07 * Depth))",
+            "0.75 * Height"
+          ],
+          [
+            "min(16mm, 0.07 * Depth)",
+            "0.75 * Height"
+          ],
+          [
+            "min(16mm, 0.07 * Depth)",
+            "Height"
+          ],
+          [
+            "-(min(16mm, 0.07 * Depth))",
+            "Height"
+          ]
+        ],
+        "start": "Width / 2 - (min(120mm, 0.6 * (Width - Depth)))",
+        "end": "Width / 2",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "380 × 200 × 40",
+      "values": {
+        "Depth": 200.0,
+        "Height": 40.0,
+        "Width": 380.0
+      }
+    },
+    {
+      "name": "440 × 240 × 45",
+      "values": {
+        "Depth": 240.0,
+        "Height": 45.0,
+        "Width": 440.0
+      }
+    },
+    {
+      "name": "500 × 280 × 50",
+      "values": {
+        "Depth": 280.0,
+        "Height": 50.0,
+        "Width": 500.0
+      }
+    },
+    {
+      "name": "560 × 320 × 55",
+      "values": {
+        "Depth": 320.0,
+        "Height": 55.0,
+        "Width": 560.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFUUlEQVR42u2bz2sbRxTH/Z/pNn/EkkAvcqEmm7SBHgztUhPXJLTBPlhRK9ImlURMaupDG5eGJCJY/kFDyaGHNg4UUiiBtInr1PfXNzM7uzM7u1qtLGnH2vf9EgzBdvT9zLw3O7OTuTkSiUQikUgkEolEIpFIJBKJRCKRSCQSiUQikaotFrCgqtFrrMegDgzwa62i4duwg75SLQhmeOm2nAnVKAYMimO+YzmEUKsAgFVIzgDlShQDg+fobAiyLc40gAWB4Dl+TYcw4x1BNsFVuIcI7mVCmPFikBAWCEIehJlfHoeDwGZ7eRwGwswvjzaEK+nL4yw/K+ZDaBOESjwr5kOowMYpG0JYBlXYOaZBYLGrcX5gQmDgiUWyA31YriIEBr4Y/WUE0EcMox6n4W8MQkOme+p7HILAvQBrohwMCEGB2ImgH0X+BD6NPJ+Ko3wIgfhjQRjcFOXPxL6MvgZ34YeEH8K+5d/gOvo913qPghCXw3IGBPzOnh77tuZ8AE8RQGyOIsIQlI5B9oUFG0ItOe4edo4GfGWEHwUA91/4XetaWTjRHCWETgyhF095H5YwPHdrTACk1+FChMEJCGvR8tgHNe4qunRzDAAOIwDSTQWh5gCEtRCCGvmG5SSArVwAyfH/IwHgH8R9yYV5EM8EOfaNVCe7wN3CAF4kABwJ992YB7ItssTE1906NQAz/qsQwFE8D2oOx7e7QFEAh1YBHGl+v1wE+fHtLtDNAfA0pwPo8Y/hpEwEctnLi293gWIAXmQUAPdbBKAQlAFgQOsb1AVU9G34Cf0YfhbOApBdAP+K+CdwUM5JhRz/RgEAHdhAb8Ejw7vwi+Ff4Rn8jk7vAPb4c98sYw7w+veHAtAUsWNvDwRwqPlZogO8Shl/6TIAQD6AJo7+LfS3WvxF+Bj7Bre59X0Xrgrzt5cxgj+HGH8FYKpFgI9AOQXQwol5K3QbYy/CO+Jj1nHnoLwbuav9rQSyiv7RiP/SAHBi+Oa0nwvzO4CKfxXOhXtHPXCeORD5gL0eAfgbXhsLoAUAnFoCmxj9chi9WyC6aYnhAmJ4ifG536SMfylLYV4PkAepo0c3MfB/bSdE8Noa/5MyFsJBTwH+GMPrEC4KCG8sAHulAMjoAkti7McbXpmXwxe4AB4bCP7DhlvGMhikzQEevz6R8Ko5Mox7bCAIx3/6D8Ms5RxgsvEVgj0BQD4J7EcHpiUch8wnzoEmH19H8DZqf15ZZ0OstwLxcuhPrPbtXnBJzIEDsfx5HEA5JwJ8DsxHheAXetQ5nRnG34tOIks8KGfBBm5s1fP8NAHEHciDuTLFevvwJDyvH2XtXx7pZ1hUen75x+Mr+JH6sBnNgu5EAag9ghcuuw7cb2a9DfFq5Al8NtFi6EbvH+LXL54bNxnnsSH1hR/j3l+91a2PDUM3mvTm/mMJnLlHMC/KgAO4jz6AlegD1wtuhHetUwL7jWPDnekfl8GdcA48EAjuI4oOXDOuPEgU3SGqXI8to/vp+02XruqwXkebA9Lb2Br5yW+Qdvsj6hZZ12V8a8wdjq8jeKAh2NTMUbS0yzHcMuo5+MBw/kGr5+Y1bolAnwPfGwg2oY0IdN+B2/AlNIc6XXY+vmyHdXiYOQdsAK3C4Zdc/59N/JV5SwOwlUBwOgDe2biryoLzcAP3CKoRjgeAf7auaPITo0X4ziqCr0cAII7ZzuL9VF4O5+FD+Aad1QWaOdH9s35FW12cu4j+XKAYBgB/BvBm615yfGXWN3xDjHJsz5UrslOAkeI5EolEIpFIJBKJRCKRSCQSiUQikUgkEolEIpFIRfQ/FJys/wiRrlgAAAAASUVORK5CYII="
+}

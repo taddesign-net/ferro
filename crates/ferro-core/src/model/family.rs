@@ -2499,9 +2499,9 @@ pub const BUILTIN_CASEWORK: [(&str, &str); 5] = [
     ),
 ];
 
-/// The bundled decor compiled in (vases, plant pots, frames, mirrors, clocks),
-/// as `(name, .ffa text)` of `library/standard/decor/<name>.ffa`.
-pub const BUILTIN_DECOR: [(&str, &str); 14] = [
+/// The bundled decor and tableware compiled in, as `(name, .ffa text)` of
+/// `library/standard/decor/<name>.ffa`.
+pub const BUILTIN_DECOR: [(&str, &str); 41] = [
     (
         "bottle_vase",
         include_str!("../../../../library/standard/decor/bottle_vase.ffa"),
@@ -2557,6 +2557,114 @@ pub const BUILTIN_DECOR: [(&str, &str); 14] = [
     (
         "table_mirror",
         include_str!("../../../../library/standard/decor/table_mirror.ffa"),
+    ),
+    (
+        "plate",
+        include_str!("../../../../library/standard/decor/plate.ffa"),
+    ),
+    (
+        "soup_plate",
+        include_str!("../../../../library/standard/decor/soup_plate.ffa"),
+    ),
+    (
+        "bowl",
+        include_str!("../../../../library/standard/decor/bowl.ffa"),
+    ),
+    (
+        "serving_bowl",
+        include_str!("../../../../library/standard/decor/serving_bowl.ffa"),
+    ),
+    (
+        "salad_bowl",
+        include_str!("../../../../library/standard/decor/salad_bowl.ffa"),
+    ),
+    (
+        "mug",
+        include_str!("../../../../library/standard/decor/mug.ffa"),
+    ),
+    (
+        "cup_and_saucer",
+        include_str!("../../../../library/standard/decor/cup_and_saucer.ffa"),
+    ),
+    (
+        "drinking_glass",
+        include_str!("../../../../library/standard/decor/drinking_glass.ffa"),
+    ),
+    (
+        "wine_glass",
+        include_str!("../../../../library/standard/decor/wine_glass.ffa"),
+    ),
+    (
+        "beer_glass",
+        include_str!("../../../../library/standard/decor/beer_glass.ffa"),
+    ),
+    (
+        "cocktail_glass",
+        include_str!("../../../../library/standard/decor/cocktail_glass.ffa"),
+    ),
+    (
+        "carafe",
+        include_str!("../../../../library/standard/decor/carafe.ffa"),
+    ),
+    (
+        "pitcher",
+        include_str!("../../../../library/standard/decor/pitcher.ffa"),
+    ),
+    (
+        "teapot",
+        include_str!("../../../../library/standard/decor/teapot.ffa"),
+    ),
+    (
+        "kettle",
+        include_str!("../../../../library/standard/decor/kettle.ffa"),
+    ),
+    (
+        "cooking_pot",
+        include_str!("../../../../library/standard/decor/cooking_pot.ffa"),
+    ),
+    (
+        "frying_pan",
+        include_str!("../../../../library/standard/decor/frying_pan.ffa"),
+    ),
+    (
+        "baking_dish",
+        include_str!("../../../../library/standard/decor/baking_dish.ffa"),
+    ),
+    (
+        "cutting_board",
+        include_str!("../../../../library/standard/decor/cutting_board.ffa"),
+    ),
+    (
+        "knife_block",
+        include_str!("../../../../library/standard/decor/knife_block.ffa"),
+    ),
+    (
+        "serving_tray",
+        include_str!("../../../../library/standard/decor/serving_tray.ffa"),
+    ),
+    (
+        "storage_jar",
+        include_str!("../../../../library/standard/decor/storage_jar.ffa"),
+    ),
+    (
+        "food_container",
+        include_str!("../../../../library/standard/decor/food_container.ffa"),
+    ),
+    (
+        "dish_rack",
+        include_str!("../../../../library/standard/decor/dish_rack.ffa"),
+    ),
+    (
+        "paper_towel_holder",
+        include_str!("../../../../library/standard/decor/paper_towel_holder.ffa"),
+    ),
+    (
+        "napkin_holder",
+        include_str!("../../../../library/standard/decor/napkin_holder.ffa"),
+    ),
+    (
+        "placemat",
+        include_str!("../../../../library/standard/decor/placemat.ffa"),
     ),
 ];
 

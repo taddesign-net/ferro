@@ -1,0 +1,230 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "258daeb2-1466-8663-a3b7-e1904666aa3d",
+    "name": "Cocktail Glass",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Diameter",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 115.0,
+        "min": 80.0,
+        "max": 150.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 175.0,
+        "min": 120.0,
+        "max": 220.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Glass material",
+        "key": "family.glass_material",
+        "uid": "8066b382-8e24-88bf-88b7-4e2228f183c9",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "-(Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              0.0
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              0.0
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Glass material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "glass",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "0.31 * Diameter",
+            0.0
+          ],
+          [
+            "0.31 * Diameter",
+            "min(3mm, 0.02 * Height)"
+          ],
+          [
+            "min(4mm, 0.04 * Diameter)",
+            "min(3mm, 0.02 * Height) + 3mm"
+          ],
+          [
+            "min(4mm, 0.04 * Diameter)",
+            "0.5 * Height"
+          ],
+          [
+            "0.05 * Diameter",
+            "0.55 * Height"
+          ],
+          [
+            "0.5 * Diameter",
+            "Height"
+          ],
+          [
+            "1mm",
+            "Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Glass material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "glass_hollow",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "0.31 * Diameter",
+            0.0
+          ],
+          [
+            "0.31 * Diameter",
+            "min(3mm, 0.02 * Height)"
+          ],
+          [
+            "min(4mm, 0.04 * Diameter)",
+            "min(3mm, 0.02 * Height) + 3mm"
+          ],
+          [
+            "min(4mm, 0.04 * Diameter)",
+            "0.5 * Height"
+          ],
+          [
+            "0.05 * Diameter",
+            "0.55 * Height"
+          ],
+          [
+            "0.5 * Diameter",
+            "Height"
+          ],
+          [
+            "0.5 * Diameter - (min(2mm, 0.02 * Diameter))",
+            "Height"
+          ],
+          [
+            "1mm",
+            "0.55 * Height + 2mm"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Glass material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "Ø110 × 170",
+      "values": {
+        "Diameter": 110.0,
+        "Height": 170.0
+      }
+    },
+    {
+      "name": "Ø120 × 180",
+      "values": {
+        "Diameter": 120.0,
+        "Height": 180.0
+      }
+    },
+    {
+      "name": "Ø100 × 160",
+      "values": {
+        "Diameter": 100.0,
+        "Height": 160.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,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"
+}

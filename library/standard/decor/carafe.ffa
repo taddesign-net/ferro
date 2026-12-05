@@ -1,0 +1,258 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "b3370047-d4f0-8311-a6cf-8356b3e19024",
+    "name": "Carafe",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Diameter",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 120.0,
+        "min": 80.0,
+        "max": 180.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 260.0,
+        "min": 180.0,
+        "max": 350.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Glass material",
+        "key": "family.glass_material",
+        "uid": "57c3aecc-60a2-8e19-b78e-c1a31c8b1e28",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "-(Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              0.0
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              0.0
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Glass material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "carafe",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "0.45 * Diameter",
+            0.0
+          ],
+          [
+            "0.5 * Diameter",
+            "0.04 * Height"
+          ],
+          [
+            "0.485 * Diameter",
+            "0.22 * Height"
+          ],
+          [
+            "0.3 * Diameter",
+            "0.48 * Height"
+          ],
+          [
+            "0.16 * Diameter",
+            "0.64 * Height"
+          ],
+          [
+            "0.145 * Diameter",
+            "0.92 * Height"
+          ],
+          [
+            "0.19 * Diameter",
+            "Height"
+          ],
+          [
+            "1mm",
+            "Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Glass material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "carafe_hollow",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "0.45 * Diameter",
+            0.0
+          ],
+          [
+            "0.5 * Diameter",
+            "0.04 * Height"
+          ],
+          [
+            "0.485 * Diameter",
+            "0.22 * Height"
+          ],
+          [
+            "0.3 * Diameter",
+            "0.48 * Height"
+          ],
+          [
+            "0.16 * Diameter",
+            "0.64 * Height"
+          ],
+          [
+            "0.145 * Diameter",
+            "0.92 * Height"
+          ],
+          [
+            "0.19 * Diameter",
+            "Height"
+          ],
+          [
+            "0.19 * Diameter - (min(3mm, 0.03 * Diameter))",
+            "Height"
+          ],
+          [
+            "0.145 * Diameter - (min(3mm, 0.03 * Diameter))",
+            "0.92 * Height"
+          ],
+          [
+            "0.16 * Diameter - (min(3mm, 0.03 * Diameter))",
+            "0.64 * Height"
+          ],
+          [
+            "0.3 * Diameter - (min(3mm, 0.03 * Diameter))",
+            "0.48 * Height"
+          ],
+          [
+            "0.485 * Diameter - (min(3mm, 0.03 * Diameter))",
+            "0.22 * Height"
+          ],
+          [
+            "0.49916667 * Diameter - (min(3mm, 0.03 * Diameter))",
+            "0.05 * Height"
+          ],
+          [
+            "1mm",
+            "0.05 * Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Glass material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "Ø100 × 220",
+      "values": {
+        "Diameter": 100.0,
+        "Height": 220.0
+      }
+    },
+    {
+      "name": "Ø120 × 260",
+      "values": {
+        "Diameter": 120.0,
+        "Height": 260.0
+      }
+    },
+    {
+      "name": "Ø140 × 300",
+      "values": {
+        "Diameter": 140.0,
+        "Height": 300.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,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"
+}
