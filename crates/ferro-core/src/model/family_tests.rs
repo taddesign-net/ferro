@@ -557,12 +557,16 @@ fn bundled_doors_and_windows_flex_all_types_and_extremes_at_every_level() {
     }
 }
 
+/// How far a fine-only part may stand proud of the medium box, mm.
+const FINE_PROUD: f64 = 25.0;
+
 #[test]
 fn bundled_furniture_and_casework_flex_all_types_and_extremes_at_every_level() {
     let all = BUILTIN_FURNITURE
         .iter()
         .map(|f| (Category::Furniture, f.1))
         .chain(BUILTIN_CASEWORK.iter().map(|f| (Category::Casework, f.1)));
+    let mut proud = Vec::new();
     for (category, text) in all {
         let pkg = builtin(text).expect("bundled family parses");
         let def = &pkg.family;
@@ -647,6 +651,22 @@ fn bundled_furniture_and_casework_flex_all_types_and_extremes_at_every_level() {
                         "{what}: back at y = 0, Width × Depth × Height: {b:?}"
                     );
                 }
+                if detail == DetailLevel::Fine {
+                    // Fine-only handles, knobs, pedals and levers stand at most
+                    // FINE_PROUD mm proud of the medium box, never behind the
+                    // back or below the floor (docs/families/README.md).
+                    let b = r.body.bounding_box().expect("bounds");
+                    let within = |v: f64, limit: f64| v <= limit + tol::VERTEX_TOL;
+                    if !(within(-b.min.x, w / 2.0 + FINE_PROUD)
+                        && within(b.max.x, w / 2.0 + FINE_PROUD)
+                        && within(-b.min.y, 0.0)
+                        && within(b.max.y, d + FINE_PROUD)
+                        && within(lift - b.min.z, 0.0)
+                        && within(b.max.z, lift + h + FINE_PROUD))
+                    {
+                        proud.push(format!("{what}: {b:?}"));
+                    }
+                }
                 faces.push(r.body.face_ids().count());
             }
             assert!(
@@ -656,6 +676,13 @@ fn bundled_furniture_and_casework_flex_all_types_and_extremes_at_every_level() {
             );
         }
     }
+    assert!(
+        proud.is_empty(),
+        "fine parts more than {FINE_PROUD} mm proud of the medium box:
+{}",
+        proud.join("
+")
+    );
 }
 
 #[test]

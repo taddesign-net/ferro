@@ -84,7 +84,7 @@ def trash_can_round_pedal():
         disc("lid", 0.0, CY, RAD, f"{H} - 29mm", H, MEDIUM, MAT),
         disc("lid_cap", 0.0, CY, RAD, f"{H} - 24mm", H, FINE, MAT),
         box("hinge", "-30mm", "30mm", "10mm", "30mm", f"{H} - 29mm", f"{H} - 25mm", FINE, FRAME),
-        box("pedal", "-50mm", "50mm", f"{DIA} + 1mm", f"{DIA} + 50mm", "15mm", "35mm", FINE, FRAME),
+        box("pedal", "-50mm", "50mm", f"{DIA} + 1mm", f"{DIA} + 25mm", "15mm", "35mm", FINE, FRAME),
     ]
     return package("trash_can_round_pedal", "Round Pedal Trash Can", ((200, 450), (300, 800)),
                    (290, 470), forms, [(250, 400), (290, 470), (300, 650), (350, 700)])
@@ -112,7 +112,7 @@ def trash_can_rect_pedal():
         box("lid", L, R, 0.0, D, f"{H} - 29mm", H, MEDIUM, MAT),
         box("lid_cap", L, R, 0.0, D, f"{H} - 24mm", H, FINE, MAT),
         box("hinge", "-30mm", "30mm", "5mm", "25mm", f"{H} - 29mm", f"{H} - 25mm", FINE, FRAME),
-        box("pedal", "-60mm", "60mm", f"{D} + 1mm", f"{D} + 50mm", "15mm", "35mm", FINE, FRAME),
+        box("pedal", "-60mm", "60mm", f"{D} + 1mm", f"{D} + 25mm", "15mm", "35mm", FINE, FRAME),
     ]
     return package("trash_can_rect_pedal", "Rectangular Pedal Trash Can",
                    ((200, 600), (150, 450), (300, 800)), (300, 250, 500), forms,
