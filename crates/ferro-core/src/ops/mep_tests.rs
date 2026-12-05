@@ -1969,3 +1969,114 @@ fn upgrade_fitting_of_a_flipped_elbow_meets_the_curve_ends() {
     let ec = connectors_of(s.doc(), s.doc().get(elbow).expect("elbow"));
     assert!(ec[1].origin.is_almost_equal(end(&s, c[1], 0)));
 }
+
+/// The upgraded tee is still a tee with `c2` open, the same id, `c1` on
+/// the main pipe and `c3` on the branch.
+fn assert_open_tee(
+    s: &Session,
+    tee: ElementId,
+    uid: crate::model::Uid,
+    main: ElementId,
+    branch: ElementId,
+) {
+    let e = s.doc().get(tee).expect("tee");
+    assert_eq!(e.uid, uid, "same element");
+    assert_eq!(part(s, tee), Some(FittingPartType::Tee));
+    assert!(joined(s, tee, 1).is_empty(), "c2 open");
+    assert_eq!(joined(s, tee, 0).first().map(|x| x.0), Some(main));
+    assert_eq!(joined(s, tee, 2).first().map(|x| x.0), Some(branch));
+    assert_eq!(fittings_of(s), vec![tee], "no elbow planned again");
+    let tc = connectors_of(s.doc(), e);
+    let end =
+        |id: ElementId, k: usize| connectors_of(s.doc(), s.doc().get(id).expect("pipe"))[k].origin;
+    assert!(tc[0].origin.is_almost_equal(end(main, 1)));
+    assert!(tc[2].origin.is_almost_equal(end(branch, 0)));
+}
+
+#[test]
+fn re_resolve_keeps_an_upgraded_tee_and_its_id() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, tee) = l_run(
+        &mut s,
+        l,
+        [2000.0, 0.0, 0.0],
+        [1.0, 0.0],
+        [0.0, 1.0],
+        json!({}),
+    );
+    let uid = s.doc().get(tee).expect("elbow").uid;
+    run(&mut s, "upgrade_fitting", json!({"element": tee}));
+    // set_pipe lengthens the branch.
+    let before = snapshot(&s);
+    let o = run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[1], "end": p(2000.0, 3000.0, 0.0)}),
+    );
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    assert_open_tee(&s, tee, uid, c[0], c[1]);
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before);
+    s.redo().expect("redo");
+    // Moving the main run with follow: the tee moves, the branch stretches.
+    let before = snapshot(&s);
+    let o = run(
+        &mut s,
+        "move_elements",
+        json!({"elements": [c[0]], "vector": {"x": 0, "y": -500, "z": 0}}),
+    );
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    assert_open_tee(&s, tee, uid, c[0], c[1]);
+    assert!((curve(&s, c[1]).curve.start().y + 500.0).abs() < 1e-6);
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before);
+    s.redo().expect("redo");
+    // regenerate_mep_fittings keeps it too.
+    run(
+        &mut s,
+        "regenerate_mep_fittings",
+        json!({"elements": [c[0]]}),
+    );
+    assert_open_tee(&s, tee, uid, c[0], c[1]);
+    // Downgrade still works afterwards.
+    run(&mut s, "downgrade_fitting", json!({"element": tee}));
+    assert_eq!(part(&s, tee), Some(FittingPartType::Elbow));
+    assert_eq!(s.doc().get(tee).expect("elbow").uid, uid);
+    assert_eq!(connections(&s), 2);
+}
+
+#[test]
+fn upgrade_fitting_takes_a_90_degree_branch_within_angle_tol_only() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let leg = |deg_off: f64| {
+        let d = deg_off;
+        [d.sin(), d.cos()]
+    };
+    // Tilted 5° from square: the 90° tee cannot take it.
+    let (_, tilted) = l_run(
+        &mut s,
+        l,
+        [2000.0, 0.0, 0.0],
+        [1.0, 0.0],
+        leg(5f64.to_radians()),
+        json!({}),
+    );
+    let before = snapshot(&s);
+    let f = try_run(&mut s, "upgrade_fitting", json!({"element": tilted})).unwrap_err();
+    assert_eq!(f[0].code, "ferro.mep.fitting_not_changeable");
+    assert_eq!(snapshot(&s), before);
+    // Within ANGLE_TOL of square, either way: upgraded.
+    for (y, off) in [(10_000.0, 0.9), (20_000.0, -0.9)] {
+        let (_, e) = l_run(
+            &mut s,
+            l,
+            [2000.0, y, 0.0],
+            [1.0, 0.0],
+            leg(off * tol::ANGLE_TOL),
+            json!({}),
+        );
+        round_trip(&mut s, e);
+    }
+}

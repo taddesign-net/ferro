@@ -814,6 +814,19 @@ pub fn upgrade_plan(doc: &Document, f: ElementId) -> Result<ChangePlan, String> 
     };
     let ft = rule_of_part(doc, &a, FittingPartType::Tee)
         .ok_or_else(|| format!("the type has no tee rule for {}", size_text(&a.size)))?;
+    open_tee(doc, &e, ft, &a, &b, chained(&rs))
+}
+
+/// A tee of `family_type` reusing fitting `e`: `c1` on main run end `a`,
+/// `c2` open in line with it, `c3` on branch end `b`.
+fn open_tee(
+    doc: &Document,
+    e: &Element,
+    family_type: ElementId,
+    a: &EndInfo,
+    b: &EndInfo,
+    gone: Vec<ElementId>,
+) -> Result<ChangePlan, String> {
     let run_on = Want {
         dir: -a.out,
         size: a.size,
@@ -821,25 +834,49 @@ pub fn upgrade_plan(doc: &Document, f: ElementId) -> Result<ChangePlan, String> 
     };
     let mut tee = place(
         doc,
-        ft,
-        info_point(&a),
-        &[(&a).into(), run_on, (&b).into()],
+        family_type,
+        info_point(a),
+        &[a.into(), run_on, b.into()],
         None,
         e.level_id,
     )?;
-    tee.reuse = Some(f);
+    tee.reuse = Some(e.id);
     Ok(ChangePlan {
-        fitting: f,
+        fitting: e.id,
         plan: NodePlan {
             fittings: vec![tee],
             rows: vec![
-                row(Target::New(0, 0), curve_target(&a)),
-                row(Target::New(0, 2), curve_target(&b)),
+                row(Target::New(0, 0), curve_target(a)),
+                row(Target::New(0, 2), curve_target(b)),
             ],
             warnings: Vec::new(),
         },
-        gone: chained(&rs),
+        gone,
     })
+}
+
+/// Re-plan a tee whose only open connector is a run end (an upgraded
+/// elbow, ADR 0019 amendment 4) when its node is re-resolved (§7.6): it
+/// stays a tee with the same id, the joined run end on `c1`, `c2` open and
+/// the branch on `c3`. With `keep` the tee keeps its family type, else it
+/// takes the first tee rule of the run curve's type. `None` for any other
+/// fitting, or when the tee cannot be placed (the node then resolves from
+/// its curves).
+pub fn open_tee_plan(doc: &Document, f: ElementId, keep: bool) -> Option<ChangePlan> {
+    let e = fitting_of(doc, f, FittingPartType::Tee).ok()?;
+    let rs = [reach(doc, f, 0), reach(doc, f, 1), reach(doc, f, 2)];
+    let run = match rs {
+        [Reach::Open, r @ Reach::Curve(..), b @ Reach::Curve(..)]
+        | [r @ Reach::Curve(..), Reach::Open, b @ Reach::Curve(..)] => (r, b),
+        _ => return None,
+    };
+    let (a, b) = (reach_info(doc, run.0)?, reach_info(doc, run.1)?);
+    let ft = if keep {
+        e.type_id?
+    } else {
+        rule_of_part(doc, &a, FittingPartType::Tee)?
+    };
+    open_tee(doc, &e, ft, &a, &b, chained(&rs)).ok()
 }
 
 /// Downgrade a tee to an elbow (ADR 0019 amendment 4): the tee needs

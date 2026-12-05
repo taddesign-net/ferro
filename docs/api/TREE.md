@@ -2639,6 +2639,7 @@ Automatic fittings at nodes (ADR 0019 §7.5), as a pure plan: which fittings go 
 - fn `node_of` — The curve ends at the node of curve end `at` and the fitting there:
 - struct `ChangePlan` — A fitting changed in place (ADR 0019 amendment 4): the node plan, whose
 - fn `upgrade_plan` — Upgrade an elbow to a tee (ADR 0019 amendment 4): the curve at `c1`
+- fn `open_tee_plan` — Re-plan a tee whose only open connector is a run end (an upgraded
 - fn `downgrade_plan` — Downgrade a tee to an elbow (ADR 0019 amendment 4): the tee needs
 
 ### `ferro_core::model::mep::system`

@@ -435,6 +435,10 @@ fn reresolve(
         ElementBody::MepCurve(ref c) => node_point(c, at.end),
         _ => return Ok(Vec::new()),
     };
+    prepare_routing(tx, &ends.iter().map(|e| e.curve).collect::<Vec<_>>())?;
+    if let Some(change) = fitting.and_then(|f| resolve::open_tee_plan(tx.doc(), f, keep)) {
+        return apply_change(tx, &change);
+    }
     let mut gone: Vec<ElementId> = Vec::new();
     if let Some(f) = fitting {
         // Transitions chained after this fitting go too.
@@ -2280,6 +2284,26 @@ fn change_fitting(
     prepare_routing(tx, &curves)?;
     let change = planner(tx.doc(), element)
         .map_err(|why| err("ferro.mep.fitting_not_changeable", why).on(element))?;
+    let fittings = apply_change(tx, &change)?;
+    let part = change.plan.fittings.first().map(|f| f.part);
+    Ok(json!({
+        "element": element,
+        "part": part,
+        "fittings": fittings,
+        "deleted": change.gone,
+    }))
+}
+
+/// Apply a [`resolve::ChangePlan`]: the fitting's rows and the chained
+/// transitions go, its old family's instance parameters are dropped when
+/// its type changes, then the plan is applied. Returns the fittings.
+fn apply_change(
+    tx: &mut Transaction,
+    change: &resolve::ChangePlan,
+) -> Result<Vec<ElementId>, CommandError> {
+    let element = change.fitting;
+    let old_type = tx.element(element)?.type_id;
+    let new_type = change.plan.fittings.first().map(|f| f.family_type);
     let old_keys: Vec<String> = tx
         .doc()
         .get(element)
@@ -2297,18 +2321,13 @@ fn change_fitting(
     for g in &change.gone {
         tx.delete(*g)?;
     }
-    tx.modify(element, |e| {
-        e.params.retain(|k, _| !old_keys.contains(k));
-        Ok(())
-    })?;
-    let fittings = apply_plan(tx, &change.plan)?;
-    let part = change.plan.fittings.first().map(|f| f.part);
-    Ok(json!({
-        "element": element,
-        "part": part,
-        "fittings": fittings,
-        "deleted": change.gone,
-    }))
+    if old_type != new_type {
+        tx.modify(element, |e| {
+            e.params.retain(|k, _| !old_keys.contains(k));
+            Ok(())
+        })?;
+    }
+    apply_plan(tx, &change.plan)
 }
 
 /// Upgrade an elbow to a tee (Revit `+` on a fitting, ADR 0019 amendment
