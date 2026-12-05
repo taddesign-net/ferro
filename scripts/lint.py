@@ -14,12 +14,16 @@
                (scripts/gen_python.py --check, ADR 0005).
 6b. library  — library/index.json is up to date
                (scripts/library_index.py --check, ADR 0013 §12).
+6c. families — every .ffa under library/standard/ is one a scripts/gen_*.py
+               generator lists (FAMILIES, or SETS × PARTS), or a hand-written
+               family in HAND_WRITTEN_FAMILIES; a stray file is named.
 7. secrets   — no private keys or payment secrets in tracked files (ADR 0010:
                service code and keys live only in the closed repository).
 
 Exit code 1 and one line per problem when something is wrong.
 """
 
+import importlib.util
 import os
 import re
 import subprocess
@@ -175,6 +179,84 @@ def check_library_index():
         problems.append(r.stdout.strip() or "library/index.json is out of date")
 
 
+STANDARD = os.path.join(ROOT, "library", "standard")
+# Bundled families written by hand (no generator), relative to library/standard.
+HAND_WRITTEN_FAMILIES = {"doors/basic_door.ffa", "windows/basic_window.ffa"}
+
+
+def generator_outputs(scripts, standard):
+    """The .ffa files (relative to `standard`) that the scripts/gen_*.py
+    generators writing into `standard` list, and the problems met reading
+    them."""
+    standard = os.path.realpath(standard)
+    out, errs = set(), []
+    sys.path.insert(0, scripts)
+    sys.dont_write_bytecode = True
+    try:
+        for name in sorted(os.listdir(scripts)):
+            if not (name.startswith("gen_") and name.endswith(".py")):
+                continue
+            path = os.path.join(scripts, name)
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            if "FAMILIES" not in text and "PARTS" not in text:
+                continue
+            try:
+                spec = importlib.util.spec_from_file_location(f"_lint_{name[:-3]}", path)
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+            except (Exception, SystemExit) as e:  # a problem, not a crash
+                errs.append(f"{rel(path)}: cannot import ({e})")
+                continue
+            base = getattr(mod, "LIBRARY", None) or getattr(mod, "OUT", None)
+            if base is None:
+                continue
+            base = os.path.realpath(str(base))
+            if os.path.commonpath([base, standard]) != standard:
+                continue
+            files = []
+            if hasattr(mod, "SETS") and hasattr(mod, "PARTS"):
+                files += [os.path.join(s, f"{p}.ffa") for s in mod.SETS for p in mod.PARTS]
+            for entry in getattr(mod, "FAMILIES", []):
+                if isinstance(entry, tuple) and len(entry) == 3:
+                    files.append(os.path.join(entry[0], f"{entry[1]}.ffa"))
+                elif isinstance(entry, tuple) and len(entry) == 2:
+                    files.append(f"{entry[0]}.ffa")
+                else:
+                    errs.append(f"{rel(path)}: FAMILIES entry {entry!r} is not (folder, name, make) or (name, make)")
+            for f in files:
+                out.add(os.path.relpath(os.path.join(base, f), standard).replace(os.sep, "/"))
+    finally:
+        sys.path.remove(scripts)
+    return out, errs
+
+
+def stray_families(scripts, standard, hand_written):
+    """One problem line per .ffa under `standard` that no generator lists and
+    that is not hand-written, and per hand-written entry that is missing or
+    generated after all."""
+    listed, errs = generator_outputs(scripts, standard)
+    found = set()
+    for d, dirs, files in os.walk(standard):
+        dirs[:] = sorted(x for x in dirs if not x.startswith("."))
+        for f in files:
+            if f.endswith(".ffa") and not f.startswith("."):
+                found.add(os.path.relpath(os.path.join(d, f), standard).replace(os.sep, "/"))
+    shown = rel(standard)
+    for f in sorted(found - listed - hand_written):
+        errs.append(f"{shown}/{f}: no scripts/gen_*.py lists this family; add it to a generator "
+                    "or remove it (hand-written families: HAND_WRITTEN_FAMILIES in scripts/lint.py)")
+    for f in sorted(hand_written - found):
+        errs.append(f"{shown}/{f}: listed in HAND_WRITTEN_FAMILIES but missing")
+    for f in sorted(hand_written & listed):
+        errs.append(f"{shown}/{f}: listed in HAND_WRITTEN_FAMILIES but a generator writes it")
+    return errs
+
+
+def check_stray_families():
+    problems.extend(stray_families(os.path.join(ROOT, "scripts"), STANDARD, HAND_WRITTEN_FAMILIES))
+
+
 SECRET_PATTERNS = [
     (re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----"), "a private key"),
     (re.compile(r"(?i)vnp_?hash_?secret[\"']?\s*[:=]\s*[\"'][A-Za-z0-9]{16,}[\"']"), "a VNPay hash secret"),
@@ -209,6 +291,7 @@ def main():
     check_api()
     check_python()
     check_library_index()
+    check_stray_families()
     check_secrets()
     for p in problems:
         print(p)
