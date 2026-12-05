@@ -41,6 +41,7 @@ Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
 - M5-27.4, M5-22.3: bump the format even when nothing breaks. Format 6 readers would silently drop `pinned`, so format 7 is a no-op bump. Format 5 was the same.
 - M5-15.9 (open): an unnamed element exports the IFC `Name` `"walls #<local id>"`, which changes when ids are renumbered on load. Use the uid.
 - 2d8081c, 7251a65: Windows CRLF broke snapshots and generated files. Pin LF and compare without CR.
+- M7-24.27: the `family_instance` op sent point, offset and rotation but not the flips, so a flipped instance arrived in Revit unmirrored, and no test noticed. When an op places a Ferro element, check every placement field of the element (point, rotation, `up`, flips, host offset) against the op in a plan test, plus a pretend snapshot that reads them back. Send `false` flags as absent keys so unflipped ops keep their signatures.
 - M3: the add-in is compiled in CI but has never run inside Revit. Floors are recreated, not sketch-edited. Revit 2024 and older need a .NET 4.8 target.
 - M5-24.3: IFC site angles use compound degrees: −33.87° is `(-33,-52,-12,0)`. Test negative values.
 - M5-5.6: IFC and Revit exports of a design-option combination must pass the session's kernel, or the cuts vanish.

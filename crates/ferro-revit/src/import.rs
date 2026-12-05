@@ -31,6 +31,9 @@ pub struct RevitSnapshot {
     pub floors: Vec<RevitFloor>,
     #[serde(default)]
     pub openings: Vec<RevitOpening>,
+    /// Free-standing instances of Ferro's Direct families (ADR 0030 §1).
+    #[serde(default)]
+    pub family_instances: Vec<RevitFamilyInstance>,
     /// User worksets of a workshared Revit document; empty otherwise.
     #[serde(default)]
     pub worksets: Vec<RevitWorkset>,
@@ -169,6 +172,32 @@ pub struct RevitOpening {
     pub type_name: Option<String>,
     /// `Element.Pinned` in Revit (ADR 0008); `None` from older add-ins
     /// (the Ferro pin is then left as it is).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pinned: Option<bool>,
+    /// Name of the element's user workset in a workshared Revit document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workset: Option<String>,
+}
+
+/// A free-standing family instance that carries a Ferro uid.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RevitFamilyInstance {
+    pub unique_id: String,
+    #[serde(default)]
+    pub ferro_uid: Option<String>,
+    /// `FamilyName` of the instance's type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family_name: Option<String>,
+    /// The instance's type name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub type_name: Option<String>,
+    /// Revit `HandFlipped`.
+    #[serde(default)]
+    pub flip_hand: bool,
+    /// Revit `FacingFlipped`.
+    #[serde(default)]
+    pub flip_facing: bool,
+    /// `Element.Pinned` in Revit (ADR 0008).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pinned: Option<bool>,
     /// Name of the element's user workset in a workshared Revit document.
@@ -665,6 +694,44 @@ impl Importer<'_> {
         }
     }
 
+    /// Free-standing instances of a Direct family (ADR 0030 §1): the flips
+    /// come back; a family or type swapped in Revit is reported and Ferro
+    /// keeps its own.
+    fn family_instances(&mut self, instances: &[RevitFamilyInstance]) {
+        for r in instances {
+            let Some(id) = self.by_uid(&r.ferro_uid) else {
+                continue;
+            };
+            let doc = self.doc();
+            let Some(e) = doc.get(id) else { continue };
+            let (Some(cur), Some(d)) = (
+                e.as_family_instance().map(|i| (i.flip_hand, i.flip_facing)),
+                crate::direct_family::direct_ref(doc, e),
+            ) else {
+                continue;
+            };
+            self.ids.insert(r.unique_id.clone(), id);
+            let swapped = r.family_name.as_ref().is_some_and(|f| *f != d.family_name)
+                || r.type_name.as_ref().is_some_and(|t| *t != d.type_name);
+            if swapped {
+                self.report.warnings.push(format!(
+                    "family instance {}: {} : {} in Revit, but Ferro's Direct family is {} : {}; kept",
+                    r.unique_id,
+                    r.family_name.as_deref().unwrap_or("?"),
+                    r.type_name.as_deref().unwrap_or("?"),
+                    d.family_name,
+                    d.type_name
+                ));
+            }
+            if cur != (r.flip_hand, r.flip_facing) {
+                self.update(
+                    "set_family_instance",
+                    json!({"element": id, "flip_hand": r.flip_hand, "flip_facing": r.flip_facing}),
+                );
+            }
+        }
+    }
+
     /// Revit's pins (ADR 0008 round trip), as (Revit unique id, Ferro uid,
     /// pinned) for the elements whose snapshot says.
     fn revit_pins(snap: &RevitSnapshot) -> Vec<(&str, Option<&str>, bool)> {
@@ -691,6 +758,12 @@ impl Importer<'_> {
             out.extend(
                 o.pinned
                     .map(|p| (o.unique_id.as_str(), o.ferro_uid.as_deref(), p)),
+            );
+        }
+        for i in &snap.family_instances {
+            out.extend(
+                i.pinned
+                    .map(|p| (i.unique_id.as_str(), i.ferro_uid.as_deref(), p)),
             );
         }
         out
@@ -768,7 +841,12 @@ impl Importer<'_> {
             .map(|l| (&l.unique_id, &l.workset))
             .chain(snap.walls.iter().map(|w| (&w.unique_id, &w.workset)))
             .chain(snap.floors.iter().map(|f| (&f.unique_id, &f.workset)))
-            .chain(snap.openings.iter().map(|o| (&o.unique_id, &o.workset)));
+            .chain(snap.openings.iter().map(|o| (&o.unique_id, &o.workset)))
+            .chain(
+                snap.family_instances
+                    .iter()
+                    .map(|i| (&i.unique_id, &i.workset)),
+            );
         let mut moves: std::collections::BTreeMap<ElementId, Vec<ElementId>> = Default::default();
         for (unique_id, name) in wanted {
             let (Some(name), Some(&id)) = (name, self.ids.get(unique_id)) else {
@@ -808,6 +886,7 @@ impl Importer<'_> {
             .chain(snap.walls.iter().map(|x| &x.ferro_uid))
             .chain(snap.floors.iter().map(|x| &x.ferro_uid))
             .chain(snap.openings.iter().map(|x| &x.ferro_uid))
+            .chain(snap.family_instances.iter().map(|x| &x.ferro_uid))
             .filter_map(|u| u.as_deref())
             .collect();
         let mut kept = Vec::new();
@@ -875,6 +954,7 @@ pub fn import(session: &mut Session, ctx: &ExecContext, snap: &RevitSnapshot) ->
     imp.walls(&snap.walls);
     imp.floors(&snap.floors);
     imp.openings(&snap.openings);
+    imp.family_instances(&snap.family_instances);
     imp.worksets(snap);
     imp.pins(snap);
     imp.deletions(snap);
@@ -922,6 +1002,7 @@ pub(crate) mod tests {
         RevitSnapshot {
             known_ferro_uids: vec![],
             worksets: vec![],
+            family_instances: vec![],
             levels: vec![lvl("l1", "Level 1", 0.0), lvl("l2", "Level 2", 10.0)],
             wall_types: vec![RevitType {
                 unique_id: "wt".into(),

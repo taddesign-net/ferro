@@ -166,7 +166,23 @@ namespace Ferro.Revit
                 if (Math.Abs(turn) > 1e-9) lp.Rotate(Line.CreateUnbound(point, XYZ.BasisZ), turn);
             }
             SetParam(fi, BuiltInParameter.INSTANCE_FREE_HOST_OFFSET_PARAM, Num(op, "offset"));
+            Flip(fi, Bool(op, "flip_hand"), Bool(op, "flip_facing"));
             Tag(fi, op, created);
+        }
+
+        /// <summary>Bring HandFlipped / FacingFlipped to the op's flips (after placement and rotation).</summary>
+        private void Flip(FamilyInstance fi, bool hand, bool facing)
+        {
+            if (fi.HandFlipped != hand)
+            {
+                if (fi.CanFlipHand) fi.flipHand();
+                else _report.Problems.Add($"family_instance {fi.Name}: Revit cannot flip its hand");
+            }
+            if (fi.FacingFlipped != facing)
+            {
+                if (fi.CanFlipFacing) fi.flipFacing();
+                else _report.Problems.Add($"family_instance {fi.Name}: Revit cannot flip its facing");
+            }
         }
     }
 

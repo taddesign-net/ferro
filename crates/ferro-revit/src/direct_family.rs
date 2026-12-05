@@ -42,8 +42,8 @@ pub struct OpDirectFamily {
 }
 
 /// An instance of a Direct family that no wall hosts:
-/// `NewFamilyInstance(point, symbol, level)` then turned by `rotation`
-/// about Z. `point` is at the level's elevation; `offset` lifts it.
+/// `NewFamilyInstance(point, symbol, level)`, turned by `rotation` about Z,
+/// then flipped. `point` is at the level's elevation; `offset` lifts it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OpFamilyInstance {
     pub uid: String,
@@ -60,6 +60,12 @@ pub struct OpFamilyInstance {
     pub offset: f64,
     /// Radians about Z, counter-clockwise from model X.
     pub rotation: f64,
+    /// Mirrored across the family's hand axis (Revit `flipHand()`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub flip_hand: bool,
+    /// Mirrored across the family's facing axis (Revit `flipFacing()`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub flip_facing: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase_created: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -151,8 +157,8 @@ pub(crate) fn direct_family_ops(doc: &Document) -> Vec<RevitOp> {
 mod tests {
     use super::*;
     use crate::import::{
-        import, RevitCurve, RevitLayer, RevitLevel, RevitOpening, RevitSnapshot, RevitType,
-        RevitWall,
+        import, RevitCurve, RevitFamilyInstance, RevitLayer, RevitLevel, RevitOpening,
+        RevitSnapshot, RevitType, RevitWall,
     };
     use crate::plan::{plan, RevitRecord, RevitState};
     use ferro_core::model::opening::opening_size;
@@ -334,6 +340,20 @@ mod tests {
                     pinned: None,
                     workset: None,
                 }),
+                // Revit's `HandFlipped` / `FacingFlipped` after `flipHand()` /
+                // `flipFacing()`.
+                RevitOp::FamilyInstance(fi) => snap.family_instances.push(RevitFamilyInstance {
+                    unique_id: format!("r-{}", fi.uid),
+                    ferro_uid: Some(fi.uid.clone()),
+                    family_name: family_names
+                        .get(fi.family_uid.as_str())
+                        .map(|n| n.to_string()),
+                    type_name: Some(fi.type_name.clone()),
+                    flip_hand: fi.flip_hand,
+                    flip_facing: fi.flip_facing,
+                    pinned: Some(fi.pinned),
+                    workset: None,
+                }),
                 _ => {}
             }
         }
@@ -504,5 +524,149 @@ mod tests {
         assert!(fam.opening.is_none());
         assert_eq!(fi.point, [r(crate::ft(2000.0)), r(crate::ft(1000.0)), 0.0]);
         assert_eq!((fi.offset, fi.rotation), (0.0, 0.0));
+    }
+
+    /// The house with a bed of a Direct family placed at `at` (mm), turned
+    /// by `degrees` and flipped as asked.
+    fn flipped_bed(at: [f64; 2], degrees: f64, hand: bool, facing: bool) -> (Session, ElementId) {
+        let mut s = crate::plan::tests_support::house();
+        let pkg =
+            ferro_core::model::family::builtin(ferro_core::model::family::BUILTIN_FURNITURE[0].1)
+                .unwrap();
+        let o = run(&mut s, "load_family", json!({ "family": pkg }));
+        let t: Vec<ElementId> = serde_json::from_value(o["types"].clone()).unwrap();
+        let o = run(
+            &mut s,
+            "place_family_instance",
+            json!({"type": t[0], "point": {"x": at[0], "y": at[1], "z": 0}, "level": 1,
+                   "rotation": degrees.to_radians()}),
+        );
+        let bed: ElementId = serde_json::from_value(o["element"].clone()).unwrap();
+        run(
+            &mut s,
+            "set_geometry_source",
+            json!({"element": bed, "source": "direct"}),
+        );
+        if hand || facing {
+            run(
+                &mut s,
+                "set_family_instance",
+                json!({"element": bed, "flip_hand": hand, "flip_facing": facing}),
+            );
+        }
+        (s, bed)
+    }
+
+    fn instance_op(s: &Session, e: ElementId) -> (Vec<RevitOp>, OpFamilyInstance) {
+        let ops = plan(s.doc(), &RevitState::default(), None);
+        let uid = s.doc().get(e).unwrap().uid.to_string();
+        let fi = ops
+            .iter()
+            .find_map(|o| match o {
+                RevitOp::FamilyInstance(f) if f.uid == uid => Some(f.clone()),
+                _ => None,
+            })
+            .expect("a family_instance op");
+        (ops, fi)
+    }
+
+    fn flips(s: &Session, e: ElementId) -> (bool, bool) {
+        let fi = s
+            .doc()
+            .get(e)
+            .unwrap()
+            .as_family_instance()
+            .unwrap()
+            .clone();
+        (fi.flip_hand, fi.flip_facing)
+    }
+
+    #[test]
+    fn a_flipped_free_standing_direct_instance_sends_and_imports_its_flips() {
+        for degrees in [0.0, 30.0, 45.0] {
+            for at in [[2000.0, 1000.0], [5_000_000.0, -5_000_000.0]] {
+                for (hand, facing) in [(true, false), (false, true), (true, true)] {
+                    let case = format!("{degrees}° at {at:?} hand {hand} facing {facing}");
+                    let (mut s, bed) = flipped_bed(at, degrees, hand, facing);
+                    let (ops, fi) = instance_op(&s, bed);
+                    assert_eq!((fi.flip_hand, fi.flip_facing), (hand, facing), "{case}");
+                    let text = serde_json::to_value(RevitOp::FamilyInstance(fi.clone())).unwrap();
+                    assert_eq!(text.get("flip_hand").is_some(), hand, "{case}: {text}");
+                    assert_eq!(text.get("flip_facing").is_some(), facing, "{case}: {text}");
+                    let rot = s
+                        .doc()
+                        .get(bed)
+                        .unwrap()
+                        .as_family_instance()
+                        .unwrap()
+                        .rotation;
+                    assert!(
+                        (fi.rotation - crate::envelope::rad(rot.rad())).abs() < 1e-12,
+                        "{case}"
+                    );
+
+                    // Back from Revit as sent: nothing changes.
+                    let geometry = s.doc().get(bed).unwrap().geometry().unwrap().clone();
+                    let report = import(&mut s, &ExecContext::user(), &snapshot(&ops));
+                    assert!(report.warnings.is_empty(), "{case}: {:?}", report.warnings);
+                    assert_eq!(report.updated, 0, "{case}: {report:?}");
+                    assert_eq!(flips(&s, bed), (hand, facing), "{case}");
+                    assert_eq!(
+                        s.doc().get(bed).unwrap().geometry(),
+                        Some(&geometry),
+                        "{case}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_flip_made_in_revit_imports_as_one_step_that_undoes() {
+        let (mut s, bed) = flipped_bed([2000.0, 1000.0], 30.0, false, false);
+        let (ops, _) = instance_op(&s, bed);
+        let mut snap = snapshot(&ops);
+        snap.family_instances[0].flip_hand = true;
+        let depth = s.undo_depth();
+        let report = import(&mut s, &ExecContext::user(), &snap);
+        assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+        assert_eq!(report.updated, 1);
+        assert_eq!(flips(&s, bed), (true, false));
+        assert!(instance_op(&s, bed).1.flip_hand);
+        assert_eq!(s.undo_depth(), depth + 1);
+        s.undo();
+        assert_eq!(flips(&s, bed), (false, false));
+    }
+
+    #[test]
+    fn an_unflipped_instance_sends_nothing_new() {
+        let (s, bed) = flipped_bed([2000.0, 1000.0], 45.0, false, false);
+        let (_, fi) = instance_op(&s, bed);
+        let text = serde_json::to_value(RevitOp::FamilyInstance(fi.clone())).unwrap();
+        assert!(
+            text.get("flip_hand").is_none() && text.get("flip_facing").is_none(),
+            "{text}"
+        );
+        // An add-in's op without the keys reads as unflipped.
+        let back: RevitOp = serde_json::from_value(text).unwrap();
+        assert_eq!(back, RevitOp::FamilyInstance(fi));
+    }
+
+    #[test]
+    fn unknown_or_swapped_instances_from_revit_change_nothing() {
+        let (mut s, bed) = flipped_bed([2000.0, 1000.0], 0.0, true, false);
+        let (ops, _) = instance_op(&s, bed);
+        let mut snap = snapshot(&ops);
+        let mut stranger = snap.family_instances[0].clone();
+        stranger.unique_id = "r-stranger".into();
+        stranger.ferro_uid = Some("not-a-ferro-uid".into());
+        stranger.flip_hand = false;
+        snap.family_instances.push(stranger);
+        snap.family_instances[0].type_name = Some("Revit Queen".into());
+        let report = import(&mut s, &ExecContext::user(), &snap);
+        assert_eq!(report.updated, 0, "{report:?}");
+        assert_eq!(report.warnings.len(), 1, "{:?}", report.warnings);
+        assert!(report.warnings[0].contains("kept"));
+        assert_eq!(flips(&s, bed), (true, false));
     }
 }
