@@ -520,3 +520,85 @@ fn timing_twenty_openings_in_a_nurbs_wall() {
     let ms = t.elapsed().as_secs_f64() * 1000.0 / runs as f64;
     println!("regenerate, 40 m NURBS wall, 20 windows: {ms:.1} ms per run");
 }
+
+/// The wall `w` of `s` with its location curve replaced by the model curve
+/// `mc`'s (below the tool path: a drive refuses such a curve, files can
+/// hold it), regenerated: the codes of `w`'s errors.
+fn regenerated_with_curve(s: &Session, w: ElementId, mc: ElementId) -> Vec<&'static str> {
+    let mut doc = s.doc().clone();
+    let curve = match &doc.get(mc).expect("model curve").body {
+        crate::model::ElementBody::ModelCurve(m) => m.curves()[0].clone(),
+        _ => panic!("not a model curve"),
+    };
+    let mut e = doc.get(w).expect("wall").clone();
+    if let crate::model::ElementBody::Wall(wall) = &mut e.body {
+        wall.curve = curve;
+    }
+    doc.put(e);
+    crate::model::generate::regenerate(&doc)
+        .issues
+        .into_iter()
+        .filter(|i| i.element == w && i.is_error)
+        .map(|i| i.code)
+        .collect()
+}
+
+#[test]
+fn self_crossing_and_hairpin_nurbs_walls_refuse_with_or_without_cuts() {
+    // A hairpin (legs 150 mm apart, 200 mm wall; offset_too_large) and a
+    // curve crossing its first leg with wide bends (self_intersecting; with
+    // a window only the outline check sees it).
+    let shapes: [&[(f64, f64, f64)]; 2] = [
+        &[
+            (0.0, 0.0, 0.0),
+            (3000.0, 0.0, 0.0),
+            (3075.0, 75.0, 0.0),
+            (3000.0, 150.0, 0.0),
+            (0.0, 150.0, 0.0),
+        ],
+        &[
+            (0.0, 0.0, 0.0),
+            (3000.0, 0.0, 0.0),
+            (4000.0, 1000.0, 0.0),
+            (3000.0, 2000.0, 0.0),
+            (1500.0, 1000.0, 0.0),
+            (1500.0, -1500.0, 0.0),
+        ],
+    ];
+    for (deg, x0) in PLACEMENTS {
+        let tr = placed(deg, x0);
+        for pts in shapes {
+            let at = format!("{deg}° / {x0} / {:?}", pts[2]);
+            let mut codes = Vec::new();
+            for case in ["plain", "window", "joined"] {
+                let mut s = session();
+                let (_, w) = nurbs_wall(&mut s, &tr, &ARCH);
+                let bad = id(&run(
+                    &mut s,
+                    "create_model_curve",
+                    json!({"through_points": jp(&tr, pts), "degree": 3}),
+                ));
+                match case {
+                    "window" => {
+                        opening(&mut s, w, "window", 1500.0);
+                    }
+                    "joined" => {
+                        // A straight wall from the bad curve's start.
+                        let a = tr.apply(Point3::new(0.0, 0.0, 0.0));
+                        let b = tr.apply(Point3::new(0.0, -3000.0, 0.0));
+                        run(
+                            &mut s,
+                            "create_wall",
+                            json!({"start": p(a.x, a.y, 0.0), "end": p(b.x, b.y, 0.0), "height": H}),
+                        );
+                    }
+                    _ => {}
+                }
+                let c = regenerated_with_curve(&s, w, bad);
+                assert!(!c.is_empty(), "{at} / {case}: refused");
+                codes.push(c);
+            }
+            assert!(codes.iter().all(|c| *c == codes[0]), "{at}: {codes:?}");
+        }
+    }
+}

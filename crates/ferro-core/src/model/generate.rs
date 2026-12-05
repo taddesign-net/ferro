@@ -1267,7 +1267,7 @@ fn generate_full(
                     });
                     match checked {
                         Err(i) => Err(i),
-                        Ok(()) => match super::curved_wall::curved_wall(lay, &cuts, faces, *id) {
+                        Ok(()) => match super::curved_wall::curved_wall(lay, &cuts, faces) {
                             Ok(cut) => {
                                 for c in &cuts {
                                     if let Some(ob) = opening_body(lay, c) {
@@ -1276,8 +1276,13 @@ fn generate_full(
                                 }
                                 Ok(cut)
                             }
+                            // Refused as the uncut builders refuse it.
+                            Err(super::curved_wall::CutFailure::NotSimple) => {
+                                let e = crate::geom::GeomError::SelfIntersecting;
+                                plain().and(Err(GenIssue::error(e.code(), e.to_string(), *id)))
+                            }
                             // Never lose the wall: keep it uncut, its openings warned.
-                            Err(_) => plain().inspect(|_| {
+                            Err(super::curved_wall::CutFailure::Build) => plain().inspect(|_| {
                                 for c in &cuts {
                                     out.issues.push(curved_host(c.id));
                                 }

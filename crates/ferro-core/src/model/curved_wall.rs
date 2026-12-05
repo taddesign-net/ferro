@@ -3,9 +3,9 @@
 //! curve, the openings' side stations among them, so every jamb is square to
 //! the curve and head and sill follow it through the whole thickness.
 
-use super::generate::{topo_issue, Builder, Cut, GenIssue, WallLayout};
+use super::generate::{Builder, Cut, WallLayout};
 use super::join::EndCorners;
-use super::ElementId;
+use crate::geom::predicates::polygon_is_simple;
 use crate::geom::{Curve, TessellationSpec, TESSELLATION_ANGLE};
 use crate::math::{tol, Point2, Point3, Vec2, Vec3};
 use crate::topo::Body;
@@ -115,6 +115,30 @@ pub(super) fn face_ranges(lay: &WallLayout, ends: [Option<EndCorners>; 2]) -> [(
     [(e0, e1), (i0, i1)]
 }
 
+/// `true` when the plan outline of faces `fe` / `fi` (exterior forward,
+/// interior back; a closed wall: each ring) does not cross or touch itself.
+fn outline_is_simple(lay: &WallLayout, fe: &[Station], fi: &[Station]) -> bool {
+    let ring =
+        |st: &[Station], off: f64| -> Vec<Point2> { st.iter().map(|s| s.p + s.n * off).collect() };
+    let (e, i) = (ring(fe, lay.ext), ring(fi, lay.int));
+    if lay.curve.is_closed() {
+        let open = |v: &[Point2]| v[..v.len() - 1].to_vec();
+        return polygon_is_simple(&open(&e)) && polygon_is_simple(&open(&i));
+    }
+    let mut lp = e;
+    lp.extend(i.into_iter().rev());
+    polygon_is_simple(&lp)
+}
+
+/// Why [`curved_wall`] gave no body.
+#[derive(Debug)]
+pub(super) enum CutFailure {
+    /// The plan outline crosses or touches itself: the wall is refused.
+    NotSimple,
+    /// The body did not build: the wall falls back to its uncut body.
+    Build,
+}
+
 /// Stations of one face over `range`: the curve's facet points inside it,
 /// the cuts' side stations and the two ends, facet points closer than
 /// `SHORT_CURVE_TOL` to another station dropped. Sorted; on a closed curve
@@ -185,12 +209,14 @@ pub(super) fn curved_wall(
     lay: &WallLayout,
     cuts: &[Cut],
     faces: [(f64, f64); 2],
-    id: ElementId,
-) -> Result<Body, GenIssue> {
-    let bad = || GenIssue::error("ferro.wall.too_short", "wall curve is degenerate", id);
+) -> Result<Body, CutFailure> {
+    let bad = || CutFailure::Build;
     let sides: Vec<f64> = cuts.iter().flat_map(|c| [c.a, c.b]).collect();
     let fe = face_stations(lay, faces[0], &sides).ok_or_else(bad)?;
     let fi = face_stations(lay, faces[1], &sides).ok_or_else(bad)?;
+    if !outline_is_simple(lay, &fe, &fi) {
+        return Err(CutFailure::NotSimple);
+    }
     let closed = lay.curve.is_closed();
     let (z0, z1) = (lay.z0, lay.z1);
     let pt = |s: &Station, off: f64, z: f64| {
@@ -338,7 +364,7 @@ pub(super) fn curved_wall(
             band(&mut b, &e, &i, zb, up);
         }
     }
-    b.build().map_err(|e| topo_issue(e, id))
+    b.build().map_err(|_| CutFailure::Build)
 }
 
 #[cfg(test)]
@@ -346,6 +372,7 @@ mod tests {
     use super::*;
     use crate::geom::{Arc, Plane};
     use crate::model::bim::OpeningKind;
+    use crate::model::ElementId;
 
     /// A circular (closed) or half-circle wall of radius `r` around (x0, 0),
     /// faces `ext` / `int` from the curve, 3 m high.
@@ -387,7 +414,7 @@ mod tests {
         for x0 in [0.0, 5_000_000.0] {
             let lay = layout(3000.0, true, 100.0, -100.0, x0);
             let len = lay.length();
-            let plain = curved_wall(&lay, &[], [(0.0, len), (0.0, len)], ElementId(9))
+            let plain = curved_wall(&lay, &[], [(0.0, len), (0.0, len)])
                 .expect("uncut")
                 .volume();
             // No notch, then a notch and a window, then two notches.
@@ -403,7 +430,7 @@ mod tests {
                 ],
             ] {
                 let full = [(0.0, len), (0.0, len)];
-                let b = curved_wall(&lay, &cuts, full, ElementId(9)).expect("body");
+                let b = curved_wall(&lay, &cuts, full).expect("body");
                 b.validate_solid().expect("closed solid");
                 let removed: f64 = cuts
                     .iter()
