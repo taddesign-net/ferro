@@ -403,8 +403,10 @@ The Ferro logo (ADR 0010 §1, ADR 0011): the isometric block of option F-01, an 
 
 ### `ferro_app::material_editor`
 
-Minimal material editor for the Materials panel (ADR 0004 §3): colour, roughness and the thermal / physical / environmental / cost numbers. The panel edits a draft; Apply turns it into one `set_material` command (and `set_name` if the name changed). Values are typed in the units shown and converted to the stored SI units here, at the UI edge.
+The material editor of the Materials panel in Revit's Material Browser tabs (ADR 0029 §5): Identity · Graphics · Appearance · Physical · Thermal · Cost · Environmental, each a grouped grid. The panel edits a draft; Apply turns it into one `set_material` command (and `set_name` if the name changed). Values are typed in the units shown and converted to the stored SI units here, at the UI edge.
 
+- enum `MaterialTab` — A tab of the material editor (Revit's Material Browser).
+- fn `MaterialTab::label` — Tab title.
 - enum `DraftAction` — What the user did in the editor this frame.
 - struct `MaterialDraft` — Editable copy of a material; numbers are kept as typed text.
 - fn `MaterialDraft::from_material` — A draft showing the current values of material `id`.

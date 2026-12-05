@@ -1,8 +1,9 @@
-//! Minimal material editor for the Materials panel (ADR 0004 §3): colour,
-//! roughness and the thermal / physical / environmental / cost numbers.
-//! The panel edits a draft; Apply turns it into one `set_material` command
-//! (and `set_name` if the name changed). Values are typed in the units shown
-//! and converted to the stored SI units here, at the UI edge.
+//! The material editor of the Materials panel in Revit's Material Browser
+//! tabs (ADR 0029 §5): Identity · Graphics · Appearance · Physical ·
+//! Thermal · Cost · Environmental, each a grouped grid. The panel edits a
+//! draft; Apply turns it into one `set_material` command (and `set_name`
+//! if the name changed). Values are typed in the units shown and converted
+//! to the stored SI units here, at the UI edge.
 
 use eframe::egui;
 use ferro_core::model::material::Material;
@@ -50,6 +51,157 @@ const PHYSICAL: [Field; 6] = [
     field("Thermal expansion", "1/K", "thermal_expansion_per_k", 1.0),
 ];
 
+/// One OpenPBR appearance number: label, unit shown, stored key, default.
+struct AppearanceField {
+    label: &'static str,
+    unit: &'static str,
+    key: &'static str,
+    default: f64,
+}
+
+const APPEARANCE: [AppearanceField; 6] = [
+    AppearanceField {
+        label: "Metalness",
+        unit: "0–1",
+        key: "base_metalness",
+        default: 0.0,
+    },
+    AppearanceField {
+        label: "Index of refraction",
+        unit: "",
+        key: "specular_ior",
+        default: 1.5,
+    },
+    AppearanceField {
+        label: "Transmission",
+        unit: "0–1",
+        key: "transmission_weight",
+        default: 0.0,
+    },
+    AppearanceField {
+        label: "Luminance",
+        unit: "cd/m²",
+        key: "emission_luminance",
+        default: 0.0,
+    },
+    AppearanceField {
+        label: "Opacity",
+        unit: "0–1",
+        key: "geometry_opacity",
+        default: 1.0,
+    },
+    AppearanceField {
+        label: "Coat",
+        unit: "0–1",
+        key: "coat_weight",
+        default: 0.0,
+    },
+];
+
+/// A tab of the material editor (Revit's Material Browser).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MaterialTab {
+    #[default]
+    Identity,
+    Graphics,
+    Appearance,
+    Physical,
+    Thermal,
+    Cost,
+    Environmental,
+}
+
+impl MaterialTab {
+    /// Every tab, in Revit's order (Cost and Environmental are Ferro's).
+    pub const ALL: [MaterialTab; 7] = [
+        MaterialTab::Identity,
+        MaterialTab::Graphics,
+        MaterialTab::Appearance,
+        MaterialTab::Physical,
+        MaterialTab::Thermal,
+        MaterialTab::Cost,
+        MaterialTab::Environmental,
+    ];
+
+    /// Tab title.
+    pub fn label(self) -> &'static str {
+        match self {
+            MaterialTab::Identity => "Identity",
+            MaterialTab::Graphics => "Graphics",
+            MaterialTab::Appearance => "Appearance",
+            MaterialTab::Physical => "Physical",
+            MaterialTab::Thermal => "Thermal",
+            MaterialTab::Cost => "Cost",
+            MaterialTab::Environmental => "Environmental",
+        }
+    }
+
+    /// The tab's groups, each a title and its rows, in order.
+    fn groups(self) -> &'static [(&'static str, &'static [Row])] {
+        use Row::*;
+        match self {
+            MaterialTab::Identity => &[("Identity Data", &[Name, Id])],
+            MaterialTab::Graphics => &[("Shading", &[Colour])],
+            MaterialTab::Appearance => &[
+                ("Generic", &[Roughness, Appearance(0)]),
+                (
+                    "Transparency",
+                    &[Appearance(4), Appearance(2), Appearance(1)],
+                ),
+                ("Self Illumination", &[EmissionColour, Appearance(3)]),
+                ("Coating", &[Appearance(5)]),
+            ],
+            MaterialTab::Physical => &[
+                ("Mechanical", &[Physical(0), Physical(1), Physical(2)]),
+                ("Strength", &[Physical(3), Physical(4)]),
+                ("Basic Thermal", &[Physical(5)]),
+            ],
+            MaterialTab::Thermal => &[
+                ("Properties", &[Thermal(0), Thermal(1), Thermal(2)]),
+                ("Surface", &[Thermal(3), Thermal(4)]),
+                ("Moisture", &[Thermal(5)]),
+            ],
+            MaterialTab::Cost => &[("Cost", &[Price])],
+            MaterialTab::Environmental => &[("Embodied Carbon", &[Gwp]), ("Source", &[EpdSource])],
+        }
+    }
+}
+
+/// One row of an editor tab.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Row {
+    Name,
+    Id,
+    Colour,
+    Roughness,
+    Appearance(usize),
+    EmissionColour,
+    Physical(usize),
+    Thermal(usize),
+    Price,
+    Gwp,
+    EpdSource,
+}
+
+impl Row {
+    /// The row's name in the left column.
+    fn label(self) -> &'static str {
+        match self {
+            Row::Name => "Name",
+            Row::Id => "Id",
+            Row::Colour => "Colour",
+            Row::Roughness => "Roughness",
+            Row::Appearance(i) => APPEARANCE[i].label,
+            Row::EmissionColour => "Emission colour",
+            Row::Physical(i) => PHYSICAL[i].label,
+            Row::Thermal(i) => THERMAL[i].label,
+            Row::Price => "Unit price",
+            Row::Gwp => "GWP A1–A3",
+            Row::EpdSource => "EPD source",
+        }
+    }
+}
+
 /// Declared / price units offered in the editor (stable keys).
 const UNITS: [(&str, &str); 3] = [("m3", "per m³"), ("kg", "per kg"), ("m2", "per m²")];
 
@@ -68,6 +220,10 @@ pub struct MaterialDraft {
     pub name: String,
     pub color: [f32; 3],
     pub roughness: f32,
+    appearance: [String; 6],
+    emission_color: [f32; 3],
+    /// The material had an appearance asset when the draft was made.
+    had_appearance: bool,
     thermal: [String; 6],
     physical: [String; 6],
     gwp_a1_a3: String,
@@ -111,11 +267,24 @@ impl MaterialDraft {
     pub fn from_material(id: ElementId, name: String, m: &Material) -> Self {
         let env = m.environmental.as_ref();
         let cost = m.cost.as_ref();
+        let app = m.appearance.clone().unwrap_or_default();
+        let app_value = serde_json::to_value(&app).ok();
         MaterialDraft {
             material: id,
             name,
             color: m.color,
             roughness: m.roughness,
+            appearance: std::array::from_fn(|i| {
+                let f = &APPEARANCE[i];
+                let v = app_value
+                    .as_ref()
+                    .and_then(|a| a.get(f.key))
+                    .and_then(Value::as_f64)
+                    .unwrap_or(f.default);
+                text(Some(v), 1.0)
+            }),
+            emission_color: app.emission_color,
+            had_appearance: m.appearance.is_some(),
             thermal: fields_text(
                 m.thermal
                     .as_ref()
@@ -155,6 +324,25 @@ impl MaterialDraft {
             );
         }
         Ok(any.then_some(Value::Object(obj)))
+    }
+
+    /// Patch of the appearance asset: every number (empty = OpenPBR's
+    /// default) and the emission colour. `None` when the material had no
+    /// asset and the draft keeps every default.
+    fn appearance_patch(&self) -> Result<Option<Value>, String> {
+        let mut obj = Map::new();
+        let mut changed = false;
+        for (t, f) in self.appearance.iter().zip(&APPEARANCE) {
+            let v = number(f.label, t)?.unwrap_or(f.default);
+            changed |= !ferro_core::math::tol::eq_quantity(v, f.default);
+            obj.insert(f.key.into(), Value::from(v));
+        }
+        changed |= self.emission_color != [1.0, 1.0, 1.0];
+        obj.insert(
+            "emission_color".into(),
+            serde_json::json!(self.emission_color),
+        );
+        Ok((self.had_appearance || changed).then_some(Value::Object(obj)))
     }
 
     /// The `set_material` command for this draft. Fails with a message
@@ -201,7 +389,7 @@ impl MaterialDraft {
             material: self.material,
             color: Some(format!("#{r:02x}{g:02x}{b:02x}")),
             roughness: Some(self.roughness.clamp(0.0, 1.0)),
-            appearance: None,
+            appearance: self.appearance_patch()?,
             physical,
             thermal,
             environmental,
@@ -212,14 +400,76 @@ impl MaterialDraft {
 
     /// Draw the editor; returns what the user clicked.
     pub fn ui(&mut self, ui: &mut egui::Ui) -> DraftAction {
+        use crate::ui::panel;
         let mut action = DraftAction::None;
-        let num_row = |ui: &mut egui::Ui, label: &str, unit: &str, s: &mut String| {
-            crate::ui::panel::label(ui, label);
+        let tab_id = ui.make_persistent_id("ferro_material_editor_tab");
+        let mut tab: MaterialTab = ui.ctx().data(|d| d.get_temp(tab_id)).unwrap_or_default();
+        let title = format!("Edit material: {}", self.name.trim());
+        panel::section(ui, "material_editor", &title, None, true, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for t in MaterialTab::ALL {
+                    let r = ui.selectable_label(tab == t, t.label());
+                    crate::ui::drawn::note(
+                        ui,
+                        &format!("material_tab:{}", t.label().to_lowercase()),
+                        t.label(),
+                        r.rect,
+                    );
+                    if r.clicked() {
+                        tab = t;
+                    }
+                }
+            });
+            ui.add_space(4.0);
+            let split = ui.make_persistent_id("ferro_material_split");
+            for (group, rows) in tab.groups() {
+                panel::section(
+                    ui,
+                    ("ferro_material_group", group),
+                    group,
+                    None,
+                    true,
+                    |ui| {
+                        ui.horizontal_top(|ui| {
+                            ui.add_space(panel::INDENT);
+                            ui.vertical(|ui| {
+                                panel::split_table(
+                                    ui,
+                                    ("ferro_material_rows", group),
+                                    Some(split),
+                                    |ui| {
+                                        for row in rows.iter() {
+                                            panel::label(ui, row.label());
+                                            self.row_ui(ui, *row);
+                                            ui.end_row();
+                                        }
+                                    },
+                                );
+                            });
+                        });
+                    },
+                );
+            }
+            panel::toolbar(ui, |ui| {
+                if ui.button("Apply").clicked() {
+                    action = DraftAction::Apply;
+                }
+                if ui.button("Close").clicked() {
+                    action = DraftAction::Close;
+                }
+            });
+        });
+        ui.ctx().data_mut(|d| d.insert_temp(tab_id, tab));
+        action
+    }
+
+    /// The value cell of `row`.
+    fn row_ui(&mut self, ui: &mut egui::Ui, row: Row) {
+        let num = |ui: &mut egui::Ui, s: &mut String, unit: &str| {
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(s).desired_width(64.0));
                 ui.label(egui::RichText::new(unit).weak());
             });
-            ui.end_row();
         };
         let unit_combo = |ui: &mut egui::Ui, salt: &str, unit: &mut String| {
             let shown = UNITS
@@ -235,69 +485,43 @@ impl MaterialDraft {
                     }
                 });
         };
-        use crate::ui::panel;
-        let title = format!("Edit material: {}", self.name.trim());
-        panel::section(ui, "material_editor", &title, None, true, |ui| {
-            panel::table(ui, "material_identity", |ui| {
-                panel::label(ui, "Name");
+        match row {
+            Row::Name => {
                 ui.text_edit_singleline(&mut self.name);
-                ui.end_row();
-                panel::label(ui, "Colour");
+            }
+            Row::Id => {
+                ui.add_enabled(false, egui::Label::new(format!("#{}", self.material.0)));
+            }
+            Row::Colour => {
                 ui.color_edit_button_rgb(&mut self.color);
-                ui.end_row();
-                panel::label(ui, "Roughness");
+            }
+            Row::Roughness => {
                 crate::theme::slider(ui, egui::Slider::new(&mut self.roughness, 0.0..=1.0));
-                ui.end_row();
-            });
-            panel::section(ui, "material_thermal", "Thermal", None, false, |ui| {
-                panel::table(ui, "material_thermal_rows", |ui| {
-                    for (f, s) in THERMAL.iter().zip(self.thermal.iter_mut()) {
-                        num_row(ui, f.label, f.unit, s);
-                    }
+            }
+            Row::Appearance(i) => num(ui, &mut self.appearance[i], APPEARANCE[i].unit),
+            Row::EmissionColour => {
+                ui.color_edit_button_rgb(&mut self.emission_color);
+            }
+            Row::Physical(i) => num(ui, &mut self.physical[i], PHYSICAL[i].unit),
+            Row::Thermal(i) => num(ui, &mut self.thermal[i], THERMAL[i].unit),
+            Row::Price => {
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.price).desired_width(64.0));
+                    ui.add(egui::TextEdit::singleline(&mut self.currency).desired_width(36.0));
+                    unit_combo(ui, "price_unit", &mut self.price_unit);
                 });
-            });
-            panel::section(ui, "material_physical", "Physical", None, false, |ui| {
-                panel::table(ui, "material_physical_rows", |ui| {
-                    for (f, s) in PHYSICAL.iter().zip(self.physical.iter_mut()) {
-                        num_row(ui, f.label, f.unit, s);
-                    }
+            }
+            Row::Gwp => {
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.gwp_a1_a3).desired_width(64.0));
+                    ui.label(egui::RichText::new("kg CO₂e").weak());
+                    unit_combo(ui, "gwp_unit", &mut self.gwp_unit);
                 });
-            });
-            panel::section(ui, "material_env", "Environmental", None, false, |ui| {
-                panel::table(ui, "material_env_rows", |ui| {
-                    panel::label(ui, "GWP A1–A3");
-                    ui.horizontal(|ui| {
-                        ui.add(egui::TextEdit::singleline(&mut self.gwp_a1_a3).desired_width(64.0));
-                        ui.label(egui::RichText::new("kg CO₂e").weak());
-                        unit_combo(ui, "gwp_unit", &mut self.gwp_unit);
-                    });
-                    ui.end_row();
-                    panel::label(ui, "EPD source");
-                    ui.text_edit_singleline(&mut self.epd_source);
-                    ui.end_row();
-                });
-            });
-            panel::section(ui, "material_cost", "Cost", None, false, |ui| {
-                panel::table(ui, "material_cost_rows", |ui| {
-                    panel::label(ui, "Unit price");
-                    ui.horizontal(|ui| {
-                        ui.add(egui::TextEdit::singleline(&mut self.price).desired_width(64.0));
-                        ui.add(egui::TextEdit::singleline(&mut self.currency).desired_width(36.0));
-                        unit_combo(ui, "price_unit", &mut self.price_unit);
-                    });
-                    ui.end_row();
-                });
-            });
-            panel::toolbar(ui, |ui| {
-                if ui.button("Apply").clicked() {
-                    action = DraftAction::Apply;
-                }
-                if ui.button("Close").clicked() {
-                    action = DraftAction::Close;
-                }
-            });
-        });
-        action
+            }
+            Row::EpdSource => {
+                ui.text_edit_singleline(&mut self.epd_source);
+            }
+        }
     }
 }
 
@@ -305,6 +529,7 @@ impl MaterialDraft {
 mod tests {
     use super::*;
     use ferro_core::model::material::{CostAsset, MaterialUnit, PhysicalAsset, ThermalAsset};
+    use ferro_core::model::ElementBody;
 
     fn brick() -> Material {
         let mut m = Material::new([1.0, 0.5, 0.0], 0.9);
@@ -337,6 +562,99 @@ mod tests {
         assert!(t["specific_heat_j_kgk"].is_null(), "empty field clears");
         assert_eq!(c.clear, vec![MaterialAsset::Environmental]);
         assert_eq!(c.cost.unwrap()["unit"], "m3");
+    }
+
+    #[test]
+    fn every_tab_has_named_rows_and_every_field_one_row() {
+        let mut seen = Vec::new();
+        for t in MaterialTab::ALL {
+            let groups = t.groups();
+            assert!(!groups.is_empty(), "{} has no group", t.label());
+            for (g, rows) in groups {
+                assert!(!rows.is_empty(), "{} › {g} is empty", t.label());
+                for r in rows.iter() {
+                    let l = r.label();
+                    assert!(!l.is_empty() && !l.contains('_') && !l.contains('.'), "{l}");
+                    assert!(!seen.contains(r), "{l} twice");
+                    seen.push(*r);
+                }
+            }
+        }
+        let mut all = vec![
+            Row::Name,
+            Row::Id,
+            Row::Colour,
+            Row::Roughness,
+            Row::EmissionColour,
+            Row::Price,
+            Row::Gwp,
+            Row::EpdSource,
+        ];
+        all.extend((0..6).map(Row::Appearance));
+        all.extend((0..6).map(Row::Physical));
+        all.extend((0..6).map(Row::Thermal));
+        assert_eq!(seen.len(), all.len());
+        assert!(all.iter().all(|r| seen.contains(r)));
+    }
+
+    #[test]
+    fn appearance_is_sent_only_when_edited_or_present() {
+        let mut d = MaterialDraft::from_material(ElementId(3), "Brick".into(), &brick());
+        assert_eq!(d.appearance[1], "1.5", "OpenPBR default IOR shown");
+        assert!(d.to_command().unwrap().appearance.is_none());
+        d.appearance[0] = "1".into();
+        let a = d.to_command().unwrap().appearance.unwrap();
+        assert_eq!(a["base_metalness"].as_f64(), Some(1.0));
+        assert_eq!(a["specular_ior"].as_f64(), Some(1.5));
+        d.appearance[0] = "shiny".into();
+        assert!(d.to_command().unwrap_err().contains("Metalness"));
+    }
+
+    #[test]
+    fn editing_conductivity_changes_the_wall_type_u_value() {
+        use ferro_core::model::structure_quantities::StructureQuantities;
+        use ferro_core::ops::{ExecContext, SequentialIds, Session};
+        use ferro_core::{AnyCommand, Document};
+        let mut s = Session::new(
+            Document::new("Test"),
+            Box::new(SequentialIds::new(1_764_000_000_000)),
+        );
+        let run = |s: &mut Session, tool: &str, args: Value| -> Option<ElementId> {
+            let cmd = AnyCommand::from_tool(tool, &args).ok()?;
+            let out = s.execute(cmd, &ExecContext::user()).ok()?;
+            serde_json::from_value(out.output["element"].clone()).ok()
+        };
+        let Some(c) = run(
+            &mut s,
+            "create_material",
+            serde_json::json!({"name": "Concrete", "color": "#999999"}),
+        ) else {
+            panic!("create_material");
+        };
+        let Some(wt) = run(
+            &mut s,
+            "create_wall_type",
+            serde_json::json!({"name": "W", "layers": [{"function": "structure", "thickness": 200, "material": c}]}),
+        ) else {
+            panic!("create_wall_type");
+        };
+        let u =
+            |s: &Session| StructureQuantities::from_type(s.doc(), wt).and_then(|q| q.u_value_w_m2k);
+        assert!(u(&s).is_none(), "no conductivity yet");
+        let Some(ElementBody::Material(m)) = s.doc().get(c).map(|e| e.body.clone()) else {
+            panic!("material");
+        };
+        let mut d = MaterialDraft::from_material(c, "Concrete".into(), &m);
+        d.thermal[0] = "2".into();
+        let Ok(cmd) = d.to_command() else {
+            panic!("draft");
+        };
+        assert!(s.execute(cmd.into(), &ExecContext::user()).is_ok());
+        // 200 mm at λ 2: R = 0.13 + 0.1 + 0.04 = 0.27.
+        let Some(v) = u(&s) else {
+            panic!("U-value after the edit");
+        };
+        assert!((v - 1.0 / 0.27).abs() < 1e-9, "{v}");
     }
 
     #[test]

@@ -40,7 +40,14 @@ impl FerroApp {
                         ..Default::default()
                     },
                     |ui| {
-                        if panel::icon_button(ui, "Edit", "Edit material").clicked() {
+                        let r = panel::icon_button(ui, "Edit", "Edit material");
+                        crate::ui::drawn::note(
+                            ui,
+                            &format!("material_edit:{name}"),
+                            "Edit",
+                            r.rect,
+                        );
+                        if r.clicked() {
                             edit = Some(*id);
                         }
                     },
