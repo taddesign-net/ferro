@@ -1136,6 +1136,7 @@ The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the 
 - const `WIDTH` — Width of the strip, points.
 - fn `drawing_enabled` — Drawing tools are enabled while a Form or a parametric element that converts to Direct is edited, or nothing is selected.
 - fn `tool_drawable` — Whether `k` can start: drawing tools per [`drawing_enabled`], Push/Pull also while editing.
+- fn `drawable` — The [`tool_drawable`] rule: a drawing tool starts when drawing is
 - fn `frame` — Frame of the strip: the panel colour with a hairline on the right.
 - fn `icon_button` — Draw one square icon button; `selected` paints the accent background.
 - fn `tool_strip` — Draw the Tool Strip into `ui` (the left side of the Viewport tab).
@@ -3823,7 +3824,7 @@ Drawing tools (D-72): headless state machines. Each tool previews by evaluating 
 - struct `ToolState` — A running tool: its kind, options, drawing method and picks (D-72 state machine).
 - fn `distance_along` — Signed distance along `normal` from `start` that a face drag sets (mm),
 - enum `RefMark` — A face, edge or point reference of Align or Mirror, to highlight.
-- fn `align_edge_normal`
+- fn `align_edge_normal` — Unit normal of the Align plane through edge `rp` + t·`d` (mm) for `target`; `None` if `d` is zero.
 - fn `ToolState::new` — A fresh tool of `kind` with default options and no picks.
 - fn `ToolState::held`
 - fn `ToolState::set_held` — The press of a drag was taken (`true`) or its release (`false`).

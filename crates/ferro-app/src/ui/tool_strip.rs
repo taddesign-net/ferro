@@ -31,9 +31,13 @@ pub fn drawing_enabled(app: &FerroApp) -> bool {
 
 /// Whether `k` can start: drawing tools per [`drawing_enabled`], Push/Pull also while editing.
 pub fn tool_drawable(app: &FerroApp, k: ToolKind) -> bool {
-    !is_drawing_tool(k)
-        || drawing_enabled(app)
-        || (k == ToolKind::PushPull && app.interaction.editing().is_some())
+    drawable(k, drawing_enabled(app), app.interaction.editing().is_some())
+}
+
+/// The [`tool_drawable`] rule: a drawing tool starts when drawing is
+/// `enabled`, Push/Pull also while `editing`; every other tool always.
+pub fn drawable(k: ToolKind, enabled: bool, editing: bool) -> bool {
+    !is_drawing_tool(k) || enabled || (k == ToolKind::PushPull && editing)
 }
 
 /// Frame of the strip: the panel colour with a hairline on the right.
@@ -239,5 +243,94 @@ pub fn tool_strip(app: &mut FerroApp, ui: &mut egui::Ui) {
         });
     if let Some(e) = pick {
         registry::invoke(app, e);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DRAWING: [ToolKind; 7] = [
+        ToolKind::Line,
+        ToolKind::Rectangle,
+        ToolKind::Circle,
+        ToolKind::Arc,
+        ToolKind::Polygon,
+        ToolKind::Freehand,
+        ToolKind::PushPull,
+    ];
+    const MODIFY: [ToolKind; 7] = [
+        ToolKind::Select,
+        ToolKind::Move,
+        ToolKind::Rotate,
+        ToolKind::Scale,
+        ToolKind::Offset,
+        ToolKind::Eraser,
+        ToolKind::Wall,
+    ];
+
+    #[test]
+    fn a_selection_without_an_edit_turns_the_drawing_tools_off_and_leaves_modify_on() {
+        for k in DRAWING {
+            assert!(is_drawing_tool(k), "{k:?}");
+            // A selection outside editing: drawing is not enabled.
+            assert!(!drawable(k, false, false), "{k:?} off with a selection");
+            // Nothing selected, or a Form edited: on.
+            assert!(drawable(k, true, false), "{k:?} on");
+        }
+        for k in MODIFY {
+            assert!(!is_drawing_tool(k), "{k:?}");
+            assert!(drawable(k, false, false), "{k:?} stays on with a selection");
+            assert!(drawable(k, true, true), "{k:?}");
+        }
+    }
+
+    /// The app's gate: a selected box turns Line and Rectangle off and
+    /// leaves Move on; clearing the selection or editing the box turns
+    /// them back on. Ignored like `ui_smoke` (it sets `FERRO_HOME`).
+    #[test]
+    #[ignore]
+    fn ux_tool_drawable_off_with_a_selection_outside_editing() {
+        let home = std::env::temp_dir().join(format!("ferro-strip-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&home);
+        std::env::set_var("FERRO_HOME", &home);
+        let ctx = egui::Context::default();
+        let mut app = FerroApp::with_context(&ctx, None);
+        app.new_document();
+        let args =
+            serde_json::json!({"origin": [0, 0, 0], "width": 1000, "depth": 1000, "height": 1000});
+        let cmd = ferro_core::AnyCommand::from_tool("create_box", &args).expect("args");
+        assert!(app.run(cmd));
+        let b = app
+            .doc()
+            .elements()
+            .find(|e| e.as_form().is_some())
+            .map(|e| e.id)
+            .expect("a box");
+        *app.interaction.selection_mut() = std::iter::once(b).collect();
+        assert!(app.interaction.editing().is_none());
+        for k in [ToolKind::Line, ToolKind::Rectangle] {
+            assert!(!tool_drawable(&app, k), "{k:?} off with a selection");
+        }
+        for k in [ToolKind::Move, ToolKind::Rotate, ToolKind::Select] {
+            assert!(tool_drawable(&app, k), "{k:?} on with a selection");
+        }
+        app.interaction.selection_mut().clear();
+        assert!(tool_drawable(&app, ToolKind::Line));
+        *app.interaction.selection_mut() = std::iter::once(b).collect();
+        app.interaction
+            .set_editing(Some(ferro_interaction::editing::EditState::Form(b)));
+        assert!(
+            tool_drawable(&app, ToolKind::Rectangle),
+            "on in Form editing"
+        );
+    }
+
+    #[test]
+    fn push_pull_alone_also_starts_while_an_element_is_edited() {
+        assert!(drawable(ToolKind::PushPull, false, true));
+        for k in DRAWING.into_iter().filter(|k| *k != ToolKind::PushPull) {
+            assert!(!drawable(k, false, true), "{k:?}");
+        }
     }
 }
