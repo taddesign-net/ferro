@@ -1,0 +1,13 @@
+[
+  {"id": "l1", "tool": "create_level", "args": {"name": "Ground", "elevation": 0}},
+  {"id": "b", "tool": "create_box", "args": {"origin": [0, 0, 0], "width": "4m", "depth": "3m", "height": "3m", "name": "Block"}},
+  {"id": "far", "tool": "create_box", "args": {"origin": [5000000, 5000000, 0], "width": "2m", "depth": "2m", "height": "2m", "name": "Far block"}},
+  {"id": "plan", "tool": "create_view", "args": {"name": "Ground plan", "view_type": "plan_view", "level": {"$ref": "l1.result.element"}}},
+  {"id": "iso30", "tool": "create_view", "args": {"name": "Orthographic 30", "view_type": "view_3d", "camera": {"eye": [-12990.381, -7500, 10000], "target": [2000, 1500, 1500], "up": [0, 0, 1], "projection": "parallel"}}},
+  {"id": "iso45", "tool": "create_view", "args": {"name": "Perspective 45", "view_type": "view_3d", "camera": {"eye": [-10606.602, -10606.602, 10000], "target": [2000, 1500, 1500], "up": [0, 0, 1], "projection": "perspective", "fov_y": 45}}},
+  {"id": "front", "tool": "create_view", "args": {"name": "Front 0", "view_type": "view_3d", "camera": {"eye": [2000, -20000, 1500], "target": [2000, 1500, 1500], "up": [0, 0, 1], "projection": "parallel"}}},
+  {"id": "km5", "tool": "create_view", "args": {"name": "5 km orthographic", "view_type": "view_3d", "camera": {"eye": [4990000, 4990000, 10000], "target": [5001000, 5001000, 1000], "up": [0, 0, 1], "projection": "parallel"}}},
+  {"tool": "set_view", "args": {"view": {"$ref": "iso45.result.element"}, "camera": {"eye": [-10606.602, -10606.602, 10000], "target": [2000, 1500, 1500], "up": [0, 0, 1], "projection": "parallel", "fov_y": 45}}},
+  {"id": "back", "tool": "create_view", "args": {"name": "Back to perspective", "view_type": "view_3d", "camera": {"eye": [2000, 20000, 1500], "target": [2000, 1500, 1500], "up": [0, 0, 1], "projection": "parallel"}}},
+  {"tool": "set_view", "args": {"view": {"$ref": "back.result.element"}, "camera": {"eye": [2000, 20000, 1500], "target": [2000, 1500, 1500], "up": [0, 0, 1], "projection": "perspective"}}}
+]

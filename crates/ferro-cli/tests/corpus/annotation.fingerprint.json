@@ -1050,7 +1050,8 @@
       "display_style": "hidden_line",
       "hidden": [],
       "level": 1,
-      "name": "Annotation plan"
+      "name": "Annotation plan",
+      "projection": "parallel"
     },
     "9": {
       "body": "text_note_type",

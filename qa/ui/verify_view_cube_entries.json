@@ -1,0 +1,341 @@
+{
+ "timeout_s": 600,
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "00-start-perspective"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "hover",
+   "id": "parallel"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-ribbon-orthographic-tooltip"
+  },
+  {
+   "do": "click_registry",
+   "id": "parallel"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set view"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-ribbon-orthographic-on"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-undo-perspective"
+  },
+  {
+   "do": "hover",
+   "id": "vcb:parallel"
+  },
+  {
+   "do": "screenshot",
+   "name": "04-vcb-tooltip"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:parallel"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set view"
+  },
+  {
+   "do": "screenshot",
+   "name": "05-vcb-orthographic"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:parallel"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "06-vcb-perspective"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "text",
+   "text": "parallel"
+  },
+  {
+   "do": "key",
+   "name": "Space"
+  },
+  {
+   "do": "text",
+   "text": " projection"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "07-search-parallel-projection"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set view"
+  },
+  {
+   "do": "screenshot",
+   "name": "08-search-ran-orthographic"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "text",
+   "text": "lock"
+  },
+  {
+   "do": "key",
+   "name": "Space"
+  },
+  {
+   "do": "text",
+   "text": " to"
+  },
+  {
+   "do": "key",
+   "name": "Space"
+  },
+  {
+   "do": "text",
+   "text": " selection"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "09-search-lock-to-selection"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "text",
+   "text": "perspective"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "10-search-perspective"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set view"
+  },
+  {
+   "do": "screenshot",
+   "name": "11-search-ran-perspective"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:menu"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "12-cube-menu"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:options"
+  },
+  {
+   "do": "wait_frames",
+   "n": 60
+  },
+  {
+   "do": "screenshot",
+   "name": "13-options-settings-view-cube"
+  },
+  {
+   "do": "hover",
+   "id": "view_cube:options"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_view",
+    "name": "Qaplan",
+    "view_type": "plan_view",
+    "level": 1
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "text",
+   "text": "Qaplan"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "hover",
+   "id": "parallel"
+  },
+  {
+   "do": "screenshot",
+   "name": "14-plan-ribbon-disabled"
+  },
+  {
+   "do": "hover",
+   "id": "vcb:parallel"
+  },
+  {
+   "do": "screenshot",
+   "name": "15-plan-vcb-disabled"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:parallel"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "New Plan"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

@@ -1,0 +1,123 @@
+{
+ "name": "view_cube_options_esc",
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "select",
+   "category": "doors"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:menu"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:options"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "hover",
+   "id": "view_cube:options"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-options-found-by-id"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "02-options-closed-by-esc"
+  },
+  {
+   "do": "assert",
+   "selection_count": 1,
+   "undo_label": ""
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:menu"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:orient_to_a_plane"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-oriented-status"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

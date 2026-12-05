@@ -104,7 +104,8 @@ text note's shown text, a dimension's references, values and labels, a tag's
 tagged element and label); for MEP each element's connectors (index, domain,
 shape, origin, direction), a curve's size and system type, a fitting's part
 type, a system's derived members, and the connector indices of connect rows.
-`--expect F` compares with a saved fingerprint (numbers
+Views add their hidden elements, display style and
+`projection` (`perspective` / `parallel`, ADR 0028). `--expect F` compares with a saved fingerprint (numbers
 within 1e-6 relative) and exits 1 listing the differing paths.
 
 `tests/corpus/*.json` are sample models; `cargo test -p ferro-cli --test

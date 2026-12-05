@@ -675,3 +675,31 @@ fn mep_oracles() {
     assert!(ta > 0.0 && close(ta, tb), "{ta} {tb}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Projection as view state (M7-22.6, ADR 0028 §4): each view keeps the
+/// projection it was given, a `set_view` toggles it both ways, plan views
+/// are parallel.
+#[test]
+fn view_projection_oracles() {
+    let dir = tmp("view-projection");
+    let f = fingerprint("view-projection.json", &dir);
+    let els = f["elements"].as_object().expect("elements");
+    let projection = |name: &str| {
+        els.values()
+            .find(|e| e["name"] == name)
+            .map(|e| e["projection"].clone())
+            .unwrap_or_else(|| panic!("no view {name}"))
+    };
+    for (name, p) in [
+        ("Ground plan", "parallel"),
+        ("Orthographic 30", "parallel"),
+        ("Front 0", "parallel"),
+        ("5 km orthographic", "parallel"),
+        // Toggled by set_view after creation, each way.
+        ("Perspective 45", "parallel"),
+        ("Back to perspective", "perspective"),
+    ] {
+        assert_eq!(projection(name), p, "{name}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

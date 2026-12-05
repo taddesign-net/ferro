@@ -60,6 +60,7 @@ fn element(doc: &Document, e: &Element, systems: &Membership) -> Value {
     if let Some(v) = e.as_view() {
         m.insert("hidden".into(), json!(v.hidden_elements));
         m.insert("display_style".into(), json!(v.display_style));
+        m.insert("projection".into(), json!(v.camera.projection));
         if !v.workset_visibility.is_empty() {
             m.insert("workset_visibility".into(), json!(v.workset_visibility));
         }
