@@ -3944,3 +3944,51 @@ fn ux_worksharing_agent_proposal_is_checked_at_accept() {
     assert!(h.said().starts_with("Accepted 1 change(s)"), "{}", h.said());
     assert_eq!(h.app.session.undo_depth(), depth + 1);
 }
+
+/// Save as Central's *Archived history kept* choice reaches `create_central`
+/// as `retain_compactions` (ADR 0020 §13): a typed count, `null` for *Keep
+/// all*; a count that is not a whole number keeps the dialog open.
+#[test]
+#[ignore]
+fn ux_worksharing_save_as_central_passes_the_kept_compactions() {
+    use crate::ui::registry::CollaborateAction as C;
+    let retain_of = |central: &std::path::Path| -> serde_json::Value {
+        let text = std::fs::read_to_string(central.join("central.json")).unwrap_or_default();
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+        v["retain_compactions"].clone()
+    };
+    let mut h = Harness::new("ws_retain");
+    super::drawn::enable(&h.ctx);
+    let dir = h.home.join("r");
+    std::fs::create_dir_all(&dir).expect("dir");
+    for (name, keep_all, typed, want) in [
+        ("three", false, "3", json!(3)),
+        ("all", true, "10", serde_json::Value::Null),
+    ] {
+        h.app.new_document();
+        one_box(&mut h);
+        h.app.path = Some(dir.join(format!("{name}.fro")));
+        h.app.save();
+        h.app.collaborate(C::SaveAsCentral);
+        h.frames(2);
+        h.set_field("ws:user", "An");
+        h.set_field("ws:retain", "x");
+        h.click_drawn("ws:ok");
+        assert!(h.app.collaborate_dialog_open(), "not a count: OK is off");
+        assert!(h.app.worksharing.is_none());
+        h.set_field("ws:retain", typed);
+        if keep_all {
+            h.click_drawn("ws:keep_all");
+        }
+        h.click_drawn("ws:ok");
+        assert!(h.app.worksharing.is_some(), "{}", h.said());
+        let central = dir.join(format!("{name}.ferro-central"));
+        assert_eq!(retain_of(&central), want, "{name}");
+        let kept = if keep_all {
+            "keeps all compactions"
+        } else {
+            "keeps 3 compactions"
+        };
+        assert!(h.said().contains(kept), "{}", h.said());
+    }
+}

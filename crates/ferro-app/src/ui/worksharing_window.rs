@@ -45,6 +45,26 @@ struct CreateDraft {
     user: String,
     /// The local copy path was typed, so a new user name keeps it.
     path_typed: bool,
+    /// Save as Central: keep every compaction's archive (ADR 0020 §13).
+    keep_all: bool,
+    /// Save as Central: how many compactions keep their archive, as typed.
+    retain: String,
+}
+
+/// The compactions a new central keeps unless the user picks another count.
+const RETAIN_PRESET: u32 = 10;
+
+/// `create_central`'s `retain_compactions` from the dialog: `null` for
+/// *Keep all*, else the typed count (a whole number, 0 or more).
+pub fn retain_arg(keep_all: bool, typed: &str) -> Result<Value, &'static str> {
+    if keep_all {
+        return Ok(Value::Null);
+    }
+    typed
+        .trim()
+        .parse::<u32>()
+        .map(Value::from)
+        .map_err(|_| "Type a whole number of compactions, 0 or more")
 }
 
 /// The Synchronize with Central dialog (ADR 0020 §4.4).
@@ -176,6 +196,59 @@ fn noted(ui: &egui::Ui, id: &str, r: egui::Response) -> egui::Response {
     r
 }
 
+/// How a central's `retain_compactions` reads in a message.
+fn retention_text(v: &Value) -> String {
+    match v.as_u64() {
+        Some(1) => "keeps 1 compaction".into(),
+        Some(n) => format!("keeps {n} compactions"),
+        None => "keeps all compactions".into(),
+    }
+}
+
+/// The *Keep archived data* choice of Save as Central: *Keep all*, or a
+/// count of compactions (radios noted `ws:keep_all` / `ws:keep_count`, the
+/// count `ws:retain`). Returns the `retain_compactions` it gives.
+fn retention_ui(
+    ui: &mut egui::Ui,
+    keep_all: &mut bool,
+    retain: &mut String,
+) -> Result<Value, &'static str> {
+    ui.add_space(crate::theme::spacing::GAP_Y);
+    ui.label("Archived history kept after Compact Central");
+    ui.horizontal(|ui| {
+        let r = ui.radio(!*keep_all, "The last");
+        if noted(ui, "ws:keep_count", r).clicked() {
+            *keep_all = false;
+        }
+        let r = ui.add_enabled(
+            !*keep_all,
+            egui::TextEdit::singleline(retain).desired_width(crate::theme::spacing::SLIDER_WIDTH),
+        );
+        noted(ui, "ws:retain", r);
+        ui.label("compactions");
+    });
+    let r = ui.radio(*keep_all, "Keep all (never delete)");
+    if noted(ui, "ws:keep_all", r).clicked() {
+        *keep_all = true;
+    }
+    let out = retain_arg(*keep_all, retain);
+    match out {
+        Err(why) => {
+            ui.colored_label(ui.visuals().error_fg_color, why);
+        }
+        Ok(_) if !*keep_all => {
+            ui.label(
+                egui::RichText::new(
+                    "Older archived change sets are deleted; their history shows as removed.",
+                )
+                .weak(),
+            );
+        }
+        Ok(_) => {}
+    }
+    out
+}
+
 /// A button noted as `id`.
 fn button(ui: &mut egui::Ui, id: &str, text: &str) -> egui::Response {
     let r = ui.button(text);
@@ -240,6 +313,8 @@ impl FerroApp {
                     folder: folder.display().to_string(),
                     user,
                     path_typed: false,
+                    keep_all: false,
+                    retain: RETAIN_PRESET.to_string(),
                 });
             }
             CollaborateAction::CreateLocal => {
@@ -257,6 +332,8 @@ impl FerroApp {
                     folder: folder.map(|f| f.display().to_string()).unwrap_or_default(),
                     user,
                     path_typed: false,
+                    keep_all: false,
+                    retain: RETAIN_PRESET.to_string(),
                 });
             }
             CollaborateAction::SynchronizeDialog => {
@@ -294,8 +371,14 @@ impl FerroApp {
                     Ok(v) => {
                         let n = v["change_sets"].as_array().map_or(0, Vec::len);
                         let base = v["base_seq"].as_u64().unwrap_or(0);
+                        let gone = v["removed"]["change_sets"].as_array().map_or(0, Vec::len);
+                        let deleted = if gone == 0 {
+                            String::new()
+                        } else {
+                            format!("; {gone} older change set(s) deleted")
+                        };
                         self.say(
-                            format!("Compacted the central: {n} change set(s) archived before change set {base}"),
+                            format!("Compacted the central: {n} change set(s) archived before change set {base}{deleted}"),
                             false,
                         );
                     }
@@ -473,9 +556,15 @@ impl FerroApp {
                         .display()
                         .to_string();
                 }
-                let ready = [&d.folder, &d.user, &d.path]
-                    .iter()
-                    .all(|s| !s.trim().is_empty());
+                let retain = if d.central {
+                    retention_ui(ui, &mut d.keep_all, &mut d.retain)
+                } else {
+                    Ok(Value::Null)
+                };
+                let ready = retain.is_ok()
+                    && [&d.folder, &d.user, &d.path]
+                        .iter()
+                        .all(|s| !s.trim().is_empty());
                 answer = ok_cancel(ui, "ws", if d.central { "Save as Central" } else { "Create Local" }, ready);
             });
         match answer {
@@ -492,11 +581,16 @@ impl FerroApp {
                 } else {
                     "create_local"
                 };
-                let args = json!({
+                let mut args = json!({
                     "central": expand_home(&d.folder),
                     "path": expand_home(&d.path),
                     "user": d.user.trim(),
                 });
+                if d.central {
+                    if let Ok(n) = retain_arg(d.keep_all, &d.retain) {
+                        args["retain_compactions"] = n;
+                    }
+                }
                 let ctx = self.ctx();
                 match self.run_worksharing(name, &args, &ctx) {
                     Ok(v) => {
@@ -507,7 +601,10 @@ impl FerroApp {
                         let path = v["path"].as_str().unwrap_or_default();
                         self.say(
                             if d.central {
-                                format!("Saved as central; your local copy is {path}")
+                                format!(
+                                    "Saved as central ({}); your local copy is {path}",
+                                    retention_text(&v["retain_compactions"])
+                                )
                             } else {
                                 format!("Created and opened local copy {path}")
                             },
@@ -710,6 +807,20 @@ mod tests {
             local_copy_path(Path::new("/w/odd"), "An"),
             Path::new("/w/odd_An.fro")
         );
+    }
+
+    #[test]
+    fn the_retention_count_is_a_whole_number_or_keep_all() {
+        assert_eq!(retain_arg(false, "10"), Ok(json!(10)));
+        assert_eq!(retain_arg(false, " 3 "), Ok(json!(3)));
+        assert_eq!(retain_arg(false, "0"), Ok(json!(0)));
+        assert_eq!(retain_arg(true, "anything"), Ok(Value::Null));
+        for bad in ["", "-1", "1.5", "ten", "4294967296"] {
+            assert!(retain_arg(false, bad).is_err(), "{bad:?}");
+        }
+        assert_eq!(retention_text(&json!(3)), "keeps 3 compactions");
+        assert_eq!(retention_text(&json!(1)), "keeps 1 compaction");
+        assert_eq!(retention_text(&Value::Null), "keeps all compactions");
     }
 
     #[test]

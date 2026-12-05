@@ -1295,6 +1295,7 @@ Worksets window (Revit *Worksets…*, ADR 0020 §2): the active workset, one row
 The Collaborate commands of a workshared model (ADR 0020 §4, Revit's *Collaborate* tab): Save as Central, Create Local, Synchronize with Central (comment and relinquish checkboxes), Synchronize Now, Reload Latest, Relinquish All Mine, Compact Central and Editing Requests. Each runs the worksharing tool of the same name through `ferro_tools::worksharing::call`, the path agents take, so the app and MCP share one implementation; the app holds the local copy (`FerroApp::worksharing`).
 
 - struct `CollaborateWindows` — Open state and edit buffers of the Collaborate dialogs.
+- fn `retain_arg` — `create_central`'s `retain_compactions` from the dialog: `null` for
 - fn `expand_home` — `p` with a leading `~/` read as the home folder.
 - fn `local_copy_path` — The local copy Save as Central and Create Local propose: `<stem>_<user>.fro` by the central.
 - fn `central_path` — The central Save as Central proposes: `<stem>.ferro-central` by `path`, else in `home`.
