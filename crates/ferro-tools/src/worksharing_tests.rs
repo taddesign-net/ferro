@@ -108,6 +108,7 @@ fn shared(dir: &Path) -> (Desk, Desk, Uid, Uid, PathBuf) {
     );
     assert_eq!(r["user"], "An");
     assert_eq!(r["synced_seq"], 0);
+    assert_eq!(r["retain_compactions"], 10, "the default: {r}");
     let mut binh = Desk::new(50_000);
     let r = binh.ok(
         "create_local",
@@ -377,7 +378,7 @@ fn worksharing_compact_central_archives_and_never_deletes() {
         .find(|t| t["name"] == "compact_central")
         .expect("compact_central is listed");
     let d = t["description"].as_str().unwrap_or_default();
-    assert!(d.contains("archives, never deletes") && d.contains(CENTRAL_BUSY));
+    assert!(d.contains("DELETE") && d.contains("retain_compactions") && d.contains(CENTRAL_BUSY));
 
     // An writes set 1, and the sync moves the base to 1 (as auto-compaction does).
     let id = an.id(w1);
@@ -405,7 +406,11 @@ fn worksharing_compact_central_archives_and_never_deletes() {
     binh.ok("set_name", json!({"element": id2, "name": "B"}));
     let (doc, depth) = (binh.s.doc().clone(), binh.s.undo_depth());
     let r = binh.ok("compact_central", json!({"wait_s": 0.2}));
-    assert_eq!(r, json!({"base_seq": 1, "change_sets": [1], "bases": [0]}));
+    assert_eq!(
+        r,
+        json!({"base_seq": 1, "change_sets": [1], "bases": [0], "removed": {"change_sets": [], "bases": []}}),
+        "ten generations kept: nothing deleted"
+    );
     assert_eq!(
         files(&c.root().join("archive").join("changes")),
         ["1.claim", "1.json"]
@@ -451,4 +456,146 @@ fn worksharing_compact_central_archives_and_never_deletes() {
     }
     let e = Desk::new(1).fail("compact_central", json!({}));
     assert!(e.to_string().contains("needs a workshared model"), "{e}");
+}
+
+/// A compacting sync of one rename by `d` (the base moves to its set).
+fn compacting_rename(d: &mut Desk, uid: Uid, name: &str) -> Option<u64> {
+    let id = d.id(uid);
+    d.ok("set_name", json!({"element": id, "name": name}));
+    let path = d.ws.as_ref().unwrap().path().to_path_buf();
+    let options = SyncOptions {
+        compact_after: 1,
+        ..SyncOptions::default()
+    };
+    let r = ferro_worksharing::synchronize_central(
+        &path,
+        d.s.doc(),
+        d.s.journal(),
+        &options,
+        d.s.kernel(),
+    )
+    .unwrap();
+    assert_eq!(r.written, r.compacted, "the base moved to the new set");
+    r.written
+}
+
+/// ADR 0020 §13: `create_central` takes `retain_compactions` (absent 10,
+/// null keeps all, 0 keeps no archive) and refuses anything else, creating
+/// nothing; with 0, `compact_central` reports what it deleted and history
+/// and blame end with the `archived_and_removed` marker; with null it
+/// never deletes. The schema and descriptions say so.
+#[test]
+fn worksharing_retain_compactions_deletes_only_beyond_the_count() {
+    let names = tools();
+    let tool = |n: &str| names.iter().find(|t| t["name"] == n).cloned().unwrap();
+    let p = &tool("create_central")["inputSchema"]["properties"]["retain_compactions"];
+    assert_eq!(
+        (&p["type"], &p["minimum"]),
+        (&json!(["integer", "null"]), &json!(0)),
+        "{p}"
+    );
+    assert!(
+        p["description"].as_str().unwrap().contains("default 10"),
+        "{p}"
+    );
+    assert_eq!(
+        p["default"], 10,
+        "the Python stub sends 10 unless given; None sends null"
+    );
+    for n in ["compact_central", "get_element_history", "get_blame"] {
+        let d = tool(n)["description"].as_str().unwrap().to_string();
+        assert!(
+            d.contains("archived_and_removed") && d.contains("through_seq"),
+            "{n}: {d}"
+        );
+    }
+
+    // Refused values create nothing.
+    let dir = tempfile::tempdir().unwrap();
+    let central = dir.path().join("Bad.ferro-central");
+    for bad in [
+        json!(-1),
+        json!(1.5),
+        json!("10"),
+        json!(4_294_967_296u64),
+        json!(true),
+    ] {
+        let mut d = Desk::new(1);
+        let e = d.fail(
+            "create_central",
+            json!({"central": central, "path": dir.path().join("a.fro"), "user": "An", "retain_compactions": bad}),
+        );
+        assert!(e.to_string().contains("retain_compactions"), "{bad}: {e}");
+        assert!(
+            d.ws.is_none() && !central.exists(),
+            "{bad}: nothing created"
+        );
+    }
+
+    // 0: the compaction deletes the archived set 1 and base 0.
+    let dir = tempfile::tempdir().unwrap();
+    let central = dir.path().join("Zero.ferro-central");
+    let mut an = Desk::new(1);
+    let w1 = wall(&mut an, 0.0);
+    let r = an.ok(
+        "create_central",
+        json!({"central": central, "path": dir.path().join("an.fro"), "user": "An", "retain_compactions": 0}),
+    );
+    assert_eq!(r["retain_compactions"], 0, "{r}");
+    let c = Central::open(&central).unwrap();
+    assert_eq!(c.info().unwrap().retain_compactions, Some(0));
+    assert_eq!(compacting_rename(&mut an, w1, "A"), Some(1));
+    let r = an.ok("compact_central", json!({}));
+    assert_eq!(
+        r,
+        json!({"base_seq": 1, "change_sets": [1], "bases": [0], "removed": {"change_sets": [1], "bases": [0]}})
+    );
+    assert_eq!(c.info().unwrap().removed_through, Some(1));
+    let marker = json!({"archived_and_removed": {"through_seq": 1}});
+    let h = an.ok("get_element_history", json!({"element": w1.to_string()}));
+    let rows = h["history"].as_array().unwrap();
+    assert_eq!(rows.last(), Some(&marker), "{h}");
+    let b = an.ok("get_blame", json!({"element": an.id(w1)}));
+    let rows = b["blame"].as_array().unwrap();
+    let gone = rows
+        .iter()
+        .find(|r| r["path"].as_str().is_some_and(|p| p.ends_with("/name")))
+        .unwrap_or_else(|| panic!("the name path: {b}"));
+    assert_eq!(gone["archived_and_removed"], marker["archived_and_removed"]);
+    assert!(gone.get("seq").is_none(), "{gone}");
+    let paths: Vec<&str> = rows.iter().filter_map(|r| r["path"].as_str()).collect();
+    assert!(paths.windows(2).all(|p| p[0] <= p[1]), "by path: {b}");
+    // Nothing new: nothing more deleted.
+    let r = an.ok("compact_central", json!({}));
+    assert_eq!(r["removed"], json!({"change_sets": [], "bases": []}), "{r}");
+
+    // null: keeps everything, and history has no marker.
+    let dir = tempfile::tempdir().unwrap();
+    let central = dir.path().join("All.ferro-central");
+    let mut an = Desk::new(1);
+    let w1 = wall(&mut an, 0.0);
+    let r = an.ok(
+        "create_central",
+        json!({"central": central, "path": dir.path().join("an.fro"), "user": "An", "retain_compactions": null}),
+    );
+    assert_eq!(r["retain_compactions"], Value::Null, "{r}");
+    assert_eq!(
+        Central::open(&central)
+            .unwrap()
+            .info()
+            .unwrap()
+            .retain_compactions,
+        None
+    );
+    compacting_rename(&mut an, w1, "A");
+    let r = an.ok("compact_central", json!({}));
+    assert_eq!(
+        (&r["change_sets"], &r["removed"]),
+        (&json!([1]), &json!({"change_sets": [], "bases": []})),
+        "{r}"
+    );
+    let h = an.ok("get_element_history", json!({"element": w1.to_string()}));
+    let rows = h["history"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{h}");
+    assert_eq!(rows[0]["seq"], 1, "{h}");
 }

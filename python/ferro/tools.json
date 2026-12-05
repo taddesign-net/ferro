@@ -16151,7 +16151,7 @@
       "name": "export_ifc"
     },
     {
-      "description": "Save the open model as a central (Revit Save as Central, ADR 0020): `central` becomes the central folder and `path` the first local copy, which stays open. The open model is then workshared: edits borrow elements, and other users work in their own local copies (create_local). Refused while a proposal is open or when the model already is a local copy.",
+      "description": "Save the open model as a central (Revit Save as Central, ADR 0020): `central` becomes the central folder and `path` the first local copy, which stays open. The open model is then workshared: edits borrow elements, and other users work in their own local copies (create_local). The central keeps the archived data of its newest `retain_compactions` compactions (default 10; null keeps everything); compact_central deletes older archived change sets and bases. Refused while a proposal is open or when the model already is a local copy. Returns central, path, user, local_copy, synced_seq, retain_compactions.",
       "inputSchema": {
         "properties": {
           "central": {
@@ -16161,6 +16161,15 @@
           "path": {
             "description": "Local copy .fro file to write",
             "type": "string"
+          },
+          "retain_compactions": {
+            "default": 10,
+            "description": "How many past compactions keep their archived change sets and base (default 10; 0 keeps no archive; null keeps everything and never deletes). Cannot be changed later",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "user": {
             "description": "User name owning edits (default: FERRO_USER, else the OS user)",
@@ -16267,7 +16276,7 @@
       "name": "reload_central"
     },
     {
-      "description": "Compact Central (ADR 0020 §4.8): under the central's sync lock, move the change sets and bases older than the central's current base into its archive/ folder. It archives, never deletes: copies synced before the base still pull from archive/, and get_element_history and get_blame still read archived sets. The open model and its undo are unchanged. Calling it again with nothing new before the base moves nothing. Refused with ferro.worksharing.central_busy, moving nothing, while another sync holds the lock past `wait_s` or is still writing a change set. Returns base_seq, change_sets (archived seqs), bases (archived seqs).",
+      "description": "Compact Central (ADR 0020 §4.8, §13): under the central's sync lock, move the change sets and bases older than the central's current base into its archive/ folder, then DELETE the oldest archived compactions beyond the central's retain_compactions (set by create_central; a central with null, or one made before retention, never deletes). Deleted data is gone for good: get_element_history and get_blame show an archived_and_removed row (through_seq) in its place, and a copy synced before it syncs from its own sync base. Only this tool deletes; the automatic compaction during a sync only archives. The open model and its undo are unchanged. Calling it again with nothing new before the base moves nothing (and finishes a deletion an earlier call left unfinished). Refused with ferro.worksharing.central_busy, moving and deleting nothing, while another sync holds the lock past `wait_s` or is still writing a change set. Returns base_seq, change_sets (archived seqs), bases (archived seqs), removed {change_sets, bases} (deleted seqs).",
       "inputSchema": {
         "properties": {
           "wait_s": {
@@ -16374,7 +16383,7 @@
       "name": "list_editing_requests"
     },
     {
-      "description": "The change sets that touched an element, newest first: seq, author {user, local_copy, agent}, time, comment, paths.",
+      "description": "The change sets that touched an element, newest first: seq, change_set, author {user, local_copy, agent}, time, comment, paths. When older change sets were deleted by compact_central, the last row is {archived_and_removed: {through_seq}} (the history before that seq is gone).",
       "inputSchema": {
         "properties": {
           "element": {
@@ -16393,7 +16402,7 @@
       "name": "get_element_history"
     },
     {
-      "description": "For each property path of an element, the change set that last set it: path, seq, author, time, comment, removed. Paths no change set touched have no line.",
+      "description": "For each property path of an element, sorted by path, the change set that last set it: path, seq, author, time, comment, removed. A path whose last setter was deleted by compact_central is {path, archived_and_removed: {through_seq}}. Paths no change set touched have no line.",
       "inputSchema": {
         "properties": {
           "element": {
