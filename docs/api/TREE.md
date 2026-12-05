@@ -510,6 +510,7 @@ The app's brand colours (ADR 0011): one [`Theme`] for light mode and one for dar
 - fn `of_painter` — The theme a painter's context is drawn with (icons, viewport overlays).
 - fn `install` — Give `ctx` the Ferro fonts, type scale, grid and visuals for both light
 - fn `slider` — Add `slider` with a rail that shows on the window fill: the rail in the
+- fn `colour_button` — A colour button (sRGB 0..1) with a thin outline in the line colour, so
 
 ### `ferro_app::theme::spacing`
 
