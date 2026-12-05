@@ -293,8 +293,7 @@ fn fillet_edges_refuses_a_warped_face() {
 fn a_fillet_keeps_a_hardened_seam_of_an_existing_group_hard() {
     let n = 8;
     let h = 1000.0;
-    // At 5 km solidcore refuses this tube's fillet (status 1005), a separate limit.
-    for pl in places().into_iter().take(3) {
+    for pl in places() {
         let what = format!("{pl:?}");
         let ring = |rad: f64, z: f64| {
             (0..n).map(move |i| {
