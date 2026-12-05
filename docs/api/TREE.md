@@ -461,8 +461,11 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - const `REVEALED` — Elements hidden in the view, drawn while Reveal Hidden Elements is on
 - const `REVEALED_EDGE`
 - const `REVEAL_GHOST` — Ghost opacity of shown elements while Reveal Hidden Elements is on.
+- const `OPEN_CONNECTOR` — Cross glyph on an open MEP connector (ADR 0019 §3).
+- const `OPEN_CONNECTOR_MIN_PT` — Smallest width of the open-connector cross on screen, points.
 - struct `SceneCache`
 - fn `SceneCache::update` — Bring the vertex lists up to date with `doc`, the selection and the
+- fn `SceneCache::open_connector_lines` — Line vertices of the open-connector crosses for this frame, relative
 - fn `SceneCache::mesh` — The element's mesh in model coordinates (a copy; instanced meshes
 - fn `SceneCache::drawn_mesh` — The element's draw record at the view's detail level and its local mesh.
 - fn `wide_lines` — Segments (model mm) as screen-width bands of `width` points: two
@@ -4677,12 +4680,15 @@ Display scene derived from a `Document` snapshot (ADR 0004 §6).
 - struct `MeshId` — Id of a mesh in the scene's shared store. Local to one [`DisplayScene`];
 - struct `SharedMesh` — A mesh in local coordinates, shared by every element drawn with it.
 - struct `DrawRecord` — What to draw for one element. Derived data, never saved.
+- struct `PartMesh` — One extra mesh of a record, with its own translation (mm).
+- struct `MepParts` — Detail-level parts of an MEP curve or fitting (ADR 0019 §7.1, §8).
 - struct `SyncStats` — What one [`DisplayScene::sync`] did.
 - struct `DisplayScene` — Scene derived from a document snapshot. See the crate docs.
 - fn `DisplayScene::new` — Empty scene.
 - fn `DisplayScene::from_document` — Scene of `doc`, built from scratch.
 - fn `DisplayScene::sync` — Move the scene to `doc`. Elements whose storage is shared with the
-- fn `DisplayScene::revision` — Increases whenever a sync changed any record; unchanged otherwise.
+- fn `DisplayScene::open_connectors` — Connectors of MEP curves, fittings and equipment that connect to
+- fn `DisplayScene::revision` — Increases whenever a sync changed any record or the open connectors;
 - fn `DisplayScene::document` — The document last synced, if any.
 - fn `DisplayScene::records` — Draw records in `ElementId` order.
 - fn `DisplayScene::len` — Number of draw records.
@@ -4714,6 +4720,7 @@ Annotation draw records (ADR 0016 §8): what a renderer needs to draw a text not
 Display colour of an element (the compiled material, for now a colour).
 
 - fn `element_color` — Display colour (sRGB + alpha, 0–1): the element's material parameter, else
+- fn `category_color` — The neutral colour of a category (sRGB + alpha).
 
 ### `ferro_scene::crop`
 
@@ -4777,6 +4784,29 @@ Layer lines in a cut (ADR 0021 §3 `detail_level`, D-69): at medium and fine det
 - fn `DisplayScene::layer_segments` — Layer boundary lines (model mm) of the layered walls and floors the
 - fn `boundary_depths` — Offsets (mm from the exterior side) of the boundaries between layers of
 - fn `inside` — The pieces of segment `a`–`b` inside the closed `outline` (segments in
+
+### `ferro_scene::mep`
+
+MEP display parts (ADR 0019 §7.1, §8, §13).
+
+- const `MIN_TICK` — Shortest tick across a fitting connector (mm).
+- const `INSULATION_COLOR` — Default insulation colour when no material is set (sRGB + alpha).
+- const `LINING_COLOR` — Default lining colour when no material is set (sRGB + alpha).
+- const `SHELL_ALPHA` — Opacity of an insulation or lining shell drawn with its material's colour.
+- type `Part` — A mesh with its edges, in model coordinates (mm).
+- struct `Parts` — The display parts of one MEP element, in model coordinates.
+- struct `OpenConnector` — An open connector to mark: an end that connects to nothing.
+- fn `parts` — The display parts of `e` when it is an MEP curve or a fitting;
+- type `MediumCache` — Medium family bodies by family and inputs (local, before placement),
+- fn `medium_body` — A family instance's body regenerated at the family's medium detail
+- fn `axes_meet` — The point nearest to every connector axis (least squares), pulled
+- struct `Systems` — What colours MEP elements by system, computed once per sync.
+- fn `systems` — The system context of `doc`; `None` when it has no system and no MEP
+- fn `system_color` — Display colour of an MEP element from its system (ADR 0019 §13): the
+- fn `element_connectors` — The connectors of `e` that could be open, in model coordinates: a
+- fn `used_connectors` — `(element, connector index)` of every connector used by a connection row.
+- fn `has_connectors` — Whether `e` may have connectors worth caching.
+- fn `open_connector_glyph` — The glyph of an open connector: a cross in the plane across its
 
 ### `ferro_scene::section`
 

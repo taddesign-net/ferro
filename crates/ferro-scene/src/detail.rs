@@ -68,7 +68,10 @@ impl DisplayScene {
         let mut built = 0;
         let ids: Vec<ElementId> = self.records.keys().copied().collect();
         for id in ids {
-            if self.detail.entries.contains_key(&(id, lv)) {
+            // MEP fittings draw their levels through their MEP parts.
+            if self.detail.entries.contains_key(&(id, lv))
+                || self.records.get(&id).is_some_and(|r| r.mep.is_some())
+            {
                 continue;
             }
             let Some(e) = doc.get(id) else {

@@ -47,6 +47,15 @@
 //! Records hold stored geometry (family instances at `Fine`). A view at
 //! `Coarse` or `Medium` calls [`DisplayScene::prepare_detail`] and draws
 //! [`DisplayScene::records_at`]; see the `detail` module.
+//!
+//! # MEP
+//!
+//! MEP curves and fittings carry [`MepParts`] beside their body (see
+//! [`mep`]): a coarse single-line mesh and insulation / lining shells,
+//! built when the element is meshed, so switching the detail level (D-69)
+//! never re-meshes. Their colour follows their system (ADR 0019 §13). The
+//! scene also lists the [`OpenConnector`]s, refreshed on every document
+//! change from per-element connectors cached with the mesh.
 
 mod color;
 mod detail;
@@ -57,6 +66,7 @@ mod section;
 pub mod annotation;
 pub mod crop;
 pub mod datum;
+pub mod mep;
 pub mod symbolic;
 pub mod work_plane;
 pub mod workset;
@@ -65,6 +75,7 @@ pub use color::element_color;
 pub use edges::{
     body_edges, drawn_edges, edge_kind, pick_edges, visible_edges, EdgeKind, EdgeView,
 };
+pub use mep::OpenConnector;
 pub use section::section_segments;
 
 use ferro_core::algo::{body_mesh, Mesh};
@@ -126,6 +137,33 @@ pub struct DrawRecord {
     /// Scene revision at which this record last changed (mesh, offset or
     /// colour). Lets renderers cache per-element buffers.
     pub revision: u64,
+    /// MEP curves and fittings: their detail-level parts.
+    pub mep: Option<MepParts>,
+}
+
+/// One extra mesh of a record, with its own translation (mm).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PartMesh {
+    /// Shared mesh, in local coordinates.
+    pub mesh: MeshId,
+    /// Translation from local to model coordinates (mm).
+    pub offset: Vec3,
+}
+
+/// Detail-level parts of an MEP curve or fitting (ADR 0019 §7.1, §8).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MepParts {
+    /// Coarse: the centre line or the fitting symbol (edges only), drawn
+    /// instead of the body.
+    pub coarse: PartMesh,
+    /// Medium: a lighter body (a fitting's medium family forms), drawn
+    /// instead of the body; `None` draws the body.
+    pub medium: Option<PartMesh>,
+    /// Insulation shell outside the body (medium and fine) and its colour
+    /// (sRGB + alpha, translucent).
+    pub insulation: Option<(PartMesh, [f32; 4])>,
+    /// Lining shell inside the body (fine) and its colour.
+    pub lining: Option<(PartMesh, [f32; 4])>,
 }
 
 /// What one [`DisplayScene::sync`] did.
@@ -156,6 +194,10 @@ pub struct DisplayScene {
     revision: u64,
     /// Family instance meshes at other detail levels.
     detail: detail::DetailStore,
+    /// Connectors of MEP elements, cached with their mesh.
+    connectors: BTreeMap<ElementId, Vec<OpenConnector>>,
+    /// Connectors that connect to nothing, in element and index order.
+    open: Vec<OpenConnector>,
 }
 
 impl DisplayScene {
@@ -194,18 +236,29 @@ impl DisplayScene {
         for id in gone {
             self.forget_detail(id);
             if let Some(r) = self.records.remove(&id) {
-                self.release(r.mesh);
+                self.release_record(&r);
                 stats.removed += 1;
                 changed = true;
             }
         }
+        self.connectors
+            .retain(|id, _| doc.get(*id).is_some_and(mep::has_connectors));
+        let systems = mep::systems(doc);
+        let mut medium = mep::MediumCache::default();
 
         for e in doc.elements() {
+            let kept = self.doc.as_ref().is_some_and(|p| p.same_element(doc, e.id));
+            if mep::has_connectors(e) && (!kept || !self.connectors.contains_key(&e.id)) {
+                self.connectors
+                    .insert(e.id, mep::element_connectors(doc, e));
+            }
             if !drawable(e) {
                 continue;
             }
-            let color = element_color(doc, e);
-            let kept = self.doc.as_ref().is_some_and(|p| p.same_element(doc, e.id));
+            let color = systems
+                .as_ref()
+                .and_then(|m| mep::system_color(doc, e, m))
+                .unwrap_or_else(|| element_color(doc, e));
             if kept {
                 if let Some(r) = self.records.get_mut(&e.id) {
                     stats.reused += 1;
@@ -241,8 +294,24 @@ impl DisplayScene {
                 max: b.max + offset,
             });
             let id = self.intern(local);
-            if let Some(old) = self.records.get(&e.id).map(|r| r.mesh) {
-                self.release(old);
+            let conns = self.connectors.get(&e.id).map_or(&[][..], |c| &c[..]);
+            let mep = mep::parts(doc, e, conns, &mut medium).map(|p| {
+                let mut part = |(mesh, edges): mep::Part| {
+                    let (local, offset) = localize(mesh, [edges, Vec::new(), Vec::new()]);
+                    PartMesh {
+                        mesh: self.intern(local),
+                        offset,
+                    }
+                };
+                MepParts {
+                    coarse: part(p.coarse),
+                    medium: p.medium.map(&mut part),
+                    insulation: p.insulation.map(|(m, c)| (part(m), c)),
+                    lining: p.lining.map(|(m, c)| (part(m), c)),
+                }
+            });
+            if let Some(old) = self.records.get(&e.id).cloned() {
+                self.release_record(&old);
             }
             self.records.insert(
                 e.id,
@@ -254,8 +323,21 @@ impl DisplayScene {
                     color,
                     bounds,
                     revision: rev,
+                    mep,
                 },
             );
+        }
+        let used = mep::used_connectors(doc);
+        let open: Vec<OpenConnector> = self
+            .connectors
+            .values()
+            .flatten()
+            .filter(|c| !used.contains(&(c.element, c.index)))
+            .copied()
+            .collect();
+        if open != self.open {
+            self.open = open;
+            changed = true;
         }
         self.doc = Some(doc.clone());
         if changed {
@@ -264,7 +346,14 @@ impl DisplayScene {
         stats
     }
 
-    /// Increases whenever a sync changed any record; unchanged otherwise.
+    /// Connectors of MEP curves, fittings and equipment that connect to
+    /// nothing (ADR 0019 §3), in element and index order.
+    pub fn open_connectors(&self) -> &[OpenConnector] {
+        &self.open
+    }
+
+    /// Increases whenever a sync changed any record or the open connectors;
+    /// unchanged otherwise.
     pub fn revision(&self) -> u64 {
         self.revision
     }
@@ -385,6 +474,20 @@ impl DisplayScene {
         self.by_hash.entry(m.hash).or_default().push(id);
         self.meshes.insert(id, m);
         id
+    }
+
+    /// Drop every mesh a record uses.
+    fn release_record(&mut self, r: &DrawRecord) {
+        self.release(r.mesh);
+        if let Some(p) = r.mep {
+            self.release(p.coarse.mesh);
+            if let Some(m) = p.medium {
+                self.release(m.mesh);
+            }
+            for (m, _) in p.insulation.iter().chain(p.lining.iter()) {
+                self.release(m.mesh);
+            }
+        }
     }
 
     /// Drop one user of a mesh; remove it when none is left.
@@ -583,6 +686,8 @@ fn same_local_mesh(a: &SharedMesh, b: &SharedMesh) -> bool {
 
 #[cfg(test)]
 mod edge_tests;
+#[cfg(test)]
+mod mep_tests;
 #[cfg(test)]
 mod symbolic_tests;
 #[cfg(test)]

@@ -1,0 +1,298 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1400,
+    900
+   ]
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "element_count": 1
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_material",
+    "name": "Cold Water",
+    "color": "#1e64dc"
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_mep_system_type",
+    "name": "Domestic Cold Water",
+    "classification": "domestic_cold_water",
+    "material": 2
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_pipe_type",
+    "name": "Standard",
+    "insulation": {
+     "thickness": 40
+    }
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_pipe",
+    "level": 1,
+    "system_type": 3,
+    "size": {
+     "diameter": 100
+    },
+    "points": [
+     {
+      "x": 0,
+      "y": 0,
+      "z": 3000
+     },
+     {
+      "x": 4000,
+      "y": 0,
+      "z": 3000
+     },
+     {
+      "x": 4000,
+      "y": 3000,
+      "z": 3000
+     },
+     {
+      "x": 4000,
+      "y": 3000,
+      "z": 0
+     }
+    ]
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_duct_type",
+    "name": "Rectangular Duct",
+    "lining": {
+     "thickness": 25
+    }
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_duct",
+    "level": 1,
+    "size": {
+     "width": 600,
+     "height": 400
+    },
+    "points": [
+     {
+      "x": -1000,
+      "y": 6000,
+      "z": 3500
+     },
+     {
+      "x": 6000,
+      "y": 6000,
+      "z": 3500
+     }
+    ]
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_pipe",
+    "level": 1,
+    "size": {
+     "diameter": 50
+    },
+    "points": [
+     {
+      "x": 0,
+      "y": -2500,
+      "z": 2500
+     },
+     {
+      "x": 3500,
+      "y": -2500,
+      "z": 2500
+     }
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Pipe"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_iso"
+  },
+  {
+   "do": "wait_frames",
+   "n": 30
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 30
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "01-medium-bodies-insulation-system-colour"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:detail_level"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:coarse"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "02-coarse-single-lines-fitting-symbols"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:detail_level"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:fine"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "03-fine-with-duct-lining"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:detail_level"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:medium"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "04-medium-again"
+  },
+  {
+   "do": "scroll",
+   "dy": 400,
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "05-medium-zoomed"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:detail_level"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:coarse"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "06-coarse-zoomed-elbow-symbol"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:detail_level"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:medium"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "selection_count": 0,
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
