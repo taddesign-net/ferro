@@ -15,9 +15,8 @@ centred, the back at y = 0 and the depth to +y, z up from the host. Round
 families (Diameter on ferro.family.width, no Depth) have their centre at
 y = Diameter / 2. All are level families. The soap dispenser, the tumbler
 and the storage box stand on a table top, counter or shelf by their Offset
-(placing them on the top sets it), not by a face host: a face-hosted
-instance on another family instance follows its host one regeneration late
-(ADR 0039 §6 waits for that fix). The floor mirror leans: its
+(placing them on the top sets it); the face-hosted decor is
+scripts/gen_decor.py's. The tumbler's cup wall is a revolved ring. The floor mirror leans: its
 top rests on the wall at y = 0, its foot stands out at Depth. Coarse is one
 box or cylinder, medium the main parts, fine the small ones (pedals, lid
 hinges, castors, rails, rods, umbrella ribs, handles); a medium part that
@@ -58,21 +57,13 @@ def circle(cx, cy, r):
 
 
 def cup_wall(name, cy, ri, ro, z0, z1, levels, material):
-    """The wall of a round cup about (0, `cy`), from radius `ri` to `ro`:
-    an annulus with a 1 mm slit at the back (-y) so it is one profile loop."""
-    ko, ki = times(K45, ro), times(K45, ri)
-    return form(name, [
-        {"at": ["0.5mm", minus(cy, ro)], "through": [ko, minus(cy, ko)]},
-        {"at": [ro, cy], "through": [ko, plus(cy, ko)]},
-        {"at": ["0mm", plus(cy, ro)], "through": [minus(0.0, ko), plus(cy, ko)]},
-        {"at": [minus(0.0, ro), cy], "through": [minus(0.0, ko), minus(cy, ko)]},
-        ["-0.5mm", minus(cy, ro)],
-        {"at": ["-0.5mm", minus(cy, ri)], "through": [minus(0.0, ki), minus(cy, ki)]},
-        {"at": [minus(0.0, ri), cy], "through": [minus(0.0, ki), plus(cy, ki)]},
-        {"at": ["0mm", plus(cy, ri)], "through": [ki, plus(cy, ki)]},
-        {"at": [ri, cy], "through": [ki, minus(cy, ki)]},
-        ["0.5mm", minus(cy, ri)],
-    ], z0, z1, levels, material)
+    """The wall of a round cup about (0, `cy`), from radius `ri` to `ro`: a
+    ring revolved about the vertical through (0, `cy`) (the plane `cup_axis`;
+    the profile is in the x = 0 plane, u along y)."""
+    return {"name": name, "kind": "revolve", "normal": "x",
+            "profile": [[plus(cy, ri), z0], [plus(cy, ro), z0], [plus(cy, ro), z1],
+                        [plus(cy, ri), z1]],
+            "axis": ["center_lr", "cup_axis"], "material": material, "detail": levels}
 
 
 def cone(name, cy, r0, r1, z0, z1, levels, material):
@@ -174,8 +165,14 @@ def tumbler():
         disc("cup", 0.0, CY, RAD, "7mm", H, MEDIUM, MAT),
         cup_wall("wall", CY, f"{RAD} - 3mm", RAD, "7mm", H, FINE, MAT),
     ]
-    return package("tumbler", "Toothbrush Tumbler", ((55, 100), (80, 140)), (75, 110), forms,
-                   [(70, 100), (75, 110), (80, 120)])
+    pkg = package("tumbler", "Toothbrush Tumbler", ((55, 100), (80, 140)), (75, 110), forms,
+                  [(70, 100), (75, 110), (80, 120)])
+    fam = pkg["family"]
+    forms = fam.pop("forms")
+    fam["reference_planes"] = [{"name": "cup_axis", "normal": "y", "from": "center_fb",
+                                "value": CY}]
+    fam["forms"] = forms
+    return pkg
 
 
 def towel_stand():
