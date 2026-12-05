@@ -669,4 +669,24 @@ mod tests {
         assert!(report.warnings[0].contains("kept"));
         assert_eq!(flips(&s, bed), (true, false));
     }
+
+    #[test]
+    fn a_swapped_family_keeps_ferros_flips() {
+        for (degrees, at) in [(0.0, [2000.0, 1000.0]), (30.0, [5_000_000.0, 5_000_000.0])] {
+            let (mut s, bed) = flipped_bed(at, degrees, true, false);
+            let (ops, _) = instance_op(&s, bed);
+            let mut snap = snapshot(&ops);
+            let r = &mut snap.family_instances[0];
+            r.family_name = Some("Revit Bed".into());
+            r.flip_hand = false;
+            r.flip_facing = true;
+            let depth = s.undo_depth();
+            let report = import(&mut s, &ExecContext::user(), &snap);
+            assert_eq!(report.updated, 0, "{degrees}°: {report:?}");
+            assert_eq!(report.warnings.len(), 1, "{:?}", report.warnings);
+            assert!(report.warnings[0].contains("kept"));
+            assert_eq!(flips(&s, bed), (true, false), "{degrees}°");
+            assert_eq!(s.undo_depth(), depth, "{degrees}°");
+        }
+    }
 }
