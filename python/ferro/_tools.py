@@ -6266,6 +6266,65 @@ def regenerate_mep_fittings(
     return _call("regenerate_mep_fittings", args)
 
 
+def upgrade_fitting(
+    *,
+    element: ElementId,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Upgrade an elbow to a tee (Revit + on a fitting): the fitting keeps its id and
+    becomes the curve type's first tee (junction) rule for the size. The curve at c1
+    stays the main run, the curve at c2 becomes the branch (c3), and the new c2 is left
+    open in line with c1, ready to connect. Returns {element, part: "tee", fittings (the
+    fitting first, then a chained transition if any), deleted (transitions removed)}.
+    Fails with ferro.mep.fitting_not_changeable (not an elbow joined to two curves, no
+    rule for the size, or a family that cannot make it) or ferro.model.not_found.
+
+    Args:
+        element: Elbow fitting id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("upgrade_fitting", args)
+
+
+def downgrade_fitting(
+    *,
+    element: ElementId,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Downgrade a tee to an elbow (Revit - on a fitting): the tee needs exactly one
+    open connector, a run end. The fitting keeps its id and becomes the curve type's
+    first elbow rule for the size, joining the remaining run curve to the branch (with a
+    transition when their sizes differ). Returns {element, part: "elbow", fittings (the
+    fitting first, then a chained transition if any), deleted (transitions removed)}.
+    Fails with ferro.mep.fitting_not_changeable (not a tee, open connectors other than
+    one run end, no rule for the size, or a family that cannot make it) or
+    ferro.model.not_found.
+
+    Args:
+        element: Tee fitting id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("downgrade_fitting", args)
+
+
 def create_mep_system_type(
     *,
     name: str,
@@ -10438,6 +10497,8 @@ TOOL_NAMES = (
     "connect_mep",
     "create_mep_caps",
     "regenerate_mep_fittings",
+    "upgrade_fitting",
+    "downgrade_fitting",
     "create_mep_system_type",
     "set_mep_system_type",
     "create_mep_system",

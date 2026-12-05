@@ -2931,6 +2931,43 @@ mod tests {
         );
     }
 
+    /// `upgrade_fitting` turns a pipe's elbow into a tee with the same id,
+    /// `downgrade_fitting` turns it back; a pipe is refused.
+    #[test]
+    fn upgrade_and_downgrade_fitting_round_trip() {
+        let mut s = session();
+        let l1 = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        )["result"]["element"]
+            .clone();
+        let pipe = ok(
+            &mut s,
+            "create_pipe",
+            json!({"level": l1, "points": [[0, 0, "3m"], ["2m", 0, "3m"], ["2m", "2m", "3m"]], "size": {"diameter": 50}}),
+        );
+        let elbow = pipe["result"]["fittings"][0].clone();
+        let up = ok(&mut s, "upgrade_fitting", json!({"element": elbow}));
+        assert_eq!(up["result"]["element"], elbow, "{up}");
+        assert_eq!(up["result"]["part"], "tee", "{up}");
+        assert_eq!(up["result"]["fittings"][0], elbow, "{up}");
+        let down = ok(&mut s, "downgrade_fitting", json!({"element": elbow}));
+        assert_eq!(down["result"]["part"], "elbow", "{down}");
+        let e = call(
+            &mut s,
+            &ExecContext::user(),
+            "upgrade_fitting",
+            &json!({"element": pipe["result"]["curves"][0]}),
+        )
+        .expect("handled")
+        .unwrap_err();
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.mep.fitting_not_changeable",
+            "{e}"
+        );
+    }
+
     /// ADR 0008 through the tool surface: pins show in summaries, block
     /// moves, agents unpin like anyone, auto-pin is opt-in.
     #[test]

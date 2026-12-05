@@ -10233,6 +10233,52 @@
       "name": "regenerate_mep_fittings"
     },
     {
+      "description": "Upgrade an elbow to a tee (Revit + on a fitting): the fitting keeps its id and becomes the curve type's first tee (junction) rule for the size. The curve at c1 stays the main run, the curve at c2 becomes the branch (c3), and the new c2 is left open in line with c1, ready to connect. Returns {element, part: \"tee\", fittings (the fitting first, then a chained transition if any), deleted (transitions removed)}. Fails with ferro.mep.fitting_not_changeable (not an elbow joined to two curves, no rule for the size, or a family that cannot make it) or ferro.model.not_found.",
+      "inputSchema": {
+        "properties": {
+          "element": {
+            "description": "Elbow fitting id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "element"
+        ],
+        "type": "object"
+      },
+      "name": "upgrade_fitting"
+    },
+    {
+      "description": "Downgrade a tee to an elbow (Revit - on a fitting): the tee needs exactly one open connector, a run end. The fitting keeps its id and becomes the curve type's first elbow rule for the size, joining the remaining run curve to the branch (with a transition when their sizes differ). Returns {element, part: \"elbow\", fittings (the fitting first, then a chained transition if any), deleted (transitions removed)}. Fails with ferro.mep.fitting_not_changeable (not a tee, open connectors other than one run end, no rule for the size, or a family that cannot make it) or ferro.model.not_found.",
+      "inputSchema": {
+        "properties": {
+          "element": {
+            "description": "Tee fitting id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "element"
+        ],
+        "type": "object"
+      },
+      "name": "downgrade_fitting"
+    },
+    {
       "description": "Create an MEP system type (Revit Piping / Mechanical / Electrical System Type). The category follows the classification: piping (supply_hydronic, return_hydronic, domestic_hot_water, domestic_cold_water, sanitary, vent, storm, fire_protection_wet / dry / pre_action / other, other_pipe), duct (supply_air, return_air, exhaust_air, other_air) or electrical (power, lighting, data, communication, telephone, security, fire_alarm, nurse_call, controls). `material` gives the system colour. Fails with ferro.mep.domain_mismatch (a category that does not fit), ferro.model.duplicate_name. Returns {element}.",
       "inputSchema": {
         "properties": {
