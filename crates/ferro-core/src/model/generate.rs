@@ -8,7 +8,7 @@
 //! document always yields the same bodies with the same ids.
 
 use super::bim::{CompoundStructure, Floor, LocationLine, OpeningKind, Wall, WallTop};
-use super::join::{self, EndCorners, StraightWall};
+use super::join::{self, EndCorners, PlanWall};
 use super::{
     cut, family, family_instance, Category, Document, Element, ElementBody, ElementId,
     RelationshipKind,
@@ -1062,38 +1062,62 @@ pub fn affects_bim(e: &Element) -> bool {
     )
 }
 
-/// The straight walls of `layouts` as end joins see them.
-fn straight_walls_of(doc: &Document, layouts: &[(ElementId, WallLayout)]) -> Vec<StraightWall> {
+fn is_horizontal(c: &Curve) -> bool {
+    match c {
+        Curve::Nurbs(n) => {
+            let z = n.control_points().first().map_or(0.0, |p| p.z);
+            n.control_points()
+                .iter()
+                .all(|p| (p.z - z).abs() <= tol::VERTEX_TOL)
+        }
+        _ => true,
+    }
+}
+
+/// Every wall with ends, reduced to what end joins need: straight walls
+/// and open arc and NURBS walls (by their end tangents, ADR 0001 am. 2).
+fn plan_walls_of(doc: &Document, layouts: &[(ElementId, WallLayout)]) -> Vec<PlanWall> {
     layouts
         .iter()
         .filter_map(|(id, l)| {
-            let (s, d, _) = l.frame()?;
             let e = doc.get(*id)?;
-            Some(StraightWall {
+            let disallow = [true, false]
+                .map(|at_start| join::wall_join_at(e, at_start) == super::bim::WallJoin::Disallow);
+            let (s, d, ed, de, curve) = match l.frame() {
+                Some((s, d, _)) => (s, d, s + d * l.length(), d, None),
+                None if matches!(l.curve, Curve::Line(_)) || l.curve.is_closed() => return None,
+                // A tilted NURBS wall has no body to join.
+                None if !is_horizontal(&l.curve) => return None,
+                None => {
+                    let (s, d, _) = l.station(0.0)?;
+                    let (ed, de, _) = l.station(l.length())?;
+                    (s, d, ed, de, Some(l.clone()))
+                }
+            };
+            Some(PlanWall {
                 id: *id,
                 s,
-                e: s + d * l.length(),
+                e: ed,
                 d,
+                de,
+                curve,
                 ext: l.ext,
                 int: l.int,
                 z0: l.z0,
                 z1: l.z1,
-                disallow: [true, false].map(|at_start| {
-                    join::wall_join_at(e, at_start) == super::bim::WallJoin::Disallow
-                }),
+                disallow,
             })
         })
         .collect()
 }
 
-/// Every straight wall of `doc` whose layout resolves, as end joins see it
-/// (`model::join`).
-pub(crate) fn straight_walls(doc: &Document) -> Vec<StraightWall> {
+/// Every wall of `doc` with ends whose layout resolves, as end joins see it.
+pub(crate) fn plan_walls(doc: &Document) -> Vec<PlanWall> {
     let layouts: Vec<(ElementId, WallLayout)> = doc
         .by_category(Category::Walls)
         .filter_map(|e| Some((e.id, wall_layout(doc, e, e.as_wall()?).ok()?)))
         .collect();
-    straight_walls_of(doc, &layouts)
+    plan_walls_of(doc, &layouts)
 }
 
 /// Generated geometry of every wall, floor and opening of `doc`, before
@@ -1120,7 +1144,7 @@ fn generate_full(
             Err(i) => out.issues.push(i),
         }
     }
-    let straight = straight_walls_of(doc, &layouts);
+    let straight = plan_walls_of(doc, &layouts);
     let joined = join::wall_ends(doc, &straight).corners;
 
     // Wall-hosted family instances first: their rectangle cuts shape walls.
@@ -1216,13 +1240,16 @@ fn generate_full(
                     Curve::Arc(_) => arc_wall(lay, *id),
                     _ => nurbs_wall(lay, *id),
                 };
+                let ends = joined.get(id).copied().unwrap_or([None, None]);
+                let faces = super::curved_wall::face_ranges(lay, ends);
+                let range = (faces[0].0.max(faces[1].0), faces[0].1.min(faces[1].1));
                 let mut issues = Vec::new();
-                let cuts =
-                    resolve_cuts(hosted, lay, (0.0, lay.length()), &mut issues, &family_cuts);
+                let cuts = resolve_cuts(hosted, lay, range, &mut issues, &family_cuts);
                 out.issues.append(&mut issues);
+                let joined_end = ends.iter().any(Option::is_some);
                 match plain {
-                    Ok(body) if cuts.is_empty() => Ok(body),
-                    Ok(body) => match super::curved_wall::curved_wall(lay, &cuts, *id) {
+                    Ok(body) if cuts.is_empty() && !joined_end => Ok(body),
+                    Ok(body) => match super::curved_wall::curved_wall(lay, &cuts, faces, *id) {
                         Ok(cut) => {
                             for c in &cuts {
                                 if let Some(ob) = opening_body(lay, c) {

@@ -427,6 +427,14 @@ a command. Geometry is derived from location + parameters + type.
   `first` makes the stem run through and cuts the crossed wall through the
   kernel. Command: `set_wall` with `join_start` / `join_end`. Pinned walls
   may change join state (not a move, ADR 0008).
+  Arc and NURBS walls (ADR 0001 amendment 2) join by the same rules
+  through the end tangents of their location curves: a corner is the exact
+  intersection of the two faces concerned (an offset curve with a line or
+  another offset curve, found by Newton iteration from the tangent corner),
+  and the end stays square when that intersection is not found. A T stem
+  (straight, arc or NURBS) may end on a curved wall and stops at its face;
+  tangent-continuous ends stay square. The frozen-wall extension below is
+  for straight walls only.
 - **Geometry joins** (M5-5.2, Revit's Join Geometry): a row `join [first,
   second]` between walls, floors and Forms (of any category; openings join
   through their host) makes the overlap belong to `first`: `second`'s

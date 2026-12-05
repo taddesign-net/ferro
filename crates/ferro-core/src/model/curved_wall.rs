@@ -4,6 +4,7 @@
 //! the curve and head and sill follow it through the whole thickness.
 
 use super::generate::{topo_issue, Builder, Cut, GenIssue, WallLayout};
+use super::join::EndCorners;
 use super::ElementId;
 use crate::geom::{Curve, TessellationSpec, TESSELLATION_ANGLE};
 use crate::math::{tol, Point2, Point3, Vec2, Vec3};
@@ -80,36 +81,56 @@ pub(super) fn too_tight(lay: &WallLayout, a: f64, b: f64) -> bool {
     })
 }
 
-/// Stations of the faceting: the curve's facet points with the cuts' side
-/// stations added, facet points closer than `SHORT_CURVE_TOL` to a side
-/// dropped. Sorted by station; a closed curve's last station repeats the
-/// first point exactly.
-fn stations(lay: &WallLayout, cuts: &[Cut], id: ElementId) -> Result<Vec<Station>, GenIssue> {
-    let bad = || GenIssue::error("ferro.wall.too_short", "wall curve is degenerate", id);
-    let sides: Vec<f64> = cuts.iter().flat_map(|c| [c.a, c.b]).collect();
-    let mut us: Vec<(f64, f64)> = facet_params(&lay.curve)
-        .into_iter()
-        .map(|t| (lay.curve.length_between(0.0, t), t))
-        .filter(|(u, _)| sides.iter().all(|s| (u - s).abs() >= tol::SHORT_CURVE_TOL))
-        .collect();
-    for s in &sides {
-        us.push((*s, lay.param_at(*s).ok_or_else(bad)?));
+/// Station ranges (mm) of the exterior and interior faces: the whole
+/// curve, or up to the corners of joined ends (ADR 0001 am. 2), which may
+/// lie past the curve ends along its end tangents. Square ends when the
+/// corners cross.
+pub(super) fn face_ranges(lay: &WallLayout, ends: [Option<EndCorners>; 2]) -> [(f64, f64); 2] {
+    let len = lay.length();
+    let at = |p: Point2, or: f64| lay.station_of(p).unwrap_or(or);
+    let (mut e0, mut i0, mut e1, mut i1) = (0.0, 0.0, len, len);
+    if let Some((pe, pi)) = ends[0] {
+        (e0, i0) = (at(pe, 0.0), at(pi, 0.0));
     }
-    us.sort_by(|x, y| x.0.total_cmp(&y.0));
-    let mut out = Vec::with_capacity(us.len());
-    for (u, t) in us {
-        let (p, d, n) = frame_at(lay, t).ok_or_else(bad)?;
+    if let Some((pe, pi)) = ends[1] {
+        (e1, i1) = (at(pe, len), at(pi, len));
+    }
+    if e1 - e0 < tol::SHORT_CURVE_TOL || i1 - i0 < tol::SHORT_CURVE_TOL {
+        return [(0.0, len), (0.0, len)];
+    }
+    [(e0, e1), (i0, i1)]
+}
+
+/// Stations of one face over `range`: the curve's facet points inside it,
+/// the cuts' side stations and the two ends, facet points closer than
+/// `SHORT_CURVE_TOL` to another station dropped. Sorted; on a closed curve
+/// the last station repeats the first point exactly.
+fn face_stations(lay: &WallLayout, range: (f64, f64), sides: &[f64]) -> Option<Vec<Station>> {
+    let (u0, u1) = range;
+    let clear = |u: f64| {
+        u > u0 + tol::SHORT_CURVE_TOL
+            && u < u1 - tol::SHORT_CURVE_TOL
+            && sides.iter().all(|s| (u - s).abs() >= tol::SHORT_CURVE_TOL)
+    };
+    let mut out = Vec::new();
+    for t in facet_params(&lay.curve) {
+        let u = lay.curve.length_between(0.0, t);
+        if clear(u) {
+            let (p, d, n) = frame_at(lay, t)?;
+            out.push(Station { u, p, d, n });
+        }
+    }
+    for u in sides.iter().copied().chain([u0, u1]) {
+        let (p, d, n) = lay.station(u)?;
         out.push(Station { u, p, d, n });
     }
+    out.sort_by(|x, y| x.u.total_cmp(&y.u));
     if lay.curve.is_closed() {
         if let (Some(first), Some(last)) = (out.first().copied(), out.last_mut()) {
             *last = Station { u: last.u, ..first };
         }
     }
-    if out.len() < 2 {
-        return Err(bad());
-    }
-    Ok(out)
+    (out.len() >= 2).then_some(out)
 }
 
 fn frame_at(lay: &WallLayout, t: f64) -> Option<(Point2, Vec2, Vec2)> {
@@ -144,48 +165,73 @@ fn signed_area(pts: &[Point3]) -> f64 {
 }
 
 /// Body of an arc or NURBS wall `lay` with `cuts` (accepted, sorted by
-/// station, inside the curve) cut through it.
-pub(super) fn curved_wall(lay: &WallLayout, cuts: &[Cut], id: ElementId) -> Result<Body, GenIssue> {
-    let st = stations(lay, cuts, id)?;
-    let last = st.len() - 1;
+/// station, inside both faces) cut through it, its exterior and interior
+/// faces over the station ranges `faces` (see [`face_ranges`]).
+pub(super) fn curved_wall(
+    lay: &WallLayout,
+    cuts: &[Cut],
+    faces: [(f64, f64); 2],
+    id: ElementId,
+) -> Result<Body, GenIssue> {
+    let bad = || GenIssue::error("ferro.wall.too_short", "wall curve is degenerate", id);
+    let sides: Vec<f64> = cuts.iter().flat_map(|c| [c.a, c.b]).collect();
+    let fe = face_stations(lay, faces[0], &sides).ok_or_else(bad)?;
+    let fi = face_stations(lay, faces[1], &sides).ok_or_else(bad)?;
     let closed = lay.curve.is_closed();
     let (z0, z1) = (lay.z0, lay.z1);
-    let at = |i: usize, off: f64, z: f64| {
-        let q = st[i].p + st[i].n * off;
+    let pt = |s: &Station, off: f64, z: f64| {
+        let q = s.p + s.n * off;
         Point3::new(q.x, q.y, z)
     };
-    let ext = |i: usize, z: f64| at(i, lay.ext, z);
-    let int = |i: usize, z: f64| at(i, lay.int, z);
+    let ext = |i: usize, z: f64| pt(&fe[i], lay.ext, z);
+    let int = |i: usize, z: f64| pt(&fi[i], lay.int, z);
     let flat = |v: Vec2| Vec3::new(v.x, v.y, 0.0);
     let up = Vec3::new(0.0, 0.0, 1.0);
-    // Station indices of each cut's sides, and the cut each strip lies in.
-    let sides: Vec<(usize, usize, &Cut)> = cuts
+    let (le, li) = (fe.len() - 1, fi.len() - 1);
+    // Each cut's side indices on the exterior and interior faces.
+    struct Sides<'a> {
+        e: (usize, usize),
+        i: (usize, usize),
+        c: &'a Cut,
+    }
+    let sides: Vec<Sides> = cuts
         .iter()
-        .map(|c| (index_of(&st, c.a), index_of(&st, c.b), c))
+        .map(|c| Sides {
+            e: (index_of(&fe, c.a), index_of(&fe, c.b)),
+            i: (index_of(&fi, c.a), index_of(&fi, c.b)),
+            c,
+        })
         .collect();
-    let strip_cut = |k: usize| sides.iter().find(|(ia, ib, _)| *ia <= k && k < *ib);
-    // Heights where a jamb meets the side face at station `i`, ascending.
-    let jamb_z = |i: usize| -> Vec<f64> {
-        sides
-            .iter()
-            .filter(|(ia, ib, _)| *ia == i || *ib == i)
-            .flat_map(|(_, _, c)| {
-                let mut v = Vec::new();
-                if !c.is_notch() {
-                    v.push(z0 + c.zb);
-                }
-                v.push(z0 + c.zt);
-                v
-            })
-            .collect()
-    };
 
     let mut b = Builder::default();
-    for (f, sign, group) in [
-        (&ext as &dyn Fn(usize, f64) -> Point3, 1.0, EXT_GROUP),
-        (&int as &dyn Fn(usize, f64) -> Point3, -1.0, INT_GROUP),
+    for (st, off, sign, group, ext_face) in [
+        (&fe, lay.ext, 1.0, EXT_GROUP, true),
+        (&fi, lay.int, -1.0, INT_GROUP, false),
     ] {
-        for k in 0..last {
+        let f = |i: usize, z: f64| pt(&st[i], off, z);
+        let span = |s: &Sides| if ext_face { s.e } else { s.i };
+        let strip_cut = |k: usize| {
+            sides.iter().find(|s| {
+                let (ia, ib) = span(s);
+                ia <= k && k < ib
+            })
+        };
+        // Heights where a jamb meets this face at station index `i`.
+        let jamb_z = |i: usize| -> Vec<f64> {
+            sides
+                .iter()
+                .filter(|s| span(s).0 == i || span(s).1 == i)
+                .flat_map(|s| {
+                    let mut v = Vec::new();
+                    if !s.c.is_notch() {
+                        v.push(z0 + s.c.zb);
+                    }
+                    v.push(z0 + s.c.zt);
+                    v
+                })
+                .collect()
+        };
+        for k in 0..st.len() - 1 {
             let normal = flat((st[k].n + st[k + 1].n) * sign);
             match strip_cut(k) {
                 None => {
@@ -195,9 +241,9 @@ pub(super) fn curved_wall(lay: &WallLayout, cuts: &[Cut], id: ElementId) -> Resu
                     lp.extend(jamb_z(k).into_iter().rev().map(|z| f(k, z)));
                     b.face_in(&lp, &[], normal, Some(group));
                 }
-                Some((_, _, c)) => {
-                    let (zb, zt) = (z0 + c.zb, z0 + c.zt);
-                    if !c.is_notch() {
+                Some(s) => {
+                    let (zb, zt) = (z0 + s.c.zb, z0 + s.c.zt);
+                    if !s.c.is_notch() {
                         let lp = [f(k, z0), f(k + 1, z0), f(k + 1, zb), f(k, zb)];
                         b.face_in(&lp, &[], normal, Some(group));
                     }
@@ -208,16 +254,18 @@ pub(super) fn curved_wall(lay: &WallLayout, cuts: &[Cut], id: ElementId) -> Resu
         }
     }
 
-    // A horizontal face between the two sides over stations `idx` (in order).
-    let band = |b: &mut Builder, idx: &[usize], z: f64, normal: Vec3| {
-        let mut lp: Vec<Point3> = idx.iter().map(|&i| ext(i, z)).collect();
-        lp.extend(idx.iter().rev().map(|&i| int(i, z)));
+    // A horizontal face over exterior stations `e` and interior stations
+    // `i` (both in order of station).
+    let band = |b: &mut Builder, e: &[usize], i: &[usize], z: f64, normal: Vec3| {
+        let mut lp: Vec<Point3> = e.iter().map(|&k| ext(k, z)).collect();
+        lp.extend(i.iter().rev().map(|&k| int(k, z)));
         b.face(&lp, &[], normal);
     };
+    let span = |a: usize, b: usize| (a..=b).collect::<Vec<_>>();
     // A closed wall's ring at `z`: the larger side loop outside, the other a hole.
     let ring = |b: &mut Builder, z: f64, normal: Vec3| {
-        let e: Vec<Point3> = (0..last).map(|i| ext(i, z)).collect();
-        let n: Vec<Point3> = (0..last).map(|i| int(i, z)).collect();
+        let e: Vec<Point3> = (0..le).map(|k| ext(k, z)).collect();
+        let n: Vec<Point3> = (0..li).map(|k| int(k, z)).collect();
         if signed_area(&e).abs() >= signed_area(&n).abs() {
             b.face(&e, &[n], normal);
         } else {
@@ -229,50 +277,51 @@ pub(super) fn curved_wall(lay: &WallLayout, cuts: &[Cut], id: ElementId) -> Resu
     if closed {
         ring(&mut b, z1, up);
     } else {
-        band(&mut b, &(0..=last).collect::<Vec<_>>(), z1, up);
+        band(&mut b, &span(0, le), &span(0, li), z1, up);
     }
     // Bottom, split by notches.
-    let notches: Vec<(usize, usize)> = sides
-        .iter()
-        .filter(|(_, _, c)| c.is_notch())
-        .map(|(ia, ib, _)| (*ia, *ib))
-        .collect();
+    let notches: Vec<&Sides> = sides.iter().filter(|s| s.c.is_notch()).collect();
     match (closed, notches.first(), notches.last()) {
         (true, None, _) => ring(&mut b, z0, -up),
-        (true, Some(&(first_a, _)), Some(&(_, last_b))) => {
-            let wrap: Vec<usize> = (last_b..=last).chain(1..=first_a).collect();
-            band(&mut b, &wrap, z0, -up);
+        (true, Some(first), Some(last)) => {
+            let e: Vec<usize> = (last.e.1..=le).chain(1..=first.e.0).collect();
+            let i: Vec<usize> = (last.i.1..=li).chain(1..=first.i.0).collect();
+            band(&mut b, &e, &i, z0, -up);
             for w in notches.windows(2) {
-                band(&mut b, &(w[0].1..=w[1].0).collect::<Vec<_>>(), z0, -up);
+                let (e, i) = (span(w[0].e.1, w[1].e.0), span(w[0].i.1, w[1].i.0));
+                band(&mut b, &e, &i, z0, -up);
             }
         }
         _ => {
-            let mut from = 0;
-            for (ia, ib) in &notches {
-                band(&mut b, &(from..=*ia).collect::<Vec<_>>(), z0, -up);
-                from = *ib;
+            let (mut fe0, mut fi0) = (0, 0);
+            for s in &notches {
+                band(&mut b, &span(fe0, s.e.0), &span(fi0, s.i.0), z0, -up);
+                (fe0, fi0) = (s.e.1, s.i.1);
             }
-            band(&mut b, &(from..=last).collect::<Vec<_>>(), z0, -up);
+            band(&mut b, &span(fe0, le), &span(fi0, li), z0, -up);
         }
     }
-    // Ends of an open wall.
+    // Ends of an open wall: square, or the plane through a joint's corners.
     if !closed {
-        for (i, out) in [(0, -flat(st[0].d)), (last, flat(st[last].d))] {
-            let lp = [ext(i, z0), int(i, z0), int(i, z1), ext(i, z1)];
+        for (e, i, out) in [(0, 0, -flat(fe[0].d)), (le, li, flat(fe[le].d))] {
+            let lp = [ext(e, z0), int(i, z0), int(i, z1), ext(e, z1)];
             b.face(&lp, &[], out);
         }
     }
     // Jambs (square to the curve), head and sill.
-    for (ia, ib, c) in &sides {
-        let (zb, zt) = (z0 + c.zb, z0 + c.zt);
-        for (i, into) in [(*ia, flat(st[*ia].d)), (*ib, -flat(st[*ib].d))] {
-            let lp = [ext(i, zb), ext(i, zt), int(i, zt), int(i, zb)];
+    for s in &sides {
+        let (zb, zt) = (z0 + s.c.zb, z0 + s.c.zt);
+        for ((e, i), into) in [
+            ((s.e.0, s.i.0), flat(fe[s.e.0].d)),
+            ((s.e.1, s.i.1), -flat(fe[s.e.1].d)),
+        ] {
+            let lp = [ext(e, zb), ext(e, zt), int(i, zt), int(i, zb)];
             b.face(&lp, &[], into);
         }
-        let span: Vec<usize> = (*ia..=*ib).collect();
-        band(&mut b, &span, zt, -up);
-        if !c.is_notch() {
-            band(&mut b, &span, zb, up);
+        let (e, i) = (span(s.e.0, s.e.1), span(s.i.0, s.i.1));
+        band(&mut b, &e, &i, zt, -up);
+        if !s.c.is_notch() {
+            band(&mut b, &e, &i, zb, up);
         }
     }
     b.build().map_err(|e| topo_issue(e, id))
@@ -324,7 +373,7 @@ mod tests {
         for x0 in [0.0, 5_000_000.0] {
             let lay = layout(3000.0, true, 100.0, -100.0, x0);
             let len = lay.length();
-            let plain = curved_wall(&lay, &[], ElementId(9))
+            let plain = curved_wall(&lay, &[], [(0.0, len), (0.0, len)], ElementId(9))
                 .expect("uncut")
                 .volume();
             // No notch, then a notch and a window, then two notches.
@@ -339,7 +388,8 @@ mod tests {
                     cut(2, len - 3000.0, len - 2100.0, 0.0, 2100.0),
                 ],
             ] {
-                let b = curved_wall(&lay, &cuts, ElementId(9)).expect("body");
+                let full = [(0.0, len), (0.0, len)];
+                let b = curved_wall(&lay, &cuts, full, ElementId(9)).expect("body");
                 b.validate_solid().expect("closed solid");
                 let removed: f64 = cuts
                     .iter()

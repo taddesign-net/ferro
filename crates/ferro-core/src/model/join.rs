@@ -31,7 +31,7 @@
 
 use super::bim::WallJoin;
 use super::cut::{self, CutCache, CutOutcome};
-use super::generate::{GenIssue, JOIN_TOL};
+use super::generate::{GenIssue, WallLayout, JOIN_TOL};
 use super::{Category, Document, Element, ElementBody, ElementId, Relationship, RelationshipKind};
 use crate::algo::{Kernel, KernelError};
 use crate::math::{tol, Point2, Vec2};
@@ -78,18 +78,26 @@ pub fn wall_join_at(e: &Element, at_start: bool) -> WallJoin {
 
 // ------------------------------------------------------------ wall ends
 
-/// Corner points of a straight wall end in plan: (exterior corner, interior
-/// corner).
+/// Corner points of a wall end in plan: (exterior corner, interior corner).
 pub(crate) type EndCorners = (Point2, Point2);
 
-/// A straight wall reduced to what end joins need (plan, mm).
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct StraightWall {
+/// Newton iterations allowed for one curved-wall corner (ADR 0001 am. 2 §2).
+pub(crate) const CORNER_ITERS: usize = 32;
+/// A corner has converged when the two faces are this close (mm).
+const CORNER_TOL: f64 = 1e-7;
+
+/// A wall reduced to what end joins need (plan, mm).
+#[derive(Debug, Clone)]
+pub(crate) struct PlanWall {
     pub id: ElementId,
     pub s: Point2,
     pub e: Point2,
-    /// Unit direction from `s` to `e`.
+    /// Unit direction from `s` to `e` (a curved wall: its start tangent).
     pub d: Vec2,
+    /// Unit end tangent, along the travel direction (straight: `d`).
+    pub de: Vec2,
+    /// The layout of an arc or NURBS wall (`None` for a straight wall).
+    pub curve: Option<WallLayout>,
     /// Offsets of the exterior / interior faces along the left normal.
     pub ext: f64,
     pub int: f64,
@@ -124,14 +132,9 @@ fn intersect(p1: Point2, d1: Vec2, p2: Point2, d2: Vec2) -> Option<Point2> {
 }
 
 /// Mitred corners for wall `x` at its end `x_at_start` joined to wall `y`.
-fn miter(
-    x: &StraightWall,
-    x_at_start: bool,
-    y: &StraightWall,
-    y_at_start: bool,
-) -> Option<EndCorners> {
+fn miter(x: &PlanWall, x_at_start: bool, y: &PlanWall, y_at_start: bool) -> Option<EndCorners> {
     let j = if x_at_start { x.s } else { x.e };
-    let out = |w: &StraightWall, at_start: bool| -> (Vec2, f64, f64) {
+    let out = |w: &PlanWall, at_start: bool| -> (Vec2, f64, f64) {
         // Outgoing direction and (left, right) offsets along its left normal.
         if at_start {
             (w.d, w.ext, w.int)
@@ -156,7 +159,7 @@ fn miter(
 /// at the face of `y` that looks towards the rest of `x` (`far = false`),
 /// or run through to `y`'s other face (`far = true`). `None` when parallel
 /// or the corners are more than 5 × the thicker wall away.
-fn butt(x: &StraightWall, x_at_start: bool, y: &StraightWall, far: bool) -> Option<EndCorners> {
+fn butt(x: &PlanWall, x_at_start: bool, y: &PlanWall, far: bool) -> Option<EndCorners> {
     let j = if x_at_start { x.s } else { x.e };
     let other = if x_at_start { x.e } else { x.s };
     if x.d.perp_dot(y.d).abs() < 1e-3 {
@@ -179,7 +182,7 @@ fn butt(x: &StraightWall, x_at_start: bool, y: &StraightWall, far: bool) -> Opti
 
 /// Corners for wall `x` whose end lies on the location line of wall `y`,
 /// away from `y`'s ends (a T): see [`butt`].
-fn tee(x: &StraightWall, x_at_start: bool, y: &StraightWall, far: bool) -> Option<EndCorners> {
+fn tee(x: &PlanWall, x_at_start: bool, y: &PlanWall, far: bool) -> Option<EndCorners> {
     let j = if x_at_start { x.s } else { x.e };
     let len = (y.e - y.s).length();
     let u = (j - y.s).dot(y.d);
@@ -195,7 +198,7 @@ fn tee(x: &StraightWall, x_at_start: bool, y: &StraightWall, far: bool) -> Optio
 /// Square end of wall `x` extended to the far side of a frozen wall it has
 /// a `join` row with (see the module doc). `None` when no such Form
 /// touches the end.
-fn frozen_end(doc: &Document, x: &StraightWall, at_start: bool) -> Option<EndCorners> {
+fn frozen_end(doc: &Document, x: &PlanWall, at_start: bool) -> Option<EndCorners> {
     let j = if at_start { x.s } else { x.e };
     let o = if at_start { x.d * -1.0 } else { x.d };
     let n = Vec2::new(-x.d.y, x.d.x);
@@ -251,11 +254,211 @@ fn frozen_end(doc: &Document, x: &StraightWall, at_start: bool) -> Option<EndCor
     None
 }
 
-/// Infer the end shape of every straight wall (module doc): L mitres (or
+impl PlanWall {
+    fn curved(&self) -> bool {
+        self.curve.is_some()
+    }
+    /// Point and unit tangent on the location curve at station `u`,
+    /// extended along the end tangents.
+    fn at(&self, u: f64) -> (Point2, Vec2) {
+        match &self.curve {
+            Some(l) => l.station(u).map_or((self.s, self.d), |(p, d, _)| (p, d)),
+            None => (self.s + self.d * u, self.d),
+        }
+    }
+    /// The face at offset `off` (along the left normal) at station `u`.
+    fn face(&self, u: f64, off: f64) -> Point2 {
+        let (p, d) = self.at(u);
+        p + Vec2::new(-d.y, d.x) * off
+    }
+    fn station_of(&self, p: Point2) -> f64 {
+        match &self.curve {
+            Some(l) => l.station_of(p).unwrap_or(0.0),
+            None => (p - self.s).dot(self.d),
+        }
+    }
+    fn length(&self) -> f64 {
+        match &self.curve {
+            Some(l) => l.length(),
+            None => (self.e - self.s).length(),
+        }
+    }
+    /// Outgoing unit tangent at an end (pointing away from the wall).
+    fn out(&self, at_start: bool) -> Vec2 {
+        if at_start {
+            self.d * -1.0
+        } else {
+            self.de
+        }
+    }
+}
+
+/// The exact corner where face `ox` of `x` meets face `oy` of `y` (offsets
+/// along each wall's left normal), by Newton iteration from the seed `q`
+/// (ADR 0001 am. 2 §2). `None` when it does not converge in `iters` steps.
+fn refine(x: &PlanWall, ox: f64, y: &PlanWall, oy: f64, q: Point2, iters: usize) -> Option<Point2> {
+    let (mut u, mut v) = (x.station_of(q), y.station_of(q));
+    let h = 1e-3;
+    for _ in 0..iters {
+        let (fx, fy) = (x.face(u, ox), y.face(v, oy));
+        let g = fx - fy;
+        if g.length() <= CORNER_TOL {
+            return Some(fx);
+        }
+        let a = (x.face(u + h, ox) - x.face(u - h, ox)) * (0.5 / h);
+        let b = (y.face(v + h, oy) - y.face(v - h, oy)) * (-0.5 / h);
+        let det = a.perp_dot(b);
+        if det.abs() <= 1e-9 * a.length() * b.length() {
+            return None;
+        }
+        let r = g * -1.0;
+        u += r.perp_dot(b) / det;
+        v += a.perp_dot(r) / det;
+        if !(u.is_finite() && v.is_finite()) {
+            return None;
+        }
+    }
+    None
+}
+
+/// `true` when both corners lie within 5 × the thicker wall of the joint.
+fn near_joint(x: &PlanWall, y: &PlanWall, j: Point2, c: EndCorners) -> bool {
+    let limit = 5.0 * (x.ext - x.int).max(y.ext - y.int);
+    (c.0 - j).length() <= limit && (c.1 - j).length() <= limit
+}
+
+/// [`miter`] for a pair with an arc or NURBS wall: the corners the end
+/// tangents give, refined onto the real faces.
+fn miter_curved(
+    x: &PlanWall,
+    x_at_start: bool,
+    y: &PlanWall,
+    y_at_start: bool,
+    iters: usize,
+) -> Option<EndCorners> {
+    let j = if x_at_start { x.s } else { x.e };
+    // Outgoing tangent and the travel offsets of its left / right faces.
+    let side = |w: &PlanWall, at_start: bool| -> (Vec2, f64, f64) {
+        if at_start {
+            (w.d, w.ext, w.int)
+        } else {
+            (w.de * -1.0, w.int, w.ext)
+        }
+    };
+    let (ox, lx, rx) = side(x, x_at_start);
+    let (oy, ly, ry) = side(y, y_at_start);
+    let perp = |o: Vec2| Vec2::new(-o.y, o.x);
+    // Seed lines: offsets along the outgoing direction's left normal.
+    let sgn = |at_start: bool| if at_start { 1.0 } else { -1.0 };
+    let (sx, sy) = (sgn(x_at_start), sgn(y_at_start));
+    let ql = intersect(j + perp(ox) * (lx * sx), ox, j + perp(oy) * (ry * sy), oy)?;
+    let qr = intersect(j + perp(ox) * (rx * sx), ox, j + perp(oy) * (ly * sy), oy)?;
+    if !near_joint(x, y, j, (ql, qr)) {
+        return None;
+    }
+    let ql = refine(x, lx, y, ry, ql, iters)?;
+    let qr = refine(x, rx, y, ly, qr, iters)?;
+    if !near_joint(x, y, j, (ql, qr)) {
+        return None;
+    }
+    // At a start the left of the outgoing direction is the exterior face.
+    Some(if x_at_start { (ql, qr) } else { (qr, ql) })
+}
+
+/// [`butt`] for a pair with an arc or NURBS wall: `x`'s faces stop at, or
+/// run through to, the face of `y` (its offset curve) near the joint.
+fn butt_curved(
+    x: &PlanWall,
+    x_at_start: bool,
+    y: &PlanWall,
+    far: bool,
+    iters: usize,
+) -> Option<EndCorners> {
+    let j = if x_at_start { x.s } else { x.e };
+    let xt = x.out(x_at_start);
+    let (py, dy) = y.at(y.station_of(j));
+    if xt.perp_dot(dy).abs() < 1e-3 {
+        return None; // parallel: no butt
+    }
+    let inside = x.at(x.length() * 0.5).0;
+    let ny = Vec2::new(-dy.y, dy.x);
+    let near_is_ext = (inside - py).dot(ny) >= 0.0;
+    let face = if near_is_ext != far { y.ext } else { y.int };
+    let face_pt = py + ny * face;
+    let (pj, dj) = x.at(if x_at_start { 0.0 } else { x.length() });
+    let nx = Vec2::new(-dj.y, dj.x);
+    let pe = intersect(pj + nx * x.ext, dj, face_pt, dy)?;
+    let pi = intersect(pj + nx * x.int, dj, face_pt, dy)?;
+    if !near_joint(x, y, j, (pe, pi)) {
+        return None;
+    }
+    let pe = refine(x, x.ext, y, face, pe, iters)?;
+    let pi = refine(x, x.int, y, face, pi, iters)?;
+    near_joint(x, y, j, (pe, pi)).then_some((pe, pi))
+}
+
+/// [`tee`] onto, or from, an arc or NURBS wall: `x`'s end on `y`'s location
+/// curve away from its ends.
+fn tee_curved(
+    x: &PlanWall,
+    x_at_start: bool,
+    y: &PlanWall,
+    far: bool,
+    iters: usize,
+) -> Option<EndCorners> {
+    let j = if x_at_start { x.s } else { x.e };
+    if let Some(l) = &y.curve {
+        let bb = l.curve.bounding_box();
+        let pad = JOIN_TOL + (y.ext - y.int);
+        if j.x < bb.min.x - pad
+            || j.x > bb.max.x + pad
+            || j.y < bb.min.y - pad
+            || j.y > bb.max.y + pad
+        {
+            return None;
+        }
+    }
+    let v = y.station_of(j);
+    let (p, d) = y.at(v);
+    let off = (j - p).dot(Vec2::new(-d.y, d.x));
+    let margin = JOIN_TOL.max(1.0);
+    if v <= margin || v >= y.length() - margin || off.abs() > JOIN_TOL {
+        return None;
+    }
+    butt_curved(x, x_at_start, y, far, iters)
+}
+
+/// Infer the end shape of every wall (module doc): L mitres (or
 /// butts when a `join` row orders the pair), T stops, square ends where
 /// three or more ends meet or an end is disallowed, and ends extended into
 /// joined frozen walls.
-pub(crate) fn wall_ends(doc: &Document, walls: &[StraightWall]) -> WallEnds {
+pub(crate) fn wall_ends(doc: &Document, walls: &[PlanWall]) -> WallEnds {
+    wall_ends_with(doc, walls, CORNER_ITERS)
+}
+
+/// [`wall_ends`] with at most `iters` Newton steps per curved corner.
+pub(crate) fn wall_ends_with(doc: &Document, walls: &[PlanWall], iters: usize) -> WallEnds {
+    let miter = |x: &PlanWall, xs: bool, y: &PlanWall, ys: bool| {
+        if x.curved() || y.curved() {
+            miter_curved(x, xs, y, ys, iters)
+        } else {
+            miter(x, xs, y, ys)
+        }
+    };
+    let butt = |x: &PlanWall, xs: bool, y: &PlanWall, far: bool| {
+        if x.curved() || y.curved() {
+            butt_curved(x, xs, y, far, iters)
+        } else {
+            butt(x, xs, y, far)
+        }
+    };
+    let tee = |x: &PlanWall, xs: bool, y: &PlanWall, far: bool| {
+        if x.curved() || y.curved() {
+            tee_curved(x, xs, y, far, iters)
+        } else {
+            tee(x, xs, y, far)
+        }
+    };
     // `join_between(a, b)`'s first element by pair: the first two-element
     // row in uid order.
     let mut first: HashMap<(ElementId, ElementId), ElementId> = HashMap::new();
@@ -302,7 +505,7 @@ pub(crate) fn wall_ends(doc: &Document, walls: &[StraightWall]) -> WallEnds {
             }
             near.sort_by_key(|(j, start)| (*j, !*start));
             near.dedup();
-            let found: Vec<(&StraightWall, bool)> = near
+            let found: Vec<(&PlanWall, bool)> = near
                 .into_iter()
                 .map(|(j, start)| (&walls[j], start))
                 .collect();
@@ -337,7 +540,7 @@ pub(crate) fn wall_ends(doc: &Document, walls: &[StraightWall]) -> WallEnds {
                     partners[k] = Some(y);
                     Some(c)
                 }
-                None if found.is_empty() => frozen_end(doc, x, at_start),
+                None if found.is_empty() && !x.curved() => frozen_end(doc, x, at_start),
                 None => None,
             };
         }
@@ -350,7 +553,7 @@ pub(crate) fn wall_ends(doc: &Document, walls: &[StraightWall]) -> WallEnds {
 /// The walls joined to wall `id` by its ends (L or T, either wall's end),
 /// as inferred now; what freezing `id` turns into `join` rows. Sorted.
 pub fn wall_join_partners(doc: &Document, id: ElementId) -> Vec<ElementId> {
-    let ends = wall_ends(doc, &super::generate::straight_walls(doc));
+    let ends = wall_ends(doc, &super::generate::plan_walls(doc));
     let mut out: BTreeSet<ElementId> = BTreeSet::new();
     for (w, ps) in &ends.partners {
         for p in ps.iter().flatten() {
@@ -368,7 +571,7 @@ pub fn wall_join_partners(doc: &Document, id: ElementId) -> Vec<ElementId> {
 /// overlap (an L, mitred or butt, or a T whose stem loses): a `join` row
 /// between them needs no boolean, and Revit joins them as walls.
 pub fn settled_wall_pairs(doc: &Document) -> BTreeSet<(ElementId, ElementId)> {
-    wall_ends(doc, &super::generate::straight_walls(doc)).settled
+    wall_ends(doc, &super::generate::plan_walls(doc)).settled
 }
 
 /// Where a wall connection sits on a wall (IFC `IfcConnectionTypeEnum`).
@@ -398,9 +601,9 @@ pub struct WallConnection {
 /// Every wall–wall end join of `doc`, as inferred now (disallowed ends and
 /// frozen walls take no part), once per pair and joint, sorted.
 pub fn wall_connections(doc: &Document) -> Vec<WallConnection> {
-    let walls = super::generate::straight_walls(doc);
+    let walls = super::generate::plan_walls(doc);
     let ends = wall_ends(doc, &walls);
-    let by_id: HashMap<ElementId, &StraightWall> = walls.iter().map(|w| (w.id, w)).collect();
+    let by_id: HashMap<ElementId, &PlanWall> = walls.iter().map(|w| (w.id, w)).collect();
     let mut seen: BTreeSet<(ElementId, ElementId, i64, i64)> = BTreeSet::new();
     let mut out = Vec::new();
     let mut ids: Vec<&ElementId> = ends.partners.keys().collect();
@@ -477,7 +680,7 @@ impl<'a> Joiner<'a> {
             .relationships()
             .any(|r| r.kind == RelationshipKind::Join);
         let settled = if any {
-            wall_ends(doc, &super::generate::straight_walls(doc)).settled
+            wall_ends(doc, &super::generate::plan_walls(doc)).settled
         } else {
             BTreeSet::new()
         };
@@ -636,15 +839,17 @@ fn overlaps(a: &Body, b: &Body) -> bool {
 mod tests {
     use super::*;
 
-    fn wall(id: u64, s: (f64, f64), e: (f64, f64)) -> StraightWall {
+    fn wall(id: u64, s: (f64, f64), e: (f64, f64)) -> PlanWall {
         let (s, e) = (Point2::new(s.0, s.1), Point2::new(e.0, e.1));
         let d = e - s;
         let d = d * (1.0 / d.length());
-        StraightWall {
+        PlanWall {
             id: ElementId(id),
             s,
             e,
             d,
+            de: d,
+            curve: None,
             ext: 100.0,
             int: -100.0,
             z0: 0.0,
@@ -672,10 +877,10 @@ mod tests {
         let doc = Document::new("t");
         let x = wall(1, (-4000.0, 0.0), (0.0, 0.0));
         let mut y = wall(2, (0.0, 0.0), (0.0, 4000.0));
-        let ends = wall_ends(&doc, &[x, y]);
+        let ends = wall_ends(&doc, &[x.clone(), y.clone()]);
         assert!(ends.corners[&x.id][1].is_some(), "mitred by default");
         y.disallow = [true, false];
-        let ends = wall_ends(&doc, &[x, y]);
+        let ends = wall_ends(&doc, &[x.clone(), y.clone()]);
         assert!(
             ends.corners[&x.id][1].is_none(),
             "square: its partner disallows"
@@ -689,7 +894,7 @@ mod tests {
         let x = wall(1, (-4000.0, 0.0), (4000.0, 0.0));
         let stem = wall(2, (0.0, 0.0), (0.0, 3000.0));
         let leg = wall(3, (4000.0, 0.0), (4000.0, 3000.0));
-        let ends = wall_ends(&doc, &[x, stem, leg]);
+        let ends = wall_ends(&doc, &[x.clone(), stem.clone(), leg.clone()]);
         assert_eq!(ends.partners[&stem.id], [Some(x.id), None], "T");
         assert_eq!(ends.partners[&x.id], [None, Some(leg.id)], "L");
         assert!(ends.settled.contains(&(x.id, stem.id)));
@@ -714,5 +919,49 @@ mod tests {
         assert!(!overlaps(&cube(0.0), &cube(1000.0)));
         assert!(!overlaps(&cube(0.0), &cube(1000.0 - tol::VERTEX_TOL * 0.5)));
         assert!(overlaps(&cube(0.0), &cube(999.0)));
+    }
+
+    #[test]
+    fn a_curved_corner_at_the_iteration_limit_stays_square() {
+        use crate::geom::{Arc, Curve, Plane};
+        let arc = Arc::from_center(
+            Plane::horizontal(0.0),
+            3000.0,
+            crate::math::Angle::ZERO,
+            crate::math::Angle::from_rad(std::f64::consts::FRAC_PI_2),
+        )
+        .expect("arc");
+        let lay = WallLayout {
+            curve: Curve::Arc(arc),
+            ext: 100.0,
+            int: -100.0,
+            z0: 0.0,
+            z1: 3000.0,
+        };
+        // A quarter arc (3000, 0) → (0, 3000), then a straight wall north.
+        let x = PlanWall {
+            s: Point2::new(3000.0, 0.0),
+            e: Point2::new(0.0, 3000.0),
+            d: Vec2::new(0.0, 1.0),
+            de: Vec2::new(-1.0, 0.0),
+            curve: Some(lay),
+            ..wall(1, (3000.0, 0.0), (0.0, 3000.0))
+        };
+        let y = wall(2, (0.0, 3000.0), (0.0, 6000.0));
+        let doc = Document::new("t");
+        let walls = [x, y];
+        let full = wall_ends_with(&doc, &walls, CORNER_ITERS);
+        assert!(full.corners[&ElementId(1)][1].is_some(), "converges");
+        let one = wall_ends_with(&doc, &walls, 1);
+        assert!(
+            one.corners[&ElementId(1)][1].is_none(),
+            "square at the limit"
+        );
+        assert!(
+            one.corners[&ElementId(2)][0].is_none(),
+            "square at the limit"
+        );
+        let again = wall_ends_with(&doc, &walls, 1);
+        assert_eq!(one.corners, again.corners, "deterministic");
     }
 }

@@ -2466,7 +2466,7 @@ Regeneration of derived BIM geometry (Foundation Spec §4.4, D-41).
 - fn `wall_curve_issue` — Why the location curve of wall `e` (with body `w`) gives no wall body,
 - fn `floor_body` — Build a floor body: the sketch at level + offset, extruded down by the
 - fn `affects_bim` — `true` if a change to this element can affect derived BIM geometry.
-- fn `straight_walls` — Every straight wall of `doc` whose layout resolves, as end joins see it
+- fn `plan_walls` — Every wall of `doc` with ends whose layout resolves, as end joins see it.
 - fn `uncut_bodies` — Uncut bodies of every element with geometry: generated walls, floors
 - fn `uncut_body` — The uncut body of one element ([`uncut_bodies`]); `None` without
 - fn `regenerate` — Rebuild the geometry of every wall, floor and opening in `doc`, without
@@ -2504,10 +2504,12 @@ Joins (ADR 0004 §5, M5-5.2; Foundation §3.8): wall-end joins and geometry join
 - fn `join_between` — The `join` row linking `a` and `b` in either order, if any (one row per
 - fn `joins_of` — The `join` rows whose `second` is `id` (the rows that trim it), in uid
 - fn `wall_join_at` — The join state of the end of wall `e` (`at_start` = the curve start);
-- type `EndCorners` — Corner points of a straight wall end in plan: (exterior corner, interior
-- struct `StraightWall` — A straight wall reduced to what end joins need (plan, mm).
+- type `EndCorners` — Corner points of a wall end in plan: (exterior corner, interior corner).
+- const `CORNER_ITERS` — Newton iterations allowed for one curved-wall corner (ADR 0001 am. 2 §2).
+- struct `PlanWall` — A wall reduced to what end joins need (plan, mm).
 - struct `WallEnds` — End corners of every straight wall, and the wall pairs whose overlap
-- fn `wall_ends` — Infer the end shape of every straight wall (module doc): L mitres (or
+- fn `wall_ends` — Infer the end shape of every wall (module doc): L mitres (or
+- fn `wall_ends_with` — [`wall_ends`] with at most `iters` Newton steps per curved corner.
 - fn `wall_join_partners` — The walls joined to wall `id` by its ends (L or T, either wall's end),
 - fn `settled_wall_pairs` — The wall pairs (lower id first) whose end shapes already settle their
 - enum `WallConnectionAt` — Where a wall connection sits on a wall (IFC `IfcConnectionTypeEnum`).
