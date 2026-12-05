@@ -62,6 +62,47 @@ fn draw_a_rectangle_on_top_then_push_it_through() {
 }
 
 #[test]
+fn new_start_push_of_half_a_split_top_splices_into_the_box_sides() {
+    let mut s = session();
+    let e = boxed(&mut s);
+    let top = face_towards(&body(&s, e), [0.0, 0.0, 1.0]);
+    let o = run(
+        &mut s,
+        "imprint_face",
+        json!({"element": e, "face": top, "points": [
+        {"x":1500,"y":0,"z":1000},{"x":1500,"y":3000,"z":1000}]}),
+    )
+    .unwrap();
+    let b = body(&s, e);
+    let area = |f: &FaceId| b.face_area_vector(*f).map_or(f64::MAX, |v| v.length());
+    let small: FaceId = serde_json::from_value::<Vec<FaceId>>(o.output["new_faces"].clone())
+        .unwrap()
+        .into_iter()
+        .chain([top])
+        .min_by(|x, y| area(x).total_cmp(&area(y)))
+        .unwrap();
+    let depth = s.undo_depth();
+    let o = run(
+        &mut s,
+        "push_pull_face",
+        json!({"element": e, "face": small, "distance": -300, "new_start_face": true}),
+    )
+    .unwrap();
+    assert_eq!(o.output["mode"], "prism");
+    assert_eq!(
+        o.output["lineage"]["created"].as_array().map(Vec::len),
+        Some(1)
+    );
+    let b = body(&s, e);
+    b.validate_solid().unwrap();
+    assert_eq!(b.face_count(), 8);
+    assert!((b.volume() - (1.2e10 - 1500.0 * 3000.0 * 300.0)).abs() < 1.0);
+    assert_eq!(s.undo_depth(), depth + 1);
+    s.undo().unwrap();
+    assert!((body(&s, e).volume() - 1.2e10).abs() < 1.0);
+}
+
+#[test]
 fn circle_on_a_face_pulls_into_a_smooth_cylinder() {
     let mut s = session();
     let e = boxed(&mut s);

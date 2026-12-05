@@ -91,7 +91,7 @@ Run in the app (`m7/wave5` 4f21179); full tables and method in
   `push_pull_face` with `new_start_face: true`: the face's boundary stays as
   a ring and four new sides are added, never a stretch (core M7-24.5.1). On a
   parametric wall the command refuses (`ferro.model.wrong_type`); a side
-  running into a coplanar neighbour is refused by core.
+  running into a coplanar neighbour is spliced into it by core (M7-24.5.4).
 - A key pressed while Ctrl is held (a shortcut: Ctrl+Z, Cmd+Z, Cmd+C)
   cancels that press's toggle; Ctrl held through a drag still toggles.
 - A value typed while the drag is held moves the ghost to that value
