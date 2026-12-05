@@ -61,6 +61,39 @@ trạng thái (mở/đã xử lý), giao cho người/agent. Nhập/xuất chu�
 với Revit, Navisworks, Solibri. Khách hàng bình luận qua link web (Q-L1).
 **TaD trả lời:** ☐ Đồng ý ☐ Sửa · ghi chú:
 
+### Q-I6. Xóa element trong khi máy khác thêm thứ tham chiếu tới nó 🟠
+
+**Tình huống:** máy A xóa một bức tường; máy B (offline) thêm một cửa vào tường đó
+(hoặc nối, gắn tag). Khi đồng bộ, hai thay đổi đều hợp lệ riêng lẻ nhưng không thể
+cùng tồn tại. Hiện tại đồng bộ báo lỗi `dangling_reference` (gặp 1/100 phiên thử ngẫu
+nhiên, M7-15.2.18).
+
+| Phương án | Được | Mất | Ai dùng |
+|---|---|---|---|
+| **A. Xung đột:** dừng đồng bộ, người dùng chọn *của tôi* (giữ tường) hoặc *của họ* (bỏ cửa) | Không mất gì âm thầm; đúng với ADR 0020 §4.4 (sửa thứ người khác đã xóa = xung đột) | Thêm một lần hỏi người dùng | Revit (không cho mượn tường đã bị xóa), git merge |
+| **B. Xóa thắng, xóa dây chuyền** cửa mới | Không hỏi | Mất việc của máy B âm thầm | |
+| **C. Thêm thắng**, khôi phục tường | Không hỏi | Tường "sống lại" âm thầm, trái ý máy A | |
+
+**Khuyến nghị:** **A**: giữ nguyên tắc "không trộn âm thầm" của ADR 0020.
+**Độ khó đổi:** 🟠 (đổi sau được, nhưng thay đổi hành vi người dùng đã quen)
+**TaD trả lời:** ☑ A ☐ B ☐ C · ghi chú: chọn A (2026-12-05, qua Brain); ghi vào ADR 0020 §4.4, giao interop M7-15.2.18
+
+### Q-I7. Central xóa dữ liệu cũ để tiết kiệm dung lượng 🟠
+
+**Bối cảnh:** TaD muốn central xóa được dữ liệu cũ, đặt số lượng giữ lại cho từng dự án khi tạo. Bản nháp: ADR 0020 §13 (đề xuất).
+
+| Câu hỏi | Khuyến nghị | Phương án khác |
+|---|---|---|
+| Đơn vị đếm | Số lần nén (compaction) giữ lại | Số change set giữ lại (có thể cắt đôi một lần nén) |
+| Mặc định | 10 lần nén (khoảng 1.000 lần đồng bộ) | Giữ tất cả |
+| Máy chưa đồng bộ từ lâu (dữ liệu nó cần đã bị xóa) | Vẫn đồng bộ được, so với ảnh chụp của chính nó; không mất việc | Từ chối, phải tạo local copy mới |
+| Đặt ở hộp thoại nào | Save as Central (lúc tạo central) | Hộp thoại New Project (lưu trong file cho tới khi tạo central) |
+| Lịch sử / blame của phần đã xóa | Hiện "Đã lưu trữ và xóa (tới change set n)" | |
+
+**TaD trả lời:** ☐ theo khuyến nghị · ghi chú:
+
+---
+
 ## J. Interop
 
 ### Q-J1. IFC 🔴
