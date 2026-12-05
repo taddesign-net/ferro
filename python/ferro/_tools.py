@@ -225,19 +225,22 @@ def create_box(
 
 def push_pull_face(
     *,
-    element: ElementId,
+    element: int,
     face: int,
     distance: Length,
     in_design_option: Optional[Any] = None,
     new_start_face: bool = False,
 ) -> Dict[str, Any]:
     """Push / pull a face along its normal (SketchUp Push/Pull). Negative distance
-    pushes inward. On a Form it edits geometry; on a wall, floor, door or window it
-    edits parameters instead (top face → height, end face → length, side face → moves
-    the wall, opening edges → size). Get face ids from get_element.
+    pushes inward. On a Form, or an instance of a Direct family, it edits geometry (a
+    Direct family's edit goes to the family: every instance changes, one undo step); on
+    a wall, floor, door or window it edits parameters instead (top face → height, end
+    face → length, side face → moves the wall, opening edges → size). Get face ids from
+    get_element.
 
     Args:
-        element: Form element id.
+        element: Form id, or the id of an instance of a Direct family (edits the
+            family).
         face: Face id within the Form.
         distance: Length: number = millimetres, or a string with units ("3m", "300cm").
         in_design_option: Where the change lands: a design option id (the change goes
@@ -1671,7 +1674,7 @@ def set_floor(
 
 def imprint_face(
     *,
-    element: ElementId,
+    element: int,
     face: ElementId,
     closed: Optional[bool] = None,
     curves: Optional[Sequence[Dict[str, Any]]] = None,
@@ -1687,10 +1690,13 @@ def imprint_face(
     curve_edges. Fails with ferro.model.invalid_curve_input (a curve not {start, end,
     mid?}), ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve,
     ferro.geom.not_planar (a point or curve off the face's plane) or
-    ferro.geom.degenerate (the line or curve does not split the face).
+    ferro.geom.degenerate (the line or curve does not split the face). `element` may
+    also be an instance of a Direct family: the edit goes to the family, every instance
+    changes, one undo step (ferro.family.not_direct when its family is not Direct).
 
     Args:
-        element: Form id.
+        element: Form id, or the id of an instance of a Direct family (edits the
+            family).
         face: Face id.
         closed: points: close the polyline back to the first point. Optional.
         curves: Exact curves end to end (each end within 0.01 mm of the next start): a
@@ -1783,16 +1789,19 @@ def create_circle(
 
 def offset_face(
     *,
-    element: ElementId,
+    element: int,
     face: ElementId,
     distance: Length,
     in_design_option: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Offset a face's outline inwards by a distance (SketchUp Offset); the inner copy
-    splits the face.
+    splits the face. `element` may also be an instance of a Direct family: the edit goes
+    to the family, every instance changes, one undo step (ferro.family.not_direct when
+    its family is not Direct).
 
     Args:
-        element: Form id.
+        element: Form id, or the id of an instance of a Direct family (edits the
+            family).
         face: Face id.
         distance: Length: number = millimetres, or a string with units ("3m", "300cm").
         in_design_option: Where the change lands: a design option id (the change goes
@@ -1811,7 +1820,7 @@ def offset_face(
 
 def move_geometry(
     *,
-    element: ElementId,
+    element: int,
     vector: Point,
     edges: Optional[Sequence[int]] = None,
     faces: Optional[Sequence[int]] = None,
@@ -1824,10 +1833,13 @@ def move_geometry(
     Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form,
     ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face
     with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would
-    cross itself), ferro.algo.collapse (the solid turns inside out).
+    cross itself), ferro.algo.collapse (the solid turns inside out). `element` may also
+    be an instance of a Direct family: the edit goes to the family, every instance
+    changes, one undo step (ferro.family.not_direct when its family is not Direct).
 
     Args:
-        element: Form id.
+        element: Form id, or the id of an instance of a Direct family (edits the
+            family).
         vector: Displacement. Point [x, y] or [x, y, z] in millimetres (or strings with
             units); Z is up.
         edges: Edge ids. Optional.
@@ -1998,15 +2010,18 @@ def scale_elements(
 
 def erase_edges(
     *,
-    element: ElementId,
+    element: int,
     edges: Sequence[int],
     in_design_option: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Erase edges of a Form: an edge between faces in one plane merges them; other
-    edges remove their faces.
+    edges remove their faces. `element` may also be an instance of a Direct family: the
+    edit goes to the family, every instance changes, one undo step
+    (ferro.family.not_direct when its family is not Direct).
 
     Args:
-        element: Form id.
+        element: Form id, or the id of an instance of a Direct family (edits the
+            family).
         edges: Edge ids.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
@@ -2024,14 +2039,18 @@ def erase_edges(
 
 def erase_faces(
     *,
-    element: ElementId,
+    element: int,
     faces: Sequence[int],
     in_design_option: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    """Erase faces of a Form (it becomes open); erasing all faces deletes it.
+    """Erase faces of a Form (it becomes open); erasing all faces deletes it. `element`
+    may also be an instance of a Direct family: the edit goes to the family, every
+    instance changes, one undo step (ferro.family.not_direct when its family is not
+    Direct).
 
     Args:
-        element: Form id.
+        element: Form id, or the id of an instance of a Direct family (edits the
+            family).
         faces: Face ids.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
