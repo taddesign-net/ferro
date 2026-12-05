@@ -4743,6 +4743,19 @@ Section cut of a mesh by a plane.
 
 - fn `section_segments` — Segments (mm) where the plane through `p` with normal `n` crosses the
 
+### `ferro_scene::symbolic`
+
+Symbolic lines of family instances in plan and section views (ADR 0013 amendment *symbolic lines* §5).
+
+- enum `SymbolicView` — Where a view draws symbolic lines; 3D views draw none.
+- fn `SymbolicView::of` — The symbolic-line view of `view`; `level_elevation_mm` places a
+- struct `SymbolicSegment` — One straight piece of a drawn symbolic line, in model mm.
+- struct `SymbolicLines` — The placed symbolic lines of every family instance of a document at
+- fn `SymbolicLines::sync` — Move to `doc` at `detail`. Returns whether any instance's lines
+- fn `SymbolicLines::revision` — Increases whenever a sync changed any instance's lines.
+- fn `SymbolicLines::segments` — The pieces `view` draws, in element order, skipping elements for
+- fn `parallel` — `a` ∥ `b` (either sense) within `ANGLE_TOL`; a zero vector never is.
+
 ### `ferro_scene::work_plane`
 
 The *Show Work Plane* grid (ADR 0037 §1): the active view's work plane drawn as a light grid over the part of it the view can see. View geometry only: never a draw record, so never picked or snapped.
