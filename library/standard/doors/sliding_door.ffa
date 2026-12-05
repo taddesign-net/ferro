@@ -8,7 +8,7 @@
     "category": "doors",
     "kind": "model",
     "host": "wall",
-    "version": 1,
+    "version": 2,
     "parameters": [
       {
         "name": "Width",
@@ -270,6 +270,40 @@
         "end": "[Leaf thickness] + 22mm",
         "detail": [
           "fine"
+        ]
+      }
+    ],
+    "symbolic_lines": [
+      {
+        "name": "slide",
+        "plane": "plan",
+        "points": [
+          [
+            "Width / 4 + min(300mm, Width / 8)",
+            "([Leaf thickness] + 2mm) / 2"
+          ],
+          [
+            "Width / 4 - min(300mm, Width / 8)",
+            "([Leaf thickness] + 2mm) / 2"
+          ]
+        ]
+      },
+      {
+        "name": "slide_head",
+        "plane": "plan",
+        "points": [
+          [
+            "(Width / 4 - min(300mm, Width / 8)) + (min(80mm, Width / 30))",
+            "([Leaf thickness] + 2mm) / 2 + min(80mm, Width / 30)"
+          ],
+          [
+            "Width / 4 - min(300mm, Width / 8)",
+            "([Leaf thickness] + 2mm) / 2"
+          ],
+          [
+            "(Width / 4 - min(300mm, Width / 8)) + (min(80mm, Width / 30))",
+            "([Leaf thickness] + 2mm) / 2 - min(80mm, Width / 30)"
+          ]
         ]
       }
     ],

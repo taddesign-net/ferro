@@ -1174,7 +1174,7 @@ fn only_the_families_that_gained_lines_carry_them_and_bumped_their_version() {
         let def = builtin(text).expect("parses").family;
         let expected = match name {
             "basic_door" => Some(6),
-            "casement_window" | "sliding_window" => Some(2),
+            "casement_window" | "sliding_window" | "double_swing_door" | "sliding_door" => Some(2),
             _ => None,
         };
         match expected {
@@ -1183,6 +1183,72 @@ fn only_the_families_that_gained_lines_carry_them_and_bumped_their_version() {
                 assert_eq!(def.version, v, "{name}");
             }
             None => assert!(def.symbolic_lines.is_empty(), "{name}"),
+        }
+    }
+}
+
+#[test]
+fn bundled_double_swing_door_draws_two_swings_hinged_at_both_jambs() {
+    let pkg = bundled("double_swing_door");
+    for w in [1000.0, 1400.0, 3200.0] {
+        for d in levels() {
+            let r = regenerate_family(&pkg.family, &with_type(keys::WIDTH, w), d, None)
+                .unwrap_or_else(|e| panic!("{w} {d:?}: {e:?}"));
+            assert_eq!(r.symbolic_lines.len(), 4, "{w} {d:?}");
+            for side in ["swing_left", "swing_right"] {
+                let leaf = line(&r, &format!("{side}_leaf")).edges[0];
+                let SymbolicEdge::Arc {
+                    start,
+                    through,
+                    end,
+                } = line(&r, &format!("{side}_arc")).edges[0]
+                else {
+                    panic!("{side}: an arc");
+                };
+                let hinge = leaf.start();
+                let len = leaf.start().distance_to(leaf.end());
+                assert!(
+                    tol::eq_len(hinge.y, 0.0) && leaf.end().y > 0.0,
+                    "opens to +Y"
+                );
+                // Hinged at the jamb, closing on the middle of the door.
+                assert!(hinge.x.abs() > end.x.abs(), "{side}");
+                assert!(end.x.abs() < 10.0, "{side}: latch in the middle");
+                assert!(near(start, leaf.end()));
+                for p in [start, through, end] {
+                    assert!(tol::eq_len(p.distance_to(hinge), len), "{side} {w} {d:?}");
+                }
+                assert!(tol::eq_len((through.x - hinge.x).abs(), through.y));
+            }
+            // The two swings mirror each other about center_lr.
+            let l = line(&r, "swing_left_leaf").edges[0].start();
+            let rr = line(&r, "swing_right_leaf").edges[0].start();
+            assert!(tol::eq_len(l.x, -rr.x));
+        }
+    }
+}
+
+#[test]
+fn bundled_sliding_door_draws_an_arrow_along_the_moving_leafs_track() {
+    let pkg = bundled("sliding_door");
+    for w in [1200.0, 1800.0, 4000.0] {
+        for d in levels() {
+            let r = regenerate_family(&pkg.family, &with_type(keys::WIDTH, w), d, None).unwrap();
+            assert_eq!(r.symbolic_lines.len(), 2, "no arc");
+            assert!(r
+                .symbolic_lines
+                .iter()
+                .all(|l| l.plane == SymbolicPlane::Plan
+                    && l.edges
+                        .iter()
+                        .all(|e| matches!(e, SymbolicEdge::Line { .. }))));
+            let shaft = line(&r, "slide").edges[0];
+            let (tail, tip) = (shaft.start(), shaft.end());
+            assert!(tip.x < tail.x, "slides towards -X");
+            assert!(tail.x > 0.0, "on the outer leaf's half");
+            // On the outer (facing side) leaf's track, at its middle.
+            assert!(tol::eq_len(tip.y, 21.0) && tol::eq_len(tail.y, 21.0));
+            assert!(near(line(&r, "slide_head").edges[0].end(), tip));
         }
     }
 }

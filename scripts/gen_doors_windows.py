@@ -20,7 +20,9 @@ family's uid is Uid::from_name("ferro.family.<category>.<name>"). Files are writ
 ferro-io's canonical form, so the .ffa round trip is byte-identical (ferro-io
 test every_library_family_reads_and_writes_back_byte_identical). A file's
 `preview` (written by scripts/gen_family_previews.py) is kept.
-Symbolic lines (ADR 0013 amendment *symbolic lines*): Casement Window draws a
+Symbolic lines (ADR 0013 amendment *symbolic lines*): Double Swing Door draws
+two open leaves and arcs in plan, hinged at both jambs; Sliding Door an arrow
+along the outer leaf's track in plan; Casement Window draws a
 dashed triangle per sash in front, apex on the hinge jamb; Sliding Window an
 arrow per pane towards the other. A family that gains lines bumps its version.
 """
@@ -102,14 +104,26 @@ def line(name, plane, points, closed=False, dashed=False):
     return out
 
 
-def arrow(name, x_tail, x_tip, z, head, k):
-    """A horizontal arrow in front pointing to +X (k = 1) or -X (k = -1):
-    a shaft and an open head at the tip."""
+def arrow(name, x_tail, x_tip, z, head, k, plane="front"):
+    """An arrow along X pointing to +X (k = 1) or -X (k = -1), at v = `z`
+    of `plane`: a shaft and an open head at the tip."""
     back = f"({x_tip}) - ({head})" if k > 0 else f"({x_tip}) + ({head})"
     return [
-        line(name, "front", [[x_tail, z], [x_tip, z]]),
-        line(f"{name}_head", "front",
+        line(name, plane, [[x_tail, z], [x_tip, z]]),
+        line(f"{name}_head", plane,
              [[back, f"{z} + {head}"], [x_tip, z], [back, f"{z} - {head}"]]),
+    ]
+
+
+def swing(name, hinge, latch, k):
+    """A door leaf open at 90° to +Y and its arc, in plan: hinged at
+    `hinge`, closing on `latch`, which lies to +X (k = 1) or -X (k = -1)."""
+    n = f"(({latch}) - ({hinge}))" if k > 0 else f"(({hinge}) - ({latch}))"
+    through = f"({hinge}) + {n} * cos(45°)" if k > 0 else f"({hinge}) - {n} * cos(45°)"
+    return [
+        line(f"{name}_leaf", "plan", [[hinge, 0.0], [hinge, n]]),
+        line(f"{name}_arc", "plan",
+             [[hinge, n], {"at": [latch, 0.0], "through": [through, f"{n} * sin(45°)"]}]),
     ]
 
 
@@ -186,9 +200,12 @@ def double_swing_door():
         face("leaf_right", leaf(G, f"{R} - {F} - {G}"), f"-{T} / 2", f"{T} / 2", MEDIUM_FINE),
     ]
     forms += door_levers("handle_left", f"-{G}", 1) + door_levers("handle_right", G, -1)
+    # Hinged at both jambs, the handles meet in the middle.
+    lines = swing("swing_left", f"{L} + {F} + {G}", f"-{G}", 1) + \
+        swing("swing_right", f"{R} - {F} - {G}", G, -1)
     return package("doors", "double_swing_door", "Double Swing Door",
                    door_params(base, 1400, 2200, 1000, 3200), forms,
-                   [(1200, 2200), (1400, 2200), (1600, 2400)])
+                   [(1200, 2200), (1400, 2200), (1600, 2400)], lines, version=2)
 
 
 def sliding_door():
@@ -209,9 +226,14 @@ def sliding_door():
         face("pull_outer", box(f"{right_pull} - {w}", right_pull, f"{zc} - {half}", f"{zc} + {half}"),
              f"{T} + 2mm", f"{T} + 22mm", FINE),
     ]
+    # The outer (facing side) leaf slides over the inner one: an arrow along
+    # its track, towards -X; no arc.
+    s_, head = "min(300mm, Width / 8)", "min(80mm, Width / 30)"
+    lines = arrow("slide", f"Width / 4 + {s_}", f"Width / 4 - {s_}", f"({T} + 2mm) / 2",
+                  head, -1, plane="plan")
     return package("doors", "sliding_door", "Sliding Door",
                    door_params(base, 1800, 2200, 1200, 4000), forms,
-                   [(1600, 2200), (1800, 2200), (2400, 2200)])
+                   [(1600, 2200), (1800, 2200), (2400, 2200)], lines, version=2)
 
 
 # Windows -----------------------------------------------------------------
