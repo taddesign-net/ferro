@@ -83,7 +83,9 @@
           "vertices": 4
         }
       ],
+      "hidden_edges": 2,
       "name": "Split box",
+      "soft_edges": 2,
       "volume": 2000000000.0
     },
     "2": {
