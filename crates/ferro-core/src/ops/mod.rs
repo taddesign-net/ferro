@@ -58,6 +58,8 @@ mod chamfer_edges_tests;
 #[cfg(test)]
 mod change_tests;
 #[cfg(test)]
+mod curved_opening_tests;
+#[cfg(test)]
 mod cut_tests;
 #[cfg(test)]
 mod design_option_tests;

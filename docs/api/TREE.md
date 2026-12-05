@@ -2131,6 +2131,11 @@ Columns (ADR 0015 §5): architectural (`columns`) and structural (`structural_co
 - fn `column_top_refers_to` — `true` when a column's top refers to `level`.
 - fn `release_level` — Keep a column where it is when `level` (at `elevation`, mm) is deleted:
 
+### `ferro_core::model::curved_wall`
+
+Arc and NURBS wall bodies with their openings cut (ADR 0001 amendment 1): the wall's side faces are faceted between stations along the location curve, the openings' side stations among them, so every jamb is square to the curve and head and sill follow it through the whole thickness.
+
+
 ### `ferro_core::model::cut`
 
 Non-destructive cuts (ADR 0004 §5, M5-5.3) and phased cuts (ADR 0006 §5, M5-23.6).
@@ -2454,6 +2459,9 @@ Regeneration of derived BIM geometry (Foundation Spec §4.4, D-41).
 - fn `WallLayout::height`
 - fn `WallLayout::frame` — Straight walls only: start, unit direction and left normal in plan.
 - fn `WallLayout::length` — Plan length of the location curve, mm.
+- fn `WallLayout::param_at` — Curve parameter at station `u` (mm along the location curve), clamped.
+- fn `WallLayout::station` — Plan point, unit tangent and left normal at station `u` (mm) of any wall.
+- fn `WallLayout::station_of` — Station (mm) of the location-curve point nearest to plan point `p`.
 - fn `wall_layout` — Placement of a wall element. Fails with `ferro.wall.*` codes.
 - fn `wall_curve_issue` — Why the location curve of wall `e` (with body `w`) gives no wall body,
 - fn `floor_body` — Build a floor body: the sketch at level + offset, extruded down by the
@@ -2466,7 +2474,7 @@ Regeneration of derived BIM geometry (Foundation Spec §4.4, D-41).
 - fn `regenerate_cached` — [`regenerate_with`] through a [`cut::CutCache`] (M5-5.7): `cut` rows
 - fn `set_geometry` — Replace an element's derived geometry (used by `ops::Transaction`).
 - fn `set_instance_location` — Write a derived family instance placement (used by `ops::Transaction`).
-- fn `point_on_wall` — Opening geometry helper for commands: plan point and wall-local frame of
+- fn `point_on_wall` — Plan point on the location curve at station `u` (mm) of any wall.
 
 ### `ferro_core::model::grid`
 

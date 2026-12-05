@@ -68,6 +68,16 @@ the built-in *Basic Door* or *Basic Window*, of the type named by its size
 with a sill of 0). `set_opening` moves it along the wall, sets the sill, and
 switches it to the type of that size (found or created). The `Opening` body
 remains only in files not yet migrated.
+On arc and NURBS walls (ADR 0001 amendment 1) an opening's position is its
+station, the arc length along the location curve to its centre, and its
+width is measured along the curve; the cut runs between the two end stations
+with sides square to the curve, through the whole thickness, and the door or
+window instance stays rigid in the tangent frame at the centre station.
+Out-of-range, too-small, too-tall and overlapping openings use the
+straight-wall codes; `ferro.opening.curved_host` is reported only where the
+cut cannot follow the curve (radius of curvature in the opening's range
+below the offset of the wall face on the inside of the bend, half the wall
+thickness on a centred wall), and that opening is not cut.
 
 Wave A (ADR 0015 §5) adds the envelope:
 - A floor may carry a `Slope` `{edge, angle}` (Revit slope arrow): outline
