@@ -1415,6 +1415,7 @@ Scripts: a JSON array of tool calls run in order in a headless session.
 - fn `parse` — Parse a script (JSON array of `{"tool", "args"?, "id"?}`). Unknown keys,
 - struct `Runner` — Runs steps against a server and remembers results for `$ref`.
 - fn `Runner::step` — Run the next step (steps must be given in order). Ok = tool result,
+- fn `refused_with` — Whether `r` is a refusal carrying failure `code`.
 - fn `failure` — A failure entry in the kernel's JSON shape.
 - fn `line` — One output line for a call: `{tool, ok, result}` or
 - fn `open` — Open a model into a headless server. Fails with the file's `ferro.io.*`
