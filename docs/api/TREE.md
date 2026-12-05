@@ -4335,6 +4335,7 @@ Ferro `Body` ↔ solidcore B-rep record (schema 4, STEP names) for planar bodies
 - fn `SolidcoreKernel::new` — The kernel. Switches on solidcore's upstream fixes for the process
 - fn `failed`
 - fn `from_solidcore`
+- fn `near_origin` — `body` moved near the origin by whole metres (exact in `f64`), and the
 - fn `on_kernel_thread` — Run `f` on a kernel thread with a deep stack; a panic is a failure.
 - fn `sources` — Origins of each result face in one operand's history, as Ferro faces.
 
