@@ -4797,6 +4797,8 @@ MEP display parts (ADR 0019 §7.1, §8, §13).
 - struct `Parts` — The display parts of one MEP element, in model coordinates.
 - struct `OpenConnector` — An open connector to mark: an end that connects to nothing.
 - fn `parts` — The display parts of `e` when it is an MEP curve or a fitting;
+- fn `offset_shell` — `mesh` offset by `t` mm along its outward normals (negative: inward),
+- fn `mitre` — The shortest offset lying `t` off every plane with a normal in `ns`
 - type `MediumCache` — Medium family bodies by family and inputs (local, before placement),
 - fn `medium_body` — A family instance's body regenerated at the family's medium detail
 - fn `axes_meet` — The point nearest to every connector axis (least squares), pulled

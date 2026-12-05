@@ -20,6 +20,7 @@ use ferro_core::model::mep::system::{connection_graph, membership, Membership};
 use ferro_core::model::mep::{Covering, MepCurve, MepSize};
 use ferro_core::model::{Category, Document, ElementBody, ElementId};
 use ferro_core::{Element, Point2, Point3, UnitVec3, Vec3};
+use std::collections::HashMap;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Shortest tick across a fitting connector (mm).
@@ -73,14 +74,208 @@ pub(crate) fn parts(
         ElementBody::FamilyInstance(_)
             if is_fitting_category(e.category) && part_type_of(doc, e).is_some() =>
         {
+            let (insulation, lining) = fitting_shells(doc, e, connectors);
             Some(Parts {
                 coarse: fitting_symbol(connectors),
                 medium: medium_body(doc, e, medium),
-                insulation: None,
-                lining: None,
+                insulation,
+                lining,
             })
         }
         _ => None,
+    }
+}
+
+/// A shell part and its colour (sRGB + alpha).
+type Shell = (Part, [f32; 4]);
+
+/// A fitting's insulation and lining shells, from its own covering params
+/// (ADR 0019 §8, amendment 5): its fine body offset out by the insulation
+/// and in by the lining thickness, open at its connectors. Trays get none.
+fn fitting_shells(
+    doc: &Document,
+    e: &Element,
+    connectors: &[OpenConnector],
+) -> (Option<Shell>, Option<Shell>) {
+    if e.category == Category::CableTrayFittings {
+        return (None, None);
+    }
+    let mut mesh = None;
+    let mut shell = |thickness: &str, material: &str, sign: f64, default: [f32; 4]| {
+        let cover = covering(e, None, thickness, material)
+            .filter(|k| k.thickness > ferro_core::math::tol::VERTEX_TOL)?;
+        if mesh.is_none() {
+            mesh = Some(ferro_core::algo::body_mesh(e.geometry()?).ok()?);
+        }
+        let part = offset_shell(mesh.as_ref()?, connectors, sign * cover.thickness)?;
+        Some((part, material_color(doc, cover.material).unwrap_or(default)))
+    };
+    let insulation = shell(
+        keys::INSULATION_THICKNESS,
+        keys::INSULATION_MATERIAL,
+        1.0,
+        INSULATION_COLOR,
+    );
+    let lining = shell(
+        keys::LINING_THICKNESS,
+        keys::LINING_MATERIAL,
+        -1.0,
+        LINING_COLOR,
+    );
+    (insulation, lining)
+}
+
+/// `mesh` offset by `t` mm along its outward normals (negative: inward),
+/// each vertex mitred so it lies `t` off every face plane through it; the
+/// faces on a connector's plane are left out, so the shell is open there.
+/// Edges: the open rims.
+pub(crate) fn offset_shell(mesh: &Mesh, connectors: &[OpenConnector], t: f64) -> Option<Part> {
+    /// Distance from a connector plane that counts as on it, mm.
+    // Looser than tol::VERTEX_TOL: the end faces come from the tessellated
+    // family body, a placed instance's floats drift above 0.01 mm.
+    const ON_PLANE: f64 = 0.5;
+    let on_cap = |tri: &[u32; 3]| {
+        connectors.iter().any(|c| {
+            tri.iter().all(|&i| {
+                mesh.positions.get(i as usize).is_some_and(|p| {
+                    let d = *p - c.point;
+                    d.dot(c.direction.as_vec()).abs() < ON_PLANE && d.length() <= c.size.max(1.0)
+                })
+            })
+        })
+    };
+    let tris: Vec<[u32; 3]> = mesh
+        .indices
+        .iter()
+        .filter(|t| !on_cap(t))
+        .copied()
+        .collect();
+    if tris.is_empty() {
+        return None;
+    }
+    // Weld by position (µm) so each corner sees every face through it.
+    let key = |p: Point3| {
+        (
+            (p.x * 1000.0).round() as i64,
+            (p.y * 1000.0).round() as i64,
+            (p.z * 1000.0).round() as i64,
+        )
+    };
+    let mut weld: HashMap<(i64, i64, i64), usize> = HashMap::new();
+    let mut normals: Vec<Vec<Vec3>> = Vec::new();
+    let mut of = vec![usize::MAX; mesh.positions.len()];
+    for tri in &tris {
+        for &i in tri {
+            let i = i as usize;
+            let (Some(p), Some(n)) = (mesh.positions.get(i), mesh.normals.get(i)) else {
+                return None;
+            };
+            let w = *weld.entry(key(*p)).or_insert_with(|| {
+                normals.push(Vec::new());
+                normals.len() - 1
+            });
+            of[i] = w;
+            let ns = &mut normals[w];
+            if let Some(n) = n.normalize() {
+                let n = n.as_vec();
+                if !ns.iter().any(|m| m.dot(n) > 1.0 - 1e-9) {
+                    ns.push(n);
+                }
+            }
+        }
+    }
+    let shift: Vec<Vec3> = normals.iter().map(|ns| mitre(ns, t)).collect();
+    let mut out = Mesh::default();
+    let mut index: HashMap<u32, u32> = HashMap::new();
+    for (k, tri) in tris.iter().enumerate() {
+        let mut new = [0u32; 3];
+        for (j, &i) in tri.iter().enumerate() {
+            new[j] = *index.entry(i).or_insert_with(|| {
+                let p = mesh.positions[i as usize] + shift[of[i as usize]];
+                out.positions.push(p);
+                out.normals.push(mesh.normals[i as usize]);
+                (out.positions.len() - 1) as u32
+            });
+        }
+        out.indices.push(new);
+        if let Some(f) = mesh.triangle_faces.get(k) {
+            out.triangle_faces.push(*f);
+        }
+    }
+    // Open rims: welded edges used by one triangle.
+    let mut count: HashMap<(usize, usize), (u32, u32, usize)> = HashMap::new();
+    for tri in &tris {
+        for (a, b) in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
+            let (wa, wb) = (of[a as usize], of[b as usize]);
+            let e = count.entry((wa.min(wb), wa.max(wb))).or_insert((a, b, 0));
+            e.2 += 1;
+        }
+    }
+    let mut edges: Vec<[Point3; 2]> = count
+        .values()
+        .filter(|e| e.2 == 1)
+        .map(|&(a, b, _)| {
+            [
+                mesh.positions[a as usize] + shift[of[a as usize]],
+                mesh.positions[b as usize] + shift[of[b as usize]],
+            ]
+        })
+        .collect();
+    edges.sort_by(|x, y| {
+        (x[0].x, x[0].y, x[0].z)
+            .partial_cmp(&(y[0].x, y[0].y, y[0].z))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    Some((out, edges))
+}
+
+/// The shortest offset lying `t` off every plane with a normal in `ns`
+/// (unit, distinct): least squares, slightly regularised so normals in one
+/// plane give the in-plane mitre.
+pub(crate) fn mitre(ns: &[Vec3], t: f64) -> Vec3 {
+    match ns {
+        [] => Vec3::new(0.0, 0.0, 0.0),
+        [n] => *n * t,
+        [a, b] => {
+            let d = 1.0 + a.dot(*b);
+            if d < 1e-6 {
+                *a * t
+            } else {
+                (*a + *b) * (t / d)
+            }
+        }
+        _ => {
+            const EPS: f64 = 1e-6;
+            let mut m = [[0.0; 3]; 3];
+            let mut r = [0.0; 3];
+            for n in ns {
+                let v = [n.x, n.y, n.z];
+                for i in 0..3 {
+                    for j in 0..3 {
+                        m[i][j] += v[i] * v[j];
+                    }
+                    r[i] += v[i] * t;
+                }
+            }
+            for (i, row) in m.iter_mut().enumerate() {
+                row[i] += EPS;
+            }
+            let det = |m: &[[f64; 3]; 3]| {
+                m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+                    - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+                    + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+            };
+            let d = det(&m);
+            let mut x = [0.0; 3];
+            for (k, xk) in x.iter_mut().enumerate() {
+                let mut mk = m;
+                for i in 0..3 {
+                    mk[i][k] = r[i];
+                }
+                *xk = det(&mk) / d;
+            }
+            Vec3::new(x[0], x[1], x[2])
+        }
     }
 }
 

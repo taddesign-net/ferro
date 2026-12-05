@@ -518,3 +518,175 @@ fn mep_system_member_without_a_system_colour_takes_the_neutral_colour() {
         color::category_color(Category::PipeCurves)
     );
 }
+
+/// World positions of a part's mesh.
+fn part_points(sc: &DisplayScene, part: PartMesh) -> Vec<Point3> {
+    let m = sc.shared_mesh(part.mesh).unwrap();
+    m.mesh.positions.iter().map(|p| *p + part.offset).collect()
+}
+
+/// Distance from `p` to the nearest point of a triangle mesh (mm).
+fn to_mesh(p: Point3, m: &ferro_core::algo::Mesh) -> f64 {
+    fn seg(p: Point3, a: Point3, b: Point3) -> f64 {
+        let ab = b - a;
+        let t = ((p - a).dot(ab) / ab.dot(ab).max(1e-12)).clamp(0.0, 1.0);
+        (p - (a + ab * t)).length()
+    }
+    m.indices
+        .iter()
+        .map(|t| {
+            let [a, b, c] = t.map(|i| m.positions[i as usize]);
+            let n = (b - a).cross(c - a);
+            let len = n.length();
+            let mut best = seg(p, a, b).min(seg(p, b, c)).min(seg(p, c, a));
+            if len > 1e-12 {
+                let n = n * (1.0 / len);
+                let d = (p - a).dot(n);
+                let q = p - n * d;
+                let inside = [(a, b), (b, c), (c, a)]
+                    .iter()
+                    .all(|(u, v)| (*v - *u).cross(q - *u).dot(n) >= -1e-9);
+                if inside {
+                    best = best.min(d.abs());
+                }
+            }
+            best
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
+#[test]
+fn mep_fitting_insulation_is_a_shell_25_mm_outside_its_body_from_its_own_params() {
+    let mut s = session();
+    let (c, f) = l_run(&mut s, json!({}));
+    let before = s.doc().get(f[0]).unwrap().geometry().cloned().unwrap();
+    // No covering: no shell.
+    let sc = DisplayScene::from_document(s.doc());
+    let parts = sc.record(f[0]).unwrap().mep.unwrap();
+    assert!(parts.insulation.is_none() && parts.lining.is_none());
+
+    // Insulating the pipes writes the covering onto the elbow (M7-14.22).
+    for id in &c {
+        run(
+            &mut s,
+            "set_pipe",
+            json!({"id": id, "insulation": {"thickness": 25}}),
+        );
+    }
+    let e = s.doc().get(f[0]).unwrap();
+    assert!(
+        e.param(ferro_core::model::mep::keys::INSULATION_THICKNESS)
+            .is_some(),
+        "the fitting carries it"
+    );
+    // The fitting's body and quantities are unchanged.
+    let body = e.geometry().unwrap();
+    assert_eq!(body.vertex_count(), before.vertex_count());
+    assert_eq!(body.bounding_box(), before.bounding_box());
+    let fine = ferro_core::algo::body_mesh(body).unwrap();
+
+    let sc = DisplayScene::from_document(s.doc());
+    let (ins, color) = sc
+        .record(f[0])
+        .unwrap()
+        .mep
+        .unwrap()
+        .insulation
+        .expect("shell");
+    assert_eq!(color, mep::INSULATION_COLOR);
+    assert!(color[3] < 1.0, "translucent");
+    let pts = part_points(&sc, ins);
+    assert!(!pts.is_empty());
+    for p in &pts {
+        let d = to_mesh(*p, &fine);
+        // Mitred corners lie a little further than 25 mm; on the inside of
+        // the faceted bend a vertex comes a little nearer the next facet.
+        assert!(d > 25.0 - 0.5 && d < 25.0 * 1.2, "{p:?} at {d}");
+    }
+    // Open at its connectors: no shell face on a connector plane.
+    let m = sc.shared_mesh(ins.mesh).unwrap();
+    for t in &m.mesh.indices {
+        let tri = t.map(|i| m.mesh.positions[i as usize] + ins.offset);
+        for c in ferro_core::model::mep::fitting::instance_connectors(s.doc(), e) {
+            let on = tri
+                .iter()
+                .all(|p| (*p - c.origin).dot(c.direction.as_vec()).abs() < 0.5);
+            assert!(!on, "a cap at {:?}", c.origin);
+        }
+    }
+    // Removing the insulation from the pipes removes the fitting's shell.
+    for id in &c {
+        run(
+            &mut s,
+            "set_pipe",
+            json!({"id": id, "insulation": {"thickness": 0}}),
+        );
+    }
+    let sc = DisplayScene::from_document(s.doc());
+    assert!(sc.record(f[0]).unwrap().mep.unwrap().insulation.is_none());
+}
+
+#[test]
+fn mep_duct_fitting_lining_is_an_inner_shell() {
+    let mut s = session();
+    let l = level(&mut s);
+    let o = run(
+        &mut s,
+        "create_duct",
+        json!({"level": l, "size": {"width": 400, "height": 300},
+               "points": [p(0.0, 0.0, 3000.0), p(4000.0, 0.0, 3000.0), p(4000.0, 3000.0, 3000.0)]}),
+    );
+    let (c, f) = (list(&o["curves"]), list(&o["fittings"]));
+    assert_eq!(f.len(), 1);
+    for id in &c {
+        run(
+            &mut s,
+            "set_duct",
+            json!({"id": id, "lining": {"thickness": 25}}),
+        );
+    }
+    let e = s.doc().get(f[0]).unwrap();
+    let body = e.geometry().unwrap();
+    let mut fine = ferro_core::algo::body_mesh(body).unwrap();
+    // The body's side faces: the inner shell's rims lie in its end faces.
+    let conns = ferro_core::model::mep::fitting::instance_connectors(s.doc(), e);
+    let pos = fine.positions.clone();
+    fine.indices.retain(|t| {
+        !conns.iter().any(|c| {
+            t.iter()
+                .all(|&i| (pos[i as usize] - c.origin).dot(c.direction.as_vec()).abs() < 0.5)
+        })
+    });
+    let bb = body.bounding_box().unwrap();
+    let sc = DisplayScene::from_document(s.doc());
+    let parts = sc.record(f[0]).unwrap().mep.unwrap();
+    assert!(parts.insulation.is_none());
+    let (lin, color) = parts.lining.expect("lining");
+    assert_eq!(color, mep::LINING_COLOR);
+    for p in part_points(&sc, lin) {
+        assert!(
+            p.x > bb.min.x - 1e-6
+                && p.x < bb.max.x + 1e-6
+                && p.y > bb.min.y - 1e-6
+                && p.y < bb.max.y + 1e-6
+                && p.z > bb.min.z - 1e-6
+                && p.z < bb.max.z + 1e-6,
+            "inside the body: {p:?}"
+        );
+        let d = to_mesh(p, &fine);
+        assert!(d > 25.0 - 1e-3 && d < 25.0 * 1.5, "{p:?} at {d}");
+    }
+}
+
+#[test]
+fn mep_offset_shell_mitres_a_box_corner() {
+    // A unit cube's corner moves t along each of its three normals.
+    let n = [Vec3::X, Vec3::Y, Vec3::Z];
+    let v = mep::mitre(&n, 10.0);
+    assert!((v - Vec3::new(10.0, 10.0, 10.0)).length() < 1e-3, "{v:?}");
+    let v = mep::mitre(&n[..2], 10.0);
+    assert!((v - Vec3::new(10.0, 10.0, 0.0)).length() < 1e-9, "{v:?}");
+    let v = mep::mitre(&n[..1], -5.0);
+    assert!((v - Vec3::new(-5.0, 0.0, 0.0)).length() < 1e-9);
+    assert_eq!(mep::mitre(&[], 5.0), Vec3::new(0.0, 0.0, 0.0));
+}
