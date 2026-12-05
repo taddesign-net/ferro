@@ -5157,6 +5157,7 @@ Ferro Link (D-65): lets an agent drive the Ferro app that is open on the same co
 
 MEP tools (ADR 0019 §9): pipes, ducts, cable trays, conduits, flex curves, their types, connections, caps, fittings and systems. Tool schemas, the unit conversion of their nested fields (sizes, segment and routing ranges, coverings in mm or with units; `roll` in degrees; a run's `slope` goes through the envelope slope conversion) and their summary fields.
 
+- fn `connector_ref`
 - fn `tools` — Tool definitions of the MEP commands.
 - fn `normalize` — Convert the nested MEP fields of a tool call to mm and radians.
 - fn `summarize` — Summary fields of MEP curves, types, systems, and MEP fields of family
