@@ -703,3 +703,105 @@ fn view_projection_oracles() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Symbolic lines in a plan (M7-7.12.25, ADR 0013 amendment *symbolic
+/// lines*): a Basic Door and a Casement Window in a box of walls, and the
+/// same turned 45° and 5 km out, list their lines at the plan's detail
+/// level: the door its swing leaf and arc in the plan frame at level
+/// height, the window its dashed sash marks in its front frame.
+#[test]
+fn plan_symbolic_lines_oracles() {
+    use ferro_core::model::family::{self, FamilyCache, SymbolicEdge, SymbolicPlane};
+    use ferro_core::model::family_instance::instance_symbolic_lines_at;
+    use ferro_core::model::Category;
+    let dir = tmp("plan-symbolic");
+    let model = build(&corpus().join("plan-symbolic.json"), &dir);
+    let (doc, _) = ferro_io::load_fro(&model).expect("the saved plan");
+    let plan = doc
+        .elements()
+        .find_map(|e| {
+            e.as_view()
+                .filter(|_| e.name.as_deref() == Some("Plan Ground"))
+        })
+        .expect("the plan view");
+    let detail: family::DetailLevel =
+        serde_json::from_value(serde_json::to_value(plan.detail_level).unwrap()).unwrap();
+    let cache = FamilyCache::new();
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    let mut seen = Vec::new();
+    for e in doc.elements() {
+        let Some(fi) = e.as_family_instance() else {
+            continue;
+        };
+        let name = e.name.clone().unwrap_or_default();
+        let (lines, issues) = instance_symbolic_lines_at(&doc, e, detail, None, &cache);
+        let lines = lines.unwrap_or_else(|| panic!("{}: {issues:?}", name));
+        let mut names: Vec<&str> = lines.iter().map(|l| l.name.as_str()).collect();
+        names.sort_unstable();
+        let points: Vec<_> = lines
+            .iter()
+            .flat_map(|l| &l.edges)
+            .flat_map(|x| match x {
+                SymbolicEdge::Line { start, end } => vec![*start, *end],
+                SymbolicEdge::Arc {
+                    start,
+                    through,
+                    end,
+                } => vec![*start, *through, *end],
+            })
+            .collect();
+        assert!(!points.is_empty(), "{}", name);
+        let local: Vec<_> = points.iter().map(|p| fi.to_family_point(*p)).collect();
+        match e.category {
+            Category::Doors => {
+                assert_eq!(names, ["swing_arc", "swing_leaf"], "{}", name);
+                assert!(lines
+                    .iter()
+                    .all(|l| l.plane == SymbolicPlane::Plan && !l.dashed));
+                // At the level (z = 0), within a door width of the door.
+                assert!(
+                    points.iter().all(|p| near(p.z, 0.0)),
+                    "{}: {points:?}",
+                    name
+                );
+                assert!(
+                    local
+                        .iter()
+                        .all(|p| p.x.abs() <= 1000.0 && p.y.abs() <= 1000.0),
+                    "{}: {local:?}",
+                    name
+                );
+            }
+            Category::Windows => {
+                assert_eq!(names, ["sash_left", "sash_right"], "{}", name);
+                assert!(lines
+                    .iter()
+                    .all(|l| l.plane == SymbolicPlane::Front && l.dashed));
+                // One vertical plane through the window, turned with it.
+                assert!(
+                    local.iter().all(|p| near(p.y, local[0].y)),
+                    "{}: {local:?}",
+                    name
+                );
+                let b = e
+                    .geometry()
+                    .and_then(|g| g.bounding_box())
+                    .expect("window body");
+                assert!(
+                    points.iter().all(|p| {
+                        (b.min.x - 1e-3..=b.max.x + 1e-3).contains(&p.x)
+                            && (b.min.y - 1e-3..=b.max.y + 1e-3).contains(&p.y)
+                            && (b.min.z - 1e-3..=b.max.z + 1e-3).contains(&p.z)
+                    }),
+                    "{}: {points:?} outside {b:?}",
+                    name
+                );
+            }
+            _ => continue,
+        }
+        seen.push(name);
+    }
+    seen.sort();
+    assert_eq!(seen, ["Door A", "Door B", "Window A", "Window B"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
