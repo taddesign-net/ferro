@@ -325,25 +325,25 @@ pub fn list() -> Vec<Value> {
             json!({"center": point("Centre"), "radius": length(), "normal": point("Normal direction"), "segments": {"type":"integer","minimum":3,"maximum":360}, "element": id("Form id"), "face": id("Face id"), "level": id("Optional level id"), "name": {"type":"string"}}), &["center", "radius"]),
         tool("offset_face", "Offset a face's outline inwards by a distance (SketchUp Offset); the inner copy splits the face.",
             json!({"element": id("Form id"), "face": id("Face id"), "distance": length()}), &["element", "face", "distance"]),
-        tool("move_geometry", "Move vertices, edges or faces of a Form, e.g. move a top edge sideways to make a sloped roof. Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
+        tool("move_geometry", "Move vertices, edges or faces of a Form, e.g. move a top edge sideways to make a sloped roof. Vertex, edge and face ids come from get_element (edges lists each edge with its vertices). Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
             json!({"element": id("Form id"), "vertices": ids("Vertex ids"), "edges": ids("Edge ids"), "faces": ids("Face ids"), "vector": point("Displacement")}), &["element", "vector"]),
-        tool("rotate_geometry", "Rotate vertices, edges or faces of a Form about an axis through `center` (SketchUp Rotate on selected geometry), e.g. twist or tilt a top face. Angle in degrees, counter-clockwise about `axis` (default up, +Z). Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse; an axis without length), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
+        tool("rotate_geometry", "Rotate vertices, edges or faces of a Form about an axis through `center` (SketchUp Rotate on selected geometry), e.g. twist or tilt a top face. Vertex, edge and face ids come from get_element. Angle in degrees, counter-clockwise about `axis` (default up, +Z). Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse; an axis without length), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
             json!({"element": id("Form id"), "vertices": ids("Vertex ids"), "edges": ids("Edge ids"), "faces": ids("Face ids"), "center": point("A point on the rotation axis"), "axis": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"Axis direction [x, y, z], any length (default [0, 0, 1])"}, "angle": {"type":["number","string"],"description":"Degrees, counter-clockwise about axis"}}), &["element", "center", "angle"]),
-        tool("scale_geometry", "Scale vertices, edges or faces of a Form about `center` (SketchUp Scale on selected geometry), e.g. shrink a top face to make a frustum: factor (uniform) or factors [x, y, z] along the model axes. Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.invalid_scale (no factor, zero or not finite), ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
+        tool("scale_geometry", "Scale vertices, edges or faces of a Form about `center` (SketchUp Scale on selected geometry), e.g. shrink a top face to make a frustum: factor (uniform) or factors [x, y, z] along the model axes. Vertex, edge and face ids come from get_element. Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.invalid_scale (no factor, zero or not finite), ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
             json!({"element": id("Form id"), "vertices": ids("Vertex ids"), "edges": ids("Edge ids"), "faces": ids("Face ids"), "center": point("Centre"), "factor": {"type":"number"}, "factors": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}}), &["element", "center"]),
         tool("scale_elements", "Scale Forms about a centre: factor (uniform) or factors [x, y, z].",
             json!({"elements": ids("Form ids"), "center": point("Centre"), "factor": {"type":"number"}, "factors": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}}), &["elements", "center"]),
-        tool("erase_edges", "Erase edges of a Form: an edge between faces in one plane merges them; other edges remove their faces.",
+        tool("erase_edges", "Erase edges of a Form: an edge between faces in one plane merges them; other edges remove their faces. Edge ids come from get_element (its edges).",
             json!({"element": id("Form id"), "edges": ids("Edge ids")}), &["element", "edges"]),
         tool("erase_faces", "Erase faces of a Form (it becomes open); erasing all faces deletes it.",
             json!({"element": id("Form id"), "faces": ids("Face ids")}), &["element", "faces"]),
-        tool("soften_edges", "Soften edges of a Form (SketchUp soften and smooth; `soft: false` makes them hard again). Faces joined through soft edges shade as one smooth group; softening a hidden edge shows it. Get edge ids from get_element. Returns element, edges, and with soft false still_soft (edges made hard whose faces stay one group through other soft edges). Fails with ferro.model.invalid_parameter_value (no edges, or an edge without a different face on each side) or ferro.topo.not_found (an unknown edge).",
+        tool("soften_edges", "Soften edges of a Form (SketchUp soften and smooth; `soft: false` makes them hard again). Faces joined through soft edges shade as one smooth group; softening a hidden edge shows it. Edge ids come from get_element (its edges, with soft and hidden flags). Returns element, edges, and with soft false still_soft (edges made hard whose faces stay one group through other soft edges). Fails with ferro.model.invalid_parameter_value (no edges, or an edge without a different face on each side) or ferro.topo.not_found (an unknown edge).",
             json!({"element": id("Form id"), "edges": ids("Edge ids, each with a face on both sides"), "soft": {"type":"boolean","default":true,"description":"true softens, false makes hard"}}), &["element", "edges"]),
-        tool("hide_edges", "Hide edges of a Form (SketchUp Hide on an edge; `hidden: false` shows them again). A hidden edge stays in the body and its booleans and is drawn only while editing; hiding a soft edge makes it hard. Not view hiding. Returns element, edges. Fails with ferro.model.invalid_parameter_value (no edges) or ferro.topo.not_found (an unknown edge).",
+        tool("hide_edges", "Hide edges of a Form (SketchUp Hide on an edge; `hidden: false` shows them again). A hidden edge stays in the body and its booleans and is drawn only while editing; hiding a soft edge makes it hard. Not view hiding. Edge ids come from get_element (its edges, with soft and hidden flags). Returns element, edges. Fails with ferro.model.invalid_parameter_value (no edges) or ferro.topo.not_found (an unknown edge).",
             json!({"element": id("Form id"), "edges": ids("Edge ids"), "hidden": {"type":"boolean","default":true,"description":"true hides, false shows"}}), &["element", "edges"]),
         tool("merge_coplanar_faces", "Clean up a Form (SketchUp CleanUp): erase every edge between two adjacent faces in one plane, only among `faces` when given, and drop vertices left between two collinear edges. The merged face keeps the id of its largest piece; edges with a face on one side only stay. Nothing to merge changes nothing. Returns element, faces (merged-into ids) and lineage. Fails with ferro.topo.not_found (an unknown face) or a ferro.topo.* code when the result would not be a valid body.",
             json!({"element": id("Form id"), "faces": ids("Optional: only merge among these face ids")}), &["element"]),
-        tool("create_faces", "Make Faces on a Form (SketchUp Make Faces): each closed planar loop of open edges (a face on one side only), only of `edges` when given, gets a face; a loop inside a new face in the same plane becomes its hole. Non-planar loops are skipped and listed. Returns element, faces (new ids) and skipped (the edges of each skipped loop). Fails with ferro.kernel.empty_result (no closed loop), ferro.model.invalid_parameter_value (a given edge has faces on both sides) or ferro.topo.not_found (an unknown edge).",
+        tool("create_faces", "Make Faces on a Form (SketchUp Make Faces): each closed planar loop of open edges (a face on one side only), only of `edges` when given (edge ids from get_element; an open edge has a null face), gets a face; a loop inside a new face in the same plane becomes its hole. Non-planar loops are skipped and listed. Returns element, faces (new ids) and skipped (the edges of each skipped loop). Fails with ferro.kernel.empty_result (no closed loop), ferro.model.invalid_parameter_value (a given edge has faces on both sides) or ferro.topo.not_found (an unknown edge).",
             json!({"element": id("Form id"), "edges": ids("Optional: only loops of these open edge ids")}), &["element"]),
         tool("subtract_forms", "Cut one Form out of another (solid boolean difference): the target becomes target minus cutter, e.g. a box pushed into a wall makes a niche or an opening. Both must be closed solids with flat faces. The cutter is deleted unless keep_cutter is true. Faces of the target that survive keep their ids; returns lineage (kept / created / deleted faces) and faces (each result face with the input faces it came from: from_a = target, from_b = cutter). Fails with ferro.kernel.empty_result when nothing is left, ferro.kernel.unavailable when no geometry kernel is attached.",
             json!({"target": id("Form to cut"), "cutter": id("Form to cut away"), "keep_cutter": {"type":"boolean","description":"Keep the cutter Form (default false: it is deleted)"}}), &["target", "cutter"]),
@@ -351,13 +351,13 @@ pub fn list() -> Vec<Value> {
             json!({"target": id("Form to grow"), "other": id("Form to add"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target", "other"]),
         tool("intersect_forms", "Intersect two Forms (solid boolean intersection): the target becomes what lies in both. Both must be closed solids with flat faces. The other Form is deleted unless keep_other is true. Returns lineage and faces as unite_forms. Fails with ferro.kernel.empty_result when they do not overlap.",
             json!({"target": id("Form to trim"), "other": id("Form to intersect with"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target", "other"]),
-        tool("chamfer_edges", "Chamfer solid edges of a Form (SketchUp / Revit chamfer): each edge becomes a flat face `distance` back along both of its faces; where chamfered edges meet, the corner is bevelled. Faces cut back keep their ids; chamfer faces are new. Closed solids with flat faces only; get edge ids from get_element. Returns element, lineage and faces (the new chamfer faces). Fails with ferro.model.invalid_parameter_value (no edges, or a distance not above 0.01 mm), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (an edge not in the body, or a distance the faces have no room for).",
+        tool("chamfer_edges", "Chamfer solid edges of a Form (SketchUp / Revit chamfer): each edge becomes a flat face `distance` back along both of its faces; where chamfered edges meet, the corner is bevelled. Faces cut back keep their ids; chamfer faces are new. Closed solids with flat faces only. Edge ids come from get_element (its edges). Returns element, lineage and faces (the new chamfer faces). Fails with ferro.model.invalid_parameter_value (no edges, or a distance not above 0.01 mm), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (an edge not in the body, or a distance the faces have no room for).",
             json!({"element": id("Form id"), "edges": ids("Edge ids"), "distance": length()}), &["element", "edges", "distance"]),
-        tool("fillet_edges", "Round solid edges of a Form (SketchUp / Revit fillet): each edge becomes a round of `radius` between its two faces, faceted and smooth (one smooth group); where rounds meet, the corner is filled too. Faces cut back keep their ids; round and corner facets are new. Closed solids with flat faces only; get edge ids from get_element. Returns element, lineage and faces (the new round and corner facets). Fails with ferro.model.invalid_parameter_value (no edges, or a radius not above 0.01 mm), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (an edge not in the body, a radius too small for its facets, or one the faces have no room for).",
+        tool("fillet_edges", "Round solid edges of a Form (SketchUp / Revit fillet): each edge becomes a round of `radius` between its two faces, faceted and smooth (one smooth group); where rounds meet, the corner is filled too. Faces cut back keep their ids; round and corner facets are new. Closed solids with flat faces only. Edge ids come from get_element (its edges). Returns element, lineage and faces (the new round and corner facets). Fails with ferro.model.invalid_parameter_value (no edges, or a radius not above 0.01 mm), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (an edge not in the body, a radius too small for its facets, or one the faces have no room for).",
             json!({"element": id("Form id"), "edges": ids("Edge ids"), "radius": length()}), &["element", "edges", "radius"]),
         tool("thicken_faces", "Move faces of a Form together along their normals (SketchUp Joint Push Pull): `distance` is signed (+ outward, - inward), the faces move as one set and the faces around them are extended or trimmed to meet them. Every face that survives keeps its id. Closed solids with flat faces only; get face ids from get_element. Returns element, lineage and faces (new faces, if any). Fails with ferro.model.invalid_parameter_value (no faces, or a distance within 0.01 mm of 0), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (a face not in the body, or a distance moving faces in past the material behind them).",
             json!({"element": id("Form id"), "faces": ids("Face ids"), "distance": length()}), &["element", "faces", "distance"]),
-        tool("follow_me", "Sweep a flat face of a Form along a path and unite the result into the same Form (SketchUp Follow Me). path is exactly one of {edges: [edge ids of the same Form, end to end in any order, open or closed]} or {curve: model curve id, followed as drawn}. Straight edges give a mitred solid; a curved path uses the kernel's sweep. Get face and edge ids from get_element. Returns element, lineage and faces (the new faces). Fails with ferro.model.invalid_parameter_value (a face not in the Form or not flat, no path edges, an edge not in the Form or given twice, a path that branches or falls apart), ferro.model.wrong_type (a curve that is not a model curve), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (a path turning too tightly for the profile, or a profile lying along it).",
+        tool("follow_me", "Sweep a flat face of a Form along a path and unite the result into the same Form (SketchUp Follow Me). path is exactly one of {edges: [edge ids of the same Form, end to end in any order, open or closed]} or {curve: model curve id, followed as drawn}. Straight edges give a mitred solid; a curved path uses the kernel's sweep. Face and edge ids come from get_element (its faces and edges). Returns element, lineage and faces (the new faces). Fails with ferro.model.invalid_parameter_value (a face not in the Form or not flat, no path edges, an edge not in the Form or given twice, a path that branches or falls apart), ferro.model.wrong_type (a curve that is not a model curve), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (a path turning too tightly for the profile, or a profile lying along it).",
             json!({"element": id("Form id"), "face": {"type": "integer", "description": "Face of the Form to sweep (the profile)"}, "path": {"type": "object", "description": "Exactly one of edges or curve", "properties": {"edges": ids("Path edge ids"), "curve": id("Model curve id")}}}), &["element", "face", "path"]),
         tool("outer_shell", "Keep only the outer shell of a Form (SketchUp Outer Shell): with other, the target becomes the outer skin of target plus other; without it, the target alone is cleaned. Void shells and solids inside a void are dropped. Closed solids with flat faces only. The other Form is deleted unless keep_other is true. Faces of the target that survive keep their ids; returns element, other_deleted, lineage and faces as unite_forms. Fails with ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable (with other only) or the kernel's codes.",
             json!({"target": id("Form to keep the outer shell of"), "other": id("Optional Form to add first"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target"]),
@@ -501,7 +501,7 @@ pub fn list() -> Vec<Value> {
         // Read-only and session tools.
         tool("list_elements", "Summarise the model: id, uid, name, category, level, faces, area (m²), volume (m³). Optional category filter. `combination` shows the model as seen with design options (elements added by an option carry design_option).",
             json!({"category": {"type":"string"}, "combination": design_option::combination_schema("Optional view (default: the shared model)")}), &[]),
-        tool("get_element", "Full detail of one element, including each face id with its normal, area and centre (use for push_pull_face).",
+        tool("get_element", "Full detail of one element, including each face id with its normal, area and centre (use for push_pull_face). An element whose body is a Form (a free Form, or one switched to direct geometry) also lists edges: each edge id with faces (the two face ids on its sides, null for an open side), vertices (its two vertex ids), start_mm, end_mm, soft and hidden (use for the edge tools and move_geometry). An edge keeps its id while its two vertices stay; a command that splits or joins edges (imprint_face, merge_coplanar_faces, booleans) makes new ids, so read edges again after one.",
             json!({"element": id("Element id")}), &["element"]),
         tool("undo", "Undo the last change.", json!({}), &[]),
         tool("redo", "Redo the last undone change.", json!({}), &[]),
@@ -1318,6 +1318,29 @@ fn bim_dims(e: &ferro_core::Element, m: &mut Map<String, Value>) {
     }
 }
 
+/// Edges of a Form's body for `get_element`: id, the faces on its two sides
+/// (`null` for an open side), its vertices, end points in mm, soft and hidden.
+fn form_edges(body: &ferro_core::topo::Body) -> Value {
+    let p = |q: ferro_core::Point3| json!([round(q.x), round(q.y), round(q.z)]);
+    let edges: Vec<Value> = body
+        .edges()
+        .map(|(eid, a, b)| {
+            let faces = body.edge_faces(eid).unwrap_or([None, None]);
+            let vertices = body.edge_vertices(eid).map(|(va, vb)| json!([va, vb]));
+            json!({
+                "edge": eid,
+                "faces": faces,
+                "vertices": vertices,
+                "start_mm": p(a),
+                "end_mm": p(b),
+                "soft": body.is_soft(eid),
+                "hidden": body.is_hidden(eid),
+            })
+        })
+        .collect();
+    json!(edges)
+}
+
 /// Full element detail (`get_element`).
 pub fn detail(doc: &Document, id: ElementId) -> Result<Value, String> {
     let e = doc
@@ -1339,6 +1362,9 @@ pub fn detail(doc: &Document, id: ElementId) -> Result<Value, String> {
             })
             .collect();
         v["faces"] = json!(faces);
+        if let Some(f) = e.as_form() {
+            v["edges"] = form_edges(&f.body);
+        }
         if let Some(bb) = g.bounding_box() {
             v["bounding_box_mm"] = json!({"min": [bb.min.x, bb.min.y, bb.min.z], "max": [bb.max.x, bb.max.y, bb.max.z]});
         }
@@ -2441,6 +2467,165 @@ mod tests {
             "erase_edges",
             json!({"element": id, "edges": [top]}),
         );
+    }
+
+    /// `get_element` of a Form lists its edges (id, faces, vertices, ends in
+    /// mm, soft, hidden), and those ids work in the edge tools, at 5 km too;
+    /// an element switched to direct geometry lists them, a parametric one
+    /// does not.
+    #[test]
+    fn get_element_lists_form_edges_that_the_edge_tools_take() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [5_000_000, 5_000_000, 0], "width": "1m", "depth": "2m", "height": "3m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let d = ok(&mut s, "get_element", json!({"element": id}));
+        let edges = d["edges"].as_array().expect("edges").clone();
+        assert_eq!(edges.len(), 12, "{d}");
+        let faces: Vec<Value> = d["faces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["face"].clone())
+            .collect();
+        for e in &edges {
+            let fs = e["faces"].as_array().unwrap();
+            assert_eq!(fs.len(), 2, "{e}");
+            assert!(fs.iter().all(|f| faces.contains(f)), "{e}");
+            assert_ne!(fs[0], fs[1], "{e}");
+            assert_eq!(e["vertices"].as_array().map(Vec::len), Some(2), "{e}");
+            assert_eq!((&e["soft"], &e["hidden"]), (&json!(false), &json!(false)));
+            for end in ["start_mm", "end_mm"] {
+                let p: Vec<f64> = serde_json::from_value(e[end].clone()).unwrap();
+                let on = |v: f64, lo: f64, hi: f64| (v - lo).abs() < 1e-6 || (v - hi).abs() < 1e-6;
+                assert!(
+                    on(p[0], 5e6, 5e6 + 1000.0)
+                        && on(p[1], 5e6, 5e6 + 2000.0)
+                        && on(p[2], 0.0, 3000.0),
+                    "{e}"
+                );
+            }
+        }
+        let top: Vec<Value> = edges
+            .iter()
+            .filter(|e| e["start_mm"][2] == json!(3000.0) && e["end_mm"][2] == json!(3000.0))
+            .map(|e| e["edge"].clone())
+            .collect();
+        assert_eq!(top.len(), 4, "{d}");
+        ok(
+            &mut s,
+            "soften_edges",
+            json!({"element": id, "edges": [top[0]]}),
+        );
+        ok(
+            &mut s,
+            "hide_edges",
+            json!({"element": id, "edges": [top[1]]}),
+        );
+        let d = ok(&mut s, "get_element", json!({"element": id}));
+        let row = |e: &Value| {
+            d["edges"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["edge"] == *e)
+                .cloned()
+                .unwrap()
+        };
+        assert_eq!(
+            (&row(&top[0])["soft"], &row(&top[0])["hidden"]),
+            (&json!(true), &json!(false))
+        );
+        assert_eq!(
+            (&row(&top[1])["soft"], &row(&top[1])["hidden"]),
+            (&json!(false), &json!(true))
+        );
+        let top_face = d["faces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["normal"] == json!([0.0, 0.0, 1.0]))
+            .map(|f| f["face"].clone())
+            .unwrap();
+        ok(
+            &mut s,
+            "erase_faces",
+            json!({"element": id, "faces": [top_face]}),
+        );
+        let d = ok(&mut s, "get_element", json!({"element": id}));
+        let open = d["edges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["faces"].as_array().unwrap().contains(&Value::Null))
+            .count();
+        assert_eq!(open, 4, "an open box has four edges with one face: {d}");
+
+        ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        );
+        ok(
+            &mut s,
+            "create_walls",
+            json!({"points": [[0, 0], ["4m", 0]]}),
+        );
+        let rows = ok(&mut s, "list_elements", json!({}));
+        let wall = rows["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["body"] == "wall")
+            .map(|e| e["id"].clone())
+            .unwrap();
+        let d = ok(&mut s, "get_element", json!({"element": wall}));
+        assert!(
+            d.get("edges").is_none(),
+            "a parametric wall has no edges: {d}"
+        );
+        ok(
+            &mut s,
+            "set_geometry_source",
+            json!({"element": wall, "source": "direct"}),
+        );
+        let d = ok(&mut s, "get_element", json!({"element": wall}));
+        let e = d["edges"][0]["edge"].clone();
+        assert_eq!(d["edges"].as_array().map(Vec::len), Some(12), "{d}");
+        ok(&mut s, "hide_edges", json!({"element": wall, "edges": [e]}));
+    }
+
+    /// Every tool that takes edge or vertex ids names get_element, and
+    /// get_element's description says it lists edges with their vertices.
+    #[test]
+    fn edge_tools_name_get_element_as_the_source_of_edge_ids() {
+        let tools = list();
+        let get = tools.iter().find(|t| t["name"] == "get_element").unwrap();
+        let d = get["description"].as_str().unwrap();
+        for k in ["edges", "vertices", "start_mm", "end_mm", "soft", "hidden"] {
+            assert!(d.contains(k), "get_element description lacks {k}: {d}");
+        }
+        let is_ids = |v: &Value| v["type"] == "array" && v["items"]["type"] == "integer";
+        let mut checked = 0;
+        for t in &tools {
+            let props = &t["inputSchema"]["properties"];
+            let takes = ["edges", "vertices"]
+                .iter()
+                .any(|k| is_ids(&props[k]) || is_ids(&props["path"]["properties"][k]));
+            if takes {
+                checked += 1;
+                let desc = t["description"].as_str().unwrap_or("");
+                assert!(
+                    desc.contains("get_element"),
+                    "{} takes ids but does not name get_element",
+                    t["name"]
+                );
+            }
+        }
+        assert!(checked >= 10, "edge-id tools found: {checked}");
     }
 
     /// The edge clean-up tools (ADR 0030 amendment 4) take edge and face
