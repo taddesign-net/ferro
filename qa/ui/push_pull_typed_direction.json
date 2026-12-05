@@ -1,0 +1,395 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1400,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 2000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_project_name",
+    "name": "Typed direction"
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "push_pull"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    495
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "01-ghost-in"
+  },
+  {
+   "do": "text",
+   "text": "300"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "undo_label": "Push/Pull",
+   "tool_active": "push_pull"
+  },
+  {
+   "do": "move",
+   "at": [
+    700,
+    700
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "02-typed-300-pushed-in"
+  },
+  {
+   "do": "key",
+   "name": "Z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set project name",
+   "tool_active": "push_pull"
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    390
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "03-ghost-out"
+  },
+  {
+   "do": "text",
+   "text": "300"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "undo_label": "Push/Pull"
+  },
+  {
+   "do": "move",
+   "at": [
+    700,
+    700
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "04-typed-300-pulled-out"
+  },
+  {
+   "do": "key",
+   "name": "Z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set project name",
+   "tool_active": "push_pull"
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    495
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "text",
+   "text": "-300"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "undo_label": "Push/Pull"
+  },
+  {
+   "do": "move",
+   "at": [
+    700,
+    700
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "05-ghost-in-typed-minus-300-pulled-out"
+  },
+  {
+   "do": "key",
+   "name": "Z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set project name",
+   "tool_active": "push_pull"
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "text",
+   "text": "300"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "undo_label": "Push/Pull"
+  },
+  {
+   "do": "move",
+   "at": [
+    700,
+    700
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "06-no-ghost-typed-300-pulled-out"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

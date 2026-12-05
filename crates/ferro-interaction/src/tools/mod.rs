@@ -746,6 +746,8 @@ struct PushPullDrag {
     face: FaceId,
     start: Point3,
     normal: UnitVec3,
+    /// The committed push's direction (±1), when amending it.
+    sign: Option<f64>,
 }
 
 #[derive(Debug, Clone)]
@@ -863,6 +865,10 @@ pub struct ToolState {
 fn is_point_snap(k: SnapKind) -> bool {
     k.is_point()
 }
+
+/// The shortest push a click commits (mm); a ghost this far in sets the
+/// typed direction.
+const MIN_PUSH_MM: f64 = 1.0;
 
 /// Signed distance along `normal` from `start` that a face drag sets (mm),
 /// for Push/Pull and shape handles.
@@ -1791,6 +1797,18 @@ impl ToolState {
         distance_along(d.start, d.normal, ctx.snap, &ctx.ray)
     }
 
+    /// The direction a typed Push/Pull distance follows (SketchUp): −1
+    /// while the ghost pushes in, else +1 (no ghost yet: pull out).
+    fn pp_typed_sign(&self, ctx: &ToolCtx) -> f64 {
+        if let Some(s) = self.drag.as_ref().and_then(|d| d.sign) {
+            return s;
+        }
+        match self.pp_distance(ctx) {
+            Some(d) if d <= -MIN_PUSH_MM => -1.0,
+            _ => 1.0,
+        }
+    }
+
     /// Section being placed: the clicked face's plane moved to the cursor
     /// along its normal (the outside of the face is cut away).
     pub fn section_preview(&self, ctx: &ToolCtx) -> Option<SectionPlane> {
@@ -2004,7 +2022,7 @@ impl ToolState {
             ToolKind::PushPull => {
                 let d = self.drag.as_ref()?;
                 let dist = self.pp_distance(ctx)?;
-                (dist.abs() >= 1.0).then(|| {
+                (dist.abs() >= MIN_PUSH_MM).then(|| {
                     PushPullFace {
                         element: d.element,
                         face: d.face,
@@ -2934,6 +2952,7 @@ impl ToolState {
                                 face,
                                 start: s.point,
                                 normal,
+                                sign: None,
                             });
                         }
                     }
@@ -3286,6 +3305,9 @@ impl ToolState {
     pub fn typed(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
         if !self.is_active() && !text.trim().is_empty() && self.amend_depth.is_some() {
             if let Some(mut base) = self.amend.clone() {
+                if let (Some(d), Some(last)) = (base.drag.as_mut(), self.last_push) {
+                    d.sign = Some(if last < 0.0 { -1.0 } else { 1.0 });
+                }
                 if let Ok(ToolEvent::Commit(c)) = base.typed_value(text, ctx) {
                     return Ok(ToolEvent::Amend(Box::new(c)));
                 }
@@ -3536,13 +3558,14 @@ impl ToolState {
                 }))
             }
             ToolKind::PushPull => {
+                let dist = vals[0] * self.pp_typed_sign(ctx);
                 let d = self.drag.take().ok_or("click a face first")?;
-                self.last_push = Some(vals[0]);
+                self.last_push = Some(dist);
                 Ok(ToolEvent::Commit(
                     PushPullFace {
                         element: d.element,
                         face: d.face,
-                        distance: Length::from_mm(vals[0]),
+                        distance: Length::from_mm(dist),
                         new_start_face: self.new_start,
                     }
                     .into(),
