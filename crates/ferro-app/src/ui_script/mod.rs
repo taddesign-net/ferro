@@ -827,7 +827,6 @@ pub fn copy_name(name: &Path, n: u32) -> PathBuf {
     }
 }
 
-/// The latest status message, for a failed command or open.
 /// The folded group of the shown Ribbon tab that holds entry `id`: its
 /// drawn key (`group:<caption>`) and rect, when it is on screen and clear.
 fn folded_group(app: &FerroApp, ctx: &egui::Context, id: &str) -> Option<(String, egui::Rect)> {
@@ -843,6 +842,7 @@ fn folded_group(app: &FerroApp, ctx: &egui::Context, id: &str) -> Option<(String
         })
 }
 
+/// The latest status message, for a failed command or open.
 fn last_message(app: &FerroApp) -> String {
     app.messages
         .last()
