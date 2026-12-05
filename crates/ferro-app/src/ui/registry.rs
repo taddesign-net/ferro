@@ -108,6 +108,10 @@ pub enum AppCommand {
     MepCaps,
     /// Place the fittings again at the ends of the selected MEP curves.
     RegenerateMepFittings,
+    /// Revit's `+` on a fitting: the selected elbow becomes a tee.
+    UpgradeFitting,
+    /// Revit's `−` on a fitting: the selected tee becomes an elbow.
+    DowngradeFitting,
     /// Close every View tab but the active one (Revit Close Inactive).
     CloseInactiveViews,
     /// Tag All Not Tagged in the active view (`create_annotation_tags`).
@@ -154,6 +158,27 @@ fn selected_mep_curves(app: &FerroApp) -> Vec<ferro_core::ElementId> {
         .collect();
     v.sort();
     v
+}
+
+/// The one selected pipe, duct, cable tray or conduit fitting.
+fn selected_fitting(app: &FerroApp) -> Option<ferro_core::ElementId> {
+    single_selected(app).filter(|id| {
+        app.doc().get(*id).is_some_and(|e| {
+            e.as_family_instance().is_some()
+                && ferro_core::model::mep::fitting::is_fitting_category(e.category)
+        })
+    })
+}
+
+/// Whether the one selected fitting can change by `plan`.
+fn fitting_changes(
+    app: &FerroApp,
+    plan: fn(
+        &ferro_core::model::Document,
+        ferro_core::ElementId,
+    ) -> Result<ferro_core::model::mep::resolve::ChangePlan, String>,
+) -> bool {
+    selected_fitting(app).is_some_and(|id| plan(app.doc(), id).is_ok())
 }
 
 /// Disabled reason shared by commands that act on the selection.
@@ -243,6 +268,8 @@ impl AppCommand {
             C::SystemBrowser => 53,
             C::CreateSystem => 54,
             C::WorkPlane(_) => 55,
+            C::UpgradeFitting => 56,
+            C::DowngradeFitting => 57,
         }
     }
 
@@ -290,6 +317,8 @@ impl AppCommand {
             C::Worksets,
             C::MepCaps,
             C::RegenerateMepFittings,
+            C::UpgradeFitting,
+            C::DowngradeFitting,
             C::CloseInactiveViews,
             C::TagAll,
             C::LoadFamily,
@@ -368,6 +397,14 @@ impl AppCommand {
             C::RegenerateMepFittings => ok_if(
                 !selected_mep_curves(app).is_empty(),
                 "Select pipes, ducts, cable trays or conduits first",
+            ),
+            C::UpgradeFitting => ok_if(
+                fitting_changes(app, ferro_core::model::mep::resolve::upgrade_plan),
+                "Select an elbow joined to two curves, with a tee rule for its size",
+            ),
+            C::DowngradeFitting => ok_if(
+                fitting_changes(app, ferro_core::model::mep::resolve::downgrade_plan),
+                "Select a tee whose only open end is a run end, with an elbow rule for its size",
             ),
             C::CloseInactiveViews => ok_if(app.view_tabs().len() > 1, "Only one view is open"),
             C::TagAll => ok_if(app.active_view().is_some(), "Open a view first"),
@@ -834,6 +871,22 @@ impl FerroApp {
                     if Some(t.view) != active {
                         self.close_view_tab(t.view);
                     }
+                }
+            }
+            C::UpgradeFitting | C::DowngradeFitting => {
+                let Some(element) = selected_fitting(self) else {
+                    return;
+                };
+                let tool = if c == C::UpgradeFitting {
+                    "upgrade_fitting"
+                } else {
+                    "downgrade_fitting"
+                };
+                if let Ok(cmd) = ferro_core::AnyCommand::from_tool(
+                    tool,
+                    &serde_json::json!({ "element": element }),
+                ) {
+                    self.run(cmd);
                 }
             }
             C::RegenerateMepFittings => {
@@ -1486,6 +1539,26 @@ pub const ENTRIES: &[RegistryEntry] = &[
         icon: Icon::Panels,
         tip: "Open the System Browser: systems, their members and warnings",
         run: App(A::SystemBrowser),
+        ..E
+    },
+    RegistryEntry {
+        id: "upgrade_fitting",
+        label: "Upgrade",
+        long: "Upgrade fitting",
+        icon: Icon::FittingUpgrade,
+        tip: "Turn the selected elbow into a tee, the new end left open (Revit +)",
+        run: App(A::UpgradeFitting),
+        mcp: &["upgrade_fitting"],
+        ..E
+    },
+    RegistryEntry {
+        id: "downgrade_fitting",
+        label: "Downgrade",
+        long: "Downgrade fitting",
+        icon: Icon::FittingDowngrade,
+        tip: "Turn the selected tee with one open run end back into an elbow (Revit −)",
+        run: App(A::DowngradeFitting),
+        mcp: &["downgrade_fitting"],
         ..E
     },
     RegistryEntry {
@@ -2884,6 +2957,10 @@ fn mep_selected(app: &FerroApp) -> bool {
     !selected_mep_curves(app).is_empty()
 }
 
+fn mep_or_fitting_selected(app: &FerroApp) -> bool {
+    mep_selected(app) || selected_fitting(app).is_some()
+}
+
 fn curves_selected(app: &FerroApp) -> bool {
     let doc = app.doc();
     app.interaction.selection().iter().any(|id| {
@@ -3136,7 +3213,10 @@ pub const RIBBON: &[TabLayout] = &[
             ),
             group(
                 "Fittings",
-                &[Stack(&["mep_caps", "regenerate_mep_fittings"])],
+                &[
+                    Stack(&["mep_caps", "regenerate_mep_fittings"]),
+                    Stack(&["upgrade_fitting", "downgrade_fitting"]),
+                ],
             ),
             group(
                 "Systems",
@@ -3341,9 +3421,12 @@ pub const RIBBON: &[TabLayout] = &[
             group("Wall", &[Stack(&["wall_joins"])]).when(wall_selected),
             group(
                 "Fittings",
-                &[Stack(&["mep_caps", "regenerate_mep_fittings"])],
+                &[
+                    Stack(&["mep_caps", "regenerate_mep_fittings"]),
+                    Stack(&["upgrade_fitting", "downgrade_fitting"]),
+                ],
             )
-            .when(mep_selected),
+            .when(mep_or_fitting_selected),
             CURVES.when(curves_selected),
             RENOVATION,
             group("Selection", &[Stack(&["clear_selection"])]),

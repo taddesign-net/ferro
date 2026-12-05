@@ -1,0 +1,130 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_pipe",
+    "points": [
+     [
+      0,
+      0,
+      2700
+     ],
+     [
+      4000,
+      0,
+      2700
+     ],
+     [
+      4000,
+      3000,
+      2700
+     ]
+    ],
+    "size": {
+     "diameter": 100
+    }
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "select",
+   "category": "pipe_fittings"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "01-elbow-selected"
+  },
+  {
+   "do": "click_registry",
+   "id": "group:fittings"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "hover",
+   "id": "downgrade_fitting"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "02-downgrade-disabled-on-elbow"
+  },
+  {
+   "do": "click_registry",
+   "id": "upgrade_fitting"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "assert",
+   "undo_label": "Upgrade fitting"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-tee"
+  },
+  {
+   "do": "click_registry",
+   "id": "group:fittings"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "downgrade_fitting"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "04-elbow-again"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Downgrade fitting"
+  }
+ ]
+}

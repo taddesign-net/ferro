@@ -1139,6 +1139,8 @@ any_command!(
     ConnectMep,
     CreateMepCaps,
     RegenerateMepFittings,
+    UpgradeFitting,
+    DowngradeFitting,
     CreateMepSystemType,
     SetMepSystemType,
     CreateMepSystem,

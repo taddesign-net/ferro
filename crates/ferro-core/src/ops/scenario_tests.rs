@@ -113,6 +113,8 @@ struct Fx {
     conduit: ElementId,
     flex_pipe: ElementId,
     flex_duct: ElementId,
+    /// A tee at y = 74 m from an upgraded elbow: its `c2` is open.
+    tee: ElementId,
 }
 
 impl Fx {
@@ -428,6 +430,14 @@ impl Fx {
             "erase_faces",
             json!({"element": clean, "faces": [bottom]}),
         );
+        let tee_run = run(
+            &mut s,
+            "create_pipe",
+            json!({"level": l1, "points": [p(0.0, 74_000.0, 3000.0), p(2000.0, 74_000.0, 3000.0), p(2000.0, 76_000.0, 3000.0)], "size": {"diameter": 50}}),
+        );
+        let tee: ElementId =
+            serde_json::from_value(tee_run.output["fittings"][0].clone()).expect("elbow");
+        run(&mut s, "upgrade_fitting", json!({"element": tee}));
         let ws = id(&run(&mut s, "create_workset", json!({"name": "Workset1"})));
         let ws2 = id(&run(&mut s, "create_workset", json!({"name": "Shell"})));
         let wp = id(&run(
@@ -497,6 +507,7 @@ impl Fx {
             conduit,
             flex_pipe,
             flex_duct,
+            tee,
             ws,
             ws2,
             wp,
@@ -1775,6 +1786,26 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             json!({"view": f.view, "work_plane": bx}),
             "ferro.model.wrong_type",
         ),
+        (
+            "upgrade_fitting",
+            json!({"element": f.tee}),
+            "ferro.mep.fitting_not_changeable",
+        ),
+        (
+            "upgrade_fitting",
+            json!({"element": f.pipe}),
+            "ferro.mep.fitting_not_changeable",
+        ),
+        (
+            "downgrade_fitting",
+            json!({"element": fixture_elbow(&f)}),
+            "ferro.mep.fitting_not_changeable",
+        ),
+        (
+            "downgrade_fitting",
+            json!({"element": 9999}),
+            "ferro.model.not_found",
+        ),
     ];
     let mut failures = Vec::new();
     for (tool, args, code) in cases {
@@ -2112,6 +2143,14 @@ fn every_tool_survives_empty_and_junk_arguments() {
 // ----------------------------------------------- 1d. wrong element kinds
 
 /// One valid call per command (built on the fixture).
+/// The fixture's elbow, between `pipe` and `pipe2`.
+fn fixture_elbow(f: &Fx) -> ElementId {
+    crate::model::mep::resolve::connected_to(f.s.doc(), f.pipe, 1)
+        .first()
+        .map(|(e, _)| *e)
+        .expect("elbow")
+}
+
 fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
     let bx_top = f.top(f.bx);
     let wall_top = f.top(f.wall);
@@ -2804,6 +2843,8 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         ),
         ("create_mep_caps", json!({"elements": [f.pipe]})),
         ("regenerate_mep_fittings", json!({"elements": [f.pipe]})),
+        ("upgrade_fitting", json!({"element": fixture_elbow(f)})),
+        ("downgrade_fitting", json!({"element": f.tee})),
         (
             "create_mep_system_type",
             json!({"name": "Supply air", "classification": "supply_air", "abbreviation": "SA"}),

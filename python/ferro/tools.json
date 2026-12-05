@@ -2595,7 +2595,7 @@
       "name": "set_opening"
     },
     {
-      "description": "Change a wall: start + end (+ mid for a curved wall), base_offset, height (fixed top) or top_level (+ top_offset), location_line, join_start / join_end. Walls whose ends meet join automatically (L mitre, T); join_start / join_end = \"disallow\" keeps that end square and unjoined (Revit Disallow Join), \"auto\" allows it again. Omitted fields keep their value.",
+      "description": "Change a wall: start + end (+ mid for a curved wall), base_offset, height (fixed top) or top_level (+ top_offset), location_line, join_start / join_end. Walls whose ends meet join automatically (L mitre, T); join_start / join_end = \"disallow\" keeps that end square and unjoined (Revit Disallow Join), \"auto\" allows it again. Omitted fields keep their value. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
       "inputSchema": {
         "properties": {
           "base_offset": {
@@ -2646,6 +2646,10 @@
               "disallow"
             ],
             "type": "string"
+          },
+          "level": {
+            "description": "Move to this level (Revit Base Constraint); offsets are kept, so the element moves by the difference in elevation. Fails with ferro.model.not_a_level, or ferro.model.level_from_host for an element that takes its level from its host (a hosted railing, a wall foundation)",
+            "type": "integer"
           },
           "location_line": {
             "enum": [
@@ -2704,7 +2708,7 @@
       "name": "set_wall"
     },
     {
-      "description": "Change a floor's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value.",
+      "description": "Change a floor's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
       "inputSchema": {
         "properties": {
           "floor": {
@@ -2735,6 +2739,10 @@
               "integer",
               "string"
             ]
+          },
+          "level": {
+            "description": "Move to this level (Revit Base Constraint); offsets are kept, so the element moves by the difference in elevation. Fails with ferro.model.not_a_level, or ferro.model.level_from_host for an element that takes its level from its host (a hosted railing, a wall foundation)",
+            "type": "integer"
           },
           "offset": {
             "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
@@ -4916,7 +4924,7 @@
       "name": "create_foundation"
     },
     {
-      "description": "Change a foundation; omitted fields keep their value: location / rotation (isolated), wall (wall foundation: move it to another wall), outline / holes (slab), offset. Swap its type with set_element_type (same kind). Moving a pinned foundation is refused (ferro.model.pinned).",
+      "description": "Change a foundation; omitted fields keep their value: location / rotation (isolated), wall (wall foundation: move it to another wall), outline / holes (slab), offset. Swap its type with set_element_type (same kind). Moving a pinned foundation is refused (ferro.model.pinned). `level` moves it to another level with its offsets kept (Revit Base Constraint); a wall foundation takes its level from its wall (ferro.model.level_from_host).",
       "inputSchema": {
         "properties": {
           "foundation": {
@@ -4947,6 +4955,10 @@
               "integer",
               "string"
             ]
+          },
+          "level": {
+            "description": "Move to this level (Revit Base Constraint); offsets are kept, so the element moves by the difference in elevation. Fails with ferro.model.not_a_level, or ferro.model.level_from_host for an element that takes its level from its host (a hosted railing, a wall foundation)",
+            "type": "integer"
           },
           "location": {
             "description": "Pad centre in plan [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
@@ -5380,7 +5392,7 @@
       "name": "create_column"
     },
     {
-      "description": "Change a column; omitted fields keep their value. `height` makes the top unconnected, `top_level` attaches it; `slant_top` slants a structural column, `vertical: true` straightens it. Moving location / slant_top is refused on a pinned column (ferro.model.pinned).",
+      "description": "Change a column; omitted fields keep their value. `height` makes the top unconnected, `top_level` attaches it; `slant_top` slants a structural column, `vertical: true` straightens it. Moving location / slant_top is refused on a pinned column (ferro.model.pinned). `level` moves it to another level with its offsets kept (Revit Base Constraint).",
       "inputSchema": {
         "properties": {
           "base_offset": {
@@ -5407,6 +5419,10 @@
               "integer",
               "string"
             ]
+          },
+          "level": {
+            "description": "Move to this level (Revit Base Constraint); offsets are kept, so the element moves by the difference in elevation. Fails with ferro.model.not_a_level, or ferro.model.level_from_host for an element that takes its level from its host (a hosted railing, a wall foundation)",
+            "type": "integer"
           },
           "location": {
             "description": "Base point in plan [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
@@ -5835,7 +5851,7 @@
       "name": "create_beam"
     },
     {
-      "description": "Change a beam; omitted fields keep their value. New start / end replace the curve's ends (an arc needs `mid` or `straight: true`); `mid` makes it an arc. Moving it is refused on a pinned beam.",
+      "description": "Change a beam; omitted fields keep their value. New start / end replace the curve's ends (an arc needs `mid` or `straight: true`); `mid` makes it an arc. Moving it is refused on a pinned beam. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
       "inputSchema": {
         "properties": {
           "beam": {
@@ -5860,6 +5876,10 @@
               "integer",
               "string"
             ]
+          },
+          "level": {
+            "description": "Move to this level (Revit Base Constraint); offsets are kept, so the element moves by the difference in elevation. Fails with ferro.model.not_a_level, or ferro.model.level_from_host for an element that takes its level from its host (a hosted railing, a wall foundation)",
+            "type": "integer"
           },
           "mid": {
             "description": "A point on the arc [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
@@ -10213,6 +10233,52 @@
       "name": "regenerate_mep_fittings"
     },
     {
+      "description": "Upgrade an elbow to a tee (Revit + on a fitting); only a 90° elbow upgrades for now: the fitting keeps its id and becomes the curve type's first tee (junction) rule for the size. The curve at c1 stays the main run, the curve at c2 becomes the branch (c3), and the new c2 is left open in line with c1, ready to connect. Returns {element, part: \"tee\", fittings (the fitting first, then a chained transition if any), deleted (transitions removed)}. Fails with ferro.mep.fitting_not_changeable (not a 90° elbow joined to two curves, no rule for the size, or a family that cannot make it) or ferro.model.not_found.",
+      "inputSchema": {
+        "properties": {
+          "element": {
+            "description": "Elbow fitting id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "element"
+        ],
+        "type": "object"
+      },
+      "name": "upgrade_fitting"
+    },
+    {
+      "description": "Downgrade a tee to an elbow (Revit - on a fitting): the tee needs exactly one open connector, a run end. The fitting keeps its id and becomes the curve type's first elbow rule for the size, joining the remaining run curve to the branch (with a transition when their sizes differ). Returns {element, part: \"elbow\", fittings (the fitting first, then a chained transition if any), deleted (transitions removed)}. Fails with ferro.mep.fitting_not_changeable (not a tee, open connectors other than one run end, no rule for the size, or a family that cannot make it) or ferro.model.not_found.",
+      "inputSchema": {
+        "properties": {
+          "element": {
+            "description": "Tee fitting id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "element"
+        ],
+        "type": "object"
+      },
+      "name": "downgrade_fitting"
+    },
+    {
       "description": "Create an MEP system type (Revit Piping / Mechanical / Electrical System Type). The category follows the classification: piping (supply_hydronic, return_hydronic, domestic_hot_water, domestic_cold_water, sanitary, vent, storm, fire_protection_wet / dry / pre_action / other, other_pipe), duct (supply_air, return_air, exhaust_air, other_air) or electrical (power, lighting, data, communication, telephone, security, fire_alarm, nurse_call, controls). `material` gives the system colour. Fails with ferro.mep.domain_mismatch (a category that does not fit), ferro.model.duplicate_name. Returns {element}.",
       "inputSchema": {
         "properties": {
@@ -11529,9 +11595,43 @@
       "name": "set_family_type"
     },
     {
-      "description": "Place one instance of a family type at `point`. Give `type`, or `family` + `type_name` (a catalog type not loaded yet is created). Hosts follow the family: level-based (z = level + offset; offset defaults to point z above the level), work_plane / face (`host` {element, face}), wall (`host` {element}: position along the wall from point, offset above the wall base, e.g. a window sill; a door or window cuts the wall), floor / ceiling / roof (`host` {element}). rotation in degrees about Z; flip_hand / flip_facing mirror the family. Fails with ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall / overlap / curved_host. Returns {element, type}.",
+      "description": "Place one instance of a family type at `point`. Give `type`, or `family` + `type_name` (a catalog type not loaded yet is created). Hosts follow the family: level-based (z = level + offset; offset defaults to point z above the level), work_plane / face (`host` {element, face}), wall (`host` {element}: position along the wall from point, offset above the wall base, e.g. a window sill; a door or window cuts the wall), floor / ceiling / roof (`host` {element}). rotation in degrees about Z; flip_hand / flip_facing mirror the family. Fails with ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall / overlap / curved_host. `connect` joins the new instance's connectors to other MEP elements in the same undo step, by the connect_mep rules (each {connector: index in the family's definition order, target}); if any pair fails with its ferro.mep.* code (e.g. cannot_connect, connector_in_use), nothing is placed. Returns {element, type}.",
       "inputSchema": {
         "properties": {
+          "connect": {
+            "description": "Connections made with the placement (ADR 0019 §12.3)",
+            "items": {
+              "properties": {
+                "connector": {
+                  "description": "Connector of the new instance (family definition order)",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "target": {
+                  "description": "What it connects to: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+                  "properties": {
+                    "connector": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "element": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "element"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "connector",
+                "target"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "family": {
             "description": "Family id (with type_name)",
             "type": "integer"
@@ -11592,6 +11692,15 @@
           },
           "type_name": {
             "type": "string"
+          },
+          "up": {
+            "description": "Up direction [x, y, z] of a work-plane family placed without a host (model coordinates, any non-zero length); tilts the instance, e.g. a valve on a sloped pipe",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
           },
           "values": {
             "description": "Values by parameter name: lengths as numbers (mm) or strings with units (\"0.9m\"), angles in degrees, yes / no as booleans, text as strings; null resets one.",
@@ -11966,7 +12075,7 @@
       "name": "create_roof"
     },
     {
-      "description": "Change a roof; omitted fields keep their value. points replaces the footprint (edge settings kept when the count matches, else every edge slopes); edges replaces the edge settings (e.g. [{}, {\"defines_slope\": false}, {}, {\"defines_slope\": false}] turns a hip into a gable); slope sets every slope-defining edge; overhang sets every edge; cut_off null removes the cut-off. profile, extrusion_start, extrusion_end edit a roof by extrusion. Returns {element}.",
+      "description": "Change a roof; omitted fields keep their value. points replaces the footprint (edge settings kept when the count matches, else every edge slopes); edges replaces the edge settings (e.g. [{}, {\"defines_slope\": false}, {}, {\"defines_slope\": false}] turns a hip into a gable); slope sets every slope-defining edge; overhang sets every edge; cut_off null removes the cut-off. profile, extrusion_start, extrusion_end edit a roof by extrusion. Returns {element}. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
       "inputSchema": {
         "properties": {
           "base_offset": {
@@ -12031,6 +12140,10 @@
               "integer",
               "string"
             ]
+          },
+          "level": {
+            "description": "Move to this level (Revit Base Constraint); offsets are kept, so the element moves by the difference in elevation. Fails with ferro.model.not_a_level, or ferro.model.level_from_host for an element that takes its level from its host (a hosted railing, a wall foundation)",
+            "type": "integer"
           },
           "overhang": {
             "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
@@ -12330,7 +12443,7 @@
       "name": "create_ceiling"
     },
     {
-      "description": "Change a ceiling's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value. Returns {element}.",
+      "description": "Change a ceiling's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value. Returns {element}. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
       "inputSchema": {
         "properties": {
           "ceiling": {
@@ -12361,6 +12474,10 @@
               "integer",
               "string"
             ]
+          },
+          "level": {
+            "description": "Move to this level (Revit Base Constraint); offsets are kept, so the element moves by the difference in elevation. Fails with ferro.model.not_a_level, or ferro.model.level_from_host for an element that takes its level from its host (a hosted railing, a wall foundation)",
+            "type": "integer"
           },
           "offset": {
             "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
@@ -12739,7 +12856,7 @@
       "name": "create_stair"
     },
     {
-      "description": "Change a stair; omitted fields keep their value. runs replaces every run (landings every landing); run + run_width changes the width of one run (0 = first). riser_count 0 derives the count again. height makes the top unconnected; top_level attaches it. Railings on the stair follow it. Returns as create_stair.",
+      "description": "Change a stair; omitted fields keep their value. runs replaces every run (landings every landing); run + run_width changes the width of one run (0 = first). riser_count 0 derives the count again. height makes the top unconnected; top_level attaches it. Railings on the stair follow it. Returns as create_stair. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
       "inputSchema": {
         "properties": {
           "base_offset": {
@@ -12768,6 +12885,10 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "level": {
+            "description": "Move to this level (Revit Base Constraint); offsets are kept, so the element moves by the difference in elevation. Fails with ferro.model.not_a_level, or ferro.model.level_from_host for an element that takes its level from its host (a hosted railing, a wall foundation)",
+            "type": "integer"
           },
           "riser_count": {
             "minimum": 0,
@@ -13055,7 +13176,7 @@
       "name": "create_railing"
     },
     {
-      "description": "Change a railing; omitted fields keep their value. points gives it its own rail (detached from any host); host puts it on a stair or floor. side and offset place a hosted railing.",
+      "description": "Change a railing; omitted fields keep their value. points gives it its own rail (detached from any host); host puts it on a stair or floor. side and offset place a hosted railing. `level` moves it to another level with its offsets kept (Revit Base Constraint); a railing on a stair or floor takes its level from its host (ferro.model.level_from_host).",
       "inputSchema": {
         "properties": {
           "closed": {
@@ -13071,6 +13192,10 @@
               "integer",
               "string"
             ]
+          },
+          "level": {
+            "description": "Move to this level (Revit Base Constraint); offsets are kept, so the element moves by the difference in elevation. Fails with ferro.model.not_a_level, or ferro.model.level_from_host for an element that takes its level from its host (a hosted railing, a wall foundation)",
+            "type": "integer"
           },
           "offset": {
             "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
@@ -13186,7 +13311,7 @@
       "name": "create_room"
     },
     {
-      "description": "Change a room; omitted fields keep their value: point (may put it in another region), base_offset, upper limit (height or top_level + top_offset), number. Rename with set_name.",
+      "description": "Change a room; omitted fields keep their value: point (may put it in another region), base_offset, upper limit (height or top_level + top_offset), number. Rename with set_name. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
       "inputSchema": {
         "properties": {
           "base_offset": {
@@ -13209,6 +13334,10 @@
               "integer",
               "string"
             ]
+          },
+          "level": {
+            "description": "Move to this level (Revit Base Constraint); offsets are kept, so the element moves by the difference in elevation. Fails with ferro.model.not_a_level, or ferro.model.level_from_host for an element that takes its level from its host (a hosted railing, a wall foundation)",
+            "type": "integer"
           },
           "number": {
             "type": "string"
