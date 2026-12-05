@@ -142,9 +142,10 @@ pub(super) enum CutFailure {
 /// A closed wall's `cuts` with the station `s0` where its body starts: 0
 /// unless an opening crosses or touches the seam, else the facet point
 /// nearest the middle of the widest gap between openings (the middle when
-/// no facet point lies clear inside it, adding one vertex). Each cut is moved by a multiple of the
-/// curve length into `s0..s0 + length`, so an opening across the seam is
-/// cut on both sides of it as one hole. Sorted by station.
+/// no facet point lies clear inside it, adding one vertex). Each cut is
+/// moved by a multiple of the curve length into `s0..s0 + length`, so an
+/// opening across the seam is cut on both sides of it as one hole. Sorted
+/// by station.
 pub(super) fn seam_cuts(lay: &WallLayout, cuts: &[Cut]) -> (Vec<Cut>, f64) {
     let len = lay.length();
     let margin = tol::SHORT_CURVE_TOL * 2.0;
@@ -187,16 +188,15 @@ pub(super) fn seam_cuts(lay: &WallLayout, cuts: &[Cut]) -> (Vec<Cut>, f64) {
 }
 
 /// Stations of one face over `range`: the curve's facet points inside it,
-/// the cuts' side stations and the two ends, facet points closer than
+/// the cuts' side stations and the two ends, facet points closer than twice
 /// `SHORT_CURVE_TOL` to another station dropped. Sorted; on a closed curve
 /// the last station repeats the first point exactly.
 fn face_stations(lay: &WallLayout, range: (f64, f64), sides: &[f64]) -> Option<Vec<Station>> {
     let (u0, u1) = range;
-    let clear = |u: f64| {
-        u > u0 + tol::SHORT_CURVE_TOL
-            && u < u1 - tol::SHORT_CURVE_TOL
-            && sides.iter().all(|s| (u - s).abs() >= tol::SHORT_CURVE_TOL)
-    };
+    // Twice the short-curve tolerance: a face inside a bend is shorter
+    // than its stations, and its edges must stay above SHORT_CURVE_TOL.
+    let gap = tol::SHORT_CURVE_TOL * 2.0;
+    let clear = |u: f64| u > u0 + gap && u < u1 - gap && sides.iter().all(|s| (u - s).abs() >= gap);
     let closed = lay.curve.is_closed();
     let len = lay.length();
     let mut ts = facet_params(&lay.curve);

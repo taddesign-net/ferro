@@ -763,3 +763,38 @@ fn checks_on_a_full_circle_wall_use_the_wrapped_range() {
         );
     }
 }
+
+#[test]
+fn openings_a_margin_apart_across_the_seam_of_a_full_circle_wall() {
+    for (deg, x0) in PLACEMENTS {
+        let (s0, w, c) = ring_wall(deg, x0);
+        let len = c.length();
+        for gap in [1.0, 1.0 + 1e-3, 1.0 - 1e-3] {
+            // The gap on the seam, then one door across the seam and the
+            // gap just after it.
+            for (pa, pb) in [
+                (len - gap * 0.5 - 450.0, gap * 0.5 + 450.0),
+                (0.0, 450.0 + gap + 450.0),
+            ] {
+                let at = format!("{deg}° / {x0} / gap {gap} / {pa:.1}");
+                let mut s = Session::new(
+                    s0.doc().clone(),
+                    Box::new(SequentialIds::new(1_768_000_000_000)),
+                );
+                opening(&mut s, w, "door", pa);
+                let second = json!({"wall": w, "kind": "door", "position": pb});
+                if gap < 1.0 {
+                    refused(&mut s, "create_opening", second, "ferro.opening.overlap");
+                    continue;
+                }
+                opening_with(&mut s, second);
+                geometry(&s, w).validate_solid().expect("closed solid");
+                let mut corners = Vec::new();
+                for u in [pa - 450.0, pa + 450.0, pb - 450.0, pb + 450.0] {
+                    corners.extend(jamb(&c, u.rem_euclid(len), 0.0, 2100.0));
+                }
+                assert_vertices(&s, w, &corners, &at);
+            }
+        }
+    }
+}

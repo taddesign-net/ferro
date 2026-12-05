@@ -979,7 +979,6 @@ pub fn wall_curve_issue(doc: &Document, e: &Element, w: &Wall) -> Option<GenIssu
     r.err()
 }
 
-/// Display geometry of an opening: a door leaf or a glass pane.
 /// Station range `a..b` as pieces inside `0..len`: on a closed curve a
 /// range past either end is split at the seam.
 fn wrapped(a: f64, b: f64, closed: bool, len: f64) -> Vec<(f64, f64)> {
@@ -994,6 +993,7 @@ fn wrapped(a: f64, b: f64, closed: bool, len: f64) -> Vec<(f64, f64)> {
     }
 }
 
+/// Display geometry of an opening: a door leaf or a glass pane.
 fn opening_body(lay: &WallLayout, c: &Cut) -> Option<Body> {
     // Rigid in the tangent frame at the centre station (ADR 0001 am. 1 §4).
     let uc = (c.a + c.b) * 0.5;

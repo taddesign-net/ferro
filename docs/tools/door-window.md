@@ -46,6 +46,9 @@ The opening(s) previewed while moving; the first of an array is shown.
   opening across the seam (the curve start) is one opening cut on both
   sides of it. No `outside_host` there; an opening as long as the wall (less
   1 mm) meets itself and fails with `ferro.opening.overlap`.
+  The stored `position` is not normalised: `get_element` shows the value
+  given (e.g. `-300` or `length + 300`); only the cut and the instance use
+  it modulo the length.
 - Do not invent a family format in the tool: M5-25 / M7-7.3 own it (ADR).
 
 ## Lessons
