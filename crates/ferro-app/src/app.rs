@@ -26,6 +26,7 @@ use ferro_interaction::{Input, Interaction, Output};
 use ferro_io::FroStore;
 use ferro_snap::SnapResult;
 use ferro_tools::link::{AgentInfo, LinkRequest, LinkResponse};
+use ferro_tools::worksharing::{self, ProposalOwnership, Worksharing};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -318,6 +319,14 @@ pub struct FerroApp {
     pub(crate) path: Option<PathBuf>,
     pub(crate) store: Option<FroStore>,
     pub(crate) saved: Document,
+    /// The open document's local copy of a central (ADR 0020 §4), when workshared.
+    pub(crate) worksharing: Option<Worksharing>,
+    /// The ownership check of the open agent proposal: its commits are
+    /// checked once, at accept (ADR 0020 §3.7).
+    pub(crate) proposal_check: Option<Arc<ProposalOwnership>>,
+    /// The Collaborate dialogs: Save as Central, Create Local, Synchronize
+    /// with Central and Editing Requests.
+    pub(crate) collaborate: crate::ui::worksharing_window::CollaborateWindows,
     /// The headless interaction state (ADR 0038): the running tool, the
     /// selection and sub-selection with their history, and editing.
     pub(crate) interaction: Interaction,
@@ -514,6 +523,9 @@ impl FerroApp {
             material_draft: None,
             project_settings: None,
             manage: Default::default(),
+            worksharing: None,
+            proposal_check: None,
+            collaborate: Default::default(),
             library: Default::default(),
             egui_ctx: ctx.clone(),
             clipboard: Vec::new(),
@@ -1196,6 +1208,8 @@ impl FerroApp {
         }
         let doc = Document::new("Untitled");
         self.session.replace_document(doc.clone());
+        self.session.set_ownership(None);
+        self.worksharing = None;
         self.saved = doc;
         self.path = None;
         self.store = None;
@@ -1235,33 +1249,49 @@ impl FerroApp {
                 .map(|(d, _)| d)
                 .map_err(|e| e.to_string())
         };
+        // A local copy opens with its central's ownership check; one whose
+        // central cannot be read is not opened, as saving it as a plain
+        // file would drop its `worksharing` table.
+        let loaded = loaded.and_then(|doc| {
+            let ws = if is_json {
+                None
+            } else {
+                Worksharing::open(&p).map_err(|f| f.message)?
+            };
+            Ok((doc, ws))
+        });
         match loaded {
-            Ok(doc) => {
-                self.session.replace_document(doc.clone());
-                self.saved = doc;
-                self.store = if is_json {
-                    None
-                } else {
-                    FroStore::open(&p).ok()
-                };
+            Ok((doc, ws)) => {
+                self.session.replace_document(doc);
+                self.session
+                    .set_ownership(ws.as_ref().map(Worksharing::check));
+                self.worksharing = ws;
                 self.path = if is_json { None } else { Some(p.clone()) };
-                self.interaction.selection_mut().clear();
-                // Work on the first level, as a new project does: level-based
-                // Ribbon entries (Structural Column, Roof by Extrusion, the
-                // foundations) need one.
-                self.active_level = self.doc().levels().first().map(|e| e.id);
-                self.camera.zoom_extents(scene::doc_bounds(self.doc()));
-                // A file with views opens in its first view.
-                self.reset_views();
-                self.suggest_level_name();
-                self.end_tools_for_new_document();
-                self.show_start = false;
-                if !is_json {
-                    self.note_recent(&p);
-                }
+                self.document_opened();
                 self.say(format!("Opened {}", p.display()), false);
             }
             Err(e) => self.say(format!("Could not open {}: {e}", p.display()), true),
+        }
+    }
+
+    /// Settle the app on a document just opened from `self.path` (or from
+    /// JSON when it is `None`): autosave, selection, level, camera, views.
+    pub(crate) fn document_opened(&mut self) {
+        self.saved = self.session.doc().clone();
+        self.store = self.path.as_deref().and_then(|p| FroStore::open(p).ok());
+        self.interaction.selection_mut().clear();
+        // Work on the first level, as a new project does: level-based
+        // Ribbon entries (Structural Column, Roof by Extrusion, the
+        // foundations) need one.
+        self.active_level = self.doc().levels().first().map(|e| e.id);
+        self.camera.zoom_extents(scene::doc_bounds(self.doc()));
+        // A file with views opens in its first view.
+        self.reset_views();
+        self.suggest_level_name();
+        self.end_tools_for_new_document();
+        self.show_start = false;
+        if let Some(p) = self.path.clone() {
+            self.note_recent(&p);
         }
     }
 
@@ -1285,7 +1315,13 @@ impl FerroApp {
 
     /// Write the document to `p` and reopen the autosave store on it.
     fn save_to(&mut self, p: &std::path::Path) {
-        match ferro_io::save_fro(p, self.session.doc(), self.session.journal()) {
+        let written = match &self.worksharing {
+            // A local copy keeps its `worksharing` table, saved in place.
+            Some(w) => w.save(&self.session).map_err(|f| f.message),
+            None => ferro_io::save_fro(p, self.session.doc(), self.session.journal())
+                .map_err(|e| e.to_string()),
+        };
+        match written {
             Ok(()) => {
                 self.store = FroStore::open(p).ok();
                 self.saved = self.session.doc().clone();
@@ -1303,6 +1339,14 @@ impl FerroApp {
 
     pub(crate) fn save_as(&mut self) {
         if self.hold_for_script(python::UserAction::SaveAs) {
+            return;
+        }
+        if let Some(w) = &self.worksharing {
+            let m = format!(
+                "A local copy is saved in place ({}); use Create Local for another copy",
+                w.path().display()
+            );
+            self.say(m, true);
             return;
         }
         let name = format!("{}.fro", self.doc().project().name);
@@ -1873,13 +1917,57 @@ impl FerroApp {
             return;
         }
         if let Some(p) = self.proposal.take() {
-            self.session.end_group();
-            self.say(
-                format!("Accepted {} change(s) from {}", p.steps, p.agent),
-                false,
-            );
-            self.autosave();
+            let check = self.proposal_check.take();
+            let ws = self.worksharing.as_ref();
+            match worksharing::accept_proposal(&mut self.session, ws, check.as_deref()) {
+                Ok(()) => {
+                    self.say(
+                        format!("Accepted {} change(s) from {}", p.steps, p.agent),
+                        false,
+                    );
+                    self.autosave();
+                }
+                Err(f) => {
+                    self.keep_selection_in_view();
+                    self.say(
+                        format!("The proposal from {} was undone: {}", p.agent, f.message),
+                        true,
+                    );
+                }
+            }
         }
+    }
+
+    /// Open an agent proposal (D-26) for `agent`: its commits are recorded
+    /// and checked for ownership once, at accept (ADR 0020 §3.7).
+    pub(crate) fn begin_agent_proposal(&mut self, agent: &str, ctx: ExecContext) {
+        self.proposal_check = worksharing::begin_proposal(
+            &mut self.session,
+            self.worksharing.as_ref(),
+            format!("AI proposal ({agent})"),
+            ctx,
+        );
+        self.proposal = Some(Proposal {
+            agent: agent.to_string(),
+            steps: 0,
+            targets: Vec::new(),
+        });
+    }
+
+    /// Drop the open proposal while it holds no step (its first call failed).
+    pub(crate) fn drop_empty_proposal(&mut self) {
+        if self.proposal.as_ref().is_some_and(|p| p.steps == 0) {
+            worksharing::reject_proposal(&mut self.session, self.worksharing.as_ref());
+            self.proposal = None;
+            self.proposal_check = None;
+        }
+    }
+
+    /// Keep only the selected elements the view still shows.
+    fn keep_selection_in_view(&mut self) {
+        self.interaction
+            .selection_mut()
+            .retain(|id| design_options::view_doc(&self.session, &self.options).contains(*id));
     }
 
     pub(crate) fn reject_proposal(&mut self) {
@@ -1887,10 +1975,9 @@ impl FerroApp {
             return;
         }
         if let Some(p) = self.proposal.take() {
-            self.session.cancel_group();
-            self.interaction
-                .selection_mut()
-                .retain(|id| design_options::view_doc(&self.session, &self.options).contains(*id));
+            self.proposal_check = None;
+            worksharing::reject_proposal(&mut self.session, self.worksharing.as_ref());
+            self.keep_selection_in_view();
             self.say(format!("Rejected the proposal from {}", p.agent), false);
         }
     }
@@ -2001,18 +2088,16 @@ impl FerroApp {
                     json!({"error": "your changes are an open proposal; the user accepts or rejects them"}),
                 ));
             }
+            t if worksharing::NAMES.contains(&t) => {
+                let args = req.args.clone();
+                return answer(self.run_worksharing(t, &args, &ctx));
+            }
             _ => {}
         }
         // Imports from Revit change the model too: they are proposals.
         let is_command = AnyCommand::NAMES.contains(&tool) || tool == "revit_import";
         if is_command && self.autonomy == Autonomy::Propose && self.proposal.is_none() {
-            self.session
-                .begin_group(format!("AI proposal ({})", info.name), ctx.clone());
-            self.proposal = Some(Proposal {
-                agent: info.name.clone(),
-                steps: 0,
-                targets: Vec::new(),
-            });
+            self.begin_agent_proposal(&info.name, ctx.clone());
         }
         // One rule with scripts (ADR 0006): while the user edits a design
         // option, an agent command lands in it unless it names a target.
@@ -2020,10 +2105,7 @@ impl FerroApp {
             match ferro_tools::with_default_design_option(tool, &req.args, self.editing_option()) {
                 Ok(a) => a,
                 Err(m) => {
-                    if self.proposal.as_ref().is_some_and(|p| p.steps == 0) {
-                        self.session.cancel_group();
-                        self.proposal = None;
-                    }
+                    self.drop_empty_proposal();
                     return answer(Err(json!({ "error": m })));
                 }
             };
@@ -2032,10 +2114,7 @@ impl FerroApp {
             match ferro_io::resolve_load_family(&args, &ferro_io::library_roots()) {
                 Ok(v) => v,
                 Err(e) => {
-                    if self.proposal.as_ref().is_some_and(|p| p.steps == 0) {
-                        self.session.cancel_group();
-                        self.proposal = None;
-                    }
+                    self.drop_empty_proposal();
                     return answer(Err(json!({"error": e.message, "code": e.code})));
                 }
             }
@@ -2053,10 +2132,7 @@ impl FerroApp {
                     && rep["deleted"].as_u64() == Some(0)
             });
         if no_op {
-            if self.proposal.as_ref().is_some_and(|p| p.steps == 0) {
-                self.session.cancel_group();
-                self.proposal = None;
-            }
+            self.drop_empty_proposal();
             return answer(r);
         }
         if is_command {
@@ -2070,10 +2146,7 @@ impl FerroApp {
                     self.say(format!("{}: {tool}", info.name), false);
                     self.autosave();
                 }
-                (Err(_), Some(p)) if p.steps == 0 => {
-                    self.session.cancel_group();
-                    self.proposal = None;
-                }
+                (Err(_), Some(p)) if p.steps == 0 => self.drop_empty_proposal(),
                 _ => {}
             }
         }

@@ -73,6 +73,10 @@ pub struct AppSettings {
     /// View Cube preferences (ADR 0028 §2).
     #[serde(default)]
     pub view_cube: ViewCubeSettings,
+    /// The user name a local copy edits as (ADR 0020 §3.2); `None` =
+    /// `FERRO_USER`, else the OS user.
+    #[serde(default)]
+    pub worksharing_user: Option<String>,
 }
 
 /// The View Cube's preferences (ADR 0028 §2): compass and redefined fronts.

@@ -70,6 +70,7 @@ pub mod viewport;
 pub mod visibility_graphics;
 pub mod windows;
 pub mod worksets_window;
+pub mod worksharing_window;
 
 #[cfg(test)]
 mod undo_ux_tests;

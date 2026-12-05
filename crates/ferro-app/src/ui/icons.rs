@@ -198,6 +198,16 @@ pub enum Icon {
     Angle,
     Radius,
     Toposolid,
+    /// Save as Central: the central's store, a cylinder.
+    Central,
+    /// Create Local: a page copied out of the central.
+    CreateLocal,
+    /// Compact Central: change sets packed into an archive box.
+    Compact,
+    /// Relinquish All Mine: an open padlock.
+    Relinquish,
+    /// Editing Requests: a speech bubble with a padlock.
+    EditingRequests,
     VisibilityGraphics,
     ThinLines,
     Camera,
@@ -538,6 +548,26 @@ fn draw(painter: &egui::Painter, rect: Rect, icon: Icon, ink: IconInks, mono: bo
         mono,
     };
     shapes(&pen, icon);
+}
+
+/// A cylinder (the central's store) with its top centre at `c`, radius `r`
+/// across and `h` high.
+fn cylinder(pen: &Pen<'_>, c: (f32, f32), r: f32, h: f32) {
+    let (cx, cy) = c;
+    let ry = r * 0.35;
+    let IconInks {
+        line, top, left, ..
+    } = pen.ink;
+    let mut side = Pen::arc_pts((cx, cy + h), r, ry, 0.0, PI);
+    side.extend([(cx - r, cy), (cx + r, cy)]);
+    pen.fill(&side, left);
+    let lid = Pen::arc_pts((cx, cy), r, ry, 0.0, TAU);
+    pen.fill(&lid, top);
+    pen.closed(&lid, 1.3, line);
+    pen.line(&[(cx - r, cy), (cx - r, cy + h)], 1.3, line);
+    pen.line(&[(cx + r, cy), (cx + r, cy + h)], 1.3, line);
+    pen.line(&Pen::arc_pts((cx, cy + h), r, ry, 0.0, PI), 1.3, line);
+    pen.line(&Pen::arc_pts((cx, cy + h * 0.5), r, ry, 0.0, PI), 1.0, line);
 }
 
 fn shapes(pen: &Pen<'_>, icon: Icon) {
@@ -2191,6 +2221,52 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
             pen.line(&hill, 1.2, ln);
             pen.dot(hill[2], 1.4, new);
         }
+        Icon::Central => cylinder(pen, (12.0, 5.5), 7.5, 13.0),
+        Icon::CreateLocal => {
+            cylinder(pen, (8.0, 4.5), 5.0, 8.0);
+            let page = [
+                (12.0, 11.0),
+                (18.0, 11.0),
+                (21.0, 14.0),
+                (21.0, 21.0),
+                (12.0, 21.0),
+            ];
+            pen.fill(&page, top);
+            pen.closed(&page, 1.3, ln);
+            pen.arrow((8.0, 15.0), (11.0, 18.5), 1.4, 2.6, new);
+        }
+        Icon::Compact => {
+            pen.rect_fill(4.0, 10.0, 20.0, 20.0, left);
+            pen.rect(4.0, 10.0, 20.0, 20.0, 1.3, ln);
+            pen.rect_fill(3.0, 7.0, 21.0, 10.0, top);
+            pen.rect(3.0, 7.0, 21.0, 10.0, 1.3, ln);
+            pen.line(&[(10.0, 13.5), (14.0, 13.5)], 1.4, ln);
+            pen.arrow((12.0, 1.5), (12.0, 7.0), 1.4, 2.6, new);
+        }
+        Icon::Relinquish => {
+            pen.arc((9.0, 9.0), 4.5, PI, TAU, 1.6, ln);
+            pen.line(&[(4.5, 9.0), (4.5, 11.0)], 1.6, ln);
+            pen.rect_fill(9.0, 11.0, 21.0, 21.0, left);
+            pen.rect(9.0, 11.0, 21.0, 21.0, 1.3, ln);
+            pen.dot((15.0, 16.0), 1.5, new);
+        }
+        Icon::EditingRequests => {
+            let bubble = [
+                (2.0, 3.0),
+                (17.0, 3.0),
+                (17.0, 13.0),
+                (8.0, 13.0),
+                (4.0, 17.0),
+                (5.0, 13.0),
+                (2.0, 13.0),
+            ];
+            pen.rect_fill(2.0, 3.0, 17.0, 13.0, top);
+            pen.closed(&bubble, 1.3, ln);
+            pen.arc((17.0, 14.5), 2.6, PI, TAU, 1.4, ln);
+            pen.rect_fill(13.0, 14.5, 21.0, 21.0, left);
+            pen.rect(13.0, 14.5, 21.0, 21.0, 1.2, ln);
+            pen.dot((17.0, 17.8), 1.2, new);
+        }
         Icon::VisibilityGraphics => {
             let up = Pen::arc_pts((12.0, 14.0), 9.0, 6.0, PI, TAU);
             let dn = Pen::arc_pts((12.0, 10.0), 9.0, 6.0, 0.0, PI);
@@ -2515,7 +2591,7 @@ fn curve_shapes(pen: &Pen<'_>, icon: Icon) {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 185] = [
+pub(crate) const ALL: [Icon; 190] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
@@ -2667,6 +2743,11 @@ pub(crate) const ALL: [Icon; 185] = [
     Icon::Angle,
     Icon::Radius,
     Icon::Toposolid,
+    Icon::Central,
+    Icon::CreateLocal,
+    Icon::Compact,
+    Icon::Relinquish,
+    Icon::EditingRequests,
     Icon::VisibilityGraphics,
     Icon::ThinLines,
     Icon::Camera,

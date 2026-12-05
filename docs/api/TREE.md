@@ -964,6 +964,7 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - enum `StandardView` — One of the six standard 3D view directions of the View tab.
 - fn `StandardView::yaw_pitch` — Camera yaw and pitch, degrees.
 - enum `WorkPlaneAction` — What the Work Plane panel does to the active view's work plane.
+- enum `CollaborateAction` — A Collaborate command of a workshared model (ADR 0020 §4, Revit's *Collaborate* tab).
 - enum `AppCommand` — An app function that is neither a tool nor a keymap target.
 - const `DRAW_GATE` — Disabled reason of drawing tools outside a Form with a selection.
 - fn `single_selected` — The one selected element, if exactly one is selected.
@@ -1288,6 +1289,15 @@ Worksets window (Revit *Worksets…*, ADR 0020 §2): the active workset, one row
 - struct `WorksetsDraft` — The Worksets window's state while it is open.
 - fn `swatch_color` — The swatch colour of user workset `ws`: the colour the scene gives its
 - fn `display_color` — A scene colour as the viewport shows it: its channels are written to
+
+### `ferro_app::ui::worksharing_window`
+
+The Collaborate commands of a workshared model (ADR 0020 §4, Revit's *Collaborate* tab): Save as Central, Create Local, Synchronize with Central (comment and relinquish checkboxes), Synchronize Now, Reload Latest, Relinquish All Mine, Compact Central and Editing Requests. Each runs the worksharing tool of the same name through `ferro_tools::worksharing::call`, the path agents take, so the app and MCP share one implementation; the app holds the local copy (`FerroApp::worksharing`).
+
+- struct `CollaborateWindows` — Open state and edit buffers of the Collaborate dialogs.
+- fn `expand_home` — `p` with a leading `~/` read as the home folder.
+- fn `local_copy_path` — The local copy Save as Central and Create Local propose: `<stem>_<user>.fro` by the central.
+- fn `central_path` — The central Save as Central proposes: `<stem>.ferro-central` by `path`, else in `home`.
 
 ### `ferro_app::ui_script`
 

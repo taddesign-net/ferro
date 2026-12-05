@@ -56,6 +56,41 @@ pub enum WorkPlaneAction {
     Show,
 }
 
+/// A Collaborate command of a workshared model (ADR 0020 §4, Revit's *Collaborate* tab).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CollaborateAction {
+    /// *Save as Central*: the open model becomes a central and its first local copy.
+    SaveAsCentral,
+    /// *Create Local*: a new local copy of a central, opened.
+    CreateLocal,
+    /// *Synchronize and Modify Settings*: the Synchronize with Central dialog.
+    SynchronizeDialog,
+    /// *Synchronize Now*: synchronize, relinquishing everything.
+    SynchronizeNow,
+    /// *Reload Latest*: take the others' changes without writing.
+    ReloadLatest,
+    /// *Relinquish All Mine*: give back every element and workset this copy owns.
+    RelinquishAllMine,
+    /// *Compact Central*: archive the change sets older than the central's base.
+    CompactCentral,
+    /// The Editing Requests window: ask for elements, grant or deny requests.
+    EditingRequests,
+}
+
+impl CollaborateAction {
+    /// Every Collaborate command.
+    pub const ALL: [CollaborateAction; 8] = [
+        CollaborateAction::SaveAsCentral,
+        CollaborateAction::CreateLocal,
+        CollaborateAction::SynchronizeDialog,
+        CollaborateAction::SynchronizeNow,
+        CollaborateAction::ReloadLatest,
+        CollaborateAction::RelinquishAllMine,
+        CollaborateAction::CompactCentral,
+        CollaborateAction::EditingRequests,
+    ];
+}
+
 /// An app function that is neither a tool nor a keymap target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppCommand {
@@ -137,6 +172,8 @@ pub enum AppCommand {
     /// Revit *Create System*: a system from the selected fixtures,
     /// terminals or equipment.
     CreateSystem,
+    /// A Collaborate command (ADR 0020 §4).
+    Collaborate(CollaborateAction),
 }
 
 /// The selected MEP curves, in id order.
@@ -243,6 +280,7 @@ impl AppCommand {
             C::SystemBrowser => 53,
             C::CreateSystem => 54,
             C::WorkPlane(_) => 55,
+            C::Collaborate(_) => 56,
         }
     }
 
@@ -302,6 +340,7 @@ impl AppCommand {
             C::SystemBrowser,
             C::CreateSystem,
         ];
+        v.extend(CollaborateAction::ALL.map(C::Collaborate));
         v.extend(
             [
                 StandardView::Iso,
@@ -373,6 +412,7 @@ impl AppCommand {
             C::TagAll => ok_if(app.active_view().is_some(), "Open a view first"),
             C::Parallel => app.projection_locked().map_or(Ok(()), Err),
             C::PreviousView => ok_if(app.camera_tools.has_previous(), "No earlier view"),
+            C::Collaborate(a) => app.collaborate_available(a),
             _ => Ok(()),
         }
     }
@@ -757,6 +797,7 @@ impl FerroApp {
             C::KeyScheme(s) => self.set_scheme(s),
             C::Palette => self.palette = Some(String::new()),
             C::Panel(p) => super::dock::open_panel(self, p),
+            C::Collaborate(a) => self.collaborate(a),
             C::SystemBrowser => {
                 super::dock::open_panel(self, super::dock::DockPanel::SystemBrowser)
             }
@@ -1509,11 +1550,83 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..E
     },
     RegistryEntry {
+        id: "save_as_central",
+        label: "Save as Central",
+        icon: Icon::Central,
+        tip: "Make the open model a central on a shared folder; this file becomes its first local copy",
+        run: App(A::Collaborate(CollaborateAction::SaveAsCentral)),
+        mcp: &["create_central"],
+        ..E
+    },
+    RegistryEntry {
+        id: "create_local",
+        label: "Create Local",
+        icon: Icon::CreateLocal,
+        tip: "Make your own local copy of a central and open it",
+        run: App(A::Collaborate(CollaborateAction::CreateLocal)),
+        mcp: &["create_local"],
+        ..E
+    },
+    RegistryEntry {
+        id: "compact_central",
+        label: "Compact Central",
+        icon: Icon::Compact,
+        tip: "Archive the central's change sets older than its latest base",
+        run: App(A::Collaborate(CollaborateAction::CompactCentral)),
+        mcp: &["compact_central"],
+        ..E
+    },
+    RegistryEntry {
         id: "synchronize",
         label: "Synchronize",
         long: "Synchronize with Central",
         icon: Icon::Synchronize,
-        run: Pending("Synchronize with Central arrives with worksharing phase 2 (ADR 0020)"),
+        tip: "Send your changes to the central and take the others'",
+        run: Menu,
+        ..E
+    },
+    RegistryEntry {
+        id: "synchronize_modify",
+        label: "Synchronize and Modify Settings",
+        icon: Icon::Synchronize,
+        tip: "Synchronize with Central with a comment, choosing what to relinquish",
+        run: App(A::Collaborate(CollaborateAction::SynchronizeDialog)),
+        mcp: &["synchronize_central"],
+        ..E
+    },
+    RegistryEntry {
+        id: "synchronize_now",
+        label: "Synchronize Now",
+        icon: Icon::Synchronize,
+        tip: "Synchronize with Central now, relinquishing everything you borrowed",
+        run: App(A::Collaborate(CollaborateAction::SynchronizeNow)),
+        ..E
+    },
+    RegistryEntry {
+        id: "reload_latest",
+        label: "Reload Latest",
+        icon: Icon::Reload,
+        tip: "Take the others' synchronized changes; yours stay unsynchronized",
+        run: App(A::Collaborate(CollaborateAction::ReloadLatest)),
+        mcp: &["reload_central"],
+        ..E
+    },
+    RegistryEntry {
+        id: "relinquish_all_mine",
+        label: "Relinquish All Mine",
+        icon: Icon::Relinquish,
+        tip: "Give back every element and workset you own that has no unsynchronized change",
+        run: App(A::Collaborate(CollaborateAction::RelinquishAllMine)),
+        mcp: &["relinquish_elements"],
+        ..E
+    },
+    RegistryEntry {
+        id: "editing_requests",
+        label: "Editing Requests",
+        icon: Icon::EditingRequests,
+        tip: "Ask owners for the selected elements; grant or deny requests made to you",
+        run: App(A::Collaborate(CollaborateAction::EditingRequests)),
+        mcp: &["request_elements", "set_editing_request"],
         ..E
     },
     // Solid and join tools
@@ -3196,8 +3309,22 @@ pub const RIBBON: &[TabLayout] = &[
     TabLayout {
         tab: RibbonTab::Collaborate,
         groups: &[
-            group("Manage Collaboration", &[Large("worksets")]),
-            group("Synchronize", &[Large("synchronize")]),
+            group(
+                "Manage Collaboration",
+                &[
+                    Large("worksets"),
+                    Stack(&["save_as_central", "create_local", "compact_central"]),
+                ],
+            ),
+            group(
+                "Synchronize",
+                &[
+                    Split("synchronize", &["synchronize_modify", "synchronize_now"]),
+                    Large("reload_latest"),
+                    Large("relinquish_all_mine"),
+                    Large("editing_requests"),
+                ],
+            ),
         ],
     },
     TabLayout {
@@ -3563,10 +3690,6 @@ const PHASES: Elsewhere = Elsewhere::Panel("Phases window");
 const MEP_TOOLS_GAP: Elsewhere =
     Elsewhere::Gap("M7-14.14 MEP drawing tools: Connect Into, method 4 (ADR 0019 §12)");
 
-#[cfg_attr(not(test), allow(dead_code))]
-const WORKSHARING_GAP: Elsewhere =
-    Elsewhere::Gap("M7-15.2.8 worksharing commands and dialogs (ADR 0020 §8)");
-
 /// Every MCP tool without a registry entry, and where it lives instead.
 #[cfg_attr(not(test), allow(dead_code))]
 pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
@@ -3690,14 +3813,6 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("list_editing_requests", Elsewhere::Query),
     ("get_element_history", Elsewhere::Query),
     ("get_blame", Elsewhere::Query),
-    ("create_central", WORKSHARING_GAP),
-    ("create_local", WORKSHARING_GAP),
-    ("synchronize_central", WORKSHARING_GAP),
-    ("reload_central", WORKSHARING_GAP),
-    ("relinquish_elements", WORKSHARING_GAP),
-    ("request_elements", WORKSHARING_GAP),
-    ("set_editing_request", WORKSHARING_GAP),
-    ("compact_central", WORKSHARING_GAP),
 ];
 
 #[cfg(test)]
