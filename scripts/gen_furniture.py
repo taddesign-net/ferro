@@ -230,7 +230,7 @@ def main():
                 stale.append(str(path.relative_to(ROOT)))
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
+            path.write_bytes(text.encode("utf-8"))  # LF on every OS (.gitattributes)
     if stale:
         print("stale bundled furniture (run scripts/gen_furniture.py):")
         for s in stale:
