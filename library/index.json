@@ -707,6 +707,119 @@
       "version": 1
     },
     {
+      "category": "electrical_equipment",
+      "host": "level",
+      "id": "standard/mep/electrical_equipment/panel_board",
+      "name": "Ferro Panel Board",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACGklEQVR42u3dy9GCMBSGYTtzlyL+vStn0oIzzFAAGzuwBpeuKMNaIhgvCBEJxn/IOe+XBvwekBjksloRQggh5FcxO+PMTnN5V7qNU4hwL19fx0EXQlt+8yhfvyKczFrRlq91IYyXF44wrbxQhLjy4hD8Ie8QWV8QQvPx2xJ6EXx9xQjGHd02AULdHEWyRDDu3AzFCB7Aj0ojQhdAJUIfQB1CCEAVwjuAxAjLXUyPAahA+AQgHmEKwBChlIMwFaCPYKQgxACkRsgSIAXC7UxzvgDfIPhtb90+d4DhEqqMKL+XARAzRb6WFwQwZYoclhcGMHZMCJcXCBBCaMv/uSJQXihAH+F9ecEA3dnBjtQXDdDuBxYAAAAAAAAAAAAAAAAAAAAAAABYNIA/gVFpBdg+zt8ZnQDPM3hqAc7NXuD/rFILUAEAAAAAaAcotAI8L3LY6v0pXDXjyGIIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARfIHFUDbBuH6qZGiEjgN8gZAZwY9ilQ8gSICVCtgCpELIGSIGQPcC3CCIA7ghzbqYRAzAXQRTAHARxALEIIgFiEMQCTEUQDXBDOI0hfAaweQM8l1DVDAC77EctRyIEvw7vAay8d9SEjglhACv3LUV9hCGAlf+eqi5CF6DQUL4/O9wBiust2UrKv84Oj6GrfAeh3Rd0lieEEEL+JxfIMeGAAQcdEQAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 600.0,
+          "name": "400 × 600 × 150",
+          "width": 400.0
+        },
+        {
+          "height": 800.0,
+          "name": "600 × 800 × 200",
+          "width": 600.0
+        },
+        {
+          "height": 1200.0,
+          "name": "800 × 1200 × 250",
+          "width": 800.0
+        }
+      ],
+      "uid": "1c5ba49a-969e-8842-bfe5-4be0fb06d916",
+      "version": 1
+    },
+    {
+      "category": "lighting_fixtures",
+      "host": "work_plane",
+      "id": "standard/mep/lighting_fixtures/recessed_panel_light",
+      "name": "Ferro Recessed Panel Light",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAChElEQVR42u2cSW6DMBhGc7PsfIjus4rEFSJF4gBscgPO0GVXPQZncQ0ODbMHPPy2v2d1E1WI9wLBhrSXCwAAAAAAAAAAAAAAAAAAAAAAAAB8wq7sR4xrufK8FoPx4iKwh5AW6r/vMUTg7FGkfFER9uSLiKCSzzqCrnyWEUzls4pgK59FhLPySUfo5W8O5D8RbulEkPKtM/lxtClE8CWfRATf8qQjhJInGSG0PKkIseQJRJCreRfy8jpfn40Q8o6CK3m56/125HU+iQhu3/npdlr6EdzJywB3vtwa4Qhu5WWAhnfiZzlpJviZ4F5+PAK6YTQrZSnRUojgR17uZK/dzCK0jo4CRxH8yc8P92mE2/u1Soza1TzBJsJ4197/JEdeAqcRKv4So3K0nG7NnzyM8qFndDICe+u73QOjCIyH1Z9HYIO8+xNPnlqaARoeJ0L9Pzf0IV/pB9i+OKU5Rvn+xDIKkEOEqbxVgJQjLOWtA6QYYUv+VIB+fA+LlzoJ+S/+XMmfDpBChCN57QD9ba7uYFCNoJKXAZS3z4bHUELxO6kIOvJP8RtMPRlifBypRDCTVwcY1gGpRDCX11oP2EVoA68cPMmfiRDqCYFcNnmUpxwhmDzFCMHlKUWIJk8hQnT5mBHIyMeIQE4+ZASy8nsRGkWExiCClK8U8lU8+e0ITBGh04owyr8U8iy2vI8IyckvvxV6JoKVPL1vitlFyED+TIRs5O0i3MVneUby5hGaw3c/SXmzCPsBkpbXj7AdIAt5vQjrAFnJqyPMA2QpfxzhEyBr+f0IMkAR8tsR7vM1XVl/P7waZchvriOL/h8CpcoDAAAAAAAAAAAAAAAAAAAAAAAA4fgDyfA2ADUe490AAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 80.0,
+          "name": "600 × 600",
+          "width": 600.0
+        },
+        {
+          "height": 80.0,
+          "name": "1200 × 300",
+          "width": 1200.0
+        },
+        {
+          "height": 80.0,
+          "name": "1200 × 600",
+          "width": 1200.0
+        }
+      ],
+      "uid": "09ff0a35-b861-89b4-aac8-e09bed88ca31",
+      "version": 1
+    },
+    {
+      "category": "mechanical_equipment",
+      "host": "level",
+      "id": "standard/mep/mechanical_equipment/air_handling_unit",
+      "name": "Ferro Air Handling Unit",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADLUlEQVR42u3dy3HrIBiG4XSWHUV4f1aaUQue8YwKYKMOXIOXXrkM10JkcxhdLMmAgP8DftgneR/LREK+/Pzw4MGDBw8ePMIO8St+a46/CzXMe4UIOv6fuqqH6mpD0PHdO97MN4IS52oe+cfKLB5hethvzWIRbOKLRXCJLw7BJ74YhLXVvhoEE/8IMLNDCBlv5nV4GmWBECM+G4SY8fAI4vx6nsaNh0VIGQ+HQBEPg0AZv0RIfjGNEL9ASLujgJNPhCDUTTXK9yy/AAShnsOsGEEDVIwwAlSKMAeoEOETABUh0qb7OgAmQpQ7D9sAlSDsA2gEWTLCdwA9i0WwBSgWwQUAGuGcCAAYwW9HwQegKARfgBGhyxvhCIBBEDkjHAXIHiEEQNYIoQCQEZIBYCHoi+hTagAMBBN/UT0FAC3CNL6nA6BBWMYTA4w7Ch1RPABAGoSteBCAuAg6vl2NBwKIg2Di+50JBBAWwSYeECAMgm08KMCx/WaX+EAAcpg3CITOMT4QwOt0RpIfCfrCxi0+AwA7BN/4TAD2Ea4eh32GAOsIR+MzA5gjhIjPEGBECBEf7N+giPJvcP93hsmHPREqEOAW9CjJECDsSsEADMAADMAADMAnQgxQHEBjeV1RLIDtSpEQoEl6pQcJkBIBEMBsQKRBgAR4JkQABBj/oBQIcADmvaOpEG6WZ4sJAdIjAAKsIUhSBAKAT4QnIQIRAA4CIQAGAjHAf4T7J4KsB2D8PBm5eOmjrAeADgEIgAYBDCA9AiBAWgRQgCnCLSoCMMCI0EREAAeIjxAK4BIPIC5CCIDL+x1DUQHiIRwF0PGn2EfAFoLeUZBEAGN81DUgLoIvwDy+H35KMoCwCD4Aa/EEH9M3IJyPI7gC6PiWOn6+o7BEcNlRcAEw8T1KfAgEWwDY+KMINgAtevwRhG8A7eLVxC36t1u4IuwBZBfvg7AFkG286z2oNYDs410QlgDz+Eu+8bYI8mN1b+fXeCV8nc8eggEoNv7bLdkXQPHxezfiRC3xWwjNkGzWgFMtX+E1RdBrQAGrve+muxwe91Pd32BXafwEod54Hjx48ODBI9b4A9LLt7kghAoPAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 1500.0,
+          "name": "2500 × 1200 × 1500",
+          "width": 2500.0
+        },
+        {
+          "height": 1800.0,
+          "name": "3500 × 1500 × 1800",
+          "width": 3500.0
+        },
+        {
+          "height": 2100.0,
+          "name": "4500 × 1800 × 2100",
+          "width": 4500.0
+        }
+      ],
+      "uid": "ec11a804-3cb0-85ed-a854-4a936f4cfe6c",
+      "version": 1
+    },
+    {
+      "category": "mechanical_equipment",
+      "host": "level",
+      "id": "standard/mep/mechanical_equipment/fan_coil_unit",
+      "name": "Ferro Fan Coil Unit",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADsUlEQVR42u3cTa6qMAAFYHd2Z12Ec0Yk3YKJCQtg4g5cg8M3chmupQ9oEQot9o9S2nPMS25unsbzWaAFuZcLgiAIgiAIgiAIgiAIgiAIgiCId8gf+UdY9++v2PINe7KKFYcwln+LR1EIy/JFIZCbunwRCF15tlV+QmjyQ+DlSVfubfjICGEs/2ZmIyArBF6+YvVQ/to9bABOjjBt8w1r2af7+cGoNcBJEeQdni/AyRDWe/v+zdfDJkCcAU6C0JevtJOcxuIosInAyC3Z8v4VT4kQr3yCCPHLJ4RwXPkEEI4vfxhCt6BNpvwBCP2CNq3ykRH47D5FAI5Q7Y1AumltmzTCc1+EHuBTMsIIUCzCHKBIhCVAcQgqgBHBb7kbAyHAYnoO8BInu9ozIfieUSBS+eY7ASkGgcy2+uUsrAgEMqso7/hOiHDzAGi7jaBVItR5I0wAukNg5iNhCVAcggrABGE6apx8x6gDyAGhf69eAOkh8E/WZJreiEs33gDqbf4YhMbwujQvf2ePUACpIDRiqk42rktP5R9hAdQIfEjGQvh1WZZ/JGN5Y4B6mAKZANggPCMD8PJ0Vt4CYD6UwyGEP6Oguy6tLm+xCbxm010bBLliDIT1UUDe5h0BPhabQAojwaz8TvsAc4TX7pvDsjxdbQoGAON3QFwBthDqnRB05avxW4lfBCMAfoHMByAmwrr8/Vt+vVM0B7hNbzVdBFX5q+YVxUU1Zr4sHr70nCoCfw3T8s5nB2Ih2F15cCs/A2B2Z4iCIdQBEHzL98+0BAiJ8PJCUJen1mwOAPsijFPaLQRV+fnBzmbMOAKEPDrYIejKc4B2Y9TwZzosiI5CqKQJGC9WbU5v6fD/VUcSdfkgAPsgjHtoeQJW/5jbU+U6Q18+GEBoBCI+Z7oAaLU1lgDya1G/BVF8BKIsZAsgv1YUgDCLp09AgE98gAnhVS6A7+aQBYAPQjYArghZAbggxAOgcQAmhDYhABr/tizTQ+T+APS4e9JMENwBagMAevwNeb8QXAGuw8S31gLcUyhvguACQIf1AxVnhNrVa/HfJ3Yrpg7BDoBXm9aJoqp4Lkm1/BaCOYCmfFeVn7NqxcXSE9yEqxq2dDF7kAH05eUTd2e5DVt8Yothuzg1Ro3LnzLysOXF+WkN/jMHyLT8atjO5o0jQj38XYqMy2/tGV7iitKq/C33v0UkfQmXLspfSsiEMN8HFFJeRhj3AYWVlxEKLY8gCIIgCIIgCIIgCIIgCIIgyA75D3XgqS0bCEhCAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 250.0,
+          "name": "900 × 500 × 250",
+          "width": 900.0
+        },
+        {
+          "height": 250.0,
+          "name": "1100 × 500 × 250",
+          "width": 1100.0
+        },
+        {
+          "height": 270.0,
+          "name": "1300 × 550 × 270",
+          "width": 1300.0
+        },
+        {
+          "height": 270.0,
+          "name": "1500 × 550 × 270",
+          "width": 1500.0
+        }
+      ],
+      "uid": "ec59d0d1-53c7-8ba4-8e34-eb34e219a50b",
+      "version": 1
+    },
+    {
       "category": "pipe_fittings",
       "host": "work_plane",
       "id": "standard/mep/pipe/cap",

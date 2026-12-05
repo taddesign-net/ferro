@@ -17,7 +17,7 @@ verifier checks each number against the cited clause; with the official PDF wher
 No newer standard replacing A or B was found; Ministry of Construction drafts of 2022–2024
 still cite both.
 
-## Used by the library (M7-14.17)
+## Used by the library (M7-14.17, M7-14.17.1)
 
 | Family | Size | Value | Source | Clause | Note |
 |---|---|---|---|---|---|
@@ -36,4 +36,5 @@ still cite both.
 | WC outlet distance (305 mm), inlet thread, basin waste outlet | TCVN 6073:2005 has been replaced by TCVN 12647 to 12650:2020, which follow EN 997 / EN 35. Their full texts are not public, so 305 mm stays nominal. |
 | Sprinkler connection DN, K-factor | C does not set them; K comes from the manufacturer (C §B.2.2). DN 15 and DN 20 are nominal. C §5.2.12–5.2.13 gives 80–300 mm from the heat-sensitive element to the ceiling, which is a placement rule, not a family size. |
 | Sprinkler spacing per hazard group | C Bảng 1 (§5.1.3) is scrambled in the public copy. |
+| Fan coil unit, air handling unit, panel light and panel board sizes (M7-14.17.1) | Not searched separately: no TCVN is known to set equipment or luminaire dimensions or connection sizes, which come from manufacturers. A verifier who finds one opens a leaf. All types are common nominal sizes, and no family names a standard. |
 | Diffuser and grille sizes | No TCVN found that sets them (TCVN 5687:2010 was not read for this). Sizes are common nominal sizes. |

@@ -2,8 +2,10 @@
 """Write the bundled MEP terminal and fixture families (ADR 0019 §2, §4).
 
 A supply diffuser and a return grille (air terminals), a pendent and an
-upright sprinkler (sprinklers), into library/standard/mep/<folder>/, and a
-sink, a WC and a floor drain (plumbing fixtures) into
+upright sprinkler (sprinklers), a fan coil unit and an air handling unit
+(mechanical equipment), a recessed panel light (lighting fixtures) and a
+panel board (electrical equipment) into library/standard/mep/<folder>/, and
+a sink, a WC and a floor drain (plumbing fixtures) into
 library/standard/plumbing/.
 
     python3 scripts/gen_mep_terminals.py           # write the files
@@ -16,7 +18,10 @@ diffuser's face hangs below z = 0 and its neck rises to the duct
 connector; a pendent sprinkler hangs below its connector, an upright
 stands above it. Fixtures are level families with the back at y = 0 and
 the depth to +y, like furniture; a floor drain's grate is flush with the
-floor and its body below. Connectors face out of the element, with the
+floor and its body below. Equipment is a level family too (a fan coil
+hangs at its Offset, a panel board's bottom at its Mounting height); the
+panel light is a work-plane family like a diffuser, its trim below z = 0.
+Electrical connectors have no section (`none`) and no flow direction. Connectors face out of the element, with the
 flow and system classification the fixture fixes (a WC's outlet is
 sanitary, out). Coarse is one body per part that carries a connector,
 medium the main parts, fine the small ones. Parts stand 1 mm apart: a
@@ -318,6 +323,158 @@ def floor_drain():
     )
 
 
+# ------------------------------------------------------------------- equipment
+
+
+def electrical(name, origin, classification):
+    return conn(name, "electrical", "none", origin, "+z", {}, "bidirectional", classification)
+
+
+def duct_rect(name, origin, direction, flow, classification):
+    return conn(name, "duct", "rectangular", origin, direction,
+                {"width": "Duct width", "height": "Duct height"}, flow, classification)
+
+
+def fan_coil_unit():
+    base = "ferro.mep.terminal.fan_coil_unit"
+    h = "[Height]"
+    dw, dh = "[Duct width]", "[Duct height]"
+    spigot = "60mm"
+    side = f"{R} + {GAP}"
+    forms = [
+        box("body_coarse", L, R, "0mm", D, "0mm", h, COARSE),
+        box("drain_pan", L, R, "0mm", D, "0mm", "39mm", MEDIUM_FINE),
+        box("casing", L, R, "0mm", D, "40mm", h, MEDIUM_FINE),
+        box("supply_spigot", f"-({dw}) / 2", f"({dw}) / 2", f"{D} + {GAP}", f"{D} + {spigot}",
+            f"({h} - {dh}) / 2", f"({h} + {dh}) / 2", ALL),
+        box("control_box", f"{L} - 120mm", f"{L} - {GAP}", f"0.2 * {D}", f"0.6 * {D}",
+            f"0.2 * {h}", f"0.8 * {h}", FINE),
+    ]
+    for i, x in enumerate([f"{L} + 50mm", f"{R} - 80mm"], start=1):
+        forms.append(box(f"hanger_{i}", x, f"{x} + 30mm", f"0.4 * {D}", f"0.4 * {D} + 30mm",
+                         f"{h} + {GAP}", f"{h} + 40mm", FINE))
+    pipe_d, drain_d = "Pipe diameter", "Drain diameter"
+    sizes = [(900, 500, 250), (1100, 500, 250), (1300, 550, 270), (1500, 550, 270)]
+    return package(
+        "fan_coil_unit", "Ferro Fan Coil Unit", "mechanical_equipment", "level",
+        [length(base, "Width", "ferro.family.width", 1100, 700, 1800),
+         length(base, "Depth", "ferro.family.depth", 500, 400, 700),
+         length(base, "Height", "ferro.family.height", 250, 200, 350),
+         length(base, "Duct width", "ferro.mep.width", 900, 300, 1600),
+         length(base, "Duct height", "ferro.mep.height", 180, 100, 250),
+         length(base, "Pipe diameter", "ferro.mep.diameter", 20, 15, 32),
+         length(base, "Drain diameter", "mechanical.drain_diameter", 20, 15, 32),
+         offset(2800)],
+        forms,
+        [duct_rect("supply_air", [0.0, f"{D} + {spigot}", f"{h} / 2"], "+y", "out", "supply_air"),
+         duct_rect("return_air", [0.0, 0.0, f"{h} / 2"], "-y", "in", "return_air"),
+         pipe("chilled_water_supply", [R, f"0.3 * {D}", f"0.6 * {h}"], "+x", pipe_d,
+              "in", "supply_hydronic"),
+         pipe("chilled_water_return", [R, f"0.55 * {D}", f"0.6 * {h}"], "+x", pipe_d,
+              "out", "return_hydronic"),
+         pipe("condensate", [R, f"0.8 * {D}", "20mm"], "+x", drain_d,
+              "out", "sanitary")],
+        [{"name": f"{w} × {d} × {t}",
+          "values": {"Depth": float(d), "Duct height": float(t - 70), "Duct width": float(w - 200),
+                     "Height": float(t), "Width": float(w)}}
+         for w, d, t in sizes],
+    )
+
+
+def air_handling_unit():
+    base = "ferro.mep.terminal.air_handling_unit"
+    h = "[Height]"
+    dw = "[Duct width]"
+    plinth = "100mm"
+    x_duct = f"{R} - ({dw}) / 2 - 100mm"
+    forms = [
+        box("body_coarse", L, R, "0mm", D, "0mm", h, COARSE),
+        box("plinth", L, R, "0mm", D, "0mm", plinth, MEDIUM_FINE),
+        box("casing", L, R, "0mm", D, f"{plinth} + {GAP}", h, MEDIUM_FINE),
+    ]
+    for i, x in enumerate([f"-0.25 * {W}", "0mm", f"0.25 * {W}"], start=1):
+        forms.append(box(f"handle_{i}", f"{x} - 15mm", f"{x} + 15mm", f"{D} + {GAP}",
+                         f"{D} + 30mm", f"0.5 * {h}", f"0.5 * {h} + 150mm", FINE))
+    sizes = [(2500, 1200, 1500, 800, 500), (3500, 1500, 1800, 1000, 600),
+             (4500, 1800, 2100, 1200, 800)]
+    return package(
+        "air_handling_unit", "Ferro Air Handling Unit", "mechanical_equipment", "level",
+        [length(base, "Width", "ferro.family.width", 3500, 2000, 6000),
+         length(base, "Depth", "ferro.family.depth", 1500, 1000, 2400),
+         length(base, "Height", "ferro.family.height", 1800, 1200, 2800),
+         length(base, "Duct width", "ferro.mep.width", 1000, 400, 1600),
+         length(base, "Duct height", "ferro.mep.height", 600, 300, 1000),
+         length(base, "Pipe diameter", "ferro.mep.diameter", 50, 25, 100),
+         length(base, "Drain diameter", "mechanical.drain_diameter", 32, 20, 50),
+         offset()],
+        forms,
+        [duct_rect("supply_air", [x_duct, f"{D} / 2", h], "+z", "out", "supply_air"),
+         duct_rect("return_air", [f"-({x_duct})", f"{D} / 2", h], "+z", "in", "return_air"),
+         pipe("chilled_water_supply", [f"0.1 * {W}", D, f"0.3 * {h}"], "+y", "Pipe diameter",
+              "in", "supply_hydronic"),
+         pipe("chilled_water_return", [f"0.2 * {W}", D, f"0.3 * {h}"], "+y", "Pipe diameter",
+              "out", "return_hydronic"),
+         pipe("condensate", [f"0.3 * {W}", D, "200mm"], "+y", "Drain diameter",
+              "out", "sanitary")],
+        [{"name": f"{w} × {d} × {t}",
+          "values": {"Depth": float(d), "Duct height": float(dh), "Duct width": float(dw_),
+                     "Height": float(t), "Width": float(w)}}
+         for w, d, t, dw_, dh in sizes],
+    )
+
+
+def recessed_panel_light():
+    base = "ferro.mep.terminal.recessed_panel_light"
+    h = "[Height]"
+    forms = [
+        box("body_coarse", L, R, f"-{D} / 2", f"{D} / 2", "-10mm", h, COARSE),
+        box("trim", L, R, f"-{D} / 2", f"{D} / 2", "-10mm", f"-{GAP}", MEDIUM_FINE),
+        box("housing", f"{L} + 10mm", f"{R} - 10mm", f"-{D} / 2 + 10mm", f"{D} / 2 - 10mm",
+            "0mm", h, MEDIUM_FINE),
+        box("lens", f"{L} + 30mm", f"{R} - 30mm", f"-{D} / 2 + 30mm", f"{D} / 2 - 30mm",
+            "-14mm", "-11mm", FINE),
+        box("driver", "-60mm", "60mm", "30mm", "80mm", f"{h} + {GAP}", f"{h} + 30mm", FINE),
+    ]
+    return package(
+        "recessed_panel_light", "Ferro Recessed Panel Light", "lighting_fixtures", "work_plane",
+        [length(base, "Width", "ferro.family.width", 600, 300, 1200),
+         length(base, "Depth", "ferro.family.depth", 600, 300, 1200),
+         length(base, "Height", "ferro.family.height", 80, 50, 150),
+         offset()],
+        forms,
+        [electrical("power", ["0mm", "0mm", h], "lighting")],
+        [{"name": f"{w} × {d}", "values": {"Depth": float(d), "Width": float(w)}}
+         for w, d in [(600, 600), (1200, 300), (1200, 600)]],
+    )
+
+
+def panel_board():
+    base = "ferro.mep.terminal.panel_board"
+    z0 = "[Mounting height]"
+    h = "[Height]"
+    top = f"{z0} + {h}"
+    forms = [
+        box("body_coarse", L, R, "0mm", D, z0, top, COARSE),
+        box("enclosure", L, R, "0mm", f"{D} - 11mm", z0, top, MEDIUM_FINE),
+        box("door", f"{L} + 5mm", f"{R} - 5mm", f"{D} - 10mm", D, f"{z0} + 5mm", f"{top} - 5mm",
+            MEDIUM_FINE),
+        box("handle", f"{R} - 60mm", f"{R} - 40mm", f"{D} + {GAP}", f"{D} + 25mm",
+            f"{z0} + 0.45 * {h}", f"{z0} + 0.55 * {h}", FINE),
+    ]
+    return package(
+        "panel_board", "Ferro Panel Board", "electrical_equipment", "level",
+        [length(base, "Width", "ferro.family.width", 600, 300, 1200),
+         length(base, "Depth", "ferro.family.depth", 200, 100, 400),
+         length(base, "Height", "ferro.family.height", 800, 400, 2000),
+         length(base, "Mounting height", "family.mounting_height", 1200, 0, 2000, "instance"),
+         offset()],
+        forms,
+        [electrical("power", ["0mm", f"{D} / 2", top], "power")],
+        [{"name": f"{w} × {t} × {d}", "values": {"Depth": float(d), "Height": float(t), "Width": float(w)}}
+         for w, t, d in [(400, 600, 150), (600, 800, 200), (800, 1200, 250)]],
+    )
+
+
 def package(name, label, category, host, params, forms, conns, types, standards=()):
     family = {
         "uid": uid(f"ferro.mep.terminal.{name}"),
@@ -351,6 +508,10 @@ FAMILIES = [
     ("plumbing", "sink", sink),
     ("plumbing", "wc", wc),
     ("plumbing", "floor_drain", floor_drain),
+    ("mep/mechanical_equipment", "fan_coil_unit", fan_coil_unit),
+    ("mep/mechanical_equipment", "air_handling_unit", air_handling_unit),
+    ("mep/lighting_fixtures", "recessed_panel_light", recessed_panel_light),
+    ("mep/electrical_equipment", "panel_board", panel_board),
 ]
 
 
@@ -375,7 +536,7 @@ def main():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
     if stale:
-        print("stale bundled terminals and fixtures (run scripts/gen_mep_terminals.py):")
+        print("stale bundled terminals, fixtures and equipment (run scripts/gen_mep_terminals.py):")
         for s in stale:
             print("  " + s)
         sys.exit(1)
