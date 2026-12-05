@@ -718,6 +718,58 @@ mod tests {
         assert_eq!(schema["inputSchema"]["required"], json!(["path"]));
     }
 
+    /// A cut Form: `faces` is the body as cut, `edges` the drawn body's,
+    /// with face ids of the drawn body (M7-24.12.18).
+    #[test]
+    fn get_element_of_a_cut_form_lists_the_drawn_edges() {
+        let mut s = server();
+        let make = |s: &mut Server, origin: Value, size: &str| {
+            let r = call(
+                s,
+                "create_box",
+                json!({"origin": origin, "width": size, "depth": size, "height": size}),
+            );
+            assert_eq!(r["is_error"], json!(false), "{r}");
+            r["body"]["result"]["element"].clone()
+        };
+        let target = make(&mut s, json!([0, 0, 0]), "2m");
+        let cutter = make(&mut s, json!(["1m", "1m", "1m"]), "2m");
+        let before = call(&mut s, "get_element", json!({"element": target}))["body"].clone();
+        let r = call(
+            &mut s,
+            "create_relationship",
+            json!({"kind": "cut", "elements": [cutter, target]}),
+        );
+        assert_eq!(r["is_error"], json!(false), "{r}");
+        let d = call(&mut s, "get_element", json!({"element": target}))["body"].clone();
+        let ids = |v: &Value, key: &str| -> Vec<Value> {
+            v[key]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| r[key.trim_end_matches('s')].clone())
+                .collect()
+        };
+        let drawn_faces = ids(&before, "faces");
+        let cut_faces = ids(&d, "faces");
+        assert_eq!(drawn_faces.len(), 6, "{before}");
+        assert!(cut_faces.len() > 6, "the corner is cut away: {d}");
+        assert_eq!(d["edges"], before["edges"], "edges stay the drawn body's");
+        let edges = d["edges"].as_array().unwrap();
+        assert_eq!(edges.len(), 12, "{d}");
+        for e in edges {
+            for f in e["faces"].as_array().unwrap() {
+                assert!(drawn_faces.contains(f), "{e}");
+            }
+        }
+        assert!(
+            cut_faces.iter().any(|f| edges
+                .iter()
+                .all(|e| !e["faces"].as_array().unwrap().contains(f))),
+            "a cut face no edge names: {d}"
+        );
+    }
+
     #[test]
     fn notifications_get_no_reply() {
         let mut s = server();

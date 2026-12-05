@@ -501,7 +501,7 @@ pub fn list() -> Vec<Value> {
         // Read-only and session tools.
         tool("list_elements", "Summarise the model: id, uid, name, category, level, faces, area (m²), volume (m³). Optional category filter. `combination` shows the model as seen with design options (elements added by an option carry design_option).",
             json!({"category": {"type":"string"}, "combination": design_option::combination_schema("Optional view (default: the shared model)")}), &[]),
-        tool("get_element", "Full detail of one element, including each face id with its normal, area and centre (use for push_pull_face). An element whose body is a Form (a free Form, or one switched to direct geometry) also lists edges: each edge id with faces (the two face ids on its sides, null for an open side), vertices (its two vertex ids), start_mm, end_mm, soft and hidden (use for the edge tools and move_geometry). An edge keeps its id while its two vertices stay; a command that splits or joins edges (imprint_face, merge_coplanar_faces, booleans) makes new ids, so read edges again after one.",
+        tool("get_element", "Full detail of one element, including each face id with its normal, area and centre (use for push_pull_face). An element whose body is a Form (a free Form, or one switched to direct geometry) also lists edges: each edge id with faces (the two face ids on its sides: faces[0] is the face whose boundary runs start_mm -> end_mm, faces[1] the other, null for an open side), vertices (its two vertex ids), start_mm, end_mm, soft and hidden (use for the edge tools and move_geometry). Edges and their face ids are the drawn body's, before any cut relationship; faces lists the body as cut, so a cut Form can show faces that no edge names and edges naming faces it does not list. An edge keeps its id while its two vertices stay; a command that splits or joins edges (imprint_face, merge_coplanar_faces, booleans) makes new ids, so read edges again after one.",
             json!({"element": id("Element id")}), &["element"]),
         tool("undo", "Undo the last change.", json!({}), &[]),
         tool("redo", "Redo the last undone change.", json!({}), &[]),
@@ -1318,8 +1318,9 @@ fn bim_dims(e: &ferro_core::Element, m: &mut Map<String, Value>) {
     }
 }
 
-/// Edges of a Form's body for `get_element`: id, the faces on its two sides
-/// (`null` for an open side), its vertices, end points in mm, soft and hidden.
+/// Edges of a Form's drawn body (before cuts) for `get_element`: id, the
+/// faces on its two sides (`null` for an open side), its vertices, end points
+/// in mm, soft and hidden.
 fn form_edges(body: &ferro_core::topo::Body) -> Value {
     let p = |q: ferro_core::Point3| json!([round(q.x), round(q.y), round(q.z)]);
     let edges: Vec<Value> = body
@@ -2563,6 +2564,11 @@ mod tests {
             .filter(|e| e["faces"].as_array().unwrap().contains(&Value::Null))
             .count();
         assert_eq!(open, 4, "an open box has four edges with one face: {d}");
+        assert_eq!(
+            d["edges"].as_array().map(Vec::len),
+            Some(12),
+            "no open edge dropped: {d}"
+        );
 
         ok(
             &mut s,
