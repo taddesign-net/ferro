@@ -192,6 +192,58 @@ fn atomic_leaves_nothing_behind_on_failure() {
 }
 
 #[test]
+fn refused_annotation_calls_report_their_code_and_atomic_rolls_back() {
+    let d = tmp("annotation-refused");
+    let fro = d.join("kept.fro");
+    let o = cli(&[
+        "run",
+        s(&script("annotation-refused.json")),
+        "--keep-going",
+        "--out",
+        s(&fro),
+    ]);
+    assert_eq!(code(&o), 1);
+    let l = lines(&o);
+    let codes: Vec<&str> = l
+        .iter()
+        .filter(|x| x["ok"] == false && x.get("step").is_some())
+        .map(|x| x["failures"][0]["code"].as_str().unwrap_or(""))
+        .collect();
+    assert_eq!(
+        codes,
+        [
+            "ferro.annotation.empty_text",
+            "ferro.annotation.invalid_dimension",
+            "ferro.annotation.invalid_dimension",
+            "ferro.annotation.leader_too_short",
+            "ferro.annotation.not_taggable",
+            "ferro.model.out_of_extent",
+        ]
+    );
+    // The note, the dimension and the tag with a leader 0.02 mm long stay
+    // (0.005 mm is refused: the limit is 0.01 mm).
+    let info = json(&cli(&["info", s(&fro)]));
+    for c in ["text_notes", "dimensions", "annotation_tags"] {
+        assert_eq!(info["categories"][c], 1, "{c}: {info}");
+    }
+    assert_eq!(json(&cli(&["check", s(&fro)]))["ok"], true);
+
+    let o = cli(&[
+        "run",
+        s(&script("annotation-refused.json")),
+        "--keep-going",
+        "--atomic",
+    ]);
+    assert_eq!(code(&o), 1);
+    let l = lines(&o);
+    let summary = &l[l.len() - 1]["summary"];
+    assert_eq!(summary["rolled_back"], true);
+    assert_eq!(summary["failed"], 6);
+    assert_eq!(summary["elements"], 0);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
 fn bad_input_gives_a_clean_error_never_a_panic() {
     let d = tmp("bad");
     let bad = d.join("bad.json");

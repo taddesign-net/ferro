@@ -1,0 +1,43 @@
+[
+  {"id": "l1", "tool": "create_level", "args": {"name": "Ground", "elevation": 0}},
+  {"id": "w1", "tool": "create_wall", "args": {"start": [0, 0], "end": [6000, 0], "level": {"$ref": "l1.result.element"}, "name": "South"}},
+  {"id": "w2", "tool": "create_wall", "args": {"start": [0, 4000], "end": [6000, 4000], "level": {"$ref": "l1.result.element"}, "name": "North"}},
+  {"id": "w3", "tool": "create_wall", "args": {"start": [8000, 0], "end": [8000, 3000], "level": {"$ref": "l1.result.element"}, "name": "Removed"}},
+  {"id": "d1", "tool": "create_opening", "args": {"wall": {"$ref": "w1.result.element"}, "kind": "door", "position": 2000}},
+  {"id": "d2", "tool": "create_opening", "args": {"wall": {"$ref": "w2.result.element"}, "kind": "door", "position": 3000}},
+  {"tool": "set_parameter", "args": {"element": {"$ref": "d1.result.element"}, "key": "ferro.common.mark", "value": "D01"}},
+  {"tool": "set_parameter", "args": {"element": {"$ref": "d2.result.element"}, "key": "ferro.common.mark", "value": "D02"}},
+  {"id": "v1", "tool": "create_view", "args": {"name": "Annotation plan", "view_type": "plan_view", "level": {"$ref": "l1.result.element"}}},
+  {"id": "v2", "tool": "create_view", "args": {"name": "Scratch plan", "view_type": "plan_view", "level": {"$ref": "l1.result.element"}}},
+
+  {"id": "tnt", "tool": "create_text_note_type", "args": {"name": "Notes 3.5 upper", "height": 3.5, "format": {"case": "upper"}}},
+  {"id": "t1", "tool": "create_text_note", "args": {"content": "Lobby\nmain entry", "scope": {"view": {"$ref": "v1.result.element"}}, "origin": [1000, 2000, 0], "text_note_type": {"$ref": "tnt.result.element"}, "leaders": [{"end": [2000, 0, 0], "elbow": [1500, 1000, 0]}], "name": "Lobby note"}},
+  {"id": "t2", "tool": "create_text_note", "args": {"content": "NORTH", "scope": "model", "origin": [3000, 4200, 1500], "facing": {"kind": "plane", "x_dir": [1, 0, 0], "up": [0, 0, 1]}, "height": 250, "align": {"horizontal": "center", "vertical": "middle"}}},
+  {"id": "t3", "tool": "create_text_note", "args": {"content": "scratch", "scope": {"view": {"$ref": "v2.result.element"}}, "origin": [0, 0, 0]}},
+  {"id": "t4", "tool": "create_text_note", "args": {"content": "site corner 5 km out", "scope": "model", "origin": [5000000, 5000000, 0], "format": {"case": "title", "bold": true}}},
+  {"id": "t5", "tool": "create_text_note", "args": {"content": "Đường vào", "scope": {"view": {"$ref": "v1.result.element"}}, "origin": [3000, -1500, 0], "text_note_type": {"$ref": "tnt.result.element"}}},
+
+  {"id": "dt", "tool": "create_dimension_type", "args": {"name": "Plan 2.5", "height": 2.5, "tick_mark": "tick"}},
+  {"id": "dm1", "tool": "create_dimension", "args": {"kind": "aligned", "scope": {"view": {"$ref": "v1.result.element"}}, "references": [{"kind": "element", "element": {"$ref": "w1.result.element"}, "anchor": "location_start"}, {"kind": "element", "element": {"$ref": "w2.result.element"}, "anchor": "location_start"}], "offset": -1000, "dimension_type": {"$ref": "dt.result.element"}, "name": "Room depth"}},
+  {"id": "dm2", "tool": "create_dimension", "args": {"kind": "linear", "scope": {"view": {"$ref": "v1.result.element"}}, "direction": [1, 0, 0], "references": [{"kind": "point", "at": [0, -1000, 0]}, {"kind": "point", "at": [2500, -1200, 0]}, {"kind": "point", "at": [6000, -1000, 0]}], "offset": 500}},
+  {"id": "dm3", "tool": "create_dimension", "args": {"kind": "angular", "scope": {"view": {"$ref": "v1.result.element"}}, "references": [{"kind": "point", "at": [10000, 0, 0]}, {"kind": "point", "at": [11000, 0, 0]}, {"kind": "point", "at": [10866.025403784439, 500, 0]}], "offset": 800}},
+  {"id": "dm4", "tool": "create_dimension", "args": {"kind": "angular", "scope": "model", "references": [{"kind": "point", "at": [10000, 3000, 0]}, {"kind": "point", "at": [11000, 3000, 0]}, {"kind": "point", "at": [10707.106781186548, 3707.106781186548, 0]}], "offset": 800}},
+  {"id": "dm5", "tool": "create_dimension", "args": {"kind": "aligned", "scope": "model", "start": [5000000, 5000000, 0], "end": [5003000, 5004000, 0], "offset": 300, "suffix": " (5 km)"}},
+  {"id": "dm6", "tool": "create_dimension", "args": {"kind": "aligned", "scope": {"view": {"$ref": "v1.result.element"}}, "references": [{"kind": "element", "element": {"$ref": "w3.result.element"}, "anchor": "location_start"}, {"kind": "element", "element": {"$ref": "w3.result.element"}, "anchor": "location_end"}], "offset": 600}},
+  {"id": "dm7", "tool": "create_dimension", "args": {"kind": "aligned", "scope": {"view": {"$ref": "v1.result.element"}}, "references": [{"kind": "point", "at": [0, -3000, 0]}, {"kind": "point", "at": [6000, -3000, 0]}], "text_override": "EQ"}},
+
+  {"id": "tg1", "tool": "create_annotation_tag", "args": {"tagged": {"$ref": "d1.result.element"}, "scope": {"view": {"$ref": "v1.result.element"}}, "head": [2000, -800, 0], "leader": true}},
+  {"id": "tgw", "tool": "create_annotation_tag", "args": {"tagged": {"$ref": "w1.result.element"}, "scope": {"view": {"$ref": "v1.result.element"}}, "head": [4500, 300, 0]}},
+  {"id": "tgs", "tool": "create_annotation_tags", "args": {"view": {"$ref": "v1.result.element"}, "categories": ["doors"], "leader": false}},
+  {"id": "tgt", "tool": "create_annotation_tag_type", "args": {"name": "Door name and mark", "tagged_category": "doors", "label": [{"key": "ferro.common.mark", "prefix": "#"}, {"key": "type_name", "prefix": "(", "suffix": ")"}], "frame": "box", "height": 2.5}},
+  {"id": "tg2", "tool": "create_annotation_tag", "args": {"tagged": {"$ref": "d1.result.element"}, "scope": "model", "head": [2000, -400, 2500], "annotation_tag_type": {"$ref": "tgt.result.element"}}},
+
+  {"tool": "set_text_note", "args": {"text_note": {"$ref": "t1.result.element"}, "content": "Lobby\nmain entry\nlevel 0"}},
+  {"tool": "set_dimension", "args": {"dimension": {"$ref": "dm1.result.element"}, "prefix": "Depth "}},
+  {"tool": "set_annotation_tag", "args": {"annotation_tag": {"$ref": "tg1.result.element"}, "head": [2200, -900, 0]}},
+
+  {"tool": "move_elements", "args": {"elements": [{"$ref": "w2.result.element"}], "vector": [0, 500, 0]}},
+  {"tool": "delete_elements", "args": {"elements": [{"$ref": "w3.result.element"}]}},
+  {"tool": "delete_elements", "args": {"elements": [{"$ref": "d2.result.element"}]}},
+  {"tool": "delete_view", "args": {"view": {"$ref": "v2.result.element"}}}
+]
