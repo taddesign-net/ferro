@@ -36,8 +36,8 @@ pub use annotation::{
 pub use direct_family::{OpDirectFamily, OpFamilyInstance, OpMesh};
 pub use envelope::{OpRoofEdge, OpSlope};
 pub use import::{
-    import, ImportReport, RevitCurve, RevitFloor, RevitLayer, RevitLevel, RevitOpening,
-    RevitSnapshot, RevitType, RevitWall, RevitWorkset,
+    import, ImportReport, RevitCurve, RevitFamilyInstance, RevitFloor, RevitLayer, RevitLevel,
+    RevitOpening, RevitSnapshot, RevitType, RevitWall, RevitWorkset,
 };
 pub use mep::{
     OpConnectorRef, OpMepConnection, OpMepCurve, OpMepFitting, OpMepSystem, OpMepSystemType,

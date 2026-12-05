@@ -4597,6 +4597,7 @@ Revit → Ferro: apply a snapshot of the Revit model to a session as ordinary co
 - struct `RevitWall`
 - struct `RevitFloor`
 - struct `RevitOpening`
+- struct `RevitFamilyInstance` — A free-standing family instance that carries a Ferro uid.
 - struct `ImportReport` — What an import did.
 - fn `import` — Apply a Revit snapshot to the session. Each change is a normal command,
 

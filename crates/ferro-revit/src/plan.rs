@@ -1148,6 +1148,8 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                         point: p3(fi.point.x, fi.point.y, z),
                         offset: r(ft(fi.point.z - z)),
                         rotation: crate::envelope::rad(fi.rotation.rad()),
+                        flip_hand: fi.flip_hand,
+                        flip_facing: fi.flip_facing,
                         phase_created: phase_name(e.phase_created),
                         phase_demolished: phase_name(e.phase_demolished),
                         pinned: e.pinned,

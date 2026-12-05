@@ -152,6 +152,24 @@ namespace Ferro.Revit
                 });
             }
 
+            // Free-standing instances Ferro placed (Direct families, ADR 0030 §1): their flips come back.
+            var familyInstances = new JsonArray();
+            foreach (var fi in new FilteredElementCollector(doc).OfClass(typeof(FamilyInstance)).Cast<FamilyInstance>())
+            {
+                if (fi.Host is Wall || Tags.Uid(fi) == null || fi.Location is not LocationPoint) continue;
+                familyInstances.Add(new JsonObject
+                {
+                    ["unique_id"] = fi.UniqueId,
+                    ["ferro_uid"] = Uid(fi),
+                    ["family_name"] = fi.Symbol.FamilyName,
+                    ["type_name"] = fi.Symbol.Name,
+                    ["flip_hand"] = fi.HandFlipped,
+                    ["flip_facing"] = fi.FacingFlipped,
+                    ["pinned"] = fi.Pinned,
+                    ["workset"] = WorksetOf(fi),
+                });
+            }
+
             var known = new JsonArray();
             foreach (var u in Tags.KnownUids(doc)) known.Add(u);
             return new JsonObject
@@ -163,6 +181,7 @@ namespace Ferro.Revit
                 ["walls"] = walls,
                 ["floors"] = floors,
                 ["openings"] = openings,
+                ["family_instances"] = familyInstances,
                 ["worksets"] = worksets,
             };
         }
