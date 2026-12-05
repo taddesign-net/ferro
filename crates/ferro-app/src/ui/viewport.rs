@@ -1201,6 +1201,11 @@ impl FerroApp {
                     scene_version: self.scene.version,
                     scene_tris: &self.scene.tris,
                     scene_lines: &self.scene.lines,
+                    scene_translucent_from: u32::try_from(self.scene.translucent_from)
+                        .unwrap_or(u32::MAX),
+                    selection_version: self.scene.selection_version,
+                    selection_tris: &self.scene.selection_tris,
+                    selection_lines: &self.scene.selection_lines,
                     overlay_tris: &otris,
                     xray: self.scene.xray,
                     clip: self.scene.section.map(|(p, n)| {

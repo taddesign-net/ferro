@@ -63,6 +63,14 @@ pub struct FrameData<'a> {
     pub scene_version: u64,
     pub scene_tris: &'a [Vertex],
     pub scene_lines: &'a [Vertex],
+    /// First translucent vertex in `scene_tris`: those are drawn after the
+    /// selection.
+    pub scene_translucent_from: u32,
+    /// The selected elements, tinted: drawn over the scene at the same
+    /// positions (keyed by `selection_version`).
+    pub selection_version: u64,
+    pub selection_tris: &'a [Vertex],
+    pub selection_lines: &'a [Vertex],
     pub overlay_tris: &'a [Vertex],
     /// Scene faces do not hide edges behind them.
     pub xray: bool,
@@ -114,6 +122,9 @@ pub struct Renderer {
     scene_version: Option<u64>,
     scene_tris: Option<(wgpu::Buffer, u32)>,
     scene_lines: Option<(wgpu::Buffer, u32)>,
+    selection_version: Option<u64>,
+    selection_tris: Option<(wgpu::Buffer, u32)>,
+    selection_lines: Option<(wgpu::Buffer, u32)>,
     targets: Option<Targets>,
     samples: u32,
 }
@@ -342,6 +353,9 @@ impl Renderer {
             scene_version: None,
             scene_tris: None,
             scene_lines: None,
+            selection_version: None,
+            selection_tris: None,
+            selection_lines: None,
             targets: None,
             samples,
         }
@@ -413,6 +427,11 @@ impl Renderer {
             self.scene_tris = upload(device, f.scene_tris, "scene tris");
             self.scene_lines = upload(device, f.scene_lines, "scene lines");
             self.scene_version = Some(f.scene_version);
+        }
+        if self.selection_version != Some(f.selection_version) {
+            self.selection_tris = upload(device, f.selection_tris, "selection tris");
+            self.selection_lines = upload(device, f.selection_lines, "selection lines");
+            self.selection_version = Some(f.selection_version);
         }
         let overlay_tris = upload(device, f.overlay_tris, "overlay tris");
         let overlay_lines = upload(device, f.overlay_lines, "overlay lines");
@@ -491,9 +510,10 @@ impl Renderer {
             } else {
                 &self.mesh_pipeline
             });
+            let split = |n: u32| f.scene_translucent_from.min(n);
             if let Some((buf, n)) = &self.scene_tris {
                 pass.set_vertex_buffer(0, buf.slice(..));
-                pass.draw(0..*n, 0..1);
+                pass.draw(0..split(*n), 0..1);
             }
             pass.set_pipeline(&self.line_pipeline);
             if let Some((buf, n)) = &self.scene_lines {
@@ -505,6 +525,28 @@ impl Renderer {
                 pass.set_bind_group(1, glyphs, &[]);
                 pass.set_vertex_buffer(0, buf.slice(..));
                 pass.draw(0..*n, 0..1);
+            }
+            // The selection repeats its elements' vertices exactly, so the
+            // depth test (less-or-equal) lets it win over them and nothing
+            // else; opaque even in X-ray.
+            pass.set_pipeline(&self.mesh_pipeline);
+            if let Some((buf, n)) = &self.selection_tris {
+                pass.set_vertex_buffer(0, buf.slice(..));
+                pass.draw(0..*n, 0..1);
+            }
+            pass.set_pipeline(&self.line_pipeline);
+            if let Some((buf, n)) = &self.selection_lines {
+                pass.set_vertex_buffer(0, buf.slice(..));
+                pass.draw(0..*n, 0..1);
+            }
+            pass.set_pipeline(if f.xray {
+                &self.xray_pipeline
+            } else {
+                &self.mesh_pipeline
+            });
+            if let Some((buf, n)) = &self.scene_tris {
+                pass.set_vertex_buffer(0, buf.slice(..));
+                pass.draw(split(*n)..*n, 0..1);
             }
             pass.set_bind_group(0, &self.overlay_bind_group, &[]);
             // Overlay faces are translucent highlights: depth-tested, but
