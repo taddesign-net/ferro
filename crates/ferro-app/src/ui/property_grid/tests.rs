@@ -869,3 +869,30 @@ fn property_grid_door_and_window_flip_rows_are_checkboxes() {
         assert_eq!(flipped, (true, false), "{kind}: hand flipped, facing kept");
     }
 }
+
+#[test]
+fn no_group_lists_the_same_name_twice() {
+    use palette::{entries, RowContent};
+    let s = project();
+    let doc = s.doc();
+    let u = doc.project().settings.units.clone();
+    for e in doc.elements() {
+        let grid = rows(doc, e);
+        let list = entries(doc, &u, e, &grid);
+        let mut seen = std::collections::BTreeSet::new();
+        for x in &list {
+            assert!(
+                seen.insert((format!("{:?}", x.group), x.label.clone())),
+                "{}: {:?} twice in {:?}",
+                e.label(),
+                x.label,
+                x.group
+            );
+        }
+        if matches!(e.body, ferro_core::model::ElementBody::TextNote(_)) {
+            let text: Vec<_> = list.iter().filter(|x| x.label == "Text").collect();
+            assert_eq!(text.len(), 1, "one Text row");
+            assert!(matches!(text[0].item, RowContent::Grid(_)), "editable");
+        }
+    }
+}

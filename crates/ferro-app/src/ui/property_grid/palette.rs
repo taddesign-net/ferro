@@ -358,7 +358,9 @@ pub fn entries(doc: &Document, u: &ProjectUnits, e: &Element, rows: &[Row]) -> V
         | ElementBody::Dimension(_)
         | ElementBody::DimensionType(_)
         | ElementBody::AnnotationTag(_)
-        | ElementBody::AnnotationTagType(_) => widget(G::Text, "Text", RowControl::Annotation),
+        | ElementBody::AnnotationTagType(_) => {
+            widget(G::Text, "Annotation", RowControl::Annotation)
+        }
         _ => {}
     }
     if !super::edits_name(e) {
