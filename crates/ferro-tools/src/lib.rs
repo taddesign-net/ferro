@@ -417,7 +417,7 @@ pub fn list() -> Vec<Value> {
         tool("set_work_plane", "Change a work plane: name, host (as create_work_plane) or offset; omitted fields keep their value. The plane is resolved again from the host (a face host becomes exact again). Returns {element, plane}. Fails as create_work_plane (a blank name: ferro.model.invalid_name), and with ferro.model.wrong_type when work_plane is not a work plane.",
             json!({"work_plane": id("Work plane id"), "name": {"type":"string"}, "host": work_plane_host(), "offset": length()}), &["work_plane"]),
         tool("load_family", "Load a loadable family (ADR 0013) into the project, or reload one with the same uid. `family` is the .ffa content: {family: definition, types: catalog}; hosts that read files also take `path` (an .ffa file) or `library` (a library id) instead. `types` picks catalog types (default all). A reload keeps instance uids; `values`: keep (default, the project's type values) or overwrite (the file's). Values of removed parameters are dropped with warning ferro.family.parameter_dropped; if any instance fails to regenerate the load is rolled back. Doors, windows, furniture and generic models can be placed. Fails with ferro.family.category_not_loadable, invalid_definition, name_conflict (use as_name), duplicate_type_name, unknown_reference and the regeneration codes (formula_syntax, formula_units, formula_invalid, parameter_cycle, plane_cycle, invalid_profile, empty_form, value_out_of_range). Returns {family, types, reloaded}.",
-            json!({"family": {"type":"object","description":"The .ffa content: {family: {uid, name, category, host, version, parameters, reference_planes, forms, host_cut}, types: [{name, values}]}"}, "path": {"type":"string","description":"An .ffa file (hosts that read files)"}, "library": {"type":"string","description":"A library id, e.g. standard/doors/basic_door (hosts that read files)"}, "types": {"type":"array","items":{"type":"string"},"description":"Catalog type names to load (default all)"}, "values": {"type":"string","enum":["keep","overwrite"]}, "as_name": {"type":"string","description":"Load under another name"}}), &[]),
+            json!({"family": {"type":"object","description":"The .ffa content: {family: {uid, name, category, host, version, parameters, reference_planes, forms, symbolic_lines, host_cut}, types: [{name, values}]}; symbolic_lines as get_family returns them"}, "path": {"type":"string","description":"An .ffa file (hosts that read files)"}, "library": {"type":"string","description":"A library id, e.g. standard/doors/basic_door (hosts that read files)"}, "types": {"type":"array","items":{"type":"string"},"description":"Catalog type names to load (default all)"}, "values": {"type":"string","enum":["keep","overwrite"]}, "as_name": {"type":"string","description":"Load under another name"}}), &[]),
         tool("create_family_type", "Create a type of a loaded family (Revit Duplicate): from `from_type` when given, else the catalog type of that name, else the defaults; then `values` by parameter name (lengths in mm or with units like \"0.9m\", angles in degrees). Fails with ferro.family.not_a_family, duplicate_type_name, unknown_reference, ferro.model.read_only_parameter (a parameter with a formula). Returns {element}.",
             json!({"family": id("Family id"), "name": {"type":"string"}, "values": family_values_schema(), "from_type": id("Type to copy")}), &["family", "name"]),
         tool("set_family_type", "Edit a family type in place (Revit Edit Type): rename it and / or set type parameter values by name (null resets to the default). Every instance regenerates in the same step; a value that makes any instance fail rolls back (e.g. ferro.family.value_out_of_range). Returns {element, instances}.",
@@ -426,7 +426,7 @@ pub fn list() -> Vec<Value> {
             json!({"type": id("Family type id"), "family": id("Family id (with type_name)"), "type_name": {"type":"string"}, "point": point("Insertion point"), "rotation": {"type":["number","string"],"description":"Degrees about Z"}, "host": {"type":"object","description":"{element, face?}"}, "level": id("Level id"), "offset": length(), "values": family_values_schema(), "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "name": {"type":"string"}}), &["point"]),
         tool("set_family_instance", "Change a family instance: re-host it where it is (`host` {element, face?}), flip it (flip_hand, flip_facing) or set instance values by parameter name (null resets). Move it with move_elements; change its type with set_element_type. Returns {element}.",
             json!({"element": id("Family instance id"), "host": {"type":"object","description":"{element, face?}"}, "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "values": family_values_schema()}), &["element"]),
-        tool("get_family", "A loaded family as .ffa JSON: {format, format_version, family, types} with the project's type values (loaded types first, then catalog types not loaded). Edit it and pass it back to load_family.",
+        tool("get_family", "A loaded family as .ffa JSON: {format, format_version (2), family, types} with the project's type values (loaded types first, then catalog types not loaded). `family` carries its forms and its symbolic_lines: 2D lines drawn only in plan (u = local X, v = local Y) or front (u = local X, v = local Z) views, never in the body; each {name, plane: plan | front, points: [[u, v] or {at: [u, v], through: [u, v]} for a 3-point arc], closed?, dashed?, visible? (a yes/no parameter name), detail? (coarse | medium | fine)}, coordinates as plane names or formulas in mm; the key is left out when there are none. Edit it and pass it back to load_family.",
             json!({"family": id("Family, family type or family instance id")}), &["family"]),
         tool("list_library_families", "The family library (read-only): the families shipped with Ferro and the user library ~/.ferro/families, one entry per family uid (a user family overrides the bundled one). Filters: `query` words that must all appear in the name, id or category (any case), `category` (e.g. doors, windows, furniture), `host`. Each family: id (pass it to load_family as `library`), uid, name, category, host, version, source (bundled | user), pack, types [{name, width, height in mm}], preview (PNG data URL), project_version (the loaded version, if any) and update_available (the library version is higher; nothing is reloaded until you call load_family). Files that cannot be read are listed in `failures` {path, code, message} and skipped. Returns {families, failures}.",
             json!({"query": {"type":"string","description":"Search words, e.g. \"door 900\""}, "category": {"type":"string","description":"Category name, e.g. doors"}, "host": {"type":"string","enum":["level","work_plane","face","wall","floor","ceiling","roof"]}}), &[]),
@@ -956,7 +956,12 @@ pub fn get_family(doc: &Document, id: ElementId) -> Result<Value, String> {
             types.push(c.clone());
         }
     }
-    Ok(json!({"format": "ferro-family", "format_version": 1, "family": def, "types": types}))
+    Ok(json!({
+        "format": ferro_io::FFA_FORMAT,
+        "format_version": ferro_io::FFA_FORMAT_VERSION,
+        "family": def,
+        "types": types,
+    }))
 }
 
 /// Failures as JSON for tool results.
@@ -1790,6 +1795,178 @@ mod tests {
         )
         .expect("handled");
         assert!(e.is_err());
+    }
+
+    fn swing_family(lines: Value) -> Value {
+        json!({"family": {
+            "uid": "01934d2c-0000-7000-8000-0000000a5001", "name": "Swing", "category": "generic_models",
+            "host": "level", "version": 1,
+            "parameters": [{"name": "Width", "key": "ferro.family.width", "scope": "type",
+                "data_type": {"quantity": "length"}, "default": 900}],
+            "reference_planes": [
+                {"name": "leaf_left", "normal": "x", "from": "center_lr", "value": "-Width / 2"},
+                {"name": "leaf_right", "normal": "x", "from": "center_lr", "value": "Width / 2"}],
+            "forms": [{"name": "panel", "kind": "extrusion", "normal": "z",
+                "profile": [["leaf_left", -20], ["leaf_right", -20], ["leaf_right", 20], ["leaf_left", 20]],
+                "start": 0, "end": 2100}],
+            "symbolic_lines": lines
+        }, "types": [{"name": "Standard"}]})
+    }
+
+    /// M7-7.12.24 (ADR 0013 amendment *symbolic lines*): get_family writes
+    /// `.ffa` format 2 and carries the lines; load_family takes them back;
+    /// bad lines are refused and roll back.
+    #[test]
+    fn get_family_carries_symbolic_lines_and_load_family_takes_them_back() {
+        use ferro_core::model::family::{DetailLevel, FamilyCache, SymbolicEdge};
+        let lines = json!([
+            {"name": "leaf", "plane": "plan", "points": [["leaf_left", 0], ["leaf_left", "Width"]]},
+            {"name": "swing", "plane": "plan", "points": [["leaf_left", "Width"],
+                {"at": ["leaf_right", 0], "through": ["-Width / 2 + Width * cos(45°)", "Width * sin(45°)"]}]},
+            {"name": "ray", "plane": "plan", "dashed": true,
+                "points": [["leaf_left", 0], ["-Width / 2 + Width * cos(30°)", "Width * sin(30°)"]]},
+            {"name": "flat", "plane": "plan", "points": [["leaf_left", 0], {"at": ["leaf_right", 0], "through": [0, 0]}]},
+            {"name": "sash", "plane": "front", "closed": true, "dashed": true,
+                "points": [["leaf_left", 0], ["leaf_right", 1050], ["leaf_left", 2100]], "detail": ["medium", "fine"]}
+        ]);
+        let mut s = session();
+        let l = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        )["result"]["element"]
+            .clone();
+        let fam = ok(
+            &mut s,
+            "load_family",
+            json!({"family": swing_family(lines.clone())}),
+        )["result"]["family"]
+            .clone();
+        let t = s
+            .doc()
+            .elements()
+            .find(|e| e.as_family_type().is_some())
+            .map(|e| e.id)
+            .expect("type");
+        let i = ok(
+            &mut s,
+            "place_family_instance",
+            json!({"type": t, "point": [5000000, 0, 0], "level": l, "rotation": 30}),
+        )["result"]["element"]
+            .clone();
+
+        // Asked by family or by instance: format 2, the lines in their order.
+        for id in [&fam, &i] {
+            let r = ok(&mut s, "get_family", json!({"family": id})).clone();
+            assert_eq!(
+                (&r["format"], &r["format_version"]),
+                (&json!("ferro-family"), &json!(2))
+            );
+            let got = &r["family"]["symbolic_lines"];
+            let names: Vec<_> = got
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|l| l["name"].clone())
+                .collect();
+            assert_eq!(names, ["leaf", "swing", "ray", "flat", "sash"]);
+            let keys: std::collections::BTreeSet<_> =
+                got[4].as_object().unwrap().keys().cloned().collect();
+            assert_eq!(
+                keys,
+                ["closed", "dashed", "detail", "name", "plane", "points"]
+                    .map(String::from)
+                    .into()
+            );
+            assert!(
+                got[0].get("dashed").is_none() && got[0].get("closed").is_none(),
+                "defaults are skipped"
+            );
+            assert!(got[1]["points"][1]["through"].is_array());
+        }
+
+        // Placed 5 km out and turned 30°: the 45° arc stays an arc, the
+        // collinear one becomes a straight line.
+        let placed = {
+            let e = s.doc().get(ElementId(i.as_u64().unwrap())).unwrap();
+            ferro_core::model::family_instance::instance_symbolic_lines_at(
+                s.doc(),
+                e,
+                DetailLevel::Fine,
+                None,
+                &FamilyCache::new(),
+            )
+            .0
+            .expect("regenerates")
+        };
+        let by = |n: &str| placed.iter().find(|l| l.name == n).expect("line");
+        let SymbolicEdge::Arc { start, end, .. } = by("swing").edges[0] else {
+            panic!("swing is an arc")
+        };
+        let (c, sn) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
+        let hinge = |u: f64, v: f64| (5_000_000.0 + u * c - v * sn, u * sn + v * c);
+        let near =
+            |p: ferro_core::math::Point3, (x, y): (f64, f64)| (p.x - x).hypot(p.y - y) < 1e-6;
+        assert!(near(start, hinge(-450.0, 900.0)), "{start:?}");
+        assert!(near(end, hinge(450.0, 0.0)), "{end:?}");
+        assert!(matches!(by("flat").edges[..], [SymbolicEdge::Line { .. }]));
+        assert!(near(
+            by("ray").edges[0].end(),
+            hinge(-450.0 + 900.0 * c, 900.0 * sn)
+        ));
+
+        // Round trip: what get_family gives equals the loaded definition.
+        let before = ok(&mut s, "get_family", json!({"family": fam})).clone();
+        let r = ok(
+            &mut s,
+            "load_family",
+            json!({"family": {"family": before["family"], "types": before["types"]}}),
+        );
+        assert_eq!(
+            r["result"]["reloaded"], false,
+            "nothing was lost on the way"
+        );
+        assert_eq!(ok(&mut s, "get_family", json!({"family": fam})), before);
+
+        // Refusals change nothing: one point, a two-point closed line, an
+        // unknown plane name, a reserved frame (refused as it is read).
+        let bad = [
+            (
+                json!([{"name": "dot", "plane": "plan", "points": [[0, 0]]}]),
+                "ferro.family.empty_form",
+            ),
+            (
+                json!([{"name": "tri", "plane": "plan", "closed": true, "points": [[0, 0], [100, 0]]}]),
+                "ferro.family.empty_form",
+            ),
+            (
+                json!([{"name": "x", "plane": "plan", "points": [["nowhere", 0], [100, 0]]}]),
+                "ferro.family.unknown_reference",
+            ),
+            (
+                json!([{"name": "x", "plane": "left", "points": [[0, 0], [100, 0]]}]),
+                "unknown variant `left`",
+            ),
+        ];
+        for (lines, code) in bad {
+            let v = s.doc().version();
+            let e = call(
+                &mut s,
+                &ExecContext::user(),
+                "load_family",
+                &json!({"family": swing_family(lines)}),
+            )
+            .expect("handled")
+            .expect_err("refused");
+            assert!(e.to_string().contains(code), "{code}: {e}");
+            assert_eq!(s.doc().version(), v, "{code} rolls back");
+            assert_eq!(ok(&mut s, "get_family", json!({"family": fam})), before);
+        }
+
+        // A family without lines leaves the key out.
+        let d = ok(&mut s, "load_family", json!({"family": duct_family("AHU", "01934d2c-0000-7000-8000-0000000a5002", "generic_models", "+x", "out")}))["result"]["family"].clone();
+        let r = ok(&mut s, "get_family", json!({"family": d})).clone();
+        assert!(r["family"].get("symbolic_lines").is_none());
     }
 
     fn duct_family(name: &str, uid: &str, category: &str, dir: &str, flow: &str) -> Value {
