@@ -161,6 +161,12 @@ pub struct RevitOpening {
     /// Above the level.
     #[serde(default)]
     pub sill: f64,
+    /// `FamilyName` of the instance's type; `None` from older add-ins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family_name: Option<String>,
+    /// The instance's type name; `None` from older add-ins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub type_name: Option<String>,
     /// `Element.Pinned` in Revit (ADR 0008); `None` from older add-ins
     /// (the Ferro pin is then left as it is).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -589,6 +595,13 @@ impl Importer<'_> {
                 Some(id) => {
                     self.ids.insert(o.unique_id.clone(), id);
                     let doc = self.doc();
+                    if let Some(d) = doc
+                        .get(id)
+                        .and_then(|e| crate::direct_family::direct_ref(doc, e))
+                    {
+                        self.direct_opening(o, id, &d, position, sill);
+                        continue;
+                    }
                     let changed = match doc.get(id).and_then(|e| opening_size(doc, e)) {
                         Some(cur) => {
                             differs(cur.position, position)
@@ -613,6 +626,42 @@ impl Importer<'_> {
                     );
                 }
             }
+        }
+    }
+
+    /// An opening of a Direct family (ADR 0030 §1): its shape is the
+    /// family's, so only position and sill come back; a family or type
+    /// swapped in Revit is reported and Ferro keeps its own.
+    fn direct_opening(
+        &mut self,
+        o: &RevitOpening,
+        id: ElementId,
+        d: &crate::direct_family::DirectRef,
+        position: f64,
+        sill: f64,
+    ) {
+        let swapped = o.family_name.as_ref().is_some_and(|f| *f != d.family_name)
+            || o.type_name.as_ref().is_some_and(|t| *t != d.type_name);
+        if swapped {
+            self.report.warnings.push(format!(
+                "opening {}: {} : {} in Revit, but Ferro's Direct family is {} : {}; kept",
+                o.unique_id,
+                o.family_name.as_deref().unwrap_or("?"),
+                o.type_name.as_deref().unwrap_or("?"),
+                d.family_name,
+                d.type_name
+            ));
+        }
+        let doc = self.doc();
+        let changed = match doc.get(id).and_then(|e| opening_size(doc, e)) {
+            Some(cur) => differs(cur.position, position) || differs(cur.sill, sill),
+            None => false,
+        };
+        if changed {
+            self.update(
+                "set_opening",
+                json!({"opening": id, "position": position, "sill": sill}),
+            );
         }
     }
 
@@ -932,6 +981,8 @@ pub(crate) mod tests {
                 width: 3.0,
                 height: 7.0,
                 sill: 0.0,
+                family_name: None,
+                type_name: None,
                 pinned: None,
                 workset: None,
             }],
