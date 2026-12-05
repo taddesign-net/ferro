@@ -1,0 +1,269 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "b0ca7d36-6c84-849c-8483-425dad4eee42",
+    "name": "Floor Vase",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Diameter",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 350.0,
+        "min": 200.0,
+        "max": 500.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1000.0,
+        "min": 500.0,
+        "max": 1500.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "reference_planes": [
+      {
+        "name": "vase_axis",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "Diameter / 2"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "vase",
+        "kind": "revolve",
+        "normal": "x",
+        "profile": [
+          [
+            "Diameter / 2 + 1mm",
+            0.0
+          ],
+          [
+            "Diameter / 2 + (0.3 * Diameter)",
+            0.0
+          ],
+          [
+            "Diameter / 2 + (0.425 * Diameter)",
+            "0.15 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.5 * Diameter)",
+            "0.4 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.45 * Diameter)",
+            "0.65 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.275 * Diameter)",
+            "0.85 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.25 * Diameter)",
+            "0.95 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.3 * Diameter)",
+            "Height"
+          ],
+          [
+            "Diameter / 2 + 1mm",
+            "Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "vase_axis"
+        ],
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "vase_hollow",
+        "kind": "revolve",
+        "normal": "x",
+        "profile": [
+          [
+            "Diameter / 2 + 1mm",
+            0.0
+          ],
+          [
+            "Diameter / 2 + (0.3 * Diameter)",
+            0.0
+          ],
+          [
+            "Diameter / 2 + (0.425 * Diameter)",
+            "0.15 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.5 * Diameter)",
+            "0.4 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.45 * Diameter)",
+            "0.65 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.275 * Diameter)",
+            "0.85 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.25 * Diameter)",
+            "0.95 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.3 * Diameter)",
+            "Height"
+          ],
+          [
+            "Diameter / 2 + (0.3 * Diameter) - (min(4mm, 0.04 * Diameter))",
+            "Height"
+          ],
+          [
+            "Diameter / 2 + (0.25 * Diameter) - (min(4mm, 0.04 * Diameter))",
+            "0.95 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.275 * Diameter) - (min(4mm, 0.04 * Diameter))",
+            "0.85 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.45 * Diameter) - (min(4mm, 0.04 * Diameter))",
+            "0.65 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.5 * Diameter) - (min(4mm, 0.04 * Diameter))",
+            "0.4 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.425 * Diameter) - (min(4mm, 0.04 * Diameter))",
+            "0.15 * Height"
+          ],
+          [
+            "Diameter / 2 + (0.35 * Diameter) - (min(4mm, 0.04 * Diameter))",
+            "0.06 * Height"
+          ],
+          [
+            "Diameter / 2 + 1mm",
+            "0.06 * Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "vase_axis"
+        ],
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "Ø300 × 800",
+      "values": {
+        "Diameter": 300.0,
+        "Height": 800.0
+      }
+    },
+    {
+      "name": "Ø350 × 1000",
+      "values": {
+        "Diameter": 350.0,
+        "Height": 1000.0
+      }
+    },
+    {
+      "name": "Ø400 × 1200",
+      "values": {
+        "Diameter": 400.0,
+        "Height": 1200.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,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"
+}

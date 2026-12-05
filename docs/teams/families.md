@@ -56,9 +56,13 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 
 - M7-7.12.34: `validate_solid` finds real triangle crossings between forms, after the arcs are cut into 8 chords each. A spoke that stopped 1 mm short of a foot ring's true inner circle still crossed the ring's chord near the cut, and a half ring drawn about a centre moved 1 mm off the cut stood 1 mm behind y = 0, which `bundled_furniture_places_on_a_floor_at_its_level` caught (the back must be on the point at every level, not only at medium). Keep curved neighbours 5 mm apart (a chord dips up to 2 % of the radius inside its arc), and keep an arc's `through` point on the circle you mean, cutting the end points instead of moving the centre.
 
-- M7-7.12.35: ADR 0039 §6 puts small objects on a `face` host so they sit on a table top. Placing one on a table's top face works, but `generate.rs` regenerates family instances in document order against the host's stored body, so a face-hosted instance on another family instance follows a move of the table one regeneration late (the next transaction catches up). A placement-only test passes; only a test that moves the host shows it. The tabletop objects are level families with an Offset until bim-model regenerates hosts first; test a host kind by moving its host, not only by placing on it.
+- M7-7.12.35: ADR 0039 §6 puts small objects on a `face` host so they sit on a table top. Placing one on a table's top face works, but `generate.rs` regenerates family instances in document order against the host's stored body, so a face-hosted instance on another family instance follows a move of the table one regeneration late (the next transaction catches up). A placement-only test passes; only a test that moves the host shows it. The tabletop objects are level families with an Offset until bim-model regenerates hosts first; test a host kind by moving its host, not only by placing on it. (Fixed by M7-7.12.40; decor is face hosted since M7-7.12.36.)
 
 - M7-7.12.39: the benches' stretcher ran 1 mm clear of the side frames in x, but the frames are open at y = Depth / 2 below the seat rail, so it joined nothing and floated. `validate_solid` and the flex test only catch parts that touch; a part that touches nothing passes. When a part is meant to join another, check the neighbour is there over the part's whole end face (y and z as well as x), and look at the fine preview.
+
+- M7-7.12.39 / .36: the Toothbrush Tumbler became an extrusion with a 1 mm slit because the author took a furniture family to have no plane for a revolve axis. ADR 0013 §2.4's origin planes always exist (`center_lr`, `center_fb`, `ref_level`) and a family may add its own. A revolve's profile lies in the plane of its `normal` through the origin (w = 0), so the axis must lie in that plane: about the vertical through the origin use `normal: y` and `["center_lr", "center_fb"]`; about a centre at y = Diameter / 2 use `normal: x` (u is y) and `center_lr` with a y plane at Diameter / 2. A profile may not touch its axis; keep 1 mm off it. Before deciding a form kind is blocked, read its build path in `family.rs`.
+
+- M7-7.12.36: on a vertical face a face-hosted instance's hand is model X projected, so local y is up only on faces whose normal has a negative y (or a positive x) component; elsewhere wall decor hangs upside down until rotated 180°. Wall decor tests use a -y face and assert local y maps to model z. The preview renderer draws glass opaque: an open-faced clock shows its hands, a picture frame looks like a mirror, and wall decor on a top face reads as a tray, so the preview script hangs it on a side face (`ON_WALL`).
 
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.
@@ -90,6 +94,7 @@ python3 -I scripts/gen_beds.py --check            # bundled beds and sleepers ar
 python3 -I scripts/gen_storage.py --check         # bundled storage furniture is current
 python3 -I scripts/gen_seating.py --check         # bundled chairs and seating are current
 python3 -I scripts/gen_utility.py --check         # bundled bathroom, support and utility objects are current
+python3 -I scripts/gen_decor.py --check           # bundled decor (vases, pots, frames, mirrors, clocks) is current
 cargo test -p ferro-cli --test corpus             # after any bundled family geometry change
 scripts/ferro-check                               # FULL, not --quick, before handing off any bundled-content change
 python3 -I scripts/library_index.py --check   # after any change under library/

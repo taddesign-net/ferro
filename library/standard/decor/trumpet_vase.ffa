@@ -1,0 +1,257 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "76a6d93d-fe07-8a6e-929b-97ac45ec0dfb",
+    "name": "Trumpet Vase",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Diameter",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0,
+        "min": 80.0,
+        "max": 350.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 400.0,
+        "min": 150.0,
+        "max": 700.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "-(Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              0.0
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              0.0
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "vase",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "0.275 * Diameter",
+            0.0
+          ],
+          [
+            "0.225 * Diameter",
+            "0.05 * Height"
+          ],
+          [
+            "0.14 * Diameter",
+            "0.15 * Height"
+          ],
+          [
+            "0.15 * Diameter",
+            "0.45 * Height"
+          ],
+          [
+            "0.225 * Diameter",
+            "0.7 * Height"
+          ],
+          [
+            "0.35 * Diameter",
+            "0.88 * Height"
+          ],
+          [
+            "0.5 * Diameter",
+            "Height"
+          ],
+          [
+            "1mm",
+            "Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "vase_hollow",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "0.275 * Diameter",
+            0.0
+          ],
+          [
+            "0.225 * Diameter",
+            "0.05 * Height"
+          ],
+          [
+            "0.14 * Diameter",
+            "0.15 * Height"
+          ],
+          [
+            "0.15 * Diameter",
+            "0.45 * Height"
+          ],
+          [
+            "0.225 * Diameter",
+            "0.7 * Height"
+          ],
+          [
+            "0.35 * Diameter",
+            "0.88 * Height"
+          ],
+          [
+            "0.5 * Diameter",
+            "Height"
+          ],
+          [
+            "0.5 * Diameter - (min(4mm, 0.04 * Diameter))",
+            "Height"
+          ],
+          [
+            "0.35 * Diameter - (min(4mm, 0.04 * Diameter))",
+            "0.88 * Height"
+          ],
+          [
+            "0.225 * Diameter - (min(4mm, 0.04 * Diameter))",
+            "0.7 * Height"
+          ],
+          [
+            "0.15 * Diameter - (min(4mm, 0.04 * Diameter))",
+            "0.45 * Height"
+          ],
+          [
+            "0.14 * Diameter - (min(4mm, 0.04 * Diameter))",
+            "0.15 * Height"
+          ],
+          [
+            "0.2165 * Diameter - (min(4mm, 0.04 * Diameter))",
+            "0.06 * Height"
+          ],
+          [
+            "1mm",
+            "0.06 * Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "Ø150 × 300",
+      "values": {
+        "Diameter": 150.0,
+        "Height": 300.0
+      }
+    },
+    {
+      "name": "Ø200 × 400",
+      "values": {
+        "Diameter": 200.0,
+        "Height": 400.0
+      }
+    },
+    {
+      "name": "Ø250 × 500",
+      "values": {
+        "Diameter": 250.0,
+        "Height": 500.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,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"
+}

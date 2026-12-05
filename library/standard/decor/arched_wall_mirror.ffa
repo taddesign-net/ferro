@@ -1,0 +1,360 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "beeb2d67-5a8a-885b-bbf5-f6700bf635d4",
+    "name": "Arched Wall Mirror",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 400.0,
+        "max": 1200.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1000.0,
+        "min": 700.0,
+        "max": 2200.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 25.0,
+        "min": 15.0,
+        "max": 60.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "47206cb9-80aa-81f3-8149-6a4f6ede45a7",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Glass material",
+        "key": "family.glass_material",
+        "uid": "d1c69d35-c35d-8b20-834d-c1af4867e818",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2)",
+            "-(Height / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Height / 2)"
+          ],
+          {
+            "at": [
+              "Width / 2",
+              "Height / 2 - (Width / 2)"
+            ],
+            "through": [
+              0.0,
+              "Height / 2 - (Width / 2) + (Width / 2)"
+            ]
+          },
+          [
+            "-(Width / 2)",
+            "Height / 2 - (Width / 2)"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Depth",
+        "material": "Frame material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "arch",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "Width / 2",
+              "Height / 2 - (Width / 2)"
+            ],
+            "through": [
+              0.0,
+              "Height / 2"
+            ]
+          },
+          [
+            "-Width / 2",
+            "Height / 2 - (Width / 2)"
+          ],
+          {
+            "at": [
+              "-(Width / 2 - (min(60mm, 0.08 * Width)))",
+              "Height / 2 - (Width / 2)"
+            ],
+            "through": [
+              0.0,
+              "Height / 2 - (Width / 2) + (Width / 2 - (min(60mm, 0.08 * Width)))"
+            ]
+          },
+          [
+            "Width / 2 - (min(60mm, 0.08 * Width))",
+            "Height / 2 - (Width / 2)"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Depth",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "stile_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Height / 2) + (min(60mm, 0.08 * Width)) + 1mm"
+          ],
+          [
+            "-(Width / 2 - (min(60mm, 0.08 * Width)))",
+            "-(Height / 2) + (min(60mm, 0.08 * Width)) + 1mm"
+          ],
+          [
+            "-(Width / 2 - (min(60mm, 0.08 * Width)))",
+            "Height / 2 - (Width / 2) - 1mm"
+          ],
+          [
+            "-Width / 2",
+            "Height / 2 - (Width / 2) - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Depth",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "stile_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - (min(60mm, 0.08 * Width))",
+            "-(Height / 2) + (min(60mm, 0.08 * Width)) + 1mm"
+          ],
+          [
+            "Width / 2",
+            "-(Height / 2) + (min(60mm, 0.08 * Width)) + 1mm"
+          ],
+          [
+            "Width / 2",
+            "Height / 2 - (Width / 2) - 1mm"
+          ],
+          [
+            "Width / 2 - (min(60mm, 0.08 * Width))",
+            "Height / 2 - (Width / 2) - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Depth",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "rail",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Height / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Height / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Height / 2) + (min(60mm, 0.08 * Width))"
+          ],
+          [
+            "-Width / 2",
+            "-(Height / 2) + (min(60mm, 0.08 * Width))"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Depth",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "glass",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2 - (min(60mm, 0.08 * Width)) - 5mm)",
+            "-(Height / 2) + (min(60mm, 0.08 * Width)) + 1mm"
+          ],
+          [
+            "Width / 2 - (min(60mm, 0.08 * Width)) - 5mm",
+            "-(Height / 2) + (min(60mm, 0.08 * Width)) + 1mm"
+          ],
+          {
+            "at": [
+              "Width / 2 - (min(60mm, 0.08 * Width)) - 5mm",
+              "Height / 2 - (Width / 2)"
+            ],
+            "through": [
+              0.0,
+              "Height / 2 - (Width / 2) + (Width / 2 - (min(60mm, 0.08 * Width)) - 5mm)"
+            ]
+          },
+          [
+            "-(Width / 2 - (min(60mm, 0.08 * Width)) - 5mm)",
+            "Height / 2 - (Width / 2)"
+          ]
+        ],
+        "start": "0.3 * Depth",
+        "end": "0.3 * Depth + 4mm",
+        "material": "Glass material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2 - (min(60mm, 0.08 * Width)) - 5mm)",
+            "-(Height / 2) + (min(60mm, 0.08 * Width)) + 1mm"
+          ],
+          [
+            "Width / 2 - (min(60mm, 0.08 * Width)) - 5mm",
+            "-(Height / 2) + (min(60mm, 0.08 * Width)) + 1mm"
+          ],
+          {
+            "at": [
+              "Width / 2 - (min(60mm, 0.08 * Width)) - 5mm",
+              "Height / 2 - (Width / 2)"
+            ],
+            "through": [
+              0.0,
+              "Height / 2 - (Width / 2) + (Width / 2 - (min(60mm, 0.08 * Width)) - 5mm)"
+            ]
+          },
+          [
+            "-(Width / 2 - (min(60mm, 0.08 * Width)) - 5mm)",
+            "Height / 2 - (Width / 2)"
+          ]
+        ],
+        "start": 0.0,
+        "end": "0.3 * Depth - 1mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "500 × 900",
+      "values": {
+        "Depth": 25.0,
+        "Height": 900.0,
+        "Width": 500.0
+      }
+    },
+    {
+      "name": "600 × 1000",
+      "values": {
+        "Depth": 25.0,
+        "Height": 1000.0,
+        "Width": 600.0
+      }
+    },
+    {
+      "name": "800 × 1200",
+      "values": {
+        "Depth": 25.0,
+        "Height": 1200.0,
+        "Width": 800.0
+      }
+    },
+    {
+      "name": "900 × 1600",
+      "values": {
+        "Depth": 25.0,
+        "Height": 1600.0,
+        "Width": 900.0
+      }
+    },
+    {
+      "name": "600 × 1800",
+      "values": {
+        "Depth": 25.0,
+        "Height": 1800.0,
+        "Width": 600.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADIElEQVR42u3dvWrrMBQH8L5ZtvMQHrp06GDI2DU0w4VSKGjJ2LF7Jy0X/CR6Fl19WLaStLZjKxfO0V+GYkIJPT+fD8ek9sMDFhYWFhYW1v9YtKMDWercz12dodt3++a2Z+v33Ss1QKTQybZWuS3uv+UQneTguxS6ybYE8ewQPu2T35eZCdS1Vp+Fbi4gyIX/176GghAYPk0EHzftsoNcFnzKKwWX/hdHX4VgKRTAdR4IKwUfvhqOcgo9Bn8NoftSeJJTCr76x+BiuPoi+SOEllgKY/imP9p6og222W++2m/7yJ9gDDgl+1Qb9AR62H+xH9wLgQ7n6d/OzoK8FMgBfPBuh3RQQzDNRPpf50HC+PJlYBl3ALWg+n86I0gEj5GgY94ByO4tLQw/ZYGS0AlS0LcCxNA1907gT4HigGtm+v9v7TCNR6adIM0AFY7/rQCGfydIM6BdCWCGeeA7wRe/TpBmQByBZsWWN8M/gZFZC4x//u0t8LoZ+iw6cWuFNFz2otUAqRN4iJOH7FgBxAAat6nVACbLgSOvHKBhBuw3AcQcUCEHGk6NsBSA7guIXAYcOTXCUgCmv5bsT6hOnIZhOQCV5QCjYVgOwPQDldkwLAmgOA7DkgCXw7BCgNQIiU8jLAswNsJQBPUBmPNJUC9AG96PRRssD6D79zvxaIOlAVIbrBZAnc+BXaUAhs+nwtIAmtsgLA3AbhDeA6AN3ybY8/hMeB+A8SpjpSWgw1XGY70AjM4EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgF0DXDkDhf/+33kCBdQaMX29vF99KS1gPKInAEqAkAjuA82DVZgRmAP5eUmUR2AGURmAJMCKozQhsARICbURgDVACgT3AVgQRAFsQxACsRRAFsAZBHMA8gpIPMIeQvy4WICCEp5BMI4gGWIIgHmAeoQKAnxF0doP2CgCmEFS6l5R0gOlMoDoAcgSd9YSmhhK4RkjnhpX0gN8RKgUYEeLN2gU/mW4BQlfdYxqxsLCwsLDuu/4B+5fmGWCdGdkAAAAASUVORK5CYII="
+}

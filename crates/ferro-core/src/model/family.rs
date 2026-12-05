@@ -2499,6 +2499,67 @@ pub const BUILTIN_CASEWORK: [(&str, &str); 5] = [
     ),
 ];
 
+/// The bundled decor compiled in (vases, plant pots, frames, mirrors, clocks),
+/// as `(name, .ffa text)` of `library/standard/decor/<name>.ffa`.
+pub const BUILTIN_DECOR: [(&str, &str); 14] = [
+    (
+        "bottle_vase",
+        include_str!("../../../../library/standard/decor/bottle_vase.ffa"),
+    ),
+    (
+        "globe_vase",
+        include_str!("../../../../library/standard/decor/globe_vase.ffa"),
+    ),
+    (
+        "cylinder_vase",
+        include_str!("../../../../library/standard/decor/cylinder_vase.ffa"),
+    ),
+    (
+        "trumpet_vase",
+        include_str!("../../../../library/standard/decor/trumpet_vase.ffa"),
+    ),
+    (
+        "amphora_vase",
+        include_str!("../../../../library/standard/decor/amphora_vase.ffa"),
+    ),
+    (
+        "floor_vase",
+        include_str!("../../../../library/standard/decor/floor_vase.ffa"),
+    ),
+    (
+        "plant_pot_round",
+        include_str!("../../../../library/standard/decor/plant_pot_round.ffa"),
+    ),
+    (
+        "plant_pot_square",
+        include_str!("../../../../library/standard/decor/plant_pot_square.ffa"),
+    ),
+    (
+        "picture_frame",
+        include_str!("../../../../library/standard/decor/picture_frame.ffa"),
+    ),
+    (
+        "wall_mirror",
+        include_str!("../../../../library/standard/decor/wall_mirror.ffa"),
+    ),
+    (
+        "round_wall_mirror",
+        include_str!("../../../../library/standard/decor/round_wall_mirror.ffa"),
+    ),
+    (
+        "arched_wall_mirror",
+        include_str!("../../../../library/standard/decor/arched_wall_mirror.ffa"),
+    ),
+    (
+        "wall_clock",
+        include_str!("../../../../library/standard/decor/wall_clock.ffa"),
+    ),
+    (
+        "table_mirror",
+        include_str!("../../../../library/standard/decor/table_mirror.ffa"),
+    ),
+];
+
 /// The bundled MEP accessories compiled in, as `(folder, name, .ffa text)`
 /// of `library/standard/mep/<folder>/<name>.ffa`.
 pub const BUILTIN_ACCESSORIES: [(&str, &str, &str); 4] = [

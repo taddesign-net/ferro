@@ -787,13 +787,14 @@ fn bundled_cube_storage_and_file_cabinets_add_columns_rows_and_drawers_at_their_
     }
 }
 
-/// Asserts that each form of each named compiled-in furniture family names an
+/// Asserts that each form of each named compiled-in furniture or decor family names an
 /// `element_ref` parameter, and that each size in `keys` regenerates at its
 /// bounds (within tolerance) and is refused 1 mm outside them.
 fn assert_materials_and_size_bounds(names: &[&str], keys: &[&str]) {
     for &name in names {
         let text = BUILTIN_FURNITURE
             .iter()
+            .chain(BUILTIN_DECOR.iter())
             .find(|(n, _)| *n == name)
             .unwrap_or_else(|| panic!("{name} is compiled in"))
             .1;
@@ -1017,4 +1018,158 @@ fn bundled_utility_objects_name_a_material_parameter_per_form_and_refuse_sizes_o
         ],
         &["ferro.family.width", "ferro.family.height"],
     );
+}
+
+/// Decor hung on a wall face: Width (or Diameter) on x, Height on y, both
+/// centred, Depth out of the face along z.
+const WALL_DECOR: [&str; 5] = [
+    "picture_frame",
+    "wall_mirror",
+    "round_wall_mirror",
+    "arched_wall_mirror",
+    "wall_clock",
+];
+
+/// The size keys of `def` that it has, in width, depth, height order.
+fn size_keys(def: &FamilyDefinition) -> Vec<&'static str> {
+    [
+        "ferro.family.width",
+        "ferro.family.depth",
+        "ferro.family.height",
+    ]
+    .into_iter()
+    .filter(|k| def.parameter_by_key(k).is_some())
+    .collect()
+}
+
+#[test]
+fn bundled_decor_flexes_all_types_and_extremes_at_every_level() {
+    let mut proud = Vec::new();
+    for (name, text) in BUILTIN_DECOR {
+        let pkg = builtin(text).expect("bundled decor parses");
+        let def = &pkg.family;
+        def.validate()
+            .unwrap_or_else(|e| panic!("{}: {e:?}", def.name));
+        assert_eq!(def.category, Category::Furniture, "{name}");
+        let level = def.host == FamilyHost::Level;
+        let wall = WALL_DECOR.contains(&name);
+        assert!(
+            level || def.host == FamilyHost::Face,
+            "{name}: decor is face hosted (ADR 0039 §6), floor items level"
+        );
+        assert!(
+            !name.contains("vase") || def.forms.iter().any(|f| f.kind == FormKind::Revolve),
+            "{name}: a vase is a revolve (ADR 0039 §5)"
+        );
+        let keys = size_keys(def);
+        let range = |key: &str| {
+            let p = def.parameter_by_key(key).expect("size parameter");
+            let mm = |v: &FamilyValue| value_of(p, v).ok().and_then(|e| e.mm());
+            (
+                p.default.as_ref().and_then(mm).expect("default"),
+                mm(p.min.as_ref().expect("min")).expect("min"),
+                mm(p.max.as_ref().expect("max")).expect("max"),
+            )
+        };
+        let ranges: Vec<_> = keys.iter().map(|k| range(k)).collect();
+        let mut cases: Vec<(String, FamilyInputs)> = pkg
+            .types
+            .iter()
+            .map(|t| (t.name.clone(), catalog_inputs(def, t)))
+            .collect();
+        for corner in 0..1 << keys.len() {
+            let mut i = FamilyInputs::default();
+            for (k, key) in keys.iter().enumerate() {
+                let (_, lo, hi) = ranges[k];
+                let v = if corner >> k & 1 == 0 { lo } else { hi };
+                i.type_values.extend(with_type(key, v).type_values);
+            }
+            cases.push((format!("extreme {corner:03b}"), i));
+        }
+        for (case, inputs) in &cases {
+            let size = |key: &str| {
+                let k = keys.iter().position(|k| *k == key)?;
+                Some(match inputs.type_values.get(key) {
+                    Some(ParamValue::Quantity { value, .. }) => *value,
+                    _ => ranges[k].0,
+                })
+            };
+            let w = size("ferro.family.width").expect("width");
+            let (d, h) = (size("ferro.family.depth"), size("ferro.family.height"));
+            // (x0, x1, y0, y1, z0, z1) of the medium body.
+            let want = if wall {
+                let (hy, t) = (h.unwrap_or(w) / 2.0, d.expect("depth"));
+                (-w / 2.0, w / 2.0, -hy, hy, 0.0, t)
+            } else if level {
+                (
+                    -w / 2.0,
+                    w / 2.0,
+                    0.0,
+                    d.unwrap_or(w),
+                    0.0,
+                    h.expect("height"),
+                )
+            } else {
+                let hy = d.unwrap_or(w) / 2.0;
+                (-w / 2.0, w / 2.0, -hy, hy, 0.0, h.expect("height"))
+            };
+            let mut faces = Vec::new();
+            for detail in [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine] {
+                let what = format!("{} {case} {detail:?}", def.name);
+                let r = regenerate_family(def, inputs, detail, None)
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                assert!(r.body.is_closed(), "{what}");
+                r.body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                let b = r.body.bounding_box().expect("bounds");
+                if detail == DetailLevel::Medium {
+                    let ok = |a: f64, b: f64| tol::eq_len(a, b);
+                    assert!(
+                        ok(b.min.x, want.0)
+                            && ok(b.max.x, want.1)
+                            && ok(b.min.y, want.2)
+                            && ok(b.max.y, want.3)
+                            && ok(b.min.z, want.4)
+                            && ok(b.max.z, want.5),
+                        "{what}: medium body {want:?}, got {b:?}"
+                    );
+                }
+                if detail == DetailLevel::Fine {
+                    // Never into the host face or behind a level family's back;
+                    // at most FINE_PROUD mm proud of the medium body elsewhere.
+                    let within = |v: f64, limit: f64| v <= limit + tol::VERTEX_TOL;
+                    let back = if level { 0.0 } else { -want.2 + FINE_PROUD };
+                    if !(within(-b.min.x, -want.0 + FINE_PROUD)
+                        && within(b.max.x, want.1 + FINE_PROUD)
+                        && within(-b.min.y, back)
+                        && within(b.max.y, want.3 + FINE_PROUD)
+                        && within(-b.min.z, 0.0)
+                        && within(b.max.z, want.5 + FINE_PROUD))
+                    {
+                        proud.push(format!("{what}: {b:?}"));
+                    }
+                }
+                faces.push(r.body.face_ids().count());
+            }
+            assert!(
+                faces[0] < faces[1] && faces[1] < faces[2],
+                "{} {case}: each level adds parts {faces:?}",
+                def.name
+            );
+        }
+    }
+    assert!(
+        proud.is_empty(),
+        "decor parts more than {FINE_PROUD} mm proud of the medium body:\n{}",
+        proud.join("\n")
+    );
+}
+
+#[test]
+fn bundled_decor_names_a_material_parameter_per_form_and_refuses_sizes_out_of_range() {
+    for (name, text) in BUILTIN_DECOR {
+        let def = builtin(text).expect("bundled decor parses").family;
+        assert_materials_and_size_bounds(&[name], &size_keys(&def));
+    }
 }
