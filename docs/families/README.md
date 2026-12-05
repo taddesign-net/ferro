@@ -56,7 +56,8 @@ against the cited standard before release. Each family ships its types as a type
 The core half of owner decision D1. The UI (warning dialog, editing, Finish) is M7-24.16.
 
 - **Convert:** `set_geometry_source {element: <instance>, source: "direct"}` makes the instance's family **Direct** in one undo step. `family::make_direct` regenerates the family for that instance's values at fine detail. Its solids become one fixed form, `Direct`, and a `forms` host cut becomes one fixed void, `Direct cut`. Reference planes keep their positions as constants, so a rectangle host cut still cuts. `version` goes up by one.
-- **Dropped:** parameters read by forms or planes, and the parameters their formulas read. They leave the definition, the catalog and every type and instance (`ferro.family.parameter_dropped`).
+- **Symbolic lines:** every point becomes a constant at the instance's values; a line hidden there by its `visible` parameter is left out, the others lose `visible` and keep `detail` (M7-7.12.20).
+- **Dropped:** parameters read by forms, planes or symbolic lines, and the parameters their formulas read. They leave the definition, the catalog and every type and instance (`ferro.family.parameter_dropped`).
 - **Kept:** the `uid`, name, category, host, mappings, data parameters, `ferro.family.offset` and `ferro.family.material`, and parameters that MEP connectors read. Every instance stays a `FamilyInstance` of the same family and type. A family with voids needs the kernel, so its voids are never lost silently.
 - **Already Direct:** `is_direct()` is true when every form is fixed. Converting again changes nothing.
 - **Finish:** since ADR 0030 amendment 3 §11, Finish only leaves editing, because each Form command already saved its edit. `def.with_direct_body(body)` puts in edited solids (family frame, mm) and raises `version`. `direct_body()` gives the solids.
@@ -88,6 +89,13 @@ The core half of owner decision D1. The UI (warning dialog, editing, Finish) is 
 ## File format
 
 `.ffa` (D-43, schema in M5-25) with a `.ffa.json` interchange form ([06-interop.md §6.1](../foundation/06-interop.md)). The library is a folder of `.ffa` files plus an index (category, family, types, thumbnail). `.rfa` import only via the Revit add-in (D-43). Keys in `.ffa` are stable strings once released.
+
+## Symbolic lines (ADR 0013 amendment *symbolic lines*, M7-7.12.20)
+
+- **Data:** `FamilyDefinition::symbolic_lines`, a list of `SymbolicLine` (`name`, `plane` = `plan` | `front`, `points`, `closed`, `dashed`, `visible`, `detail`). A point is `[u, v]` or `{at, through}`; `through` belongs to the edge arriving at the point, so an open line's first point takes none (`ferro.family.invalid_definition`), and a closed line's closing arc is on its first point.
+- **Regeneration:** `FamilyBody::symbolic_lines` holds the lines shown at the detail level as `EvaluatedSymbolicLine`s in the family frame: `plan` at z = 0, `front` at y = 0; edges are `SymbolicEdge::Line` or a 3-point `SymbolicEdge::Arc`. Points within `VERTEX_TOL` are one point; zero-length edges are dropped; an arc whose `through` is on an end or within `VERTEX_TOL` of the line through its ends becomes a line.
+- **Placement:** `InstanceRegen::symbolic_lines` and `family_instance::instance_symbolic_lines_at` give them placed by the instance's transform, flips included. `SymbolicPlane::normal()` is the local axis a view must be parallel to (Z for `plan`, Y for `front`).
+- **Not yet:** the `.ffa` v2 / `.fro` keys and migration (M7-7.12.21), drawing (M7-7.12.22), content (M7-7.12.23). Until M7-7.12.21 a definition without lines writes no key, so no file changes.
 
 ## Decided (ADR 0013)
 

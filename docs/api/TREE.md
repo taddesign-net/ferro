@@ -2272,13 +2272,24 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - struct `FormRotate` — A rotation of a form about the line where two named planes meet.
 - struct `FamilyForm` — One form of a family (ADR 0013 §2.5). Fields that a kind does not use
 - enum `HostCut` — What a hosted instance removes from its host (ADR 0013 §2.6).
+- enum `SymbolicPlane` — The frame a symbolic line is drawn in (ADR 0013 amendment *symbolic
+- fn `SymbolicPlane::normal` — The local axis normal to the frame: Z for `plan`, Y for `front`.
+- fn `SymbolicPlane::point` — The family-frame point at `[u, v]` of this frame (mm).
+- enum `SymbolicPoint` — A point `[u, v]` of a symbolic line; with `through`, the edge arriving
+- struct `SymbolicLine` — A symbolic line of a model family (ADR 0013 amendment *symbolic lines*):
+- enum `SymbolicEdge` — One edge of an evaluated symbolic line (mm).
+- fn `SymbolicEdge::transformed` — The edge mapped by `t`; an arc stays the arc through the mapped
+- fn `SymbolicEdge::start` — Where the edge starts (mm).
+- fn `SymbolicEdge::end` — Where the edge ends (mm).
+- struct `EvaluatedSymbolicLine` — A symbolic line evaluated for one set of values: its edges in the
+- fn `EvaluatedSymbolicLine::transformed` — The line mapped by `t` (a placement, flips included).
 - struct `RevitFamilyMapping` — Revit mapping overrides (ADR 0013 §10).
 - struct `IfcFamilyMapping` — IFC mapping overrides (ADR 0013 §9).
 - struct `FamilyDefinition` — A family definition (ADR 0013 §2): the `family` object of a `.ffa`.
 - struct `CatalogType` — A named type of the type catalog with its type parameter values, keyed
 - struct `Family` — The `Family` element body: the definition and its type catalog, so a
 - struct `FamilyPackage` — A family and its catalog as one value: the `load_family` argument and
-- fn `FamilyDefinition::varies_by_detail` — Whether some form shows at only some detail levels.
+- fn `FamilyDefinition::varies_by_detail` — Whether some form or symbolic line shows at only some detail levels.
 - fn `FamilyDefinition::parameter` — The parameter with this name.
 - fn `FamilyDefinition::parameter_by_key` — The parameter stored under this key.
 - fn `FamilyDefinition::validate` — Check the schema rules that regeneration does not: unique parameter,
@@ -2349,6 +2360,7 @@ The `FamilyInstance` body (ADR 0013 §4): one placement of a family type (Revit 
 - fn `regenerate_instance` — Regenerate one instance: its family body at the instance's values,
 - fn `regenerate_instance_at` — [`regenerate_instance`] at a detail level; the model keeps Fine.
 - fn `instance_body_at` — The body of instance `e` at `detail`, placed in the model, with hosts
+- fn `instance_symbolic_lines_at` — The symbolic lines of instance `e` at `detail`, placed in the model,
 - fn `varies_by_detail` — Whether instance `e`'s family shows different forms at different
 - fn `hosts_any` — `true` when one of `ids` hosts a family instance by reference (face and
 - fn `is_wall_hosted` — `true` for an instance of a wall-hosted family.

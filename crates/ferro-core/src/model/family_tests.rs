@@ -678,3 +678,349 @@ fn bundled_cabinets_take_one_door_below_600_wide_and_two_from_600() {
         assert_eq!(faces(600.0), faces(1200.0), "{name}: two doors from 600");
     }
 }
+
+/// A single swing door's symbolic lines (ADR 0013 amendment *symbolic
+/// lines*): the open leaf and its arc in plan, a dashed sash triangle in
+/// front.
+fn swing() -> FamilyDefinition {
+    serde_json::from_value(json!({
+        "uid": "01934d2c-0000-7000-8000-000000000002",
+        "name": "Swing", "category": "doors", "host": "level", "version": 1,
+        "parameters": [
+            {"name": "Width", "key": "ferro.family.width", "scope": "type",
+             "data_type": {"quantity": "length"}, "default": 900},
+            {"name": "Height", "key": "ferro.family.height", "scope": "type",
+             "data_type": {"quantity": "length"}, "default": 2100},
+            {"name": "Show sash", "key": "family.show_sash", "scope": "instance",
+             "data_type": "bool", "default": true}
+        ],
+        "reference_planes": [
+            {"name": "leaf_left", "normal": "x", "from": "center_lr", "value": "-Width / 2"},
+            {"name": "leaf_right", "normal": "x", "from": "center_lr", "value": "Width / 2"},
+            {"name": "head", "normal": "z", "from": "ref_level", "value": "Height"}
+        ],
+        "forms": [
+            {"name": "panel", "kind": "extrusion", "normal": "y",
+             "profile": [["leaf_left", 0], ["leaf_right", 0], ["leaf_right", "head"], ["leaf_left", "head"]],
+             "start": -20, "end": 20}
+        ],
+        "symbolic_lines": [
+            {"name": "leaf", "plane": "plan",
+             "points": [["leaf_left", 0], ["leaf_left", "Width"]]},
+            {"name": "swing", "plane": "plan",
+             "points": [["leaf_left", "Width"],
+                        {"at": ["leaf_right", 0],
+                         "through": ["-Width / 2 + Width * cos(45°)", "Width * sin(45°)"]}]},
+            {"name": "sash", "plane": "front", "closed": true, "dashed": true,
+             "points": [["leaf_left", 0], ["leaf_right", "Height / 2"], ["leaf_left", "head"]],
+             "visible": "Show sash", "detail": ["medium", "fine"]}
+        ]
+    }))
+    .expect("swing definition")
+}
+
+fn line<'a>(b: &'a FamilyBody, name: &str) -> &'a EvaluatedSymbolicLine {
+    b.symbolic_lines
+        .iter()
+        .find(|l| l.name == name)
+        .expect("symbolic line")
+}
+
+fn near(a: Point3, b: Point3) -> bool {
+    a.distance_to(b) < tol::VERTEX_TOL
+}
+
+#[test]
+fn symbolic_lines_regenerate_in_their_frames_and_flex() {
+    let def = swing();
+    def.validate().unwrap();
+    assert!(def.varies_by_detail(), "the sash shows from medium");
+    let r = regen(&def).unwrap();
+    assert_eq!(r.body.face_count(), 6, "lines are not in the body");
+    let leaf = line(&r, "leaf");
+    assert_eq!(leaf.plane, SymbolicPlane::Plan);
+    assert_eq!(
+        leaf.edges,
+        vec![SymbolicEdge::Line {
+            start: Point3::new(-450.0, 0.0, 0.0),
+            end: Point3::new(-450.0, 900.0, 0.0),
+        }]
+    );
+    let SymbolicEdge::Arc {
+        start,
+        through,
+        end,
+    } = line(&r, "swing").edges[0]
+    else {
+        panic!("the swing is an arc");
+    };
+    let h = 900.0 * std::f64::consts::FRAC_1_SQRT_2;
+    assert!(near(start, Point3::new(-450.0, 900.0, 0.0)));
+    assert!(near(through, Point3::new(-450.0 + h, h, 0.0)));
+    assert!(near(end, Point3::new(450.0, 0.0, 0.0)));
+    // Front: u = X, v = Z on center_fb; closed gives three edges.
+    let sash = line(&r, "sash");
+    assert!(sash.closed && sash.dashed);
+    assert_eq!(sash.edges.len(), 3);
+    assert!(near(sash.edges[1].start(), Point3::new(450.0, 0.0, 1050.0)));
+    assert!(near(sash.edges[2].end(), Point3::new(-450.0, 0.0, 0.0)));
+    // Flex: a wider type moves every bound point.
+    let wide = regenerate_family(
+        &def,
+        &with_type(keys::WIDTH, 1200.0),
+        DetailLevel::Fine,
+        None,
+    )
+    .unwrap();
+    assert!(near(
+        line(&wide, "swing").edges[0].end(),
+        Point3::new(600.0, 0.0, 0.0)
+    ));
+    // Coarse skips the sash; a false visibility skips it too.
+    let coarse =
+        regenerate_family(&def, &FamilyInputs::default(), DetailLevel::Coarse, None).unwrap();
+    assert_eq!(coarse.symbolic_lines.len(), 2);
+    let mut hidden = FamilyInputs::default();
+    hidden
+        .instance_values
+        .insert("family.show_sash".into(), ParamValue::Bool(false));
+    let h = regenerate_family(&def, &hidden, DetailLevel::Fine, None).unwrap();
+    assert!(h.symbolic_lines.iter().all(|l| l.name != "sash"));
+    // Deterministic, and the cache changes nothing.
+    let cache = FamilyCache::new();
+    let a = cache
+        .regenerate(&def, &FamilyInputs::default(), DetailLevel::Fine, None)
+        .unwrap();
+    let b = cache
+        .regenerate(&def, &FamilyInputs::default(), DetailLevel::Fine, None)
+        .unwrap();
+    assert_eq!(a.symbolic_lines, r.symbolic_lines);
+    assert_eq!(a, b);
+    assert_eq!(cache.hits(), 1);
+}
+
+#[test]
+fn symbolic_line_codes_and_schema_rules() {
+    let code = |f: &dyn Fn(&mut FamilyDefinition)| {
+        let mut d = swing();
+        f(&mut d);
+        regen(&d).unwrap_err().code
+    };
+    assert_eq!(
+        code(&|d| d.symbolic_lines[0].points[1] =
+            serde_json::from_value(json!(["nowhere", 0])).unwrap()),
+        codes::UNKNOWN_REFERENCE
+    );
+    assert_eq!(
+        code(&|d| d.symbolic_lines[0].points[1] =
+            serde_json::from_value(json!(["head", 0])).unwrap()),
+        codes::UNKNOWN_REFERENCE,
+        "a plane of the wrong normal"
+    );
+    assert_eq!(
+        code(&|d| d.symbolic_lines[0].points.truncate(1)),
+        codes::EMPTY_FORM
+    );
+    assert_eq!(
+        code(&|d| d.symbolic_lines[0].points.clear()),
+        codes::EMPTY_FORM
+    );
+    assert_eq!(
+        code(&|d| d.symbolic_lines[0].points[1] =
+            serde_json::from_value(json!(["leaf_left", 0.005])).unwrap()),
+        codes::EMPTY_FORM,
+        "two points within VERTEX_TOL are one"
+    );
+    assert_eq!(
+        code(&|d| d.symbolic_lines[2].points.truncate(2)),
+        codes::EMPTY_FORM,
+        "a closed line needs three points"
+    );
+    assert_eq!(
+        code(&|d| d.symbolic_lines[0].name = "panel".into()),
+        codes::INVALID_DEFINITION,
+        "names are unique among forms and lines"
+    );
+    assert_eq!(
+        code(&|d| d.symbolic_lines[1].name = "leaf".into()),
+        codes::INVALID_DEFINITION
+    );
+    assert_eq!(
+        code(&|d| d.symbolic_lines[0].points[0] =
+            serde_json::from_value(json!({"at": ["leaf_left", 0], "through": [0, 10]})).unwrap()),
+        codes::INVALID_DEFINITION,
+        "an open line's first point has no arriving edge"
+    );
+    assert_eq!(
+        code(&|d| d.symbolic_lines[2].visible = Some("Width".into())),
+        codes::UNKNOWN_REFERENCE
+    );
+    // left / right frames are reserved.
+    let mut v = serde_json::to_value(swing()).unwrap();
+    v["symbolic_lines"][0]["plane"] = json!("left");
+    assert!(serde_json::from_value::<FamilyDefinition>(v).is_err());
+}
+
+#[test]
+fn a_collapsed_arc_becomes_a_line() {
+    let arc = |through: Value| {
+        let mut d = swing();
+        d.symbolic_lines[1].points[1] =
+            serde_json::from_value(json!({"at": ["leaf_right", 0], "through": through})).unwrap();
+        regen(&d).map(|r| line(&r, "swing").edges.clone())
+    };
+    let straight = |e: &[SymbolicEdge]| matches!(e, [SymbolicEdge::Line { .. }]);
+    // Collinear with the ends (the leaf runs from (-450, 900) to (450, 0)).
+    assert!(straight(&arc(json!([0, 450])).unwrap()));
+    // Collinear but past an end, on an end, within VERTEX_TOL of the line.
+    assert!(straight(&arc(json!([900, -450])).unwrap()));
+    assert!(straight(&arc(json!(["leaf_right", 0])).unwrap()));
+    assert!(straight(&arc(json!([-450, 899.995])).unwrap()));
+    let off = 0.009 * std::f64::consts::FRAC_1_SQRT_2;
+    assert!(straight(&arc(json!([off, 450.0 + off])).unwrap()));
+    // Just outside VERTEX_TOL it stays an arc.
+    let off = 0.011 * std::f64::consts::FRAC_1_SQRT_2;
+    assert!(matches!(
+        arc(json!([off, 450.0 + off])).unwrap()[..],
+        [SymbolicEdge::Arc { .. }]
+    ));
+    // A flex extreme collapses the whole door: the leaf and arc fail, not panic.
+    let zero = regenerate_family(
+        &swing(),
+        &with_type(keys::WIDTH, 0.0),
+        DetailLevel::Fine,
+        None,
+    );
+    assert!(zero.is_err());
+    // A zero-length edge inside a line is dropped.
+    let mut d = swing();
+    d.symbolic_lines[0]
+        .points
+        .push(serde_json::from_value(json!(["leaf_left", "Width"])).unwrap());
+    assert_eq!(line(&regen(&d).unwrap(), "leaf").edges.len(), 1);
+}
+
+#[test]
+fn symbolic_lines_follow_the_placement_and_flips_at_any_angle_far_away() {
+    use crate::model::FamilyInstance;
+    let r = regen(&swing()).unwrap();
+    let swing_line = line(&r, "swing");
+    let leaf = line(&r, "leaf");
+    for deg in [0.0, 30.0, 45.0] {
+        for (flip_hand, flip_facing) in [(false, false), (true, false), (false, true), (true, true)]
+        {
+            let fi = FamilyInstance {
+                point: Point3::new(5.0e6, -5.0e6, 3150.0),
+                rotation: Angle::from_deg(deg),
+                up: None,
+                flip_facing,
+                flip_hand,
+                host: None,
+                geometry: Default::default(),
+            };
+            let t = fi.family_to_model();
+            let placed = swing_line.transformed(&t);
+            // Placed points are the local points mapped like the body.
+            let (sx, sy) = (
+                if flip_hand { -1.0 } else { 1.0 },
+                if flip_facing { -1.0 } else { 1.0 },
+            );
+            let (c, s) = (deg.to_radians().cos(), deg.to_radians().sin());
+            let model = |p: Point3| {
+                let (x, y) = (p.x * sx, p.y * sy);
+                Point3::new(5.0e6 + x * c - y * s, -5.0e6 + x * s + y * c, 3150.0 + p.z)
+            };
+            let SymbolicEdge::Arc {
+                start,
+                through,
+                end,
+            } = placed.edges[0]
+            else {
+                panic!("an arc stays an arc");
+            };
+            let SymbolicEdge::Arc {
+                start: s0,
+                through: t0,
+                end: e0,
+            } = swing_line.edges[0]
+            else {
+                panic!("the swing is an arc");
+            };
+            assert!(near(start, model(s0)), "{deg} {flip_hand} {flip_facing}");
+            assert!(near(through, model(t0)));
+            assert!(near(end, model(e0)));
+            // Seen in the unflipped frame, the hinge (leaf start) moves to
+            // the other jamb with a hand flip and the leaf opens to the
+            // other side with a facing flip.
+            let unflipped = FamilyInstance {
+                flip_hand: false,
+                flip_facing: false,
+                ..fi.clone()
+            };
+            let placed_leaf = leaf.transformed(&t);
+            let hinge = unflipped.to_family_point(placed_leaf.edges[0].start());
+            assert!(tol::eq_len(hinge.x, -450.0 * sx));
+            let tip = unflipped.to_family_point(placed_leaf.edges[0].end());
+            assert!(tol::eq_len(tip.y, 900.0 * sy));
+            // Rigid map: the radius is kept.
+            assert!(tol::eq_len(
+                start.distance_to(model(Point3::new(-450.0, 0.0, 0.0))),
+                900.0
+            ));
+            // The plan frame's normal stays model Z.
+            assert!((t.apply_vec(SymbolicPlane::Plan.normal()) - Vec3::Z).length() < 1e-9);
+        }
+    }
+}
+
+#[test]
+fn a_direct_family_keeps_its_symbolic_lines_as_constants() {
+    let fam = Family {
+        family: swing(),
+        catalog: vec![CatalogType {
+            name: "900".into(),
+            values: BTreeMap::new(),
+        }],
+    };
+    let d = make_direct(&fam, &with_type(keys::WIDTH, 1000.0), None).unwrap();
+    let def = &d.family.family;
+    assert!(
+        def.parameter("Width").is_none(),
+        "Width only drove geometry"
+    );
+    assert_eq!(def.symbolic_lines.len(), 3);
+    assert!(def.symbolic_lines.iter().all(|l| l.visible.is_none()));
+    let r = regen(def).unwrap();
+    assert!(near(
+        line(&r, "swing").edges[0].end(),
+        Point3::new(500.0, 0.0, 0.0)
+    ));
+    assert_eq!(r.symbolic_lines.len(), 3);
+    // A line hidden at the edited values is left out.
+    let mut hidden = with_type(keys::WIDTH, 1000.0);
+    hidden
+        .instance_values
+        .insert("family.show_sash".into(), ParamValue::Bool(false));
+    let d = make_direct(&fam, &hidden, None).unwrap();
+    assert_eq!(d.family.family.symbolic_lines.len(), 2);
+}
+
+#[test]
+fn symbolic_lines_round_trip_in_key_order_and_skip_defaults() {
+    let def = swing();
+    let text = serde_json::to_string(&def.symbolic_lines[2]).unwrap();
+    assert_eq!(
+        text,
+        r#"{"name":"sash","plane":"front","points":[["leaf_left",0.0],["leaf_right","Height / 2"],["leaf_left","head"]],"closed":true,"dashed":true,"visible":"Show sash","detail":["medium","fine"]}"#
+    );
+    let leaf = serde_json::to_value(&def.symbolic_lines[0]).unwrap();
+    assert!(leaf.get("closed").is_none() && leaf.get("dashed").is_none());
+    let back: FamilyDefinition =
+        serde_json::from_value(serde_json::to_value(&def).unwrap()).unwrap();
+    assert_eq!(back, def);
+    // A definition without lines writes no key.
+    assert!(serde_json::to_value(table())
+        .unwrap()
+        .get("symbolic_lines")
+        .is_none());
+}
