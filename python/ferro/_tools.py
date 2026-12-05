@@ -6961,6 +6961,7 @@ def set_family_type(
 def place_family_instance(
     *,
     point: Point,
+    connect: Optional[Sequence[Dict[str, Any]]] = None,
     family: Optional[int] = None,
     flip_facing: Optional[bool] = None,
     flip_hand: Optional[bool] = None,
@@ -6984,11 +6985,16 @@ def place_family_instance(
     degrees about Z; flip_hand / flip_facing mirror the family. Fails with
     ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the
     regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall
-    / overlap / curved_host. Returns {element, type}.
+    / overlap / curved_host. `connect` joins the new instance's connectors to other MEP
+    elements in the same undo step, by the connect_mep rules (each {connector: index in
+    the family's definition order, target}); if any pair fails with its ferro.mep.* code
+    (e.g. cannot_connect, connector_in_use), nothing is placed. Returns {element, type}.
 
     Args:
         point: Insertion point. Point [x, y] or [x, y, z] in millimetres (or strings
             with units); Z is up.
+        connect: Connections made with the placement (ADR 0019 §12.3). Each item:
+            {connector: int, target: Dict[str, Any]}. Optional.
         family: Family id (with type_name). Optional.
         flip_facing: True or False. Optional.
         flip_hand: True or False. Optional.
@@ -7016,6 +7022,8 @@ def place_family_instance(
         The tool's JSON body. Raises FerroError on failure.
     """
     args: Dict[str, Any] = {"point": point}
+    if connect is not None:
+        args["connect"] = connect
     if family is not None:
         args["family"] = family
     if flip_facing is not None:

@@ -11529,9 +11529,43 @@
       "name": "set_family_type"
     },
     {
-      "description": "Place one instance of a family type at `point`. Give `type`, or `family` + `type_name` (a catalog type not loaded yet is created). Hosts follow the family: level-based (z = level + offset; offset defaults to point z above the level), work_plane / face (`host` {element, face}), wall (`host` {element}: position along the wall from point, offset above the wall base, e.g. a window sill; a door or window cuts the wall), floor / ceiling / roof (`host` {element}). rotation in degrees about Z; flip_hand / flip_facing mirror the family. Fails with ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall / overlap / curved_host. Returns {element, type}.",
+      "description": "Place one instance of a family type at `point`. Give `type`, or `family` + `type_name` (a catalog type not loaded yet is created). Hosts follow the family: level-based (z = level + offset; offset defaults to point z above the level), work_plane / face (`host` {element, face}), wall (`host` {element}: position along the wall from point, offset above the wall base, e.g. a window sill; a door or window cuts the wall), floor / ceiling / roof (`host` {element}). rotation in degrees about Z; flip_hand / flip_facing mirror the family. Fails with ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall / overlap / curved_host. `connect` joins the new instance's connectors to other MEP elements in the same undo step, by the connect_mep rules (each {connector: index in the family's definition order, target}); if any pair fails with its ferro.mep.* code (e.g. cannot_connect, connector_in_use), nothing is placed. Returns {element, type}.",
       "inputSchema": {
         "properties": {
+          "connect": {
+            "description": "Connections made with the placement (ADR 0019 §12.3)",
+            "items": {
+              "properties": {
+                "connector": {
+                  "description": "Connector of the new instance (family definition order)",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "target": {
+                  "description": "What it connects to: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+                  "properties": {
+                    "connector": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "element": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "element"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "connector",
+                "target"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "family": {
             "description": "Family id (with type_name)",
             "type": "integer"

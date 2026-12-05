@@ -423,8 +423,8 @@ pub fn list() -> Vec<Value> {
             json!({"family": id("Family id"), "name": {"type":"string"}, "values": family_values_schema(), "from_type": id("Type to copy")}), &["family", "name"]),
         tool("set_family_type", "Edit a family type in place (Revit Edit Type): rename it and / or set type parameter values by name (null resets to the default). Every instance regenerates in the same step; a value that makes any instance fail rolls back (e.g. ferro.family.value_out_of_range). Returns {element, instances}.",
             json!({"type": id("Family type id"), "name": {"type":"string"}, "values": family_values_schema()}), &["type"]),
-        tool("place_family_instance", "Place one instance of a family type at `point`. Give `type`, or `family` + `type_name` (a catalog type not loaded yet is created). Hosts follow the family: level-based (z = level + offset; offset defaults to point z above the level), work_plane / face (`host` {element, face}), wall (`host` {element}: position along the wall from point, offset above the wall base, e.g. a window sill; a door or window cuts the wall), floor / ceiling / roof (`host` {element}). rotation in degrees about Z; flip_hand / flip_facing mirror the family. Fails with ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall / overlap / curved_host. Returns {element, type}.",
-            json!({"type": id("Family type id"), "family": id("Family id (with type_name)"), "type_name": {"type":"string"}, "point": point("Insertion point"), "rotation": {"type":["number","string"],"description":"Degrees about Z"}, "host": {"type":"object","description":"{element, face?}"}, "level": id("Level id"), "offset": length(), "values": family_values_schema(), "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "name": {"type":"string"}}), &["point"]),
+        tool("place_family_instance", "Place one instance of a family type at `point`. Give `type`, or `family` + `type_name` (a catalog type not loaded yet is created). Hosts follow the family: level-based (z = level + offset; offset defaults to point z above the level), work_plane / face (`host` {element, face}), wall (`host` {element}: position along the wall from point, offset above the wall base, e.g. a window sill; a door or window cuts the wall), floor / ceiling / roof (`host` {element}). rotation in degrees about Z; flip_hand / flip_facing mirror the family. Fails with ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall / overlap / curved_host. `connect` joins the new instance's connectors to other MEP elements in the same undo step, by the connect_mep rules (each {connector: index in the family's definition order, target}); if any pair fails with its ferro.mep.* code (e.g. cannot_connect, connector_in_use), nothing is placed. Returns {element, type}.",
+            json!({"type": id("Family type id"), "family": id("Family id (with type_name)"), "type_name": {"type":"string"}, "point": point("Insertion point"), "rotation": {"type":["number","string"],"description":"Degrees about Z"}, "host": {"type":"object","description":"{element, face?}"}, "level": id("Level id"), "offset": length(), "values": family_values_schema(), "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "name": {"type":"string"}, "connect": {"type":"array","description":"Connections made with the placement (ADR 0019 §12.3)","items":{"type":"object","properties":{"connector":{"type":"integer","minimum":0,"description":"Connector of the new instance (family definition order)"},"target": mep::connector_ref("What it connects to")},"required":["connector","target"]}}}), &["point"]),
         tool("set_family_instance", "Change a family instance: re-host it where it is (`host` {element, face?}), flip it (flip_hand, flip_facing) or set instance values by parameter name (null resets). Move it with move_elements; change its type with set_element_type. Returns {element}.",
             json!({"element": id("Family instance id"), "host": {"type":"object","description":"{element, face?}"}, "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "values": family_values_schema()}), &["element"]),
         tool("get_family", "A loaded family as .ffa JSON: {format, format_version (2), family, types} with the project's type values (loaded types first, then catalog types not loaded). `family` carries its forms and its symbolic_lines: 2D lines drawn only in plan (u = local X, v = local Y) or front (u = local X, v = local Z) views, never in the body; each {name, plane: plan | front, points: [[u, v] or {at: [u, v], through: [u, v]} for a 3-point arc], closed?, dashed?, visible? (a yes/no parameter name), detail? (coarse | medium | fine)}, coordinates as plane names or formulas in mm; the key is left out when there are none. Edit it and pass it back to load_family.",
@@ -1984,6 +1984,57 @@ mod tests {
             "mep": {"connectors": [{"name": "c1", "domain": "duct", "shape": "round",
                 "origin": [0, 0, 2800], "direction": dir, "size": {"diameter": "Duct size"}, "flow": flow}]}
         }, "types": [{"name": "Standard"}]})
+    }
+
+    /// `place_family_instance` `connect` (ADR 0019 §12.3): the AHU placed at
+    /// a duct's start joins it in the same step; joining the same duct end
+    /// again fails and places nothing.
+    #[test]
+    fn place_family_instance_connects_in_one_step() {
+        let mut s = session();
+        let l = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        )["result"]["element"]
+            .clone();
+        ok(
+            &mut s,
+            "load_family",
+            json!({"family": duct_family("AHU", "01934d2c-0000-7000-8000-0000000a4001", "generic_models", "+x", "out")}),
+        );
+        let t = s
+            .doc()
+            .elements()
+            .find(|e| e.as_family_type().is_some() && e.category == Category::GenericModels)
+            .map(|e| e.id)
+            .expect("type");
+        let duct = ok(
+            &mut s,
+            "create_duct",
+            json!({"level": l, "points": [[0, 0, "2.8m"], ["3m", 0, "2.8m"]], "size": {"diameter": 300}}),
+        )["result"]["curves"][0]
+            .clone();
+        let connect = json!([{"connector": 0, "target": {"element": duct, "connector": 0}}]);
+        ok(
+            &mut s,
+            "place_family_instance",
+            json!({"type": t, "point": [0, 0, 0], "level": l, "connect": connect}),
+        );
+        let n = s.doc().len();
+        let e = call(
+            &mut s,
+            &ExecContext::user(),
+            "place_family_instance",
+            &json!({"type": t, "point": [0, 0, 0], "level": l, "connect": connect}),
+        )
+        .expect("handled")
+        .unwrap_err();
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.mep.connector_in_use",
+            "{e}"
+        );
+        assert_eq!(s.doc().len(), n, "nothing placed");
     }
 
     /// ADR 0019 §9 (M7-14.10): an agent routes a duct from an AHU connector

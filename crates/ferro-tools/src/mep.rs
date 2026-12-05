@@ -25,7 +25,7 @@ fn size() -> Value {
             "oval": {"type": "object", "properties": {"width": length(), "height": length()}}}})
 }
 
-fn connector_ref(desc: &str) -> Value {
+pub(crate) fn connector_ref(desc: &str) -> Value {
     json!({"type": "object", "description": format!("{desc}: {{element, connector?}}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee)."),
         "properties": {"element": {"type": "integer"}, "connector": {"type": "integer", "minimum": 0}}, "required": ["element"]})
 }
