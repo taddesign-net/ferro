@@ -49,20 +49,20 @@
         "normal": "z",
         "profile": [
           [
-            "-(Width) / 2",
-            "-(Width) / 2"
+            "-([Width]) / 2",
+            "-([Width]) / 2"
           ],
           [
-            "(Width) / 2",
-            "-(Width) / 2"
+            "([Width]) / 2",
+            "-([Width]) / 2"
           ],
           [
-            "(Width) / 2",
-            "(Width) / 2"
+            "([Width]) / 2",
+            "([Width]) / 2"
           ],
           [
-            "-(Width) / 2",
-            "(Width) / 2"
+            "-([Width]) / 2",
+            "([Width]) / 2"
           ]
         ],
         "start": "-60mm",
@@ -77,20 +77,20 @@
         "normal": "z",
         "profile": [
           [
-            "-(Width) / 2",
-            "-(Width) / 2"
+            "-([Width]) / 2",
+            "-([Width]) / 2"
           ],
           [
-            "(Width) / 2",
-            "-(Width) / 2"
+            "([Width]) / 2",
+            "-([Width]) / 2"
           ],
           [
-            "(Width) / 2",
-            "(Width) / 2"
+            "([Width]) / 2",
+            "([Width]) / 2"
           ],
           [
-            "-(Width) / 2",
-            "(Width) / 2"
+            "-([Width]) / 2",
+            "([Width]) / 2"
           ]
         ],
         "start": "-8mm",
@@ -106,20 +106,20 @@
         "normal": "z",
         "profile": [
           [
-            "-(0.8 * Width) / 2",
-            "-(0.8 * Width) / 2"
+            "-(0.8 * [Width]) / 2",
+            "-(0.8 * [Width]) / 2"
           ],
           [
-            "(0.8 * Width) / 2",
-            "-(0.8 * Width) / 2"
+            "(0.8 * [Width]) / 2",
+            "-(0.8 * [Width]) / 2"
           ],
           [
-            "(0.8 * Width) / 2",
-            "(0.8 * Width) / 2"
+            "(0.8 * [Width]) / 2",
+            "(0.8 * [Width]) / 2"
           ],
           [
-            "-(0.8 * Width) / 2",
-            "(0.8 * Width) / 2"
+            "-(0.8 * [Width]) / 2",
+            "(0.8 * [Width]) / 2"
           ]
         ],
         "start": "-60mm",
@@ -135,20 +135,20 @@
         "normal": "z",
         "profile": [
           [
-            "-0.5 * Width",
-            "-0.05 * Width"
+            "-0.5 * [Width]",
+            "-0.05 * [Width]"
           ],
           [
-            "-0.4 * Width - 1mm",
-            "-0.05 * Width"
+            "-0.4 * [Width] - 1mm",
+            "-0.05 * [Width]"
           ],
           [
-            "-0.4 * Width - 1mm",
-            "0.05 * Width"
+            "-0.4 * [Width] - 1mm",
+            "0.05 * [Width]"
           ],
           [
-            "-0.5 * Width",
-            "0.05 * Width"
+            "-0.5 * [Width]",
+            "0.05 * [Width]"
           ]
         ],
         "start": "-30mm",
@@ -163,20 +163,20 @@
         "normal": "z",
         "profile": [
           [
-            "0.4 * Width + 1mm",
-            "-0.05 * Width"
+            "0.4 * [Width] + 1mm",
+            "-0.05 * [Width]"
           ],
           [
-            "0.5 * Width",
-            "-0.05 * Width"
+            "0.5 * [Width]",
+            "-0.05 * [Width]"
           ],
           [
-            "0.5 * Width",
-            "0.05 * Width"
+            "0.5 * [Width]",
+            "0.05 * [Width]"
           ],
           [
-            "0.4 * Width + 1mm",
-            "0.05 * Width"
+            "0.4 * [Width] + 1mm",
+            "0.05 * [Width]"
           ]
         ],
         "start": "-30mm",

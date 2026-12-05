@@ -21,7 +21,9 @@ flow and system classification the fixture fixes (a WC's outlet is
 sanitary, out). Coarse is one body per part that carries a connector,
 medium the main parts, fine the small ones. Parts stand 1 mm apart: a
 family body is not unioned, and touching shells are not a valid solid.
-Every length parameter has a min and max, so flex all tries the extremes.
+Every size parameter has a min and max, so flex all tries the extremes;
+Offset (instance) has none. Expressions write every parameter name in
+brackets (`[Width]`, `[Outlet distance]`).
 Types are common nominal sizes unless a family names a standard; the
 sources are cited in docs/families/tcvn-sources.md. Each family's uid is
 Uid::from_name("ferro.mep.terminal.<name>"). Files are written in
@@ -207,8 +209,8 @@ def sprinkler(name, label, s):
 
 # ----------------------------------------------------------- plumbing fixtures
 
-W, D = "Width", "Depth"
-L, R = "-Width / 2", "Width / 2"
+W, D = "[Width]", "[Depth]"
+L, R = "-[Width] / 2", "[Width] / 2"
 
 
 def box(name, x0, x1, y0, y1, z0, z1, levels):
@@ -258,7 +260,7 @@ def sink():
 
 def wc():
     base = "ferro.mep.terminal.wc"
-    h = "Height"
+    h = "[Height]"
     seat = "400mm"
     cistern = "180mm"
     forms = [
@@ -291,7 +293,7 @@ def wc():
 
 def floor_drain():
     base = "ferro.mep.terminal.floor_drain"
-    w, d = "Width", "[Outlet diameter]"
+    w, d = "[Width]", "[Outlet diameter]"
     outlet = "-160mm"
     forms = [
         form("body_coarse", centred(w, w), "-60mm", "0mm", COARSE),
