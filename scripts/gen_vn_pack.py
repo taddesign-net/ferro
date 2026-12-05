@@ -9,7 +9,8 @@ parameters, symbolic lines and host cut read from library/standard/), with
 its own uid (Uid::from_name("ferro.family.vn.<folder>.<source name>")), a VN
 name and file name (VN Single Door is single_door, from Basic Door),
 version 1, the standards its types are checked against, and types that meet
-them. No public TCVN gives a table of nominal door or window sizes, so the
+them; the Width and Height defaults (the first type) and bounds meet them
+too. No public TCVN gives a table of nominal door or window sizes, so the
 types are common sizes checked against the limits the cited codes set:
 QCVN 06:2022/BXD (escape door clear width at least 0.8 m, clear height at
 least 1.9 m), QCVN 10:2024/BXD (accessible door clear width at least 800 mm,
@@ -44,24 +45,43 @@ PACK = {
     "standards": [QCVN_06, QCVN_10, TCVN_9366_2],
 }
 
-# (folder, source name, file name, VN name, standards, types as (width, height) mm)
+# (folder, source name, file name, VN name, standards, types as (width, height) mm,
+#  Width and Height bounds as ((min, max), (min, max)) mm). The defaults are the first type.
+# Door minimums keep the clear width >= 800 mm and the clear height >= 1900 mm
+# (QCVN 06 §3.2.9, one opening leaf for a double door); metal maximums are
+# TCVN 9366-2 §5.1.1.
+DOOR_H = (1950, 3000)
+WINDOW = ((400, 1600), (400, 1800))
 FAMILIES = [
     ("doors", "basic_door", "single_door", "VN Single Door", [QCVN_06, QCVN_10],
-     [(1000, 2200), (1100, 2200), (1000, 2400)]),
+     [(1000, 2200), (1100, 2200), (1000, 2400)], ((950, 1500), DOOR_H)),
     ("doors", "double_swing_door", "double_swing_door", "VN Double Swing Door", [QCVN_06, QCVN_10],
-     [(1200, 2200), (1400, 2200), (1600, 2400)]),
+     [(1800, 2200), (2000, 2200), (2000, 2400)], ((1800, 3200), DOOR_H)),
     ("doors", "sliding_door", "sliding_door", "VN Aluminium Sliding Door", [QCVN_06, TCVN_9366_2],
-     [(1800, 2200), (2000, 2200), (2000, 2400)]),
+     [(1800, 2200), (2000, 2200), (2000, 2400)], ((1800, 2000), (1950, 2400))),
     ("windows", "fixed_window", "fixed_window", "VN Aluminium Fixed Window", [TCVN_9366_2],
-     [(600, 600), (1200, 1200), (1600, 1800)]),
+     [(600, 600), (1200, 1200), (1600, 1800)], WINDOW),
     ("windows", "casement_window", "casement_window", "VN Aluminium Casement Window", [TCVN_9366_2],
-     [(1200, 1400), (1400, 1600), (1600, 1800)]),
+     [(1200, 1400), (1400, 1600), (1600, 1800)], WINDOW),
     ("windows", "sliding_window", "sliding_window", "VN Aluminium Sliding Window", [TCVN_9366_2],
-     [(1200, 1200), (1400, 1400), (1600, 1600)]),
+     [(1200, 1200), (1400, 1400), (1600, 1600)], WINDOW),
 ]
 
 
-def derive(folder, source, label, standards, types):
+def sized(p, default, lo, hi):
+    """`p` with this default and bounds, keys in the struct's order."""
+    out = {}
+    for k in ("name", "key", "uid", "scope", "data_type"):
+        if k in p:
+            out[k] = p[k]
+    out["default"], out["min"], out["max"] = float(default), float(lo), float(hi)
+    for k in ("formula", "group"):
+        if k in p:
+            out[k] = p[k]
+    return out
+
+
+def derive(folder, source, label, standards, types, bounds):
     doc = json.loads((STANDARD / folder / f"{source}.ffa").read_text(encoding="utf-8"))
     doc.pop("preview", None)
     old = doc["family"]
@@ -81,6 +101,9 @@ def derive(folder, source, label, standards, types):
     for p in family["parameters"]:
         if not p["key"].startswith("ferro.") and "uid" in p:
             p["uid"] = uid(f"ferro.family.vn.{folder}.{source}.{p['key']}")
+    size = {"Width": (types[0][0], *bounds[0]), "Height": (types[0][1], *bounds[1])}
+    family["parameters"] = [sized(p, *size[p["name"]]) if p["name"] in size else p
+                            for p in family["parameters"]]
     doc["family"] = family
     doc["types"] = [{"name": f"{w} × {h}", "values": {"Height": float(h), "Width": float(w)}}
                     for w, h in types]
@@ -108,8 +131,8 @@ def main():
     check = "--check" in sys.argv[1:]
     stale = []
     write(OUT / "pack.json", dict(PACK), check, stale)
-    for folder, source, file, label, standards, types in FAMILIES:
-        write(OUT / folder / f"{file}.ffa", derive(folder, source, label, standards, types),
+    for folder, source, file, label, standards, types, bounds in FAMILIES:
+        write(OUT / folder / f"{file}.ffa", derive(folder, source, label, standards, types, bounds),
               check, stale)
     if stale:
         print("stale Vietnam pack (run scripts/gen_vn_pack.py):")

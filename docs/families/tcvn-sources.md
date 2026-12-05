@@ -90,8 +90,11 @@ Also open:
 ## Doors and windows: Vietnam pack (M7-7.12.12)
 
 No public page read gives a TCVN table of nominal door or window sizes, so the pack's types
-are common sizes, each checked against the limits below (test
-`vn_pack_types_meet_the_standards_their_family_names`). Read on 2026-12-05.
+are common sizes. Every type, each family's Width × Height default and the four corners of its
+Width and Height bounds are checked against the limits below (test
+`vn_pack_types_defaults_and_bounds_meet_the_standards_their_family_names`). Read on 2026-12-05.
+F's §3.2.9 and §3.2.13 d) were read in full in the page's text (the page as a whole is long;
+those clauses are complete).
 
 | Ref | Source | Page read |
 |---|---|---|
@@ -102,7 +105,7 @@ are common sizes, each checked against the limits below (test
 
 | Limit | Value | Source | Clause | Used by |
 |---|---|---|---|---|
-| Escape door clear width | ≥ 0.8 m (≥ 1.2 m for an exit from F1.1 rooms of more than 15 people or other groups of more than 50, not F1.3); a double-leaf door counts the leaf that opens | F | §3.2.9 | VN Single, Double Swing, Aluminium Sliding Door (the 0.8 m case; the 1.4 m and 1.6 m double doors also meet 1.2 m) |
+| Escape door clear width | ≥ 0.8 m (≥ 1.2 m for an exit from F1.1 rooms of more than 15 people or other groups of more than 50, not F1.3); a double-leaf door counts only the passage on the opening leaf's side, never a closed or fixed leaf | F | §3.2.9 | VN Single, Double Swing, Aluminium Sliding Door (the 0.8 m case, one leaf of the double door) |
 | Escape door clear height | ≥ 1.9 m | F | §3.2.9 | the same doors |
 | Accessible room door clear width | ≥ 800 mm (entrance door ≥ 900 mm; toilet door ≥ 800 mm, §2.5.5.5) | G | §2.3.1 | VN Single Door (every type ≥ 800, one type ≥ 900), VN Double Swing Door |
 | Metal door, largest opening | width ≤ 2000 mm, height ≤ 2400 mm | H | §5.1.1 | VN Aluminium Sliding Door |
@@ -111,7 +114,7 @@ are common sizes, each checked against the limits below (test
 
 Clear width, as the test computes it from the family's own formulas (frame `min(50mm, Width / 4,
 Height / 4)`, leaf thickness 40 mm): single swing door Width − 2 × frame − leaf (the leaf
-open at 90° takes its thickness); double swing door Width − 2 × frame − 2 × leaf; sliding door
+open at 90° takes its thickness); double swing door, one leaf: Width / 2 − frame − leaf; sliding door
 (Width − 2 × frame) / 2 − lap (`min(25mm, Width / 20)`). Clear height: Height − frame.
 
 Open:
@@ -120,6 +123,6 @@ Open:
 |---|---|
 | Nominal (modular) door and window sizes | TCVN 9366-1:2012 Bảng 1 (timber; from TCXD 192:1996) is behind a paywall on every public page tried; TCVN 7451:2004 (U-PVC) likewise. TCVN 3905:1984 / 4319:1986 module tables were seen only in search snippets. |
 | Window sill height | No public standard read sets one; the bundled 900 mm is nominal. |
-| QCVN 06 Amendment 1:2023 to §3.2.9 | Not read. |
+| QCVN 06 Amendment 1:2023 (Thông tư 09/2023/TT-BXD) | No readable public copy found, so whether it changes §3.2.9 or §3.2.13 is open; the values above are the 2022 text. |
 | TCVN 4451 Bảng 4 note 3 "not less than 2.0 m" | The dimension it means is not stated (probably height); it conflicts with F's 1.9 m, and the regulation F prevails. |
 | Emergency window ≥ 0.75 × 1.5 m (F §3.2.13 d) | Not used yet: the windows' clear opening is not computed. |

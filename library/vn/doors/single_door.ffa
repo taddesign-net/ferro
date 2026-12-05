@@ -17,7 +17,9 @@
         "data_type": {
           "quantity": "length"
         },
-        "default": 900.0
+        "default": 1000.0,
+        "min": 950.0,
+        "max": 1500.0
       },
       {
         "name": "Height",
@@ -26,7 +28,9 @@
         "data_type": {
           "quantity": "length"
         },
-        "default": 2100.0
+        "default": 2200.0,
+        "min": 1950.0,
+        "max": 3000.0
       },
       {
         "name": "Offset",

@@ -1254,7 +1254,7 @@ fn bundled_sliding_door_draws_an_arrow_along_the_moving_leafs_track() {
 }
 
 #[test]
-fn vn_pack_types_meet_the_standards_their_family_names() {
+fn vn_pack_types_defaults_and_bounds_meet_the_standards_their_family_names() {
     let standard = |name: &str| {
         BUILTIN_DOORS_WINDOWS
             .iter()
@@ -1285,22 +1285,57 @@ fn vn_pack_types_meet_the_standards_their_family_names() {
             "{name}: the standard family's geometry"
         );
         let door = def.category == Category::Doors;
-        for t in &pkg.types {
-            let what = format!("{} {}", def.name, t.name);
-            let inputs = catalog_inputs(def, t);
-            let mm = |n: &str| {
-                let p = def.parameter(n).expect(n);
-                let v = t.values.get(n).or(p.default.as_ref()).expect("a value");
-                value_of(p, v).ok().and_then(|e| e.mm()).expect("a length")
-            };
-            let (w, h) = (mm("Width"), mm("Height"));
+        let length = |n: &str, v: Option<&FamilyValue>| {
+            let p = def.parameter(n).expect(n);
+            value_of(
+                p,
+                v.unwrap_or_else(|| panic!("{name}: {n} has a value, min and max")),
+            )
+            .ok()
+            .and_then(|e| e.mm())
+            .expect("a length")
+        };
+        let bound = |n: &str| {
+            let p = def.parameter(n).expect(n);
+            (
+                length(n, p.default.as_ref()),
+                length(n, p.min.as_ref()),
+                length(n, p.max.as_ref()),
+            )
+        };
+        let ((w0, w_lo, w_hi), (h0, h_lo, h_hi)) = (bound("Width"), bound("Height"));
+        let leaf = def
+            .parameter("Leaf thickness")
+            .map_or(0.0, |p| length("Leaf thickness", p.default.as_ref()));
+        let mut cases: Vec<(String, f64, f64)> = pkg
+            .types
+            .iter()
+            .map(|t| {
+                let (w, h) = (
+                    length("Width", t.values.get("Width")),
+                    length("Height", t.values.get("Height")),
+                );
+                (t.name.clone(), w, h)
+            })
+            .collect();
+        cases.push(("default".into(), w0, h0));
+        for (w, h) in [(w_lo, h_lo), (w_lo, h_hi), (w_hi, h_lo), (w_hi, h_hi)] {
+            cases.push((format!("bound {w} × {h}"), w, h));
+        }
+        for (case, w, h) in cases {
+            let what = format!("{} {case}", def.name);
+            let mut inputs = with_type("ferro.family.width", w);
+            inputs
+                .type_values
+                .extend(with_type("ferro.family.height", h).type_values);
             let frame = 50.0_f64.min(w / 4.0).min(h / 4.0);
             let clear_height = h - frame;
             // Clear width with the leaves open (QCVN 06 §3.2.9): a swing leaf at 90°
-            // takes its thickness, a sliding leaf covers the other half less the lap.
+            // takes its thickness; a double door counts its one opening leaf (jamb to
+            // the middle); a sliding leaf covers the other half less the lap.
             let clear_width = match name {
-                "basic_door" => w - 2.0 * frame - mm("Leaf thickness"),
-                "double_swing_door" => w - 2.0 * frame - 2.0 * mm("Leaf thickness"),
+                "basic_door" => w - 2.0 * frame - leaf,
+                "double_swing_door" => w / 2.0 - frame - leaf,
                 "sliding_door" => (w - 2.0 * frame) / 2.0 - 25.0_f64.min(w / 20.0),
                 _ => 0.0,
             };
@@ -1331,13 +1366,10 @@ fn vn_pack_types_meet_the_standards_their_family_names() {
             }
         }
         if name == "basic_door" {
-            let entrance = pkg.types.iter().any(|t| {
-                let w = value_of(def.parameter("Width").unwrap(), &t.values["Width"])
-                    .ok()
-                    .and_then(|e| e.mm())
-                    .unwrap();
-                w - 100.0 - 40.0 >= 900.0
-            });
+            let entrance = pkg
+                .types
+                .iter()
+                .any(|t| length("Width", t.values.get("Width")) - 100.0 - leaf >= 900.0);
             assert!(
                 entrance,
                 "a type for an accessible entrance (QCVN 10 §2.3.1)"

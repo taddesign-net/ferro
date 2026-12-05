@@ -46,6 +46,8 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 
 - M7-7.12.12: a new pack is a new library root of compiled-in families, so every test that derives "the bundled doors / windows" from `BUILTIN_DOORS_WINDOWS` alone broke (ferro-io's query test, ferro-tools' library listing), and a VN copy kept at `vn/doors/basic_door` matched the query "BASIC door" by its id. Before adding a pack, grep every `BUILTIN_*` reader outside the team and give a copy a file name of its own.
 
+- M7-7.12.12 verify (qa-release): the VN pack's types met the codes, but the parameter defaults and bounds it copied from the standard families did not (a 900 × 2100 default single door has 760 mm clear; window max 3000 > TCVN 9366-2's 1600), and the double door counted both leaves where QCVN 06 §3.2.9 counts only the opening one. A family that names a standard checks its defaults and min / max corners as well as its types, and reads the clause in full before turning it into a check.
+
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.
 - [interop](interop.md): `.ffa`, the Revit family operation, IFC type objects.
