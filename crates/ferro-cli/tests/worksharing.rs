@@ -594,6 +594,15 @@ fn both_copies_delete_the_same_wall_offline() {
     assert!(o.b.element_by_uid(uid).is_none());
 }
 
+/// M7-15.2.18: the random sessions that once left a door hosted in a
+/// deleted wall (the wall and its door resolved apart).
+#[test]
+fn random_sessions_12364_and_777810_end_in_one_document() {
+    for seed in [12364, 777810] {
+        random_session(seed);
+    }
+}
+
 /// M7-15.2.18, rule A: An deletes a wall while Binh puts a door in it; the
 /// second sync stops with a conflict at the door's reference, and either
 /// side resolves to one document with no dangling reference.
