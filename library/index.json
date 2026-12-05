@@ -409,6 +409,61 @@
       "version": 1
     },
     {
+      "category": "air_terminals",
+      "host": "work_plane",
+      "id": "standard/mep/air_terminals/return_grille",
+      "name": "Ferro Return Grille",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAC5ElEQVR42u3cvZHqMBQF4O2MTEWQEzFDC55hRgU4oQNq2NARZWwtevbTajHyn2TdK1nSOUo25HyLZfti+PpCEARBEARBEARBEARBEARBEARBELKIkzjVXL4Tql9dhQi6/EU91UvJ2hDG5c2qBmGufDUIa+UthKbQ8nK1/AeCKgjBlH95rGIOhz3li0EIKZ89AkX5bBEoy2eHwFE+GwTO8llcJ4hmOH/zAhz6OkE0rfpW13oRBoCfflWLYACqRRgDVIlgA1SHMAdQFcISwBjhWTLCGsAb4RIB4ZIGYQsgJsIzBYILQNEIrgDFIvgAJEA4HQ4gDsJv/Rjvgj0AvAi6/Fnd1e3IADwI7/KPfh0eQCO0RAi6/O23fBQA0QzToDAAvUIRTPnHx2IFMJMgSQIQgjBfnhVgPAajAxiW756wXJ4NwJ4B0gL4bIzr5VkA5gagw53YtX/ZcRG2y5MDLE1/5f8XGxPBrTwpwNroWx8CbSQE6VyeDGBr7v/eA7gQzNlBjz1cyxMBbH/oMbys9q+0/p9RIxhcn/KEAFt7sj4mr8wIrXd9GgDzVF9yhEQAx0FICHAMhJ0AHfkH4akQdgJQD0XSIewDkBzzwTQIewHGQ1LCCWF8hBCAEUKXBEHOIPgOUnwB9PEv50alKRBewQg+ALr8uV9yaV5MjNDwI7gCmPJ36xBgRjA3TQOCZEFwARiXf6wAsCMIBoQtALv8vf9bOLwjhWIZmdEjrAHMl5cuzxTQA4QiLJ0ilwDCyrOPzV0R2k2EOYCbNSW4HaX8HgRhIdiHgw0wLS+OVZ4aoZ2UzaA85cZoALIrT4UwAGRbngYh8/LhCOf8y4cgfO4BGZffe53w3gMKKD+9mXYrdSmpvO9EQTrd2GT9fUMR9ISIKOMbp2LXEyKirO8cC68nRIr7OQ43hELLuyEUXn4doZLy8wiVlZ8iVFh+gtDV/QtU9ZZHEARBEARBEARBEARBEARBEARBGPIPEPoUv1g5OF0AAAAASUVORK5CYII=",
+      "types": [
+        {
+          "name": "300 × 150"
+        },
+        {
+          "name": "400 × 200"
+        },
+        {
+          "name": "600 × 300"
+        },
+        {
+          "name": "600 × 600"
+        },
+        {
+          "name": "1000 × 300"
+        }
+      ],
+      "uid": "dbe8c5cd-7838-8de2-b8f0-a9d7131be633",
+      "version": 1
+    },
+    {
+      "category": "air_terminals",
+      "host": "work_plane",
+      "id": "standard/mep/air_terminals/supply_diffuser",
+      "name": "Ferro Supply Diffuser",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADa0lEQVR42u2cPW7bMBiGczNvOoS6FeAQGDZ6AwMGtHnJ4hbdeYagQIBM6gU6ZwtyDVYUJVkyJZGiSFqf9L7fFDuG/TwmKf4oeXpCEARBEARBEARBEARBEARBEARBEARBkEBJTnptA/s9EbKYyO6KCfVM8Run1aJL7NxQlYr1aEh2tui9Gnb08QuU3LFKCTvaDX/iN6+3hEIB1c4gmz6fhS+Ll12BaOPPPRXJjpC8Z94EZBTbgI/m3+4GBIe/3GORGwqlAL8tgKAAr2MARQFerwL0BPwslzw+5gFyPnikKOBLHMTckUD2/lRcqQr4LBVks/q+xCcs4FO8lT04m9gSuBr4xLnEJy1A1kU8W2uo0dMC+toUcQH/yroUlVQi6lINvS717LGDTlKAvAjqAlT9Faemqk0w8aOpXxp6I4CKAjUDYCMC/nTqd6eGBTAKswEFn5XN2reArJ4RLlWChL9NfMIIuE2MFiahC6++Kd8C2vOJRUnog2dBxgC2PAn98DxYF+BLkjAMH2MMeKiEZDcOH1bAmIQIW6f1OQ/vTFz1ZW9YAW0JvCsh5FmSDs8G1/zhBfR9goASpsDHExBJwlT4uAICS7iHzy3g4wtoS8j9SdDh6w1KswBefGSfAlKLd1TLpZ7HXCT0wysBH+LFQgLzKoBZbZxee3aiHSQo+Gxwi/qjLJOETBy8CUhHOsAN/toroHWyYCNhHF4JeK0UKAljqg5eBKTjWK39o/PoWYSVhMS4iyt9760kqO/mbZaA88hM4x4+Faa7UdRrjAJMEvgECUqBq4DzANIQPDfCJ+ZzZrWr40+CfONncZks4FhCZZ7hLRdN/iWwRoNZwLFCehB8KAm1hu+tXeFawG1X+JsYuqUuKnw4CfopQN9JwSLgp0lQb7i3vkROvDdAg88sXuNxB9lVwmvx0/zD0fNj4R8lYVHwsSUsEr5PAg8gYTo8jwevS2BeJbjAs9jwLhKS4ppgknAPf7S8/CaPPC+cJ6F+jQIhB99dQLtLmAW/lD+omCOBPPw8CS/NHI80vLsEJWAV8G4S9uWFbjXwbhJWBj9Vwirh50tYAby7hBXBT5ewQnhdQjK68bVKeLOEDcAPS9gQfPc2q7s6bQS+bzG9if8eMShhu/AIgiAIgiAIgiAIgiAIgiAIgiAIgiBItPwHF3AgJxmCaQ4AAAAASUVORK5CYII=",
+      "types": [
+        {
+          "name": "300 × 300 Ø150",
+          "width": 300.0
+        },
+        {
+          "name": "450 × 450 Ø200",
+          "width": 450.0
+        },
+        {
+          "name": "600 × 600 Ø250",
+          "width": 600.0
+        },
+        {
+          "name": "600 × 600 Ø300",
+          "width": 600.0
+        }
+      ],
+      "uid": "a45f6795-1bdc-8591-aeca-1dbf0dff33eb",
+      "version": 1
+    },
+    {
       "category": "cable_tray_fittings",
       "host": "work_plane",
       "id": "standard/mep/cable_tray/cap",
@@ -649,6 +704,119 @@
         }
       ],
       "uid": "765f3f0c-0eb2-89fa-b04d-380b3d5f5d22",
+      "version": 1
+    },
+    {
+      "category": "electrical_equipment",
+      "host": "level",
+      "id": "standard/mep/electrical_equipment/panel_board",
+      "name": "Ferro Panel Board",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACGklEQVR42u3dy9GCMBSGYTtzlyL+vStn0oIzzFAAGzuwBpeuKMNaIhgvCBEJxn/IOe+XBvwekBjksloRQggh5FcxO+PMTnN5V7qNU4hwL19fx0EXQlt+8yhfvyKczFrRlq91IYyXF44wrbxQhLjy4hD8Ie8QWV8QQvPx2xJ6EXx9xQjGHd02AULdHEWyRDDu3AzFCB7Aj0ojQhdAJUIfQB1CCEAVwjuAxAjLXUyPAahA+AQgHmEKwBChlIMwFaCPYKQgxACkRsgSIAXC7UxzvgDfIPhtb90+d4DhEqqMKL+XARAzRb6WFwQwZYoclhcGMHZMCJcXCBBCaMv/uSJQXihAH+F9ecEA3dnBjtQXDdDuBxYAAAAAAAAAAAAAAAAAAAAAAABYNIA/gVFpBdg+zt8ZnQDPM3hqAc7NXuD/rFILUAEAAAAAaAcotAI8L3LY6v0pXDXjyGIIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARfIHFUDbBuH6qZGiEjgN8gZAZwY9ilQ8gSICVCtgCpELIGSIGQPcC3CCIA7ghzbqYRAzAXQRTAHARxALEIIgFiEMQCTEUQDXBDOI0hfAaweQM8l1DVDAC77EctRyIEvw7vAay8d9SEjglhACv3LUV9hCGAlf+eqi5CF6DQUL4/O9wBiust2UrKv84Oj6GrfAeh3Rd0lieEEEL+JxfIMeGAAQcdEQAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 600.0,
+          "name": "400 × 600 × 150",
+          "width": 400.0
+        },
+        {
+          "height": 800.0,
+          "name": "600 × 800 × 200",
+          "width": 600.0
+        },
+        {
+          "height": 1200.0,
+          "name": "800 × 1200 × 250",
+          "width": 800.0
+        }
+      ],
+      "uid": "1c5ba49a-969e-8842-bfe5-4be0fb06d916",
+      "version": 1
+    },
+    {
+      "category": "lighting_fixtures",
+      "host": "work_plane",
+      "id": "standard/mep/lighting_fixtures/recessed_panel_light",
+      "name": "Ferro Recessed Panel Light",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAChElEQVR42u2cSW6DMBhGc7PsfIjus4rEFSJF4gBscgPO0GVXPQZncQ0ODbMHPPy2v2d1E1WI9wLBhrSXCwAAAAAAAAAAAAAAAAAAAAAAAAB8wq7sR4xrufK8FoPx4iKwh5AW6r/vMUTg7FGkfFER9uSLiKCSzzqCrnyWEUzls4pgK59FhLPySUfo5W8O5D8RbulEkPKtM/lxtClE8CWfRATf8qQjhJInGSG0PKkIseQJRJCreRfy8jpfn40Q8o6CK3m56/125HU+iQhu3/npdlr6EdzJywB3vtwa4Qhu5WWAhnfiZzlpJviZ4F5+PAK6YTQrZSnRUojgR17uZK/dzCK0jo4CRxH8yc8P92mE2/u1Soza1TzBJsJ4197/JEdeAqcRKv4So3K0nG7NnzyM8qFndDICe+u73QOjCIyH1Z9HYIO8+xNPnlqaARoeJ0L9Pzf0IV/pB9i+OKU5Rvn+xDIKkEOEqbxVgJQjLOWtA6QYYUv+VIB+fA+LlzoJ+S/+XMmfDpBChCN57QD9ba7uYFCNoJKXAZS3z4bHUELxO6kIOvJP8RtMPRlifBypRDCTVwcY1gGpRDCX11oP2EVoA68cPMmfiRDqCYFcNnmUpxwhmDzFCMHlKUWIJk8hQnT5mBHIyMeIQE4+ZASy8nsRGkWExiCClK8U8lU8+e0ITBGh04owyr8U8iy2vI8IyckvvxV6JoKVPL1vitlFyED+TIRs5O0i3MVneUby5hGaw3c/SXmzCPsBkpbXj7AdIAt5vQjrAFnJqyPMA2QpfxzhEyBr+f0IMkAR8tsR7vM1XVl/P7waZchvriOL/h8CpcoDAAAAAAAAAAAAAAAAAAAAAAAA4fgDyfA2ADUe490AAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 80.0,
+          "name": "600 × 600",
+          "width": 600.0
+        },
+        {
+          "height": 80.0,
+          "name": "1200 × 300",
+          "width": 1200.0
+        },
+        {
+          "height": 80.0,
+          "name": "1200 × 600",
+          "width": 1200.0
+        }
+      ],
+      "uid": "09ff0a35-b861-89b4-aac8-e09bed88ca31",
+      "version": 1
+    },
+    {
+      "category": "mechanical_equipment",
+      "host": "level",
+      "id": "standard/mep/mechanical_equipment/air_handling_unit",
+      "name": "Ferro Air Handling Unit",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADLUlEQVR42u3dy3HrIBiG4XSWHUV4f1aaUQue8YwKYKMOXIOXXrkM10JkcxhdLMmAgP8DftgneR/LREK+/Pzw4MGDBw8ePMIO8St+a46/CzXMe4UIOv6fuqqH6mpD0PHdO97MN4IS52oe+cfKLB5hethvzWIRbOKLRXCJLw7BJ74YhLXVvhoEE/8IMLNDCBlv5nV4GmWBECM+G4SY8fAI4vx6nsaNh0VIGQ+HQBEPg0AZv0RIfjGNEL9ASLujgJNPhCDUTTXK9yy/AAShnsOsGEEDVIwwAlSKMAeoEOETABUh0qb7OgAmQpQ7D9sAlSDsA2gEWTLCdwA9i0WwBSgWwQUAGuGcCAAYwW9HwQegKARfgBGhyxvhCIBBEDkjHAXIHiEEQNYIoQCQEZIBYCHoi+hTagAMBBN/UT0FAC3CNL6nA6BBWMYTA4w7Ch1RPABAGoSteBCAuAg6vl2NBwKIg2Di+50JBBAWwSYeECAMgm08KMCx/WaX+EAAcpg3CITOMT4QwOt0RpIfCfrCxi0+AwA7BN/4TAD2Ea4eh32GAOsIR+MzA5gjhIjPEGBECBEf7N+giPJvcP93hsmHPREqEOAW9CjJECDsSsEADMAADMAADMAnQgxQHEBjeV1RLIDtSpEQoEl6pQcJkBIBEMBsQKRBgAR4JkQABBj/oBQIcADmvaOpEG6WZ4sJAdIjAAKsIUhSBAKAT4QnIQIRAA4CIQAGAjHAf4T7J4KsB2D8PBm5eOmjrAeADgEIgAYBDCA9AiBAWgRQgCnCLSoCMMCI0EREAAeIjxAK4BIPIC5CCIDL+x1DUQHiIRwF0PGn2EfAFoLeUZBEAGN81DUgLoIvwDy+H35KMoCwCD4Aa/EEH9M3IJyPI7gC6PiWOn6+o7BEcNlRcAEw8T1KfAgEWwDY+KMINgAtevwRhG8A7eLVxC36t1u4IuwBZBfvg7AFkG286z2oNYDs410QlgDz+Eu+8bYI8mN1b+fXeCV8nc8eggEoNv7bLdkXQPHxezfiRC3xWwjNkGzWgFMtX+E1RdBrQAGrve+muxwe91Pd32BXafwEod54Hjx48ODBI9b4A9LLt7kghAoPAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 1500.0,
+          "name": "2500 × 1200 × 1500",
+          "width": 2500.0
+        },
+        {
+          "height": 1800.0,
+          "name": "3500 × 1500 × 1800",
+          "width": 3500.0
+        },
+        {
+          "height": 2100.0,
+          "name": "4500 × 1800 × 2100",
+          "width": 4500.0
+        }
+      ],
+      "uid": "ec11a804-3cb0-85ed-a854-4a936f4cfe6c",
+      "version": 1
+    },
+    {
+      "category": "mechanical_equipment",
+      "host": "level",
+      "id": "standard/mep/mechanical_equipment/fan_coil_unit",
+      "name": "Ferro Fan Coil Unit",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADsUlEQVR42u3cTa6qMAAFYHd2Z12Ec0Yk3YKJCQtg4g5cg8M3chmupQ9oEQot9o9S2nPMS25unsbzWaAFuZcLgiAIgiAIgiAIgiAIgiAIgiCId8gf+UdY9++v2PINe7KKFYcwln+LR1EIy/JFIZCbunwRCF15tlV+QmjyQ+DlSVfubfjICGEs/2ZmIyArBF6+YvVQ/to9bABOjjBt8w1r2af7+cGoNcBJEeQdni/AyRDWe/v+zdfDJkCcAU6C0JevtJOcxuIosInAyC3Z8v4VT4kQr3yCCPHLJ4RwXPkEEI4vfxhCt6BNpvwBCP2CNq3ykRH47D5FAI5Q7Y1AumltmzTCc1+EHuBTMsIIUCzCHKBIhCVAcQgqgBHBb7kbAyHAYnoO8BInu9ozIfieUSBS+eY7ASkGgcy2+uUsrAgEMqso7/hOiHDzAGi7jaBVItR5I0wAukNg5iNhCVAcggrABGE6apx8x6gDyAGhf69eAOkh8E/WZJreiEs33gDqbf4YhMbwujQvf2ePUACpIDRiqk42rktP5R9hAdQIfEjGQvh1WZZ/JGN5Y4B6mAKZANggPCMD8PJ0Vt4CYD6UwyGEP6Oguy6tLm+xCbxm010bBLliDIT1UUDe5h0BPhabQAojwaz8TvsAc4TX7pvDsjxdbQoGAON3QFwBthDqnRB05avxW4lfBCMAfoHMByAmwrr8/Vt+vVM0B7hNbzVdBFX5q+YVxUU1Zr4sHr70nCoCfw3T8s5nB2Ih2F15cCs/A2B2Z4iCIdQBEHzL98+0BAiJ8PJCUJen1mwOAPsijFPaLQRV+fnBzmbMOAKEPDrYIejKc4B2Y9TwZzosiI5CqKQJGC9WbU5v6fD/VUcSdfkgAPsgjHtoeQJW/5jbU+U6Q18+GEBoBCI+Z7oAaLU1lgDya1G/BVF8BKIsZAsgv1YUgDCLp09AgE98gAnhVS6A7+aQBYAPQjYArghZAbggxAOgcQAmhDYhABr/tizTQ+T+APS4e9JMENwBagMAevwNeb8QXAGuw8S31gLcUyhvguACQIf1AxVnhNrVa/HfJ3Yrpg7BDoBXm9aJoqp4Lkm1/BaCOYCmfFeVn7NqxcXSE9yEqxq2dDF7kAH05eUTd2e5DVt8Yothuzg1Ro3LnzLysOXF+WkN/jMHyLT8atjO5o0jQj38XYqMy2/tGV7iitKq/C33v0UkfQmXLspfSsiEMN8HFFJeRhj3AYWVlxEKLY8gCIIgCIIgCIIgCIIgCIIgyA75D3XgqS0bCEhCAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 250.0,
+          "name": "900 × 500 × 250",
+          "width": 900.0
+        },
+        {
+          "height": 250.0,
+          "name": "1100 × 500 × 250",
+          "width": 1100.0
+        },
+        {
+          "height": 270.0,
+          "name": "1300 × 550 × 270",
+          "width": 1300.0
+        },
+        {
+          "height": 270.0,
+          "name": "1500 × 550 × 270",
+          "width": 1500.0
+        }
+      ],
+      "uid": "ec59d0d1-53c7-8ba4-8e34-eb34e219a50b",
       "version": 1
     },
     {
@@ -1000,6 +1168,121 @@
       "version": 2
     },
     {
+      "category": "sprinklers",
+      "host": "work_plane",
+      "id": "standard/mep/sprinklers/pendent_sprinkler",
+      "name": "Ferro Pendent Sprinkler",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "name": "DN 15"
+        },
+        {
+          "name": "DN 20"
+        }
+      ],
+      "uid": "aa56b315-0964-8df7-9498-16f53a6985f6",
+      "version": 1
+    },
+    {
+      "category": "sprinklers",
+      "host": "work_plane",
+      "id": "standard/mep/sprinklers/upright_sprinkler",
+      "name": "Ferro Upright Sprinkler",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFO0lEQVR42u2du27bMBSG82be9BDuFiBDYZjwGwgwwC1DNcQJiq6aM7YBAnhyX8BjkS0o+hanvEmULCrRhZdDmTxTrMjw//EcXg+lm5tUUkkllVRSScVnyfLagFn91xKlri7ECrsDarA70P/RuGsVs/SW2BJOA628hBIXhqq2x0j+DEflFfilH21KN2I4osTgUjpyDCzWvUjvwbAKL581VP6ktzGIJnIV1vHZjzgFNIEgVDBw1y+Dypd+wEMhkOufkJj3UOB1T9HI50b9+YFs9UtU8nUoOPcDXK4fIBSyHK98hcBtn4DR+S8DwXG/f0JuTscF2ZGiB0Dd9Qa8ATxFYM4aQuwNoPOGENvg56NB0RUHgLMg4D1AGYX80k1PwAHEEwKOAETTCzgBsHqEGIKABwBx0xFm8Ah3EXSCxNVwOMsJxDAUXjsbB6wIo0uRN4BrDmDlbC5AULcDpax/dytD0gewIpDy126XRDL4C6+AcVWIrwbt4eB2PYA3hFt4Zwi2qPxA1j2Xv3a/S5Ax8a8MwhawjAypkH9gANau618vir8KPwi3LdbeHtsL+R43SPiwmIcC94OQCLh8XvfC9f1ukfHdgWYolAHEt1w/xD4xD4UHhuAX3NeZP35iXibOEOH6JMzeoF4k2cIfODN79oChLb12/aAb5AzBVyb9rMwVhq50XvfB5TdXClxh+EA6IMoWqpLiTBgq0xmB/WIra95nlo4yca6L4Te8KPsBubJbaKZMNtMjv8BOGYXvyp7ikN6HQQMwGYfSFGuyp5ikmzBwy2vrQuhK3tXWSJyNM2E2gzdmhYhjOZHWViHpiGVWwIbVOr/j4H5+5x7AG5OgGzHecvM55TcWIBUAIt1cXCkUNFLfs0gAD2L4VIVA88ryARzlENoAQFxbPgDRz5sAyP5/8QCoGPCYAfArCUACkAAsA4AcB9oBgGreN1w8tQaAxgShEi83KtsAiLoyFkCd9oAdQlN8lapQKAAE9LUpANBDkKdHqCldpV4Q0Z9OA9BYIcoRii8/XOdpfzIdQOO0UB6B+D4k8wCggTBFvC0AwSFMFW8TQCAIcrFrzp5gqbZTmgDW4vvGA2hC8LJwNle8Tme4rwGQOuViGgCvnnDZ18/d8GhvoEwH4G2MwBetfsLGUXrENABUZYgQXwD4T3QDYTwAWqfHHPwCcANhHICm+CAAmhBKSwA27Bs1ADmD6E+P0OKDAdAQbCTLyLacb4yQ1vSp+z+X4oMCcAHB/F394oMDsA1hrHgUAOxCGCceDQD7EIaJRwXAHoTh4tEBkBCKGRCkeDJQPEoAb3V+wFgIlfjDKEMKYCyEaeKRAxgKYbr4CAB8BmGe+EgAaAjUsDowR3xEACoIepsksyA+MgAagi3xHgHICasd26gDDzZs7+PEUPUgJVsQCku1L88LeTs2YQ+CDQCexduFMBdAIPH2IMwBEFi8HQhTASARPx/CFADIxLf3jMZCGAtg7/+EoFsIYwCgFz8FwlAA0YgfC2EIgOjEj4HwGYBoxbc304tJAEiMOaJGCNAPoQ9Adb7oZgklg3/w0APBBIDUU+QFAeDPGjBBuARAWusDCwPwDmd1mLYwAiCdxZEFAjhfQGjnAVyGw0IB8BPFuYJQ1HkAu/qU8FUAkCeHb9WRado6Jn01ACSE7jnxqwLw0jonngAsFED+OAkAgcW8fEs+eWocgP1S6l8tmYknTw0HgOT5MLYRDAWwOPkKgngh0z089wLYV7PA481SS/VKrrzzCI0d5jeJOcBwLS9cTCWVVFJJJRXM5T+6m86Xqa5+MwAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "name": "DN 15"
+        },
+        {
+          "name": "DN 20"
+        }
+      ],
+      "uid": "5447611c-940f-8213-9d6f-e35ea390e82d",
+      "version": 1
+    },
+    {
+      "category": "plumbing_fixtures",
+      "host": "level",
+      "id": "standard/plumbing/floor_drain",
+      "name": "Ferro Floor Drain",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADPklEQVR42u3du2rjQBTGcb9ZOj2EtltwsZgMeQOBIV2KTBEH0vsZgmEhVZ7A5eJui32Ls5LGsmRJo5s9mjNH3wyEXCDk/4ste3SxVysMDAwMDAwMHyN6iL7S+bDceFqnM6LFIRTxe/pO535ZCNfxxVwIgol/rsWXCM+SEYr4754pEmFovEiEsfGiEKbGi0C4NT5ohHvFB4kQJfeNryEk3OPJRfwVAjFFcB3PGmGueJYIc8ezQvAVzwLBd7xXBC7xXhC4xc+KkMWvGcaXCGuXCJnwnm18uVsl+zudAUSM//+VO4IrgBNpxggmXtHOJcCJKUIZv3MJ8Hkm4IVwHb+jrTOAdJm7YYbQjI/zZbPTHR1cEGzxjnecNBE+06/mRsji4zR55ngeCJ7j7duEORBs8Z7WgzrfBsyF0B6v0ultQawvG0LXCLb47HPvAK4RuuLZALhC6ItnBWBHWE9YRZozBvri2QGUCPoGhGa8Mlv7dO74A5TPEKcgtMVHlXVeIADTEGzxm/R7xTovIIBxCLZ4nf8WFSrAMARbfPbxFD5AN4I93gQLAbAj2OPFAbQh6OtndI3HeXEAdQRdPp9vfZIjEsAkbXIEbVZz6d1AtaQJBrBtA7oBtrIA6tuAdoDidmJWAvHSAKqrANstRTiASVSdPxUP0McDAAB4O0tIewdQPs8VMwdIdGUX2JwAWxPv+xzi5lGiOQC8HQ26N8IUAGbxtyGMBWAaPx1hDADz+GkIQwECiR+PMAQgsPhxCH0AgcZXEJJuhC6Ac3wS+qVzyTvZEWwAxXFA5tcIDQP4R3/pzYLQBlA9CCoGIJuvLQh1gPoRYFEAf+hIL1Q/zU51Hv4WB3CsIZS7O9uP/YsEONKBkjNCubvziT7adopKBTicEczM4j+WB2AQiviFAhwq+QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAoADvkwFEnCq7WqnJADGtJIzo63ESQOzrVeLcEPweBbCVlG8IInodDKD8vUagQ4L8CpJf9NIJoMK+QmTIY0J2auxPSi7z6TJ/cH4HkTvfFpLLNBfFFHOZb72IgYGBgYHha/wHjFWi98c0WMQAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "name": "DN 50 · 100 × 100",
+          "width": 100.0
+        },
+        {
+          "name": "DN 75 · 150 × 150",
+          "width": 150.0
+        },
+        {
+          "name": "DN 100 · 150 × 150",
+          "width": 150.0
+        },
+        {
+          "name": "DN 100 · 200 × 200",
+          "width": 200.0
+        }
+      ],
+      "uid": "ea28ec9e-1dca-89ca-8d41-6418fc9d9ee4",
+      "version": 1
+    },
+    {
+      "category": "plumbing_fixtures",
+      "host": "level",
+      "id": "standard/plumbing/sink",
+      "name": "Ferro Sink",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADvklEQVR42u3cO26kMAAG4NwsnQ9BT7GKxBWQRvIBaCi2XIkzRKmmmlwiylm8gMfDyzbG2MaG/0dZrSYko//jMTwc3t4QBEEQBEEQBEEQBEEQBEEQBIklpHxN79esz2g/5YywS9bP2aOfmhaAlCcoRO5mq3I/b7vkyXgqUy/fr8zrCOSdz9v0Kz5hZfv/mhXpAojyj+ekQ2jL34fyGbu1/36xv+kCzMvrEKbli7Z8XztdAFV5GYKYV5Svn+X/sH9pAqyVnyHMyt/68t3rP+w7PQBePn+WMgCYlc9ea0aCAOMlz0vlSgR9+f63pQUwX+3Fx5gKgc89K9/WH/3GdAD4UZusPFEiEFZNyndz0MkhTyIAvHwjLS+O42UIhH22X3yHN/7OgJAAgL687NVhbt0GIg6CowYwK69H0H1O0JgBtpXXI6inKAHaA1ar8jYIEQJ0R2f25bcizACOJti35G0QpgA5/4nyBOWXe3s5whSADu9bnqL8OsIS4BEawXd5PUL+Oh3u9gDNcgMq/e7t72HKyxDo7DXZBiIQPFwwX5annssvEcze54lwd4jAy0+P1kiQ8hEgDEtenMuHLn8wAl/yobb5CBFU53Emx+2nQBDbPxCAcA4ECoTHbgQWH0ITEqG7cPkhfTt6jTWBsN92OgcCn98KIH2EYT5rgHQRRt+33QTSQpDcZNmzE/yVTDEi0MmdqNFttn3nB3IAjlApEUKfPM3fczK4at8ZohqAT2OE5hCE5XvlrsqbAEwR8sAIjWL9I+4ulZkAHIPQPMegyPf27i6QGQKERdCXd3qRdAtAGASqWe2zbqCF20vlWwH8ItDFadlQ/jWu8HgAPwhUM+iCjyusYwJQIyy3X1flowNwg2BePkqAfQjbykcLYIdAmXrgnbx81ADbEChT35ZVl/cEUDkkMEGwL+8HoB/+Gg5hT/na11AqHwjDFYVccb15e/na51gyvwhEM8rYvHztezBdGIQBINtYvg4xmtA3wrD0b5vL16GGU/pGyCzL1yHHk/I7hz4Q7MvXoQfUukeoLLb6AwHcIyQI4BYhUQB3CPsBsiNHlAuEz4MACv4pcuyDFjjChyWCPUAR0x/Y2yPYARQxPl1AIPgGKNzfCThyx7gNIIpt3i2COUCR0kM1zBHMAIoUnyhitmNcByhSfpzKOoIeoEj/WTJrCGqAqPf27hDkAKcqr0dYApyyvBphCnDq8nIEAXC7RvkRQskRqn6YQ3al8vNLreSa5UcI5WXLIwiCIAiCIAiCIAiCIAiCIIjv/AfiSQdgViZ+RgAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "name": "600 × 450",
+          "width": 600.0
+        },
+        {
+          "name": "800 × 500",
+          "width": 800.0
+        },
+        {
+          "name": "1000 × 500",
+          "width": 1000.0
+        }
+      ],
+      "uid": "202c71e5-8856-8807-afa5-e7689ea4e242",
+      "version": 1
+    },
+    {
+      "category": "plumbing_fixtures",
+      "host": "level",
+      "id": "standard/plumbing/wc",
+      "name": "Ferro WC",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADK0lEQVR42u3dS5KCMBSF4d6ZMxbh3BFVdwtWWcUCMnEHrMGho16Ga0kTAg1IwiMGbx4nDHv0fyq2egk/P1hYWFhYWFjhrOJUPJvjlG+8rORFFjI7hD7+tz3qvBCK6zj+Ny+EJl7O4weEKmWE5fjhSBJha3yiCCr/sjk+QYTiWkpFUG+IrlJEKK5CvqRYQajav6uXSp0aggZ4rSDov6i3wyq1l8MAMCDMI/Wjbz9ZdgjX6AF6hHlo1R712olRRocwB7AjbHx3iAvBDPAJQmQEdgAXBPUMODdHMgB7EHT8Td4lpQWwBWGIv6cJsIQwjU8YYI5QG+ITB9AIpey/LpvHZwCgjkeDYI7PBEA9D8iSDwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIQN8CzzBdDjMeqLbpEfgI6vR7/pinwAxvHTH7ZF+gCmeBeEKAGW4vciRAagB6C3DMNtRYgIYF/8gHBZRIgEwC1+OiUuYgX4LH4NwQ5wC2FExk/8EoIZoI3nzvcbb0OYAyQcb0KYAmQQ/44wAOj45sQn2eOrg+OnCDSKVxBsANOrvL6Vf9YDkaMXAgsATzw1j3wxiWcB4Is/z+IZAPSlTqHEswCUjtPcrvFkeNozPwOE80i773iec0D3ofUohD3xTACl7BEe3fiqr/iqi94azwTw6sL9IrjEswG8PCO4xrMCvCMIR4RP4tkBpgjlboRP44MAcEUYx9tH4CMB2IvgKz4oAI0g3hDm3xP4jA8OYHyFjwmhv9bHV3ygAGaEI+IDBpgjHBEfOMAYoWg/0PqOjwBAHerRp/ZT/f2AIwIA4fgvDgAAAAAAAAAAAAAAAAAAAAAAAADW2cBcAdgmxEIAYB2P4wZgnw3kBAhjMJIJgEKI5wKgkPaL/DYAhbZZ5jcBKMSdQr8FQKFuk1rIx+EAFPIesWpSsNyFsA+AYtggVyMI7wAU0+7AempYeAOgGPcJ34awDkAx7xS/jrAMQCncMGEZwQ5AKd03xI5gBqB07xwjVgEo/XsHCQvALe34EcJzQOgBuk/z2dw/7NQjiP+rfjK9g1w3Qpv1PQRzjcfCwsLCwgp5/QF44koVnQwRBwAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 780.0,
+          "name": "360 × 650",
+          "width": 360.0
+        },
+        {
+          "height": 780.0,
+          "name": "380 × 700",
+          "width": 380.0
+        },
+        {
+          "height": 780.0,
+          "name": "400 × 750",
+          "width": 400.0
+        }
+      ],
+      "uid": "2ed38a8a-ba62-857e-b76e-ac52a1658287",
+      "version": 1
+    },
+    {
       "category": "windows",
       "host": "wall",
       "id": "standard/windows/basic_window",
@@ -1136,6 +1419,168 @@
       ],
       "uid": "6ec2dc73-1bef-8ec8-a745-d54622efe59b",
       "version": 2
+    },
+    {
+      "category": "doors",
+      "host": "wall",
+      "id": "vn/doors/double_swing_door",
+      "name": "VN Double Swing Door",
+      "pack": "vn",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACJUlEQVR42u3dsY2DMBiG4WxG5yGuT4V0KyCdlAHc3AY3A2WqjJFZfASHMzkggUCk+P/ezy0p/Og3NnYQux0hhBBC1sYVLrhKtfNV0/lwCPsgihC7f2rajyaCC3UoBwiuEAPwQ4SjCIJrOn8ZBrIIEaBsO98h7BsAGYQI4MP5ei+QQ0gAZ02EWwBBhCGAGMI4QETwIwgHawjTALENEU62EB4BmEeYA9BH8NYQ5gIkhNoWwhIAkwhLAToENz4cKgmAuwi57Sg8C3AOzgbCGoBhJRzyQ1gL8B/B5YawBUDWCFsBZIuwJUBEKPNC2BogPUxngvAKgCmEtzx5eBVANgivBLhFiJvuV4AgA9CfHSLGR/hSA+gjuPDdNEGA7hcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD2APW/6+QA4vFm94KV5BDoCJwqQPcWSbw+1oLsTbCrhloVoP4bDOVsBHPTYFcFXnkd4Nv//rAQAgAAAAAAAAAAAAAAAAAAAAAAAAAAAIB8AEpxgGrp5rYxgCtD4Y5LEUwBpGpYdsxhDGAZglGA+QiGAeYhGAdICF4XIE2TXhdgGkEIYBxBDGCIIAhwiyAK0H9+kAW4PzuIADyDYA5gKYJJgCUIZgGuCMdHCKYB0raK1wV4hCABcA9BBmAKQQqgj1CrAiSEuLckCdBHkAVICBHgUxGgRWirwAXZrxs2VXBZNBc7QgghhKzNLy7UsaKIxg3lAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 2200.0,
+          "name": "1800 × 2200",
+          "width": 1800.0
+        },
+        {
+          "height": 2200.0,
+          "name": "2000 × 2200",
+          "width": 2000.0
+        },
+        {
+          "height": 2400.0,
+          "name": "2000 × 2400",
+          "width": 2000.0
+        }
+      ],
+      "uid": "ccd42844-7192-8e20-99bd-072383542891",
+      "version": 1
+    },
+    {
+      "category": "doors",
+      "host": "wall",
+      "id": "vn/doors/single_door",
+      "name": "VN Single Door",
+      "pack": "vn",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAABrUlEQVR42u3dsW3DMBCFYW/mjkOod0UgKxAwoAHYZAPPoNJVxvAsDBlGoAg5sWTAhe/973oB9+kkERAkHg6EEEIIeU1ccMkF4eZPaUwuSSLU9r9+ShLBBZ98bntURXAhpinXEuGSZ0IGoQCUcx5VESrAoItQAT5y86KT0ABuuQQReoB7CBfbCGuANcKpR7i6o3kAIYS/AUQQ/gcoVZs3i/AYwDjCNgDDCNsBjCLsA+gR4hohCAAsEW6/CGNtXwdgPQlDOuejSAEsEVz6zCUIUBdLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACYA5i/JpAFK1T8PeD2A+pVAK8l7wIzgFSegIUw8BQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAN4IYH7ROWkCZIJjRgju+izC2wN0EE8gmAFol8Q+BGMA+xEMAuxDMAqwHcEwwDYE4wCPEQQAGkLUBWirxqgLcB9BDGCNIAjQI4gCNASvCzAjVIBz2a5Jccu+OgdDEt+xULZ5Qggh5PX5BphLommgZPQEAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 2200.0,
+          "name": "1000 × 2200",
+          "width": 1000.0
+        },
+        {
+          "height": 2200.0,
+          "name": "1100 × 2200",
+          "width": 1100.0
+        },
+        {
+          "height": 2400.0,
+          "name": "1000 × 2400",
+          "width": 1000.0
+        }
+      ],
+      "uid": "60ae0779-ab36-8386-97bd-5dbce6e8faa3",
+      "version": 1
+    },
+    {
+      "category": "doors",
+      "host": "wall",
+      "id": "vn/doors/sliding_door",
+      "name": "VN Aluminium Sliding Door",
+      "pack": "vn",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACAUlEQVR42u3dPY7CMBCGYW5G50NsT4W0V4i0EgdIszfYM6Sk4hicxWSZIBPyQwKJhOd7PytlinkUyx5HSjYbQgghhLybsA0xFKrFF3Xx8RB3URTByj/V408TIcQq7jsIYSsGUHYRjiIIoS7+fxrIIhiATYMbwq4GkEEwgHM9RBESgChCG0AQoQsghtAPYAhlD8LBG8IwgI0uwskXwjMA9whTAO4RSm8IUwESQuULYQ6AS4S5ADeE0D8dCgmAUYTcThReBThbsfkjvAfw+CQc8kN4F+BxOoTcEJYAyBphKYBsEZYEMIR9XghLA6RmOhOENQCGED7yzcNaANkgrAnQRrBD9wYgygDcrw6G8RV/1ADuEUL8rYcggN1xBgAAAAAAAAAAAAAAAAA+CqC69mrCAHYBAAAAAAAAAAAAAAAAAHrdYEk7DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPgG2IsDFKH5LowowBVhG47zERwBvIbgDGA+gkOAeQhOAaYjOAZoEIpxBOcAaZEcQpAAGEOQARhCkALoQ5ADeESQBEgI9k2QShEgtVBz2yhHAIaQtkySAO19Y6kLMB3BMcC0DsI5wHMEAYBxBBGAYQQhgH4EMYAugiBAG0EUICEIAzQIDcC3JsDtNVyIsn83tINWoT/ZEUIIIevlAs2GobDdrd3qAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 2200.0,
+          "name": "1800 × 2200",
+          "width": 1800.0
+        },
+        {
+          "height": 2200.0,
+          "name": "2000 × 2200",
+          "width": 2000.0
+        },
+        {
+          "height": 2400.0,
+          "name": "2000 × 2400",
+          "width": 2000.0
+        }
+      ],
+      "uid": "6f3338a2-879b-8a30-8254-0b29ff6216bb",
+      "version": 1
+    },
+    {
+      "category": "windows",
+      "host": "wall",
+      "id": "vn/windows/casement_window",
+      "name": "VN Aluminium Casement Window",
+      "pack": "vn",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACfUlEQVR42u3dTa6CMBQFYHfmrItgzojELZC8xAUweTtwDQzfyGWwlr5qi22xoAVM7D3nNtE4MKZfyq30j8OBwWAwGAzGtlBH9WfKEbXyWumzrs0rJIKt/tWUCyaC0p2GRlB6MCVEuJp3IAQLAIygXNU7VAQLUN0rbhF63SAhWICTqWaDieABusclsHA5tMIBhtcIWhjCM4CteIOCkAbweUA8wjwACMIywBQh0TuUjvAaQDjCewAhQi8L4X0Aj9AkENx9ZCscQCBCPoDvEWKES5kIawFuuWCKUJeIsB5gMN85lY+wHeA5JxSFsB0gnRhHhK/vIvcB8KmxuJawJ0CRCHsDFIfwCYBb8TnBgnwtwqcA4sT4xQifA5hHcAAaAGCaE8Y/0ZX+QQLwCJ37tV9TwACGxwwUMMCgFXYLIAABCEAAAhCAAAQgAAEIQAACEIAABCAAAYoBsIshelwAO5pvR/f9WmJAAF8Ac0CDDhDO9MVLZHrsXkBltAJxAIoAYU4ABKgyCUTmgA4dwH/mvQABCEAAAhCAAAQgAAEIQAACEIAABCAAAYoByBnZFQpQu51cHR5Afz82qclCkATQjlXuMxAEAbgzZSd7fV8hiAJYgyAOIBdBJMAcgj1zuMMAcAjtdMPzFEE0gO8dYoQ6ODEGAGAZocEAWEKAAUgjgAGkEOzCiCpaPyoawCN00dLJOjgdQjxAfO8wItQZCAIAtiEIAViPIAhgHYIwgHwEgQB5CEIB3kcQDPCM0CQQhAP4EYXwDOoQAQBgDuHsnmEBAZBGON8RYADSCGAAzwh2GgYKIEYAbAExgm8BJzSAEMFttIF9viHuwx0ZDAaDwdgz/gGFLflPUyxdsAAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 1400.0,
+          "name": "1200 × 1400",
+          "width": 1200.0
+        },
+        {
+          "height": 1600.0,
+          "name": "1400 × 1600",
+          "width": 1400.0
+        },
+        {
+          "height": 1800.0,
+          "name": "1600 × 1800",
+          "width": 1600.0
+        }
+      ],
+      "uid": "1b80226b-ec91-8e9f-b492-0d4a57e77bf1",
+      "version": 1
+    },
+    {
+      "category": "windows",
+      "host": "wall",
+      "id": "vn/windows/fixed_window",
+      "name": "VN Aluminium Fixed Window",
+      "pack": "vn",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACtUlEQVR42u3dPdKCMBAGYG9ml0PQWzHjFZxxhgOk8QacgdLqO4ZnycdPgKD8BAi62X03jaPVPgZIdpJwOiEQCAQCgdgT6qyeZTvLTd5cTGaUEYfQJp+bv7qJQmiSz2zqfasRjLrxBzBj6QtCUEYb0QjKvMomGKEBEIzQA1StMOkSArenwxDAG+HGGMATgcvlMA4gCGEaQAjC8CmgZxByngguQFInM41w4YjgAlzLlkpDeAeoLgRRPWEMoOoHW3tCXv4SFcI4gO4SZY8wDfCSgTAPIABhGWAJoRlBRIvgB+AipOWnbQgk55H+AEEQ6E2m1wEwRFgPwAxhG4BbRJtDyOgj7AHwQyDeE/YCRI8QAmAfwo9LraEA9iD8tN4cEiAEQvQAWxFsLcGwAPBBcEutTfJX8+AE4IuQ1RWoKvkHPwAfhMTcbfJMAeYRdPffswZwEbRUgB7BLasIA+gRCrkAVVOSewAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoAEyv7BMAkFqAIxHIAiRd4vpQBLIAzTruzK7lOw6BLEDabYQ9FoEsgB7sBj4OgRhAMQB4fQGBFsCzSrAYALwjXAIjkAJoTxRMP1ZyuzfGPCgCMQAXYW6XT4tQdGOFrQgEAeYR+sshDAJRgO8hEAb4DgJxgOMRIgCwDDffG6NehRANwBqE1EFQC/WEqADawVJIhOgA1owTfBAiBAiLECmAH0LmgRAxgM+NUS0iRA+wF4EFwB4ENgB+CM0BCUMERgDrEAr7DTOAFmH8uf+JwBJgCSF1ENgCzCP0p1SzBvBBYA+whEDqAIVfIIjoAXMIogAswpPdXGDbPFLLBXARpgAS7gDvPcEFuMp7v5m2APdmZYrMN9zZ+aHodxxKTR6BQCAQiHDxD1ZkRblxEPdbAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 600.0,
+          "name": "600 × 600",
+          "width": 600.0
+        },
+        {
+          "height": 1200.0,
+          "name": "1200 × 1200",
+          "width": 1200.0
+        },
+        {
+          "height": 1800.0,
+          "name": "1600 × 1800",
+          "width": 1600.0
+        }
+      ],
+      "uid": "885a89c7-994b-8c8d-87fd-03c2ce1ca35b",
+      "version": 1
+    },
+    {
+      "category": "windows",
+      "host": "wall",
+      "id": "vn/windows/sliding_window",
+      "name": "VN Aluminium Sliding Window",
+      "pack": "vn",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACiklEQVR42u3dva2DMBQF4GxG5yFen8pSVkB6EgPQvA0yAyVVxmAWP/4cwPwEHEjwPeekSaSkuJ+A+BowlwvDMAzDML5RkTIqRi0+Los3ibkaSISq/Kt51K87IoKKtakIkiFCriIYgNQUJjXNbgCI0AAUuAh2C8hQERqAqmxQBAtwq8vWeAgdQLUFaDyEPkBVNhyCCzBGaD5ZhEf5ThTCFAAUwhwADMISAATCKwDxCGsAuqGyi3AfIsSiAaYRrkOE8JrpbQACEbYDCEPwAxCE4A8gBOE9AAEI7wPYlkkN2qlgEPYCsAwWIR0gnHi+eT+AwkEowkDYFyBAhP0BAkM4BiAghOMA1iJ8uY88FmAa4VSzjMcDNN/QZ0X4DEA3QJpG+OIR4XMAcwhV8T/lCwJgGuHX/FVnplAAXARVlg8H0CCouoeEBSjaX50IQD/7elCA/oCFAAQgAAEIQAACEIAABAACyDwbIjEA8N0gAQhAAAIQgAAEIAABCEAAAhwNkNXNNzBASgACEIAABCAAAQhAAAIgXyfIbvBMABobQHmfGxYCoN9ACBxAt4ejzBshbIBI5aq9btsXIWiAliF3b4DegiAAoNkZfBGEAPgjCALwQxAGsIQwfUOFQIBtCEIB1iMIBrAIw+UxXAThAGOE1EEAAHARigGCfo4kRQMsIcz/QwgDmENI2uVy9KY2KlCAaYRqZYh2JYDVCAED7IMQOECLkLsIyWoEAQDdjIJ7TFiDIATAH0EQwDyCXUwtlQ+wHUEgwDYEoQB9hGwRQTBAh6AXEIQDjBG6NanbVSblA7xCgACYRwACmEPIkADGCGBbwBgBFKDfTNtd4Ib7pLvnLDP00w6jC8MwDMMwvvkHsVxKAa1QI+cAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 1200.0,
+          "name": "1200 × 1200",
+          "width": 1200.0
+        },
+        {
+          "height": 1400.0,
+          "name": "1400 × 1400",
+          "width": 1400.0
+        },
+        {
+          "height": 1600.0,
+          "name": "1600 × 1600",
+          "width": 1600.0
+        }
+      ],
+      "uid": "ec4dca4d-ad54-8d58-9c1a-8725903eddbf",
+      "version": 1
     }
   ],
   "packs": [
@@ -1144,6 +1589,17 @@
       "licence": "CC0-1.0",
       "name": "Ferro Standard",
       "standards": [],
+      "version": 1
+    },
+    {
+      "id": "vn",
+      "licence": "CC0-1.0",
+      "name": "Ferro Vietnam",
+      "standards": [
+        "QCVN 06:2022/BXD",
+        "QCVN 10:2024/BXD",
+        "TCVN 9366-2:2012"
+      ],
       "version": 1
     }
   ]

@@ -639,3 +639,91 @@ fn click_registry_parses_unless_shown() {
         ]
     );
 }
+
+/// Runs `script` in a headless 1440 × 900 window to its end; returns the
+/// log lines and the number of Ribbon entries run.
+fn run_headless(tag: &str, script: &str) -> (Vec<String>, u64) {
+    use super::{ExitCode, ScriptRun};
+    use eframe::App as _;
+    use std::time::Duration;
+    let home = std::env::temp_dir().join(format!("ferro-uiscript-{tag}-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&home);
+    std::env::set_var("FERRO_HOME", &home);
+    let log_path = home.join("log.txt");
+    let ctx = egui::Context::default();
+    let mut app = crate::app::FerroApp::with_context(&ctx, None);
+    app.new_document();
+    let mut frame = eframe::Frame::_new_kittest();
+    let mut run = ScriptRun::new(
+        step::parse(script).unwrap(),
+        home.clone(),
+        home.clone(),
+        Duration::from_secs(60),
+        ExitCode::default(),
+        std::fs::File::create(&log_path).ok(),
+    );
+    let mut time = 0.0;
+    for _ in 0..600 {
+        if run.finished {
+            break;
+        }
+        time += 0.05;
+        let mut raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1440.0, 900.0))),
+            time: Some(time),
+            ..Default::default()
+        };
+        run.raw_input(&mut raw);
+        let mut out = ctx.run_ui(raw, |ui| app.ui(ui, &mut frame));
+        out.textures_delta.clear();
+        run.after_frame(&mut app, &ctx);
+    }
+    assert!(run.finished, "the script ran to its end");
+    let log = std::fs::read_to_string(&log_path).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&home);
+    (
+        log.lines().map(str::to_string).collect(),
+        app.ribbon.invoked,
+    )
+}
+
+#[test]
+fn click_registry_opens_the_folded_group_of_an_entry_at_1440_px() {
+    let (log, invoked) = run_headless(
+        "folded",
+        r#"[
+            {"do": "click_registry", "id": "tab:view"},
+            {"do": "wait_frames", "n": 3},
+            {"do": "click_registry", "id": "zoom_extents"},
+            {"do": "wait_frames", "n": 3},
+            {"do": "click_registry", "id": "view_top"},
+            {"do": "wait_frames", "n": 3},
+            {"do": "click_registry", "id": "style_wireframe"},
+            {"do": "wait_frames", "n": 3},
+            {"do": "click_registry", "id": "no_such_entry"}
+        ]"#,
+    );
+    let line = |n: usize| {
+        log.iter()
+            .find(|l| l.starts_with(&format!("[{n:03}]")))
+            .cloned()
+            .unwrap_or_default()
+    };
+    // Navigate is folded at 1440 px: the step opens it, then clicks the entry.
+    assert_eq!(
+        line(2),
+        "[002] click_registry: ok (zoom_extents via group:navigate)"
+    );
+    assert_eq!(
+        line(4),
+        "[004] click_registry: ok (view_top via group:navigate)"
+    );
+    // Graphics is not folded: its entry is clicked directly.
+    assert_eq!(line(6), "[006] click_registry: ok (style_wireframe)");
+    assert_eq!(
+        line(8),
+        "[008] click_registry: FAIL `no_such_entry` is not on screen"
+    );
+    assert_eq!(invoked, 3, "{log:?}");
+    assert_eq!(log.last().map(String::as_str), Some("FAIL (1 failed)"));
+}

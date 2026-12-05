@@ -30,6 +30,9 @@ const DIALOGS: &[(&str, CloseDialog)] = &[
     ("Plugins", |a| a.plugins.show_window = false),
     ("Ferro account", |a| a.close_account_window()),
     ("Marketplace", |a| a.close_marketplace()),
+    ("View Cube Options", |a| {
+        crate::ui::view_cube::close_options(&a.egui_ctx)
+    }),
 ];
 
 impl FerroApp {

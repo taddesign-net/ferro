@@ -1,0 +1,243 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "09ff0a35-b861-89b4-aac8-e09bed88ca31",
+    "name": "Ferro Recessed Panel Light",
+    "category": "lighting_fixtures",
+    "kind": "model",
+    "host": "work_plane",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 300.0,
+        "max": 1200.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 300.0,
+        "max": 1200.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 80.0,
+        "min": 50.0,
+        "max": 150.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "body_coarse",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2",
+            "-[Depth] / 2"
+          ],
+          [
+            "[Width] / 2",
+            "-[Depth] / 2"
+          ],
+          [
+            "[Width] / 2",
+            "[Depth] / 2"
+          ],
+          [
+            "-[Width] / 2",
+            "[Depth] / 2"
+          ]
+        ],
+        "start": "-10mm",
+        "end": "[Height]",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "trim",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2",
+            "-[Depth] / 2"
+          ],
+          [
+            "[Width] / 2",
+            "-[Depth] / 2"
+          ],
+          [
+            "[Width] / 2",
+            "[Depth] / 2"
+          ],
+          [
+            "-[Width] / 2",
+            "[Depth] / 2"
+          ]
+        ],
+        "start": "-10mm",
+        "end": "-1mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "housing",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2 + 10mm",
+            "-[Depth] / 2 + 10mm"
+          ],
+          [
+            "[Width] / 2 - 10mm",
+            "-[Depth] / 2 + 10mm"
+          ],
+          [
+            "[Width] / 2 - 10mm",
+            "[Depth] / 2 - 10mm"
+          ],
+          [
+            "-[Width] / 2 + 10mm",
+            "[Depth] / 2 - 10mm"
+          ]
+        ],
+        "start": "0mm",
+        "end": "[Height]",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "lens",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2 + 30mm",
+            "-[Depth] / 2 + 30mm"
+          ],
+          [
+            "[Width] / 2 - 30mm",
+            "-[Depth] / 2 + 30mm"
+          ],
+          [
+            "[Width] / 2 - 30mm",
+            "[Depth] / 2 - 30mm"
+          ],
+          [
+            "-[Width] / 2 + 30mm",
+            "[Depth] / 2 - 30mm"
+          ]
+        ],
+        "start": "-14mm",
+        "end": "-11mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "driver",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-60mm",
+            "30mm"
+          ],
+          [
+            "60mm",
+            "30mm"
+          ],
+          [
+            "60mm",
+            "80mm"
+          ],
+          [
+            "-60mm",
+            "80mm"
+          ]
+        ],
+        "start": "[Height] + 1mm",
+        "end": "[Height] + 30mm",
+        "detail": [
+          "fine"
+        ]
+      }
+    ],
+    "mep": {
+      "connectors": [
+        {
+          "name": "power",
+          "domain": "electrical",
+          "shape": "none",
+          "origin": [
+            "0mm",
+            "0mm",
+            "[Height]"
+          ],
+          "direction": "+z",
+          "size": {},
+          "flow": "bidirectional",
+          "classification": "lighting"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "600 × 600",
+      "values": {
+        "Depth": 600.0,
+        "Width": 600.0
+      }
+    },
+    {
+      "name": "1200 × 300",
+      "values": {
+        "Depth": 300.0,
+        "Width": 1200.0
+      }
+    },
+    {
+      "name": "1200 × 600",
+      "values": {
+        "Depth": 600.0,
+        "Width": 1200.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAChElEQVR42u2cSW6DMBhGc7PsfIjus4rEFSJF4gBscgPO0GVXPQZncQ0ODbMHPPy2v2d1E1WI9wLBhrSXCwAAAAAAAAAAAAAAAAAAAAAAAAB8wq7sR4xrufK8FoPx4iKwh5AW6r/vMUTg7FGkfFER9uSLiKCSzzqCrnyWEUzls4pgK59FhLPySUfo5W8O5D8RbulEkPKtM/lxtClE8CWfRATf8qQjhJInGSG0PKkIseQJRJCreRfy8jpfn40Q8o6CK3m56/125HU+iQhu3/npdlr6EdzJywB3vtwa4Qhu5WWAhnfiZzlpJviZ4F5+PAK6YTQrZSnRUojgR17uZK/dzCK0jo4CRxH8yc8P92mE2/u1Soza1TzBJsJ4197/JEdeAqcRKv4So3K0nG7NnzyM8qFndDICe+u73QOjCIyH1Z9HYIO8+xNPnlqaARoeJ0L9Pzf0IV/pB9i+OKU5Rvn+xDIKkEOEqbxVgJQjLOWtA6QYYUv+VIB+fA+LlzoJ+S/+XMmfDpBChCN57QD9ba7uYFCNoJKXAZS3z4bHUELxO6kIOvJP8RtMPRlifBypRDCTVwcY1gGpRDCX11oP2EVoA68cPMmfiRDqCYFcNnmUpxwhmDzFCMHlKUWIJk8hQnT5mBHIyMeIQE4+ZASy8nsRGkWExiCClK8U8lU8+e0ITBGh04owyr8U8iy2vI8IyckvvxV6JoKVPL1vitlFyED+TIRs5O0i3MVneUby5hGaw3c/SXmzCPsBkpbXj7AdIAt5vQjrAFnJqyPMA2QpfxzhEyBr+f0IMkAR8tsR7vM1XVl/P7waZchvriOL/h8CpcoDAAAAAAAAAAAAAAAAAAAAAAAA4fgDyfA2ADUe490AAAAASUVORK5CYII="
+}

@@ -1373,3 +1373,171 @@ fn a_tray_and_a_conduit_refuse_to_connect() {
     assert!(f[0].message.contains("cable_tray"), "{f:?}");
     assert_eq!(snapshot(&s), before);
 }
+
+/// `fixture_family` as a family of `category`, with its own uid and name.
+fn fixture_family_in(category: &str, k: u32) -> Value {
+    let mut v = fixture_family();
+    v["family"]["category"] = json!(category);
+    v["family"]["uid"] = json!(format!("01934d2c-0000-7000-8000-00000000f2{k:02}"));
+    v["family"]["name"] = json!(format!("Fixture {category}"));
+    v
+}
+
+/// Load a fixture of `category`, place it and run a pipe down from its
+/// outlet: the instance carries its connector and the pipe connects to it.
+fn equipment_connects(category: &str, k: u32) {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let o = run(
+        &mut s,
+        "load_family",
+        json!({"family": fixture_family_in(category, k)}),
+    );
+    let t = ids(&o.output["types"])[0];
+    let x = 1000.0 * f64::from(k);
+    let fixture = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": p(x, 0.0, 0.0), "level": l}),
+    ));
+    let e = s.doc().get(fixture).expect("fixture");
+    assert_eq!(e.category.to_string(), category);
+    let cs = mep::connectors_of(s.doc(), e);
+    assert_eq!(cs.len(), 1, "{category}");
+    let (a, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(x, 0.0, 0.0), p(x, 0.0, -1000.0)],
+               "start": {"element": fixture}}),
+    );
+    assert_eq!(
+        mep::resolve::connected_to(s.doc(), fixture, cs[0].index),
+        vec![(a[0], 0)],
+        "{category}"
+    );
+}
+
+#[test]
+fn plumbing_fixture_families_carry_connectors_and_connect_to_a_pipe() {
+    equipment_connects("plumbing_fixtures", 1);
+}
+
+#[test]
+fn equipment_families_carry_connectors_and_connect_to_a_pipe() {
+    for (k, c) in [
+        "mechanical_equipment",
+        "lighting_fixtures",
+        "electrical_equipment",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        equipment_connects(c, 2 + k as u32);
+    }
+}
+
+/// A drainage pipe type: `create_pipe_type` with the PVC-U segment.
+fn drainage_type(s: &mut Session) -> ElementId {
+    let seg = serde_json::to_value(super::mep_commands::drainage_pipe_segment()).unwrap();
+    id(&run(
+        s,
+        "create_pipe_type",
+        json!({"name": "Drainage", "segments": [seg]}),
+    ))
+}
+
+/// A fixture whose outlet is `d` mm, as its own family.
+fn outlet_fixture(
+    s: &mut Session,
+    l: ElementId,
+    d: f64,
+    at: crate::math::Point3,
+    deg: f64,
+) -> ElementId {
+    let mut fam = fixture_family();
+    fam["family"]["parameters"][0]["default"] = json!(d);
+    fam["family"]["uid"] = json!(format!("01934d2c-0000-7000-8000-0000000{:05}", d as u32));
+    fam["family"]["name"] = json!(format!("Outlet {d}"));
+    let types = ids(&run(s, "load_family", json!({"family": fam})).output["types"]);
+    id(&run(
+        s,
+        "place_family_instance",
+        json!({"type": types[0], "point": at, "level": l, "rotation": deg.to_radians()}),
+    ))
+}
+
+#[test]
+fn a_drainage_pipe_type_connects_75_and_100_mm_outlets() {
+    use crate::math::Point3;
+    let seg = super::mep_commands::drainage_pipe_segment();
+    let nominals: Vec<f64> = seg.sizes.iter().map(|r| r.nominal).collect();
+    assert_eq!(nominals, [50.0, 75.0, 100.0, 125.0, 150.0]);
+    assert_eq!(
+        (seg.material.as_str(), seg.schedule.as_str()),
+        ("PVC-U", "PN 6")
+    );
+    let wc = seg.sizes[2];
+    assert!(tol::eq_len(wc.outer.unwrap(), 110.0) && tol::eq_len(wc.inner.unwrap(), 104.6));
+    for r in &seg.sizes {
+        let (i, o) = (r.inner.unwrap(), r.outer.unwrap());
+        assert!(0.0 < i && i < o, "{r:?}");
+    }
+    for (deg, far) in [(0.0, 0.0), (30.0, 0.0), (45.0, 0.0), (30.0, 5.0e6)] {
+        let mut s = kernel_session();
+        let l = level(&mut s);
+        let t = drainage_type(&mut s);
+        for (k, d) in [75.0, 100.0].into_iter().enumerate() {
+            let at = Point3::new(far + 2000.0 * k as f64, far, 0.0);
+            let fx = outlet_fixture(&mut s, l, d, at, deg);
+            let o = run(
+                &mut s,
+                "create_pipe",
+                json!({"type": t, "level": l, "points": [at, Point3::new(at.x, at.y, -1000.0)],
+                       "size": {"diameter": d}, "start": {"element": fx}}),
+            );
+            assert!(o.warnings.is_empty(), "{d} at {deg}: {:?}", o.warnings);
+            let c = ids(&o.output["curves"])[0];
+            assert_eq!(
+                curve(&s, c).size,
+                mep::MepSize::Round { diameter: d },
+                "{d}"
+            );
+            assert_eq!(
+                mep::resolve::connected_to(s.doc(), fx, 0),
+                vec![(c, 0)],
+                "{d} at {deg} {far}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_default_pipe_type_stays_steel_and_refuses_a_75_mm_outlet() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let fx = outlet_fixture(&mut s, l, 75.0, crate::math::Point3::ORIGIN, 0.0);
+    let before = snapshot(&s);
+    let e = try_run(
+        &mut s,
+        "create_pipe",
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(0.0, 0.0, -1000.0)],
+               "size": {"diameter": 75}, "start": {"element": fx}}),
+    )
+    .unwrap_err();
+    assert_eq!(e[0].code, "ferro.mep.cannot_connect");
+    assert_eq!(snapshot(&s), before);
+    let o = run(
+        &mut s,
+        "create_pipe",
+        json!({"level": l, "points": [p(3000.0, 0.0, 0.0), p(3000.0, 0.0, -1000.0)], "size": {"diameter": 70}}),
+    );
+    let c = ids(&o.output["curves"])[0];
+    assert_eq!(curve(&s, c).size, mep::MepSize::Round { diameter: 80.0 });
+    let t = s.doc().get(c).and_then(|e| e.type_id).expect("type");
+    let ElementBody::MepCurveType(ty) = &s.doc().get(t).expect("type").body else {
+        panic!("not a curve type")
+    };
+    assert_eq!(
+        ty.segments,
+        vec![super::mep_commands::default_pipe_segment()]
+    );
+}

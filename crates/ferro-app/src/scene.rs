@@ -13,6 +13,7 @@ use ferro_core::geom::Plane;
 use ferro_core::model::{Document, ElementId, PhaseStatus};
 use ferro_core::topo::FaceId;
 use ferro_core::{BoundingBox3, Point2, Point3, UnitVec3};
+use ferro_scene::symbolic::{SymbolicLines, SymbolicSegment, SymbolicView};
 use ferro_scene::{DisplayScene, DrawRecord, EdgeKind, EdgeView, SharedMesh};
 use std::collections::{HashMap, HashSet};
 
@@ -96,7 +97,17 @@ struct ListKey {
 
 /// What the cut lines were built for: scene revision, origin, hidden,
 /// plane and box bits, layer lines on.
-type CutKey = (u64, u64, Vec<ElementId>, Vec<u64>, bool);
+/// What the cut lines depend on: scene revision, origin bits, hidden
+/// elements, cut plane bits, layers in cut, then the symbolic lines'
+/// revision, view bits and selected instances.
+type CutKey = (
+    u64,
+    u64,
+    Vec<ElementId>,
+    Vec<u64>,
+    bool,
+    (u64, Vec<u64>, Vec<ElementId>),
+);
 
 #[derive(Default)]
 pub struct SceneCache {
@@ -158,6 +169,13 @@ pub struct SceneCache {
     pub show_work_plane: HashSet<Option<ElementId>>,
     /// Elements being edited: tinted more strongly than the selection (ADR 0010 §8).
     pub emphasis: HashSet<ElementId>,
+    /// Placed symbolic lines of family instances (ADR 0013 amendment
+    /// *symbolic lines*), synced by the viewport in plan and section views.
+    pub symbolic: SymbolicLines,
+    /// Where the active view draws symbolic lines; `None` in 3D. View state.
+    pub symbolic_view: Option<SymbolicView>,
+    /// The symbolic lines drawn by the last `update` (model mm), for picking.
+    pub symbolic_segments: Vec<SymbolicSegment>,
 }
 
 fn sorted(set: &HashSet<ElementId>) -> Vec<ElementId> {
@@ -183,7 +201,7 @@ impl SceneCache {
             self.hidden_line,
         );
         let hidden = sorted(&self.hidden);
-        self.update_cut(origin, &style, &hidden);
+        self.update_cut(origin, &style, &hidden, selection);
 
         let key = ListKey {
             revision: self.scene.revision(),
@@ -299,7 +317,13 @@ impl SceneCache {
         self.version += 1;
     }
 
-    fn update_cut(&mut self, origin: Point3, style: &StyleKey, hidden: &[ElementId]) {
+    fn update_cut(
+        &mut self,
+        origin: Point3,
+        style: &StyleKey,
+        hidden: &[ElementId],
+        selection: &HashSet<ElementId>,
+    ) {
         let planes = cut_planes(self.section, self.section_box);
         let bits: Vec<u64> = planes
             .iter()
@@ -309,12 +333,19 @@ impl SceneCache {
             })
             .map(f64::to_bits)
             .collect();
+        let symbolic = (
+            self.symbolic.revision(),
+            symbolic_view_bits(self.symbolic_view),
+            self.symbolic_view
+                .map_or_else(Vec::new, |_| sorted(selection)),
+        );
         let key = (
             self.scene.revision(),
             style.0,
             hidden.to_vec(),
             bits,
             self.layers_in_cut,
+            symbolic,
         );
         if self.cut_key.as_ref() == Some(&key) {
             return;
@@ -358,6 +389,27 @@ impl SceneCache {
                         self.cut.push(line_vertex(rel(b), CUT_LAYER));
                     }
                 }
+            }
+        }
+        self.symbolic_segments = match self.symbolic_view {
+            Some(view) => self.symbolic.segments(&view, |e| self.hidden.contains(&e)),
+            None => Vec::new(),
+        };
+        // Drawn over the instance's own projection (not depth tested).
+        for s in &self.symbolic_segments {
+            let c = if selection.contains(&s.element) {
+                SELECT
+            } else {
+                EDGE
+            };
+            let pieces = if s.dashed {
+                dashes(s.a, s.b, DASH_MM, GAP_MM)
+            } else {
+                vec![(s.a, s.b)]
+            };
+            for (a, b) in pieces {
+                self.cut.push(line_vertex(rel(a), c));
+                self.cut.push(line_vertex(rel(b), c));
             }
         }
         self.cut_key = Some(key);
@@ -592,6 +644,23 @@ fn chunk(
         tris,
         lines,
     }
+}
+
+/// Bits of a symbolic-line view, for cache keys (empty for none).
+fn symbolic_view_bits(v: Option<SymbolicView>) -> Vec<u64> {
+    let f = match v {
+        None => return Vec::new(),
+        Some(SymbolicView::Plan {
+            cut_z,
+            bottom_z,
+            top_z,
+        }) => vec![0.0, cut_z, bottom_z, top_z],
+        Some(SymbolicView::Section { point, normal }) => {
+            let n = normal.as_vec();
+            vec![1.0, point.x, point.y, point.z, n.x, n.y, n.z]
+        }
+    };
+    f.into_iter().map(f64::to_bits).collect()
 }
 
 /// Dashes along the edge `a`–`b` (model mm): about `dash` on and `gap`
@@ -1114,6 +1183,67 @@ mod tests {
         assert!(wire > 10 * 2 + 2, "{wire}");
         assert!(editing > wire, "{editing} vs {wire}");
         assert_eq!(lines(true, false, true), editing);
+    }
+
+    #[test]
+    fn symbolic_lines_join_the_cut_in_plan_and_take_the_selection_colour() {
+        let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+        let run = |s: &mut Session, tool: &str, args: serde_json::Value| {
+            s.execute(
+                AnyCommand::from_tool(tool, &args).unwrap(),
+                &ExecContext::user(),
+            )
+            .unwrap()
+            .output
+        };
+        let l1 = run(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        )["element"]
+            .clone();
+        let w = run(
+            &mut s,
+            "create_wall",
+            json!({"start": {"x": 0, "y": 0, "z": 0}, "end": {"x": 6000, "y": 0, "z": 0},
+                   "level": l1, "height": 3000}),
+        )["element"]
+            .clone();
+        let pkg = serde_json::to_value(ferro_core::model::family::basic_door().unwrap()).unwrap();
+        let t = run(&mut s, "load_family", json!({"family": pkg}))["types"][0].clone();
+        let door: ElementId = serde_json::from_value(
+            run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": t, "point": {"x": 3000, "y": 0, "z": 0}, "host": {"element": w}}),
+            )["element"]
+                .clone(),
+        )
+        .unwrap();
+        let mut c = SceneCache::default();
+        let none = HashSet::new();
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        let base = c.cut.len();
+        assert!(c.symbolic_segments.is_empty(), "3D draws none");
+        c.symbolic_view = Some(SymbolicView::Plan {
+            cut_z: 1200.0,
+            bottom_z: 0.0,
+            top_z: 2300.0,
+        });
+        c.symbolic
+            .sync(s.doc(), ferro_core::model::view::DetailLevel::Medium, None);
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert!(!c.symbolic_segments.is_empty());
+        assert!(c.symbolic_segments.iter().all(|x| x.element == door));
+        assert!(c.cut.len() > base);
+        assert!(c.cut[base..].iter().all(|v| v.color == EDGE));
+        let sel: HashSet<ElementId> = [door].into_iter().collect();
+        c.update(s.doc(), Point3::ORIGIN, &sel);
+        assert!(c.cut[base..].iter().all(|v| v.color == SELECT));
+        // Back in 3D the lines go.
+        c.symbolic_view = None;
+        c.update(s.doc(), Point3::ORIGIN, &sel);
+        assert_eq!(c.cut.len(), base);
     }
 
     #[test]

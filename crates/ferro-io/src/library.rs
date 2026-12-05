@@ -147,7 +147,7 @@ pub fn library_sources() -> Vec<LibraryRoot> {
 }
 
 /// The families compiled into `ferro-core` (doors and windows, furniture,
-/// casework, the MEP fittings and accessories) with their `library` ids under `standard/` and previews.
+/// casework, the MEP fittings, accessories, terminals, fixtures and equipment) with their `library` ids under `standard/` and previews.
 fn compiled_in() -> Vec<(String, FamilyPackage, Option<String>)> {
     use ferro_core::model::mep::fitting::BUILTIN_FITTINGS;
     let mut out: Vec<(String, &str)> = fam::BUILTIN_DOORS_WINDOWS
@@ -173,6 +173,17 @@ fn compiled_in() -> Vec<(String, FamilyPackage, Option<String>)> {
         fam::BUILTIN_ACCESSORIES
             .iter()
             .map(|(d, n, t)| (format!("standard/mep/{d}/{n}"), *t)),
+    );
+    out.extend(
+        fam::BUILTIN_MEP_TERMINALS
+            .iter()
+            .chain(&fam::BUILTIN_MEP_EQUIPMENT)
+            .map(|(d, n, t)| (format!("standard/{d}/{n}"), *t)),
+    );
+    out.extend(
+        fam::BUILTIN_VN_PACK
+            .iter()
+            .map(|(d, n, t)| (format!("vn/{d}/{n}"), *t)),
     );
     out.into_iter()
         .filter_map(|(id, t)| {
@@ -720,6 +731,7 @@ mod tests {
         assert_eq!(names(q(Some("BASIC door"), None, None)), ["Basic Door"]);
         let mut windows: Vec<String> = fam::BUILTIN_DOORS_WINDOWS
             .iter()
+            .chain(&fam::BUILTIN_VN_PACK)
             .filter(|(folder, _, _)| *folder == "windows")
             .filter_map(|(_, _, t)| fam::builtin(t).map(|p| p.family.name))
             .collect();
@@ -748,7 +760,10 @@ mod tests {
             + fam::BUILTIN_FURNITURE.len()
             + fam::BUILTIN_CASEWORK.len()
             + ferro_core::model::mep::fitting::BUILTIN_FITTINGS.len()
-            + fam::BUILTIN_ACCESSORIES.len();
+            + fam::BUILTIN_ACCESSORIES.len()
+            + fam::BUILTIN_MEP_TERMINALS.len()
+            + fam::BUILTIN_MEP_EQUIPMENT.len()
+            + fam::BUILTIN_VN_PACK.len();
         assert_eq!(index.families.len(), compiled);
         for f in &index.families {
             let url = f

@@ -114,9 +114,9 @@ impl std::error::Error for FamilyError {}
 
 /// `true` for categories that can hold a loadable family placed with
 /// `place_family_instance` (ADR 0013 §1): doors, windows, furniture,
-/// casework, plumbing fixtures, site, parking, planting, generic models
-/// and the MEP fittings, accessories, terminals and
-/// sprinklers of ADR 0019 §2.
+/// casework, plumbing fixtures, site, parking, planting, mechanical
+/// equipment, lighting fixtures, electrical equipment, generic models and
+/// the MEP fittings, accessories, terminals and sprinklers of ADR 0019 §2.
 pub fn is_loadable(category: Category) -> bool {
     matches!(
         category,
@@ -128,6 +128,9 @@ pub fn is_loadable(category: Category) -> bool {
             | Category::Site
             | Category::Parking
             | Category::Planting
+            | Category::MechanicalEquipment
+            | Category::LightingFixtures
+            | Category::ElectricalEquipment
             | Category::GenericModels
     ) || super::mep::fitting::is_mep_loadable(category)
 }
@@ -2501,6 +2504,106 @@ pub const BUILTIN_ACCESSORIES: [(&str, &str, &str); 4] = [
         include_str!(
             "../../../../library/standard/mep/duct_accessories/rectangular_volume_damper.ffa"
         ),
+    ),
+];
+
+/// The bundled MEP terminals and plumbing fixtures compiled in, as
+/// `(folder, name, .ffa text)` of `library/standard/<folder>/<name>.ffa`.
+pub const BUILTIN_MEP_TERMINALS: [(&str, &str, &str); 7] = [
+    (
+        "mep/air_terminals",
+        "supply_diffuser",
+        include_str!("../../../../library/standard/mep/air_terminals/supply_diffuser.ffa"),
+    ),
+    (
+        "mep/air_terminals",
+        "return_grille",
+        include_str!("../../../../library/standard/mep/air_terminals/return_grille.ffa"),
+    ),
+    (
+        "mep/sprinklers",
+        "pendent_sprinkler",
+        include_str!("../../../../library/standard/mep/sprinklers/pendent_sprinkler.ffa"),
+    ),
+    (
+        "mep/sprinklers",
+        "upright_sprinkler",
+        include_str!("../../../../library/standard/mep/sprinklers/upright_sprinkler.ffa"),
+    ),
+    (
+        "plumbing",
+        "sink",
+        include_str!("../../../../library/standard/plumbing/sink.ffa"),
+    ),
+    (
+        "plumbing",
+        "wc",
+        include_str!("../../../../library/standard/plumbing/wc.ffa"),
+    ),
+    (
+        "plumbing",
+        "floor_drain",
+        include_str!("../../../../library/standard/plumbing/floor_drain.ffa"),
+    ),
+];
+
+/// The bundled MEP equipment and lighting fixtures compiled in, as
+/// `(folder, name, .ffa text)` of `library/standard/<folder>/<name>.ffa`.
+pub const BUILTIN_MEP_EQUIPMENT: [(&str, &str, &str); 4] = [
+    (
+        "mep/mechanical_equipment",
+        "fan_coil_unit",
+        include_str!("../../../../library/standard/mep/mechanical_equipment/fan_coil_unit.ffa"),
+    ),
+    (
+        "mep/mechanical_equipment",
+        "air_handling_unit",
+        include_str!("../../../../library/standard/mep/mechanical_equipment/air_handling_unit.ffa"),
+    ),
+    (
+        "mep/lighting_fixtures",
+        "recessed_panel_light",
+        include_str!("../../../../library/standard/mep/lighting_fixtures/recessed_panel_light.ffa"),
+    ),
+    (
+        "mep/electrical_equipment",
+        "panel_board",
+        include_str!("../../../../library/standard/mep/electrical_equipment/panel_board.ffa"),
+    ),
+];
+
+/// The Vietnam pack compiled in (D-67), as `(folder, name, .ffa text)` of
+/// `library/vn/<folder>/<name>.ffa`.
+pub const BUILTIN_VN_PACK: [(&str, &str, &str); 6] = [
+    (
+        "doors",
+        "single_door",
+        include_str!("../../../../library/vn/doors/single_door.ffa"),
+    ),
+    (
+        "doors",
+        "double_swing_door",
+        include_str!("../../../../library/vn/doors/double_swing_door.ffa"),
+    ),
+    (
+        "doors",
+        "sliding_door",
+        include_str!("../../../../library/vn/doors/sliding_door.ffa"),
+    ),
+    (
+        "windows",
+        "fixed_window",
+        include_str!("../../../../library/vn/windows/fixed_window.ffa"),
+    ),
+    (
+        "windows",
+        "casement_window",
+        include_str!("../../../../library/vn/windows/casement_window.ffa"),
+    ),
+    (
+        "windows",
+        "sliding_window",
+        include_str!("../../../../library/vn/windows/sliding_window.ffa"),
     ),
 ];
 

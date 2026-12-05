@@ -1,0 +1,11 @@
+{
+  "id": "vn",
+  "name": "Ferro Vietnam",
+  "version": 1,
+  "licence": "CC0-1.0",
+  "standards": [
+    "QCVN 06:2022/BXD",
+    "QCVN 10:2024/BXD",
+    "TCVN 9366-2:2012"
+  ]
+}

@@ -110,10 +110,19 @@ pub enum Category {
     Parking,
     /// Trees, shrubs and other plants (ADR 0015 §2): loadable families.
     Planting,
+    /// Air handlers, fan coils, pumps and other mechanical plant (ADR 0015
+    /// §2): loadable families that may carry connectors (ADR 0019 §4).
+    MechanicalEquipment,
+    /// Luminaires (ADR 0015 §2): loadable families that may carry
+    /// connectors (ADR 0019 §4).
+    LightingFixtures,
+    /// Panel boards, switchboards and transformers (ADR 0015 §2): loadable
+    /// families that may carry connectors (ADR 0019 §4).
+    ElectricalEquipment,
 }
 
 impl Category {
-    pub const ALL: [Category; 52] = [
+    pub const ALL: [Category; 55] = [
         Category::Levels,
         Category::Grids,
         Category::ReferencePlanes,
@@ -166,6 +175,9 @@ impl Category {
         Category::Site,
         Category::Parking,
         Category::Planting,
+        Category::MechanicalEquipment,
+        Category::LightingFixtures,
+        Category::ElectricalEquipment,
     ];
 
     /// Revit `BuiltInCategory` name. For `AnnotationTags` it is the
@@ -225,6 +237,9 @@ impl Category {
             Category::Site => "OST_Site",
             Category::Parking => "OST_Parking",
             Category::Planting => "OST_Planting",
+            Category::MechanicalEquipment => "OST_MechanicalEquipment",
+            Category::LightingFixtures => "OST_LightingFixtures",
+            Category::ElectricalEquipment => "OST_ElectricalEquipment",
         }
     }
 
@@ -287,6 +302,9 @@ impl Category {
             Category::PlumbingFixtures => "IfcSanitaryTerminal",
             Category::Site | Category::Parking => "IfcBuildingElementProxy",
             Category::Planting => "IfcGeographicElement",
+            Category::MechanicalEquipment => "IfcUnitaryEquipment",
+            Category::LightingFixtures => "IfcLightFixture",
+            Category::ElectricalEquipment => "IfcElectricDistributionBoard",
         }
     }
 
@@ -505,6 +523,24 @@ mod tests {
                 "OST_Planting",
                 "IfcGeographicElement",
             ),
+            (
+                Category::MechanicalEquipment,
+                "mechanical_equipment",
+                "OST_MechanicalEquipment",
+                "IfcUnitaryEquipment",
+            ),
+            (
+                Category::LightingFixtures,
+                "lighting_fixtures",
+                "OST_LightingFixtures",
+                "IfcLightFixture",
+            ),
+            (
+                Category::ElectricalEquipment,
+                "electrical_equipment",
+                "OST_ElectricalEquipment",
+                "IfcElectricDistributionBoard",
+            ),
         ];
         for (c, key, revit, ifc) in rows {
             assert_eq!(c.to_string(), key);
@@ -523,7 +559,10 @@ mod tests {
                 Category::PlumbingFixtures,
                 Category::Site,
                 Category::Parking,
-                Category::Planting
+                Category::Planting,
+                Category::MechanicalEquipment,
+                Category::LightingFixtures,
+                Category::ElectricalEquipment
             ]
         );
         assert!(!Category::ModelLines.is_annotation());

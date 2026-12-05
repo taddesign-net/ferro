@@ -1,0 +1,12 @@
+[
+  {"id": "l1", "tool": "create_level", "args": {"name": "Ground", "elevation": 0}},
+  {"id": "p", "tool": "create_pipe", "args": {"level": {"$ref": "l1.result.element"}, "points": [[0, 0, 0], [3000, 0, 0]], "size": {"diameter": 50}}},
+  {"id": "d", "tool": "create_duct", "args": {"level": {"$ref": "l1.result.element"}, "points": [[3000, 0, 0], [3000, 2000, 0]], "size": {"diameter": 200}}},
+  {"id": "san", "tool": "create_mep_system_type", "args": {"name": "Sanitary", "classification": "sanitary"}},
+  {"tool": "create_pipe", "args": {"level": {"$ref": "l1.result.element"}, "points": [[0, 4000, 0], [0.6, 4000, 0]], "size": {"diameter": 50}, "name": "Short kept"}},
+  {"tool": "create_pipe", "args": {"level": {"$ref": "l1.result.element"}, "points": [[0, 5000, 0], [0.4, 5000, 0]], "size": {"diameter": 50}}},
+  {"tool": "create_pipe", "args": {"level": {"$ref": "l1.result.element"}, "points": [[0, 6000, 0], [3000, 6000, 0]], "size": {"diameter": 5000}}},
+  {"tool": "create_mep_system", "args": {"system_type": {"$ref": "san.result.element"}, "elements": [{"$ref": "d.result.curves.0"}]}},
+  {"tool": "create_mep_system_type", "args": {"name": "Wrong", "classification": "supply_air", "category": "piping_systems"}},
+  {"tool": "create_pipe", "args": {"level": {"$ref": "l1.result.element"}, "points": [[0, 0, 0], [1e12, 0, 0]], "size": {"diameter": 50}}}
+]

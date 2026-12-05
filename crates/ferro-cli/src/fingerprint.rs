@@ -8,11 +8,15 @@
 //! change that renames faces, loses lineage or changes a quantity shows up
 //! as a difference. Annotation (text notes, dimensions, tags) lists its
 //! scope, placement and what it shows: the shown text, the dimension values
-//! and labels, the tag label. Lengths in mm, areas in mm², volumes in mm³,
+//! and labels, the tag label. MEP elements list their connectors (index,
+//! domain, shape, origin, direction), a curve its size and system type, a
+//! fitting its part type, a system its derived members, and connect rows
+//! their connector indices. Lengths in mm, areas in mm², volumes in mm³,
 //! angles in radians.
 
 use ferro_core::math::Point3;
 use ferro_core::model::annotation_tag::{annotation_tag_type, tag_label};
+use ferro_core::model::mep::{self, fitting::part_type_of, system::Membership};
 use ferro_core::model::text_note::{display_text, text_note_type, AnnotationScope};
 use ferro_core::model::{DimensionKind, DimensionReference, Document, Element, ElementBody};
 use serde_json::{json, Map, Value};
@@ -31,7 +35,7 @@ fn r(x: f64) -> f64 {
     }
 }
 
-fn element(doc: &Document, e: &Element) -> Value {
+fn element(doc: &Document, e: &Element, systems: &Membership) -> Value {
     let mut m = Map::new();
     m.insert("category".into(), json!(e.category));
     m.insert("body".into(), json!(e.body.kind()));
@@ -56,6 +60,7 @@ fn element(doc: &Document, e: &Element) -> Value {
     if let Some(v) = e.as_view() {
         m.insert("hidden".into(), json!(v.hidden_elements));
         m.insert("display_style".into(), json!(v.display_style));
+        m.insert("projection".into(), json!(v.camera.projection));
         if !v.workset_visibility.is_empty() {
             m.insert("workset_visibility".into(), json!(v.workset_visibility));
         }
@@ -118,6 +123,7 @@ fn element(doc: &Document, e: &Element) -> Value {
     if let Some(a) = annotation(doc, e) {
         m.insert("annotation".into(), a);
     }
+    mep_fields(doc, e, systems, &mut m);
     if let Some(g) = e.geometry() {
         let faces: Vec<Value> = g
             .face_ids()
@@ -159,7 +165,10 @@ fn element(doc: &Document, e: &Element) -> Value {
     }
     let rels: Vec<Value> = doc
         .relationships_of(e.id)
-        .map(|x| json!({"kind": x.kind.name(), "elements": x.elements}))
+        .map(|x| match x.connectors {
+            Some(c) => json!({"kind": x.kind.name(), "elements": x.elements, "connectors": c}),
+            None => json!({"kind": x.kind.name(), "elements": x.elements}),
+        })
         .collect();
     if !rels.is_empty() {
         m.insert("relationships".into(), Value::Array(rels));
@@ -240,12 +249,45 @@ fn annotation(doc: &Document, e: &Element) -> Option<Value> {
     })
 }
 
+/// Connectors, curve size and system type, fitting part type, system members.
+fn mep_fields(doc: &Document, e: &Element, systems: &Membership, m: &mut Map<String, Value>) {
+    let cs: Vec<Value> = mep::connectors_of(doc, e)
+        .iter()
+        .map(|c| {
+            let d = c.direction.as_vec();
+            json!({
+                "index": c.index,
+                "domain": c.domain,
+                "shape": c.shape,
+                "origin": [r(c.origin.x), r(c.origin.y), r(c.origin.z)],
+                "direction": [r(d.x), r(d.y), r(d.z)],
+            })
+        })
+        .collect();
+    if !cs.is_empty() {
+        m.insert("connectors".into(), Value::Array(cs));
+    }
+    if let ElementBody::MepCurve(c) = &e.body {
+        m.insert("size".into(), json!(c.size));
+        if let Some(t) = c.system_type {
+            m.insert("system_type".into(), json!(t));
+        }
+    }
+    if let Some(p) = part_type_of(doc, e) {
+        m.insert("part_type".into(), json!(p));
+    }
+    if let Some(members) = systems.members.get(&e.id) {
+        m.insert("members".into(), json!(members));
+    }
+}
+
 /// The fingerprint of a document: `{elements: {"<id>": {...}}}` in id
 /// order, plus the project's settings.
 pub fn fingerprint(doc: &Document) -> Value {
     let mut els = Map::new();
+    let systems = mep::system::membership(doc);
     for e in doc.elements() {
-        els.insert(e.id.0.to_string(), element(doc, e));
+        els.insert(e.id.0.to_string(), element(doc, e, &systems));
     }
     json!({
         "elements": Value::Object(els),

@@ -522,3 +522,184 @@ fn annotation_oracles() {
     assert_eq!(tags[1]["tagged"].as_u64(), Some(id("South")));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// MEP (M7-14.18): fittings at every node, systems by their seeds, slope,
+/// 30° / 45° turns and a run 5 km out.
+#[test]
+fn mep_oracles() {
+    let dir = tmp("mep");
+    let f = fingerprint("mep.json", &dir);
+    let els = f["elements"].as_object().expect("elements");
+    let get = |id: u64| &els[&id.to_string()];
+    let named = |name: &str| -> Vec<u64> {
+        let mut v: Vec<u64> = els
+            .iter()
+            .filter(|(_, e)| e["name"] == name)
+            .filter_map(|(k, _)| k.parse().ok())
+            .collect();
+        v.sort_unstable();
+        v
+    };
+    let one = |name: &str| named(name)[0];
+    let part = |p: &str| -> Vec<u64> {
+        let mut v: Vec<u64> = els
+            .iter()
+            .filter(|(_, e)| e["part_type"] == p)
+            .filter_map(|(k, _)| k.parse().ok())
+            .collect();
+        v.sort_unstable();
+        v
+    };
+    let neighbours = |id: u64| -> Vec<u64> {
+        get(id)["relationships"]
+            .as_array()
+            .map(|r| {
+                r.iter()
+                    .filter(|x| x["connectors"].is_array())
+                    .filter_map(|x| x["elements"].as_array())
+                    .flatten()
+                    .filter_map(Value::as_u64)
+                    .filter(|e| *e != id)
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let connector = |id: u64, i: usize, key: &str, k: usize| {
+        get(id)["connectors"][i][key][k]
+            .as_f64()
+            .unwrap_or(f64::NAN)
+    };
+
+    // Elbows: 2 sanitary, 2 duct, 1 tray, 2 on the 30° / 45° run, 1 at 5 km.
+    assert_eq!(part("elbow").len(), 8);
+    // Tees where a branch ends on a body: pipe, duct and tray, three curves each.
+    let tees = part("tee");
+    assert_eq!(tees.len(), 3);
+    for t in &tees {
+        assert_eq!(neighbours(*t).len(), 3, "tee {t}");
+    }
+    // Transitions DN 50 → DN 32 and Ø200 → Ø315, in line.
+    let sizes = |t: u64| -> Vec<f64> {
+        let mut v: Vec<f64> = (0..2)
+            .map(|i| {
+                get(t)["connectors"][i]["shape"]["diameter"]
+                    .as_f64()
+                    .unwrap_or(0.0)
+            })
+            .collect();
+        v.sort_by(f64::total_cmp);
+        v
+    };
+    let transitions = part("transition");
+    assert_eq!(transitions.len(), 2);
+    assert_eq!(sizes(transitions[0]), [32.0, 50.0]);
+    assert_eq!(sizes(transitions[1]), [200.0, 315.0]);
+    // Caps on the DN 32 end and the tray end.
+    assert_eq!(part("cap").len(), 2);
+
+    // Systems: the seeds, every connected curve and fitting, nothing else.
+    let members = |name: &str| -> Vec<u64> {
+        get(one(name))["members"]
+            .as_array()
+            .map(|m| m.iter().filter_map(Value::as_u64).collect())
+            .unwrap_or_default()
+    };
+    let san = members("SAN 1");
+    for e in [
+        one("Sink"),
+        one("WC"),
+        one("Branch"),
+        one("Reduced"),
+        transitions[0],
+    ] {
+        assert!(san.contains(&e), "{e} not in SAN 1 {san:?}");
+    }
+    assert!(named("Turns 30 and 45").iter().all(|e| !san.contains(e)));
+    assert!(!san.contains(&one("Sloped")));
+    let sa = members("Supply 1");
+    for e in [
+        one("Terminal 1"),
+        one("Terminal 2"),
+        one("Main upsized"),
+        transitions[1],
+    ] {
+        assert!(sa.contains(&e), "{e} not in Supply 1 {sa:?}");
+    }
+    assert!(named("5 km duct").iter().all(|e| !sa.contains(e)));
+    assert_eq!(san.len(), 13, "{san:?}");
+    assert_eq!(sa.len(), 12, "{sa:?}");
+
+    // Turns of 30° then 45° between the run's three curves.
+    let turns = named("Turns 30 and 45");
+    let along = |id: u64| -> [f64; 3] {
+        let a = [0, 1, 2].map(|k| connector(id, 0, "origin", k));
+        let b = [0, 1, 2].map(|k| connector(id, 1, "origin", k));
+        [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+    };
+    let angle = |u: [f64; 3], v: [f64; 3]| {
+        let dot = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+        let n = |w: [f64; 3]| (w[0] * w[0] + w[1] * w[1] + w[2] * w[2]).sqrt();
+        (dot / (n(u) * n(v))).clamp(-1.0, 1.0).acos().to_degrees()
+    };
+    assert_eq!(turns.len(), 3);
+    let (a1, a2) = (
+        angle(along(turns[0]), along(turns[1])),
+        angle(along(turns[1]), along(turns[2])),
+    );
+    // Ends are rounded to 0.001 mm in the fingerprint: about 1e-5° here.
+    assert!(
+        (a1 - 30.0).abs() < 1e-3 && (a2 - 45.0).abs() < 1e-3,
+        "{a1} {a2}"
+    );
+
+    // DN 47 rounded up to DN 50; 1 % down over 4 m: the far end is 40 mm lower.
+    let sloped = one("Sloped");
+    assert_eq!(get(sloped)["size"]["diameter"], 50.0);
+    let drop = connector(sloped, 0, "origin", 2) - connector(sloped, 1, "origin", 2);
+    assert!(close(drop, 40.0), "drop {drop}");
+
+    // 5 km out: the elbow's connectors sit at the corner.
+    let far = named("5 km duct");
+    assert_eq!(far.len(), 2);
+    let elbow = neighbours(far[0])[0];
+    assert_eq!(get(elbow)["part_type"], "elbow");
+    // Both curves are trimmed back from the corner (5003000, 5000000) by
+    // the same elbow length, one on each leg.
+    let a = [0, 1, 2].map(|k| connector(far[0], 1, "origin", k));
+    let b = [0, 1, 2].map(|k| connector(far[1], 0, "origin", k));
+    assert!(
+        close(a[1], 5_000_000.0) && close(b[0], 5_003_000.0),
+        "{a:?} {b:?}"
+    );
+    let (ta, tb) = (5_003_000.0 - a[0], b[1] - 5_000_000.0);
+    assert!(ta > 0.0 && close(ta, tb), "{ta} {tb}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Projection as view state (M7-22.6, ADR 0028 §4): each view keeps the
+/// projection it was given, a `set_view` toggles it both ways, plan views
+/// are parallel.
+#[test]
+fn view_projection_oracles() {
+    let dir = tmp("view-projection");
+    let f = fingerprint("view-projection.json", &dir);
+    let els = f["elements"].as_object().expect("elements");
+    let projection = |name: &str| {
+        els.values()
+            .find(|e| e["name"] == name)
+            .map(|e| e["projection"].clone())
+            .unwrap_or_else(|| panic!("no view {name}"))
+    };
+    for (name, p) in [
+        ("Ground plan", "parallel"),
+        ("Orthographic 30", "parallel"),
+        ("Front 0", "parallel"),
+        ("5 km orthographic", "parallel"),
+        // Toggled by set_view after creation, each way.
+        ("Perspective 45", "parallel"),
+        ("Back to perspective", "perspective"),
+    ] {
+        assert_eq!(projection(name), p, "{name}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

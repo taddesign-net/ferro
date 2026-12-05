@@ -1099,7 +1099,11 @@ fn start_drag(app: &mut FerroApp, g: Grip, ends_add_point: bool) {
         GripKind::ShapeFace(_) => &[],
         _ => &[g.element],
     };
-    let scene = Some(SnapScene::from_document(app.doc(), skip));
+    let scene = Some(SnapScene::from_document_editing(
+        app.doc(),
+        skip,
+        app.sub_editing(),
+    ));
     app.handles.menu_for = None;
     app.handles.drag = Some(Drag {
         grip: g,

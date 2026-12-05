@@ -211,15 +211,32 @@ pub struct SnapScene {
     pub curves: Vec<SnapCurve>,
     /// Reference lines.
     pub lines: Vec<SnapLine>,
+    /// The element being edited when the scene was built: its hidden
+    /// edges are targets (ADR 0030 amendment 4 §4).
+    pub editing: Option<ElementId>,
 }
 
 impl SnapScene {
     /// Build from every element with geometry and every model curve except
-    /// `exclude` (e.g. the element being moved). A model curve gives its
-    /// points ([`curves::curve_points`]), its display-preset segments as
-    /// edges and its exact curves.
+    /// `exclude` (e.g. the element being moved), with nothing edited: hidden
+    /// edges are not targets. A model curve gives its points
+    /// ([`curves::curve_points`]), its display-preset segments as edges and
+    /// its exact curves.
     pub fn from_document(doc: &Document, exclude: &[ElementId]) -> SnapScene {
-        let mut s = SnapScene::default();
+        SnapScene::from_document_editing(doc, exclude, None)
+    }
+
+    /// [`SnapScene::from_document`] while `editing` is edited: the hidden
+    /// edges of that element are targets too, as it draws them.
+    pub fn from_document_editing(
+        doc: &Document,
+        exclude: &[ElementId],
+        editing: Option<ElementId>,
+    ) -> SnapScene {
+        let mut s = SnapScene {
+            editing,
+            ..SnapScene::default()
+        };
         s.points.push(SnapPoint {
             point: Point3::ORIGIN,
             kind: SnapKind::Origin,
@@ -269,7 +286,10 @@ impl SnapScene {
                     edge_dir: None,
                 });
             }
-            for (_, a, b) in g.edges() {
+            for (id, a, b) in g.edges() {
+                if g.is_hidden(id) && editing != Some(e.id) {
+                    continue;
+                }
                 s.points.push(SnapPoint {
                     point: Point3::midpoint(a, b),
                     kind: SnapKind::Midpoint,
@@ -826,6 +846,7 @@ mod edge_visibility_tests {
             }],
             curves: Vec::new(),
             lines: Vec::new(),
+            editing: None,
         };
         // A ray coming down at an angle, hitting the face at z = 5.
         let dir = Vec3::new(0.0, 1.0, -0.6).normalize().unwrap();

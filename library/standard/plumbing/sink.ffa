@@ -1,0 +1,397 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "202c71e5-8856-8807-afa5-e7689ea4e242",
+    "name": "Ferro Sink",
+    "category": "plumbing_fixtures",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 800.0,
+        "min": 400.0,
+        "max": 1200.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 500.0,
+        "min": 400.0,
+        "max": 650.0
+      },
+      {
+        "name": "Mounting height",
+        "key": "family.mounting_height",
+        "uid": "34f78628-1549-8567-8109-3405c8c9cbc9",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 850.0,
+        "min": 700.0,
+        "max": 1000.0
+      },
+      {
+        "name": "Waste diameter",
+        "key": "plumbing.waste_diameter",
+        "uid": "ca744c2b-3439-8dfb-b9ff-cd0a1612e32e",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 50.0,
+        "min": 32.0,
+        "max": 65.0
+      },
+      {
+        "name": "Supply diameter",
+        "key": "plumbing.supply_diameter",
+        "uid": "da271dab-c612-86a2-93fc-c604b035b805",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 15.0,
+        "min": 10.0,
+        "max": 25.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "deck",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2",
+            "0mm"
+          ],
+          [
+            "[Width] / 2",
+            "0mm"
+          ],
+          [
+            "[Width] / 2",
+            "100mm"
+          ],
+          [
+            "-[Width] / 2",
+            "100mm"
+          ]
+        ],
+        "start": "[Mounting height] - 10mm",
+        "end": "[Mounting height]",
+        "detail": [
+          "coarse",
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "body_coarse",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2",
+            "100mm + 1mm"
+          ],
+          [
+            "[Width] / 2",
+            "100mm + 1mm"
+          ],
+          [
+            "[Width] / 2",
+            "[Depth]"
+          ],
+          [
+            "-[Width] / 2",
+            "[Depth]"
+          ]
+        ],
+        "start": "[Mounting height] - 200mm",
+        "end": "[Mounting height]",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "rim_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2",
+            "[Depth] - 40mm"
+          ],
+          [
+            "[Width] / 2",
+            "[Depth] - 40mm"
+          ],
+          [
+            "[Width] / 2",
+            "[Depth]"
+          ],
+          [
+            "-[Width] / 2",
+            "[Depth]"
+          ]
+        ],
+        "start": "[Mounting height] - 10mm",
+        "end": "[Mounting height]",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "rim_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2",
+            "100mm + 1mm"
+          ],
+          [
+            "-[Width] / 2 + 40mm",
+            "100mm + 1mm"
+          ],
+          [
+            "-[Width] / 2 + 40mm",
+            "[Depth] - 40mm - 1mm"
+          ],
+          [
+            "-[Width] / 2",
+            "[Depth] - 40mm - 1mm"
+          ]
+        ],
+        "start": "[Mounting height] - 10mm",
+        "end": "[Mounting height]",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "rim_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "[Width] / 2 - 40mm",
+            "100mm + 1mm"
+          ],
+          [
+            "[Width] / 2",
+            "100mm + 1mm"
+          ],
+          [
+            "[Width] / 2",
+            "[Depth] - 40mm - 1mm"
+          ],
+          [
+            "[Width] / 2 - 40mm",
+            "[Depth] - 40mm - 1mm"
+          ]
+        ],
+        "start": "[Mounting height] - 10mm",
+        "end": "[Mounting height]",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "bowl",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2 + 40mm",
+            "100mm + 1mm"
+          ],
+          [
+            "[Width] / 2 - 40mm",
+            "100mm + 1mm"
+          ],
+          [
+            "[Width] / 2 - 40mm",
+            "[Depth] - 40mm - 1mm"
+          ],
+          [
+            "-[Width] / 2 + 40mm",
+            "[Depth] - 40mm - 1mm"
+          ]
+        ],
+        "start": "[Mounting height] - 200mm",
+        "end": "[Mounting height] - 10mm - 1mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "tap",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "0mm + (40mm) / 2",
+              "100mm / 2"
+            ],
+            "through": [
+              "0mm",
+              "100mm / 2 + (40mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "0mm - (40mm) / 2",
+              "100mm / 2"
+            ],
+            "through": [
+              "0mm",
+              "100mm / 2 - (40mm) / 2"
+            ]
+          }
+        ],
+        "start": "[Mounting height] + 1mm",
+        "end": "[Mounting height] + 150mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "spout",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-10mm",
+            "100mm / 2 + 20mm + 1mm"
+          ],
+          [
+            "10mm",
+            "100mm / 2 + 20mm + 1mm"
+          ],
+          [
+            "10mm",
+            "100mm / 2 + 180mm"
+          ],
+          [
+            "-10mm",
+            "100mm / 2 + 180mm"
+          ]
+        ],
+        "start": "[Mounting height] + 130mm",
+        "end": "[Mounting height] + 150mm",
+        "detail": [
+          "fine"
+        ]
+      }
+    ],
+    "standards": [
+      "TCVN 4474:1987"
+    ],
+    "mep": {
+      "connectors": [
+        {
+          "name": "waste",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            0.0,
+            "[Depth] / 2",
+            "[Mounting height] - 200mm"
+          ],
+          "direction": "-z",
+          "size": {
+            "diameter": "Waste diameter"
+          },
+          "flow": "out",
+          "classification": "sanitary"
+        },
+        {
+          "name": "cold_water",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "-50mm",
+            "100mm / 2",
+            "[Mounting height] - 10mm"
+          ],
+          "direction": "-z",
+          "size": {
+            "diameter": "Supply diameter"
+          },
+          "flow": "in",
+          "classification": "domestic_cold_water"
+        },
+        {
+          "name": "hot_water",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "50mm",
+            "100mm / 2",
+            "[Mounting height] - 10mm"
+          ],
+          "direction": "-z",
+          "size": {
+            "diameter": "Supply diameter"
+          },
+          "flow": "in",
+          "classification": "domestic_hot_water"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "600 × 450",
+      "values": {
+        "Depth": 450.0,
+        "Width": 600.0
+      }
+    },
+    {
+      "name": "800 × 500",
+      "values": {
+        "Depth": 500.0,
+        "Width": 800.0
+      }
+    },
+    {
+      "name": "1000 × 500",
+      "values": {
+        "Depth": 500.0,
+        "Width": 1000.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADvklEQVR42u3cO26kMAAG4NwsnQ9BT7GKxBWQRvIBaCi2XIkzRKmmmlwiylm8gMfDyzbG2MaG/0dZrSYko//jMTwc3t4QBEEQBEEQBEEQBEEQBEEQBIklpHxN79esz2g/5YywS9bP2aOfmhaAlCcoRO5mq3I/b7vkyXgqUy/fr8zrCOSdz9v0Kz5hZfv/mhXpAojyj+ekQ2jL34fyGbu1/36xv+kCzMvrEKbli7Z8XztdAFV5GYKYV5Svn+X/sH9pAqyVnyHMyt/68t3rP+w7PQBePn+WMgCYlc9ea0aCAOMlz0vlSgR9+f63pQUwX+3Fx5gKgc89K9/WH/3GdAD4UZusPFEiEFZNyndz0MkhTyIAvHwjLS+O42UIhH22X3yHN/7OgJAAgL687NVhbt0GIg6CowYwK69H0H1O0JgBtpXXI6inKAHaA1ar8jYIEQJ0R2f25bcizACOJti35G0QpgA5/4nyBOWXe3s5whSADu9bnqL8OsIS4BEawXd5PUL+Oh3u9gDNcgMq/e7t72HKyxDo7DXZBiIQPFwwX5annssvEcze54lwd4jAy0+P1kiQ8hEgDEtenMuHLn8wAl/yobb5CBFU53Emx+2nQBDbPxCAcA4ECoTHbgQWH0ITEqG7cPkhfTt6jTWBsN92OgcCn98KIH2EYT5rgHQRRt+33QTSQpDcZNmzE/yVTDEi0MmdqNFttn3nB3IAjlApEUKfPM3fczK4at8ZohqAT2OE5hCE5XvlrsqbAEwR8sAIjWL9I+4ulZkAHIPQPMegyPf27i6QGQKERdCXd3qRdAtAGASqWe2zbqCF20vlWwH8ItDFadlQ/jWu8HgAPwhUM+iCjyusYwJQIyy3X1flowNwg2BePkqAfQjbykcLYIdAmXrgnbx81ADbEChT35ZVl/cEUDkkMEGwL+8HoB/+Gg5hT/na11AqHwjDFYVccb15e/na51gyvwhEM8rYvHztezBdGIQBINtYvg4xmtA3wrD0b5vL16GGU/pGyCzL1yHHk/I7hz4Q7MvXoQfUukeoLLb6AwHcIyQI4BYhUQB3CPsBsiNHlAuEz4MACv4pcuyDFjjChyWCPUAR0x/Y2yPYARQxPl1AIPgGKNzfCThyx7gNIIpt3i2COUCR0kM1zBHMAIoUnyhitmNcByhSfpzKOoIeoEj/WTJrCGqAqPf27hDkAKcqr0dYApyyvBphCnDq8nIEAXC7RvkRQskRqn6YQ3al8vNLreSa5UcI5WXLIwiCIAiCIAiCIAiCIAiCIIjv/AfiSQdgViZ+RgAAAABJRU5ErkJggg=="
+}

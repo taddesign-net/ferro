@@ -1,0 +1,287 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "5447611c-940f-8213-9d6f-e35ea390e82d",
+    "name": "Ferro Upright Sprinkler",
+    "category": "sprinklers",
+    "kind": "model",
+    "host": "work_plane",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Nominal diameter",
+        "key": "ferro.mep.diameter",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 15.0,
+        "min": 10.0,
+        "max": 32.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "body_coarse",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "(1.4 * [Nominal diameter] + 8mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(1.4 * [Nominal diameter] + 8mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(1.4 * [Nominal diameter] + 8mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(1.4 * [Nominal diameter] + 8mm) / 2"
+            ]
+          }
+        ],
+        "start": "0mm",
+        "end": "0.8 * [Nominal diameter] + 17mm + 0.8 * [Nominal diameter] + 10mm",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "thread",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "([Nominal diameter]) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "([Nominal diameter]) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-([Nominal diameter]) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-([Nominal diameter]) / 2"
+            ]
+          }
+        ],
+        "start": "0mm",
+        "end": "0.8 * [Nominal diameter]",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(1.4 * [Nominal diameter] + 8mm) / 2",
+            "-(1.4 * [Nominal diameter] + 8mm) / 2"
+          ],
+          [
+            "(1.4 * [Nominal diameter] + 8mm) / 2",
+            "-(1.4 * [Nominal diameter] + 8mm) / 2"
+          ],
+          [
+            "(1.4 * [Nominal diameter] + 8mm) / 2",
+            "(1.4 * [Nominal diameter] + 8mm) / 2"
+          ],
+          [
+            "-(1.4 * [Nominal diameter] + 8mm) / 2",
+            "(1.4 * [Nominal diameter] + 8mm) / 2"
+          ]
+        ],
+        "start": "0.8 * [Nominal diameter] + 1mm",
+        "end": "0.8 * [Nominal diameter] + 13mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "arm_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(0.4 * [Nominal diameter] + 5mm)",
+            "-2mm"
+          ],
+          [
+            "-(0.4 * [Nominal diameter] + 2mm)",
+            "-2mm"
+          ],
+          [
+            "-(0.4 * [Nominal diameter] + 2mm)",
+            "2mm"
+          ],
+          [
+            "-(0.4 * [Nominal diameter] + 5mm)",
+            "2mm"
+          ]
+        ],
+        "start": "0.8 * [Nominal diameter] + 14mm",
+        "end": "0.8 * [Nominal diameter] + 14mm + 0.8 * [Nominal diameter] + 10mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "arm_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "0.4 * [Nominal diameter] + 2mm",
+            "-2mm"
+          ],
+          [
+            "0.4 * [Nominal diameter] + 5mm",
+            "-2mm"
+          ],
+          [
+            "0.4 * [Nominal diameter] + 5mm",
+            "2mm"
+          ],
+          [
+            "0.4 * [Nominal diameter] + 2mm",
+            "2mm"
+          ]
+        ],
+        "start": "0.8 * [Nominal diameter] + 14mm",
+        "end": "0.8 * [Nominal diameter] + 14mm + 0.8 * [Nominal diameter] + 10mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "bulb",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "(5mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(5mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(5mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(5mm) / 2"
+            ]
+          }
+        ],
+        "start": "0.8 * [Nominal diameter] + 14mm",
+        "end": "0.8 * [Nominal diameter] + 14mm + 0.8 * [Nominal diameter] + 10mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "deflector",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "(2 * [Nominal diameter] + 15mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(2 * [Nominal diameter] + 15mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(2 * [Nominal diameter] + 15mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(2 * [Nominal diameter] + 15mm) / 2"
+            ]
+          }
+        ],
+        "start": "0.8 * [Nominal diameter] + 15mm + 0.8 * [Nominal diameter] + 10mm",
+        "end": "0.8 * [Nominal diameter] + 17mm + 0.8 * [Nominal diameter] + 10mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      }
+    ],
+    "mep": {
+      "connectors": [
+        {
+          "name": "inlet",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "direction": "-z",
+          "size": {
+            "diameter": "Nominal diameter"
+          },
+          "flow": "in",
+          "classification": "fire_protection_wet"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "DN 15",
+      "values": {
+        "Nominal diameter": 15.0
+      }
+    },
+    {
+      "name": "DN 20",
+      "values": {
+        "Nominal diameter": 20.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFO0lEQVR42u2du27bMBSG82be9BDuFiBDYZjwGwgwwC1DNcQJiq6aM7YBAnhyX8BjkS0o+hanvEmULCrRhZdDmTxTrMjw//EcXg+lm5tUUkkllVRSScVnyfLagFn91xKlri7ECrsDarA70P/RuGsVs/SW2BJOA628hBIXhqq2x0j+DEflFfilH21KN2I4osTgUjpyDCzWvUjvwbAKL581VP6ktzGIJnIV1vHZjzgFNIEgVDBw1y+Dypd+wEMhkOufkJj3UOB1T9HI50b9+YFs9UtU8nUoOPcDXK4fIBSyHK98hcBtn4DR+S8DwXG/f0JuTscF2ZGiB0Dd9Qa8ATxFYM4aQuwNoPOGENvg56NB0RUHgLMg4D1AGYX80k1PwAHEEwKOAETTCzgBsHqEGIKABwBx0xFm8Ah3EXSCxNVwOMsJxDAUXjsbB6wIo0uRN4BrDmDlbC5AULcDpax/dytD0gewIpDy126XRDL4C6+AcVWIrwbt4eB2PYA3hFt4Zwi2qPxA1j2Xv3a/S5Ax8a8MwhawjAypkH9gANau618vir8KPwi3LdbeHtsL+R43SPiwmIcC94OQCLh8XvfC9f1ukfHdgWYolAHEt1w/xD4xD4UHhuAX3NeZP35iXibOEOH6JMzeoF4k2cIfODN79oChLb12/aAb5AzBVyb9rMwVhq50XvfB5TdXClxh+EA6IMoWqpLiTBgq0xmB/WIra95nlo4yca6L4Te8KPsBubJbaKZMNtMjv8BOGYXvyp7ikN6HQQMwGYfSFGuyp5ikmzBwy2vrQuhK3tXWSJyNM2E2gzdmhYhjOZHWViHpiGVWwIbVOr/j4H5+5x7AG5OgGzHecvM55TcWIBUAIt1cXCkUNFLfs0gAD2L4VIVA88ryARzlENoAQFxbPgDRz5sAyP5/8QCoGPCYAfArCUACkAAsA4AcB9oBgGreN1w8tQaAxgShEi83KtsAiLoyFkCd9oAdQlN8lapQKAAE9LUpANBDkKdHqCldpV4Q0Z9OA9BYIcoRii8/XOdpfzIdQOO0UB6B+D4k8wCggTBFvC0AwSFMFW8TQCAIcrFrzp5gqbZTmgDW4vvGA2hC8LJwNle8Tme4rwGQOuViGgCvnnDZ18/d8GhvoEwH4G2MwBetfsLGUXrENABUZYgQXwD4T3QDYTwAWqfHHPwCcANhHICm+CAAmhBKSwA27Bs1ADmD6E+P0OKDAdAQbCTLyLacb4yQ1vSp+z+X4oMCcAHB/F394oMDsA1hrHgUAOxCGCceDQD7EIaJRwXAHoTh4tEBkBCKGRCkeDJQPEoAb3V+wFgIlfjDKEMKYCyEaeKRAxgKYbr4CAB8BmGe+EgAaAjUsDowR3xEACoIepsksyA+MgAagi3xHgHICasd26gDDzZs7+PEUPUgJVsQCku1L88LeTs2YQ+CDQCexduFMBdAIPH2IMwBEFi8HQhTASARPx/CFADIxLf3jMZCGAtg7/+EoFsIYwCgFz8FwlAA0YgfC2EIgOjEj4HwGYBoxbc304tJAEiMOaJGCNAPoQ9Adb7oZgklg3/w0APBBIDUU+QFAeDPGjBBuARAWusDCwPwDmd1mLYwAiCdxZEFAjhfQGjnAVyGw0IB8BPFuYJQ1HkAu/qU8FUAkCeHb9WRado6Jn01ACSE7jnxqwLw0jonngAsFED+OAkAgcW8fEs+eWocgP1S6l8tmYknTw0HgOT5MLYRDAWwOPkKgngh0z089wLYV7PA481SS/VKrrzzCI0d5jeJOcBwLS9cTCWVVFJJJRXM5T+6m86Xqa5+MwAAAABJRU5ErkJggg=="
+}

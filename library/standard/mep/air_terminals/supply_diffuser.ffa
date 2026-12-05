@@ -1,0 +1,247 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "a45f6795-1bdc-8591-aeca-1dbf0dff33eb",
+    "name": "Ferro Supply Diffuser",
+    "category": "air_terminals",
+    "kind": "model",
+    "host": "work_plane",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Face size",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 150.0,
+        "max": 1200.0
+      },
+      {
+        "name": "Neck diameter",
+        "key": "ferro.mep.diameter",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 250.0,
+        "min": 100.0,
+        "max": 600.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "body_coarse",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-([Face size]) / 2",
+            "-([Face size]) / 2"
+          ],
+          [
+            "([Face size]) / 2",
+            "-([Face size]) / 2"
+          ],
+          [
+            "([Face size]) / 2",
+            "([Face size]) / 2"
+          ],
+          [
+            "-([Face size]) / 2",
+            "([Face size]) / 2"
+          ]
+        ],
+        "start": "-25mm",
+        "end": "-1mm",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "face",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-([Face size]) / 2",
+            "-([Face size]) / 2"
+          ],
+          [
+            "([Face size]) / 2",
+            "-([Face size]) / 2"
+          ],
+          [
+            "([Face size]) / 2",
+            "([Face size]) / 2"
+          ],
+          [
+            "-([Face size]) / 2",
+            "([Face size]) / 2"
+          ]
+        ],
+        "start": "-25mm",
+        "end": "-20mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "cone",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(0.7 * [Face size]) / 2",
+            "-(0.7 * [Face size]) / 2"
+          ],
+          [
+            "(0.7 * [Face size]) / 2",
+            "-(0.7 * [Face size]) / 2"
+          ],
+          [
+            "(0.7 * [Face size]) / 2",
+            "(0.7 * [Face size]) / 2"
+          ],
+          [
+            "-(0.7 * [Face size]) / 2",
+            "(0.7 * [Face size]) / 2"
+          ]
+        ],
+        "start": "-19mm",
+        "end": "-1mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "core",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(0.45 * [Face size]) / 2",
+            "-(0.45 * [Face size]) / 2"
+          ],
+          [
+            "(0.45 * [Face size]) / 2",
+            "-(0.45 * [Face size]) / 2"
+          ],
+          [
+            "(0.45 * [Face size]) / 2",
+            "(0.45 * [Face size]) / 2"
+          ],
+          [
+            "-(0.45 * [Face size]) / 2",
+            "(0.45 * [Face size]) / 2"
+          ]
+        ],
+        "start": "-31mm",
+        "end": "-26mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "neck",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "([Neck diameter]) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "([Neck diameter]) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-([Neck diameter]) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-([Neck diameter]) / 2"
+            ]
+          }
+        ],
+        "start": "0mm",
+        "end": "100mm",
+        "detail": [
+          "coarse",
+          "medium",
+          "fine"
+        ]
+      }
+    ],
+    "mep": {
+      "connectors": [
+        {
+          "name": "supply",
+          "domain": "duct",
+          "shape": "round",
+          "origin": [
+            0.0,
+            0.0,
+            "100mm"
+          ],
+          "direction": "+z",
+          "size": {
+            "diameter": "Neck diameter"
+          },
+          "flow": "in",
+          "classification": "supply_air"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "300 × 300 Ø150",
+      "values": {
+        "Face size": 300.0,
+        "Neck diameter": 150.0
+      }
+    },
+    {
+      "name": "450 × 450 Ø200",
+      "values": {
+        "Face size": 450.0,
+        "Neck diameter": 200.0
+      }
+    },
+    {
+      "name": "600 × 600 Ø250",
+      "values": {
+        "Face size": 600.0,
+        "Neck diameter": 250.0
+      }
+    },
+    {
+      "name": "600 × 600 Ø300",
+      "values": {
+        "Face size": 600.0,
+        "Neck diameter": 300.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADa0lEQVR42u2cPW7bMBiGczNvOoS6FeAQGDZ6AwMGtHnJ4hbdeYagQIBM6gU6ZwtyDVYUJVkyJZGiSFqf9L7fFDuG/TwmKf4oeXpCEARBEARBEARBEARBEARBEARBEARBkEBJTnptA/s9EbKYyO6KCfVM8Run1aJL7NxQlYr1aEh2tui9Gnb08QuU3LFKCTvaDX/iN6+3hEIB1c4gmz6fhS+Ll12BaOPPPRXJjpC8Z94EZBTbgI/m3+4GBIe/3GORGwqlAL8tgKAAr2MARQFerwL0BPwslzw+5gFyPnikKOBLHMTckUD2/lRcqQr4LBVks/q+xCcs4FO8lT04m9gSuBr4xLnEJy1A1kU8W2uo0dMC+toUcQH/yroUlVQi6lINvS717LGDTlKAvAjqAlT9Faemqk0w8aOpXxp6I4CKAjUDYCMC/nTqd6eGBTAKswEFn5XN2reArJ4RLlWChL9NfMIIuE2MFiahC6++Kd8C2vOJRUnog2dBxgC2PAn98DxYF+BLkjAMH2MMeKiEZDcOH1bAmIQIW6f1OQ/vTFz1ZW9YAW0JvCsh5FmSDs8G1/zhBfR9goASpsDHExBJwlT4uAICS7iHzy3g4wtoS8j9SdDh6w1KswBefGSfAlKLd1TLpZ7HXCT0wysBH+LFQgLzKoBZbZxee3aiHSQo+Gxwi/qjLJOETBy8CUhHOsAN/toroHWyYCNhHF4JeK0UKAljqg5eBKTjWK39o/PoWYSVhMS4iyt9760kqO/mbZaA88hM4x4+Faa7UdRrjAJMEvgECUqBq4DzANIQPDfCJ+ZzZrWr40+CfONncZks4FhCZZ7hLRdN/iWwRoNZwLFCehB8KAm1hu+tXeFawG1X+JsYuqUuKnw4CfopQN9JwSLgp0lQb7i3vkROvDdAg88sXuNxB9lVwmvx0/zD0fNj4R8lYVHwsSUsEr5PAg8gYTo8jwevS2BeJbjAs9jwLhKS4ppgknAPf7S8/CaPPC+cJ6F+jQIhB99dQLtLmAW/lD+omCOBPPw8CS/NHI80vLsEJWAV8G4S9uWFbjXwbhJWBj9Vwirh50tYAby7hBXBT5ewQnhdQjK68bVKeLOEDcAPS9gQfPc2q7s6bQS+bzG9if8eMShhu/AIgiAIgiAIgiAIgiAIgiAIgiAIgiBItPwHF3AgJxmCaQ4AAAAASUVORK5CYII="
+}

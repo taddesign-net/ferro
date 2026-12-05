@@ -1,0 +1,393 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "ec11a804-3cb0-85ed-a854-4a936f4cfe6c",
+    "name": "Ferro Air Handling Unit",
+    "category": "mechanical_equipment",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 3500.0,
+        "min": 2000.0,
+        "max": 6000.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1500.0,
+        "min": 1000.0,
+        "max": 2400.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1800.0,
+        "min": 1200.0,
+        "max": 2800.0
+      },
+      {
+        "name": "Duct width",
+        "key": "ferro.mep.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1000.0,
+        "min": 400.0,
+        "max": 1600.0
+      },
+      {
+        "name": "Duct height",
+        "key": "ferro.mep.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 300.0,
+        "max": 1000.0
+      },
+      {
+        "name": "Pipe diameter",
+        "key": "ferro.mep.diameter",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 50.0,
+        "min": 25.0,
+        "max": 100.0
+      },
+      {
+        "name": "Drain diameter",
+        "key": "mechanical.drain_diameter",
+        "uid": "7aebd866-0da6-8deb-b941-cd25177cb3c9",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 32.0,
+        "min": 20.0,
+        "max": 50.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "body_coarse",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2",
+            "0mm"
+          ],
+          [
+            "[Width] / 2",
+            "0mm"
+          ],
+          [
+            "[Width] / 2",
+            "[Depth]"
+          ],
+          [
+            "-[Width] / 2",
+            "[Depth]"
+          ]
+        ],
+        "start": "0mm",
+        "end": "[Height]",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "plinth",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2",
+            "0mm"
+          ],
+          [
+            "[Width] / 2",
+            "0mm"
+          ],
+          [
+            "[Width] / 2",
+            "[Depth]"
+          ],
+          [
+            "-[Width] / 2",
+            "[Depth]"
+          ]
+        ],
+        "start": "0mm",
+        "end": "100mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "casing",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2",
+            "0mm"
+          ],
+          [
+            "[Width] / 2",
+            "0mm"
+          ],
+          [
+            "[Width] / 2",
+            "[Depth]"
+          ],
+          [
+            "-[Width] / 2",
+            "[Depth]"
+          ]
+        ],
+        "start": "100mm + 1mm",
+        "end": "[Height]",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-0.25 * [Width] - 15mm",
+            "[Depth] + 1mm"
+          ],
+          [
+            "-0.25 * [Width] + 15mm",
+            "[Depth] + 1mm"
+          ],
+          [
+            "-0.25 * [Width] + 15mm",
+            "[Depth] + 30mm"
+          ],
+          [
+            "-0.25 * [Width] - 15mm",
+            "[Depth] + 30mm"
+          ]
+        ],
+        "start": "0.5 * [Height]",
+        "end": "0.5 * [Height] + 150mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "0mm - 15mm",
+            "[Depth] + 1mm"
+          ],
+          [
+            "0mm + 15mm",
+            "[Depth] + 1mm"
+          ],
+          [
+            "0mm + 15mm",
+            "[Depth] + 30mm"
+          ],
+          [
+            "0mm - 15mm",
+            "[Depth] + 30mm"
+          ]
+        ],
+        "start": "0.5 * [Height]",
+        "end": "0.5 * [Height] + 150mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "0.25 * [Width] - 15mm",
+            "[Depth] + 1mm"
+          ],
+          [
+            "0.25 * [Width] + 15mm",
+            "[Depth] + 1mm"
+          ],
+          [
+            "0.25 * [Width] + 15mm",
+            "[Depth] + 30mm"
+          ],
+          [
+            "0.25 * [Width] - 15mm",
+            "[Depth] + 30mm"
+          ]
+        ],
+        "start": "0.5 * [Height]",
+        "end": "0.5 * [Height] + 150mm",
+        "detail": [
+          "fine"
+        ]
+      }
+    ],
+    "mep": {
+      "connectors": [
+        {
+          "name": "supply_air",
+          "domain": "duct",
+          "shape": "rectangular",
+          "origin": [
+            "[Width] / 2 - ([Duct width]) / 2 - 100mm",
+            "[Depth] / 2",
+            "[Height]"
+          ],
+          "direction": "+z",
+          "size": {
+            "width": "Duct width",
+            "height": "Duct height"
+          },
+          "flow": "out",
+          "classification": "supply_air"
+        },
+        {
+          "name": "return_air",
+          "domain": "duct",
+          "shape": "rectangular",
+          "origin": [
+            "-([Width] / 2 - ([Duct width]) / 2 - 100mm)",
+            "[Depth] / 2",
+            "[Height]"
+          ],
+          "direction": "+z",
+          "size": {
+            "width": "Duct width",
+            "height": "Duct height"
+          },
+          "flow": "in",
+          "classification": "return_air"
+        },
+        {
+          "name": "chilled_water_supply",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "0.1 * [Width]",
+            "[Depth]",
+            "0.3 * [Height]"
+          ],
+          "direction": "+y",
+          "size": {
+            "diameter": "Pipe diameter"
+          },
+          "flow": "in",
+          "classification": "supply_hydronic"
+        },
+        {
+          "name": "chilled_water_return",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "0.2 * [Width]",
+            "[Depth]",
+            "0.3 * [Height]"
+          ],
+          "direction": "+y",
+          "size": {
+            "diameter": "Pipe diameter"
+          },
+          "flow": "out",
+          "classification": "return_hydronic"
+        },
+        {
+          "name": "condensate",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "0.3 * [Width]",
+            "[Depth]",
+            "200mm"
+          ],
+          "direction": "+y",
+          "size": {
+            "diameter": "Drain diameter"
+          },
+          "flow": "out",
+          "classification": "sanitary"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "2500 × 1200 × 1500",
+      "values": {
+        "Depth": 1200.0,
+        "Duct height": 500.0,
+        "Duct width": 800.0,
+        "Height": 1500.0,
+        "Width": 2500.0
+      }
+    },
+    {
+      "name": "3500 × 1500 × 1800",
+      "values": {
+        "Depth": 1500.0,
+        "Duct height": 600.0,
+        "Duct width": 1000.0,
+        "Height": 1800.0,
+        "Width": 3500.0
+      }
+    },
+    {
+      "name": "4500 × 1800 × 2100",
+      "values": {
+        "Depth": 1800.0,
+        "Duct height": 800.0,
+        "Duct width": 1200.0,
+        "Height": 2100.0,
+        "Width": 4500.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADLUlEQVR42u3dy3HrIBiG4XSWHUV4f1aaUQue8YwKYKMOXIOXXrkM10JkcxhdLMmAgP8DftgneR/LREK+/Pzw4MGDBw8ePMIO8St+a46/CzXMe4UIOv6fuqqH6mpD0PHdO97MN4IS52oe+cfKLB5hethvzWIRbOKLRXCJLw7BJ74YhLXVvhoEE/8IMLNDCBlv5nV4GmWBECM+G4SY8fAI4vx6nsaNh0VIGQ+HQBEPg0AZv0RIfjGNEL9ASLujgJNPhCDUTTXK9yy/AAShnsOsGEEDVIwwAlSKMAeoEOETABUh0qb7OgAmQpQ7D9sAlSDsA2gEWTLCdwA9i0WwBSgWwQUAGuGcCAAYwW9HwQegKARfgBGhyxvhCIBBEDkjHAXIHiEEQNYIoQCQEZIBYCHoi+hTagAMBBN/UT0FAC3CNL6nA6BBWMYTA4w7Ch1RPABAGoSteBCAuAg6vl2NBwKIg2Di+50JBBAWwSYeECAMgm08KMCx/WaX+EAAcpg3CITOMT4QwOt0RpIfCfrCxi0+AwA7BN/4TAD2Ea4eh32GAOsIR+MzA5gjhIjPEGBECBEf7N+giPJvcP93hsmHPREqEOAW9CjJECDsSsEADMAADMAADMAnQgxQHEBjeV1RLIDtSpEQoEl6pQcJkBIBEMBsQKRBgAR4JkQABBj/oBQIcADmvaOpEG6WZ4sJAdIjAAKsIUhSBAKAT4QnIQIRAA4CIQAGAjHAf4T7J4KsB2D8PBm5eOmjrAeADgEIgAYBDCA9AiBAWgRQgCnCLSoCMMCI0EREAAeIjxAK4BIPIC5CCIDL+x1DUQHiIRwF0PGn2EfAFoLeUZBEAGN81DUgLoIvwDy+H35KMoCwCD4Aa/EEH9M3IJyPI7gC6PiWOn6+o7BEcNlRcAEw8T1KfAgEWwDY+KMINgAtevwRhG8A7eLVxC36t1u4IuwBZBfvg7AFkG286z2oNYDs410QlgDz+Eu+8bYI8mN1b+fXeCV8nc8eggEoNv7bLdkXQPHxezfiRC3xWwjNkGzWgFMtX+E1RdBrQAGrve+muxwe91Pd32BXafwEod54Hjx48ODBI9b4A9LLt7kghAoPAAAAAElFTkSuQmCC"
+}

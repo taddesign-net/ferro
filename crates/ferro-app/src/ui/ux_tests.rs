@@ -3613,3 +3613,107 @@ fn ux_interaction_an_edit_after_undo_keeps_the_older_redo_out_of_it() {
         "one step for the edit"
     );
 }
+
+#[test]
+fn ux_escape_closes_the_view_cube_options_with_nothing_changed() {
+    let mut h = Harness::new("cube_options_esc");
+    super::drawn::enable(&h.ctx);
+    assert!(h.run(
+        "create_wall",
+        json!({"start": [0, 0, 0], "end": [6000, 0, 0], "height": 3000})
+    ));
+    h.frames(2);
+    let selected = h.app.interaction.selection().clone();
+    assert!(!selected.is_empty(), "the new wall is selected");
+    let depth = h.app.session.undo_depth();
+    super::view_cube::open_options(&h.ctx);
+    h.frames(3);
+    assert!(super::view_cube::options_open(&h.ctx));
+    assert!(
+        super::drawn::rect_of(&h.ctx, "view_cube:options").is_some(),
+        "the window has a drawn id"
+    );
+    h.key(Key::Escape);
+    h.frames(2);
+    assert!(!super::view_cube::options_open(&h.ctx), "Esc closes it");
+    assert!(super::drawn::rect_of(&h.ctx, "view_cube:options").is_none());
+    assert_eq!(
+        *h.app.interaction.selection(),
+        selected,
+        "the same Esc keeps the selection"
+    );
+    assert_eq!(h.app.session.undo_depth(), depth, "nothing changed");
+    // With the window closed, Esc reaches the ladder again.
+    h.key(Key::Escape);
+    assert!(h.app.interaction.selection().is_empty());
+}
+
+#[test]
+fn ux_orient_to_a_plane_says_what_it_turned_to() {
+    use ferro_snap::{SnapKind, SnapResult};
+    let mut h = Harness::new("orient_plane_msg");
+    assert!(h.run(
+        "create_wall",
+        json!({"start": [0, 0, 0], "end": [6000, 0, 0], "height": 3000})
+    ));
+    let wall = *h
+        .app
+        .interaction
+        .selection()
+        .iter()
+        .next()
+        .expect("the new wall");
+    let pick = |element, normal| SnapResult {
+        point: Point3::new(3000.0, 0.0, 1500.0),
+        kind: SnapKind::OnFace,
+        element,
+        face: None,
+        normal: Some(normal),
+        edge_dir: None,
+    };
+    let last = |h: &Harness| h.app.messages.last().map(|m| m.text.clone());
+    let ctx = h.ctx.clone();
+    super::view_cube::start_orient_to_plane(&mut h.app, &ctx);
+    let face = pick(Some(wall), ferro_core::UnitVec3::Y);
+    assert!(super::view_cube::orient_pick(
+        &mut h.app,
+        &ctx,
+        Some(face),
+        None
+    ));
+    let label = crate::ui::element_label(h.app.doc().get(wall).expect("wall"));
+    assert_eq!(last(&h), Some(format!("Oriented to a face of {label}")));
+    assert!(!super::view_cube::orient_pending(&ctx), "the pick is over");
+    // The ground under the cursor, with no element.
+    super::view_cube::start_orient_to_plane(&mut h.app, &ctx);
+    let ground = pick(None, ferro_core::UnitVec3::Z);
+    assert!(super::view_cube::orient_pick(
+        &mut h.app,
+        &ctx,
+        Some(ground),
+        None
+    ));
+    assert_eq!(last(&h).as_deref(), Some("Oriented to the ground"));
+    // A level drawn there wins over the face under it.
+    assert!(h.run("create_level", json!({"name": "Ground", "elevation": 0})));
+    let level = h
+        .app
+        .doc()
+        .elements()
+        .find(|e| matches!(e.body, ferro_core::model::ElementBody::Level(_)))
+        .map(|e| (e.id, e.label()))
+        .expect("a level");
+    super::view_cube::start_orient_to_plane(&mut h.app, &ctx);
+    assert!(super::view_cube::orient_pick(
+        &mut h.app,
+        &ctx,
+        Some(face),
+        Some(level.0)
+    ));
+    assert_eq!(last(&h), Some(format!("Oriented to level {}", level.1)));
+    // Nothing under the cursor: the pick keeps waiting, no "Oriented".
+    super::view_cube::start_orient_to_plane(&mut h.app, &ctx);
+    assert!(!super::view_cube::orient_pick(&mut h.app, &ctx, None, None));
+    assert!(last(&h).is_some_and(|m| !m.starts_with("Oriented")));
+    assert!(super::view_cube::orient_pending(&ctx));
+}

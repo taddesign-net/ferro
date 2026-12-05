@@ -1261,3 +1261,41 @@ mod soft_sides {
         }
     }
 }
+
+#[test]
+fn imprint_face_refusals_off_the_face_or_splitting_nothing_change_nothing() {
+    for (x, y) in [(0.0, 0.0), (5.0e6, 5.0e6)] {
+        let mut s = session();
+        let o = run(
+            &mut s,
+            "create_box",
+            json!({"origin": {"x": x, "y": y, "z": 0}, "width": 4000, "depth": 3000, "height": 1000}),
+        )
+        .unwrap();
+        let e: ElementId = serde_json::from_value(o.output["element"].clone()).unwrap();
+        let top = face_towards(&body(&s, e), [0.0, 0.0, 1.0]);
+        let before = serde_json::to_string(s.doc()).unwrap();
+        // 0.5 mm above the top at one end: refused, document unchanged.
+        let r = run(
+            &mut s,
+            "imprint_face",
+            json!({"element": e, "face": top, "points": [
+                {"x": x + 1500.0, "y": y, "z": 1000.0},
+                {"x": x + 1500.0, "y": y + 3000.0, "z": 1000.5}]}),
+        );
+        let f = r.unwrap_err();
+        assert_eq!(f[0].code, "ferro.geom.not_planar", "{x}: {f:?}");
+        assert_eq!(serde_json::to_string(s.doc()).unwrap(), before, "{x}");
+        // A line inside the top that reaches no edge splits nothing.
+        let r = run(
+            &mut s,
+            "imprint_face",
+            json!({"element": e, "face": top, "points": [
+                {"x": x + 1000.0, "y": y + 1000.0, "z": 1000.0},
+                {"x": x + 2000.0, "y": y + 2000.0, "z": 1000.0}]}),
+        );
+        let f = r.unwrap_err();
+        assert_eq!(f[0].code, "ferro.geom.degenerate", "{x}: {f:?}");
+        assert_eq!(serde_json::to_string(s.doc()).unwrap(), before, "{x}");
+    }
+}

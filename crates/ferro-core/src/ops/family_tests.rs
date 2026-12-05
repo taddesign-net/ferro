@@ -132,6 +132,9 @@ fn loadable_categories_of_adr_0015_place_as_family_instances() {
         ("Bench", Category::Site),
         ("Parking Space", Category::Parking),
         ("Oak", Category::Planting),
+        ("Fan Coil", Category::MechanicalEquipment),
+        ("Downlight", Category::LightingFixtures),
+        ("Panel Board", Category::ElectricalEquipment),
     ]
     .into_iter()
     .enumerate()
@@ -1551,4 +1554,104 @@ fn a_reload_whose_symbolic_lines_cannot_regenerate_is_refused() {
     assert_eq!(o.output["reloaded"], json!(true));
     s.undo().expect("undo");
     assert_eq!(snapshot(&s), before);
+}
+
+#[test]
+fn bundled_mep_families_connect_every_pipe_and_duct_connector_to_a_curve_of_its_size() {
+    use crate::math::Point3;
+    use crate::model::family::{builtin, BUILTIN_MEP_EQUIPMENT, BUILTIN_MEP_TERMINALS};
+    use crate::model::mep::{self, ConnectorDomain, ConnectorShape};
+    use crate::ops::{AnyCommand, ExecContext, SequentialIds};
+    use crate::{Document, Session};
+    let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+    let run = |s: &mut Session, tool: &str, args: Value| {
+        let cmd = AnyCommand::from_tool(tool, &args).expect("arguments");
+        s.execute(cmd, &ExecContext::user())
+            .unwrap_or_else(|e| panic!("{tool} {args}: {e:?}"))
+    };
+    let level = run(
+        &mut s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    )
+    .output["element"]
+        .clone();
+    let drainage = serde_json::to_value(super::mep_commands::drainage_pipe_segment()).unwrap();
+    let drainage = run(
+        &mut s,
+        "create_pipe_type",
+        json!({"name": "Drainage", "segments": [drainage]}),
+    )
+    .output["element"]
+        .clone();
+    let all = BUILTIN_MEP_TERMINALS.iter().chain(&BUILTIN_MEP_EQUIPMENT);
+    for (k, (_, name, text)) in all.enumerate() {
+        let pkg = builtin(text).expect("bundled family parses");
+        let o = run(
+            &mut s,
+            "load_family",
+            json!({"family": serde_json::to_value(&pkg).unwrap()}),
+        );
+        let types: Vec<ElementId> = serde_json::from_value(o.output["types"].clone()).unwrap();
+        for (j, (tid, t)) in types.iter().zip(&pkg.types).enumerate() {
+            let what = format!("{name} {}", t.name);
+            let at = Point3::new(3000.0 * j as f64, 6000.0 * k as f64, 3000.0);
+            let o = run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": tid, "point": at, "level": level}),
+            );
+            let e: ElementId = serde_json::from_value(o.output["element"].clone()).unwrap();
+            let cs = mep::connectors_of(s.doc(), s.doc().get(e).unwrap());
+            assert_eq!(
+                cs.len(),
+                pkg.family.mep.as_ref().unwrap().connectors.len(),
+                "{what}"
+            );
+            for c in cs {
+                if c.domain == ConnectorDomain::Electrical {
+                    // No wire curve to connect (ADR 0019 §3).
+                    assert_eq!(c.shape, ConnectorShape::None, "{what}");
+                    continue;
+                }
+                let end = c.origin + c.direction.as_vec() * 1000.0;
+                let (tool, size) = match (c.domain, c.shape) {
+                    (ConnectorDomain::Piping, ConnectorShape::Round { diameter }) => {
+                        ("create_pipe", json!({"diameter": diameter}))
+                    }
+                    (ConnectorDomain::Duct, ConnectorShape::Round { diameter }) => {
+                        ("create_duct", json!({"diameter": diameter}))
+                    }
+                    (ConnectorDomain::Duct, ConnectorShape::Rectangular { width, height }) => {
+                        ("create_duct", json!({"width": width, "height": height}))
+                    }
+                    other => panic!("{what}: connector {other:?}"),
+                };
+                let mut args = json!({"level": level, "points": [c.origin, end], "size": size,
+                                      "start": {"element": e, "connector": c.index}});
+                // Fixture drains run in PVC-U drainage pipe (M7-14.33): its sizes
+                // hold the TCVN 4474 drain diameters (75 too); a fan coil's
+                // condensate stays on the default pipe.
+                let fixture = pkg.family.category == Category::PlumbingFixtures;
+                if fixture && c.classification == Some(mep::SystemClassification::Sanitary) {
+                    args["type"] = drainage.clone();
+                }
+                let o = run(&mut s, tool, args);
+                assert!(
+                    o.warnings.is_empty(),
+                    "{what} {:?}: {:?}",
+                    c.name,
+                    o.warnings
+                );
+                let curve: ElementId =
+                    serde_json::from_value(o.output["curves"][0].clone()).unwrap();
+                assert_eq!(
+                    mep::resolve::connected_to(s.doc(), e, c.index),
+                    vec![(curve, 0)],
+                    "{what} {:?}",
+                    c.name
+                );
+            }
+        }
+    }
 }

@@ -563,6 +563,11 @@ egui [`Visuals`] built from a [`Theme`].
 The app side of the drawing tools (ADR 0038 §5): the state machines live in `ferro_interaction::tools`; this module applies them to `FerroApp`.
 
 
+### `ferro_app::tools::edge_editing`
+
+*Clean up*, *Make Faces* and *Unhide edges* on the edited Form (ADR 0030 amendment 4 §5): each one command and one undo step.
+
+
 ### `ferro_app::tools::family_edit`
 
 Family freeform editing (ADR 0030 amendment 3 §11): editing an instance of a parametric family first warns once (`Interaction` asks; its *Continue* makes the family Direct and edits the instance).
@@ -1131,6 +1136,7 @@ The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the 
 - const `WIDTH` — Width of the strip, points.
 - fn `drawing_enabled` — Drawing tools are enabled while a Form or a parametric element that converts to Direct is edited, or nothing is selected.
 - fn `tool_drawable` — Whether `k` can start: drawing tools per [`drawing_enabled`], Push/Pull also while editing.
+- fn `drawable` — The [`tool_drawable`] rule: a drawing tool starts when drawing is
 - fn `frame` — Frame of the strip: the panel colour with a hairline on the right.
 - fn `icon_button` — Draw one square icon button; `selected` paints the accent background.
 - fn `tool_strip` — Draw the Tool Strip into `ui` (the left side of the Viewport tab).
@@ -1227,6 +1233,7 @@ The View Cube (glossary, ADR 0010 §6, ADR 0028), in a corner of the viewport si
 - fn `orient_pick` — The viewport click of an *Orient to a Plane* pick: `snap` is what lies
 - fn `start_save_view` — *Save View*: ask for a name, then create a 3D view from the screen.
 - fn `open_options` — *Options…*: the cube's options window.
+- fn `close_options` — Close the cube's options window (its ✕, Esc).
 - fn `cube_box` — The screen rect the View Cube's box (cube, ring, Home and menu buttons,
 - fn `view_cube` — Draw the View Cube in its corner of `viewport_rect` and
 - fn `orbit_about` — Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
@@ -2338,6 +2345,9 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - const `BUILTIN_FURNITURE` — The bundled furniture compiled in, as `(name, .ffa text)` of
 - const `BUILTIN_CASEWORK` — The bundled casework compiled in, as `(name, .ffa text)` of
 - const `BUILTIN_ACCESSORIES` — The bundled MEP accessories compiled in, as `(folder, name, .ffa text)`
+- const `BUILTIN_MEP_TERMINALS` — The bundled MEP terminals and plumbing fixtures compiled in, as
+- const `BUILTIN_MEP_EQUIPMENT` — The bundled MEP equipment and lighting fixtures compiled in, as
+- const `BUILTIN_VN_PACK` — The Vietnam pack compiled in (D-67), as `(folder, name, .ffa text)` of
 - fn `builtin` — A built-in family package parsed from its `.ffa` text; `None` only if
 - fn `basic_door` — The built-in Basic Door.
 - fn `basic_window` — The built-in Basic Window.
@@ -2523,7 +2533,7 @@ Joins (ADR 0004 §5, M5-5.2; Foundation §3.8): wall-end joins and geometry join
 
 MEP (ADR 0019): connectors, MEP curves and their types, systems, connectors on families with the built-in fittings, automatic fittings at nodes and connected elements that follow a move.
 
-- fn `is_connector_category` — `true` for categories whose families may carry connectors: the MEP
+- fn `is_connector_category` — `true` for categories whose families may carry connectors (ADR 0019
 - fn `is_system_category` — `true` for the three MEP system categories.
 - fn `connectors_of` — The connectors of any element (ADR 0019 §3): an MEP curve's two ends, a
 - fn `check_connection` — Check an MEP connection row against `doc` (ADR 0019 §5): a `connect`
@@ -3285,6 +3295,7 @@ MEP commands (ADR 0019 §9): pipes, ducts, cable trays, conduits and flex curves
 - fn `default_type_name` — Default name of the type created on demand for a curve category and
 - fn `default_size` — Default size of a new curve of this category and shape (mm).
 - fn `default_pipe_segment` — Steel pipe segment (ISO 65 medium): DN 15 to DN 300 with outer and
+- fn `drainage_pipe_segment` — Drainage pipe segment (PVC-U): nominal diameters 50 to 150 (50, 75
 - fn `default_conduit_segment` — Conduit sizes 16 to 50 mm.
 - fn `builtin_routing` — Routing preferences that use the built-in fittings of the category and
 - fn `noun` — The command noun of a curve category (`pipe`, `duct`, …).
@@ -3817,9 +3828,9 @@ Drawing tools (D-72): headless state machines. Each tool previews by evaluating 
 - struct `ToolState` — A running tool: its kind, options, drawing method and picks (D-72 state machine).
 - fn `distance_along` — Signed distance along `normal` from `start` that a face drag sets (mm),
 - enum `RefMark` — A face, edge or point reference of Align or Mirror, to highlight.
-- fn `align_edge_normal`
+- fn `align_edge_normal` — Unit normal of the Align plane through edge `rp` + t·`d` (mm) for `target`; `None` if `d` is zero.
 - fn `ToolState::new` — A fresh tool of `kind` with default options and no picks.
-- fn `ToolState::held` — A drag of this tool is held (press seen, release not yet).
+- fn `ToolState::held`
 - fn `ToolState::set_held` — The press of a drag was taken (`true`) or its release (`false`).
 - fn `ToolState::cancel_held` — Esc while the button is held: drop the picks of this use, keep the
 - fn `ToolState::fresh` — A new state of the same tool that keeps what the user set: options,
@@ -3948,6 +3959,18 @@ The drawing methods of the BIM element tools (ADR 0012 §9-§11), in Tab order, 
 
 Foundation drawing methods (ADR 0015 §5): isolated footings by a click or at grid intersections, wall foundations by picking walls, foundation slabs by a sketch or by clicking inside walls; each builds `create_foundation`.
 
+
+### `ferro_interaction::tools::eraser`
+
+Eraser (`docs/tools/eraser.md`): a click or a stroke deletes elements; with Ctrl, Shift or both it softens, hides or un-softens Form edges (ADR 0030 amendment 4 §5). One command per stroke.
+
+- enum `EraseMode` — What an Eraser stroke does, from the modifiers held at its press.
+- fn `EraseMode::of` — The mode for Ctrl (`ctrl`, Cmd on macOS) and Shift held.
+- struct `Stroke` — The picks of one click or stroke of the Eraser.
+- fn `Stroke::new` — An empty stroke in `mode`.
+- fn `Stroke::add` — Add what the snap `s` is on: its element, or its edge of a Form.
+- fn `Stroke::command` — The one command the stroke sends; `None` when it picked nothing.
+- fn `Stroke::event` — The stroke's command as a tool event.
 
 ### `ferro_interaction::tools::family_edit`
 
@@ -4743,6 +4766,19 @@ Section cut of a mesh by a plane.
 
 - fn `section_segments` — Segments (mm) where the plane through `p` with normal `n` crosses the
 
+### `ferro_scene::symbolic`
+
+Symbolic lines of family instances in plan and section views (ADR 0013 amendment *symbolic lines* §5).
+
+- enum `SymbolicView` — Where a view draws symbolic lines; 3D views draw none.
+- fn `SymbolicView::of` — The symbolic-line view of `view`; `level_elevation_mm` places a
+- struct `SymbolicSegment` — One straight piece of a drawn symbolic line, in model mm.
+- struct `SymbolicLines` — The placed symbolic lines of every family instance of a document at
+- fn `SymbolicLines::sync` — Move to `doc` at `detail`. Returns whether any instance's lines
+- fn `SymbolicLines::revision` — Increases whenever a sync changed any instance's lines.
+- fn `SymbolicLines::segments` — The pieces `view` draws, in element order, skipping elements for
+- fn `parallel` — `a` ∥ `b` (either sense) within `ANGLE_TOL`; a zero vector never is.
+
 ### `ferro_scene::work_plane`
 
 The *Show Work Plane* grid (ADR 0037 §1): the active view's work plane drawn as a light grid over the part of it the view can see. View geometry only: never a draw record, so never picked or snapped.
@@ -4972,6 +5008,7 @@ Inference engine (D-60): finds the point the user means under the cursor.
 - struct `SnapLine` — An infinite line through `origin` along `dir`: a `ReferenceLine`, or a
 - struct `SnapScene` — Snappable geometry extracted from a document.
 - fn `SnapScene::from_document` — Build from every element with geometry and every model curve except
+- fn `SnapScene::from_document_editing` — [`SnapScene::from_document`] while `editing` is edited: the hidden
 - fn `SnapScene::add_reference_plane` — Add a reference plane of `element`: its line along `x_dir` through
 - fn `SnapScene::add_curves` — Add the curves of one model curve chain of `element`.
 - fn `SnapScene::raycast` — Nearest face hit along the ray: (t, triangle index).

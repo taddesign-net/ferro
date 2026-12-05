@@ -1,0 +1,230 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "1c5ba49a-969e-8842-bfe5-4be0fb06d916",
+    "name": "Ferro Panel Board",
+    "category": "electrical_equipment",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 300.0,
+        "max": 1200.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0,
+        "min": 100.0,
+        "max": 400.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 800.0,
+        "min": 400.0,
+        "max": 2000.0
+      },
+      {
+        "name": "Mounting height",
+        "key": "family.mounting_height",
+        "uid": "5630748d-ccfa-8230-8a46-6dd8b7c37005",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1200.0,
+        "min": 0.0,
+        "max": 2000.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "body_coarse",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2",
+            "0mm"
+          ],
+          [
+            "[Width] / 2",
+            "0mm"
+          ],
+          [
+            "[Width] / 2",
+            "[Depth]"
+          ],
+          [
+            "-[Width] / 2",
+            "[Depth]"
+          ]
+        ],
+        "start": "[Mounting height]",
+        "end": "[Mounting height] + [Height]",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "enclosure",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2",
+            "0mm"
+          ],
+          [
+            "[Width] / 2",
+            "0mm"
+          ],
+          [
+            "[Width] / 2",
+            "[Depth] - 11mm"
+          ],
+          [
+            "-[Width] / 2",
+            "[Depth] - 11mm"
+          ]
+        ],
+        "start": "[Mounting height]",
+        "end": "[Mounting height] + [Height]",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "door",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-[Width] / 2 + 5mm",
+            "[Depth] - 10mm"
+          ],
+          [
+            "[Width] / 2 - 5mm",
+            "[Depth] - 10mm"
+          ],
+          [
+            "[Width] / 2 - 5mm",
+            "[Depth]"
+          ],
+          [
+            "-[Width] / 2 + 5mm",
+            "[Depth]"
+          ]
+        ],
+        "start": "[Mounting height] + 5mm",
+        "end": "[Mounting height] + [Height] - 5mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "handle",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "[Width] / 2 - 60mm",
+            "[Depth] + 1mm"
+          ],
+          [
+            "[Width] / 2 - 40mm",
+            "[Depth] + 1mm"
+          ],
+          [
+            "[Width] / 2 - 40mm",
+            "[Depth] + 25mm"
+          ],
+          [
+            "[Width] / 2 - 60mm",
+            "[Depth] + 25mm"
+          ]
+        ],
+        "start": "[Mounting height] + 0.45 * [Height]",
+        "end": "[Mounting height] + 0.55 * [Height]",
+        "detail": [
+          "fine"
+        ]
+      }
+    ],
+    "mep": {
+      "connectors": [
+        {
+          "name": "power",
+          "domain": "electrical",
+          "shape": "none",
+          "origin": [
+            "0mm",
+            "[Depth] / 2",
+            "[Mounting height] + [Height]"
+          ],
+          "direction": "+z",
+          "size": {},
+          "flow": "bidirectional",
+          "classification": "power"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "400 × 600 × 150",
+      "values": {
+        "Depth": 150.0,
+        "Height": 600.0,
+        "Width": 400.0
+      }
+    },
+    {
+      "name": "600 × 800 × 200",
+      "values": {
+        "Depth": 200.0,
+        "Height": 800.0,
+        "Width": 600.0
+      }
+    },
+    {
+      "name": "800 × 1200 × 250",
+      "values": {
+        "Depth": 250.0,
+        "Height": 1200.0,
+        "Width": 800.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACGklEQVR42u3dy9GCMBSGYTtzlyL+vStn0oIzzFAAGzuwBpeuKMNaIhgvCBEJxn/IOe+XBvwekBjksloRQggh5FcxO+PMTnN5V7qNU4hwL19fx0EXQlt+8yhfvyKczFrRlq91IYyXF44wrbxQhLjy4hD8Ie8QWV8QQvPx2xJ6EXx9xQjGHd02AULdHEWyRDDu3AzFCB7Aj0ojQhdAJUIfQB1CCEAVwjuAxAjLXUyPAahA+AQgHmEKwBChlIMwFaCPYKQgxACkRsgSIAXC7UxzvgDfIPhtb90+d4DhEqqMKL+XARAzRb6WFwQwZYoclhcGMHZMCJcXCBBCaMv/uSJQXihAH+F9ecEA3dnBjtQXDdDuBxYAAAAAAAAAAAAAAAAAAAAAAABYNIA/gVFpBdg+zt8ZnQDPM3hqAc7NXuD/rFILUAEAAAAAaAcotAI8L3LY6v0pXDXjyGIIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARfIHFUDbBuH6qZGiEjgN8gZAZwY9ilQ8gSICVCtgCpELIGSIGQPcC3CCIA7ghzbqYRAzAXQRTAHARxALEIIgFiEMQCTEUQDXBDOI0hfAaweQM8l1DVDAC77EctRyIEvw7vAay8d9SEjglhACv3LUV9hCGAlf+eqi5CF6DQUL4/O9wBiust2UrKv84Oj6GrfAeh3Rd0lieEEEL+JxfIMeGAAQcdEQAAAABJRU5ErkJggg=="
+}

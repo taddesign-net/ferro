@@ -319,7 +319,7 @@ pub fn list() -> Vec<Value> {
         tool("set_floor", "Change a floor's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value.",
             json!({"floor": id("Floor id"), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["floor"]),
         // SketchUp-style Form editing.
-        tool("imprint_face", "Draw on a face of a Form (lines or a closed shape on the face plane): the face splits, like drawing on a face in SketchUp. Give exactly one of `points` (a polyline, `closed` closes it) or `curves` (lines and arcs end to end; each arc stays one curve edge, smooth when pulled). Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole), and curve_edges. Fails with ferro.model.invalid_curve_input (a curve not {start, end, mid?}), ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve or ferro.geom.degenerate.",
+        tool("imprint_face", "Draw on a face of a Form (lines or a closed shape on the face plane): the face splits, like drawing on a face in SketchUp. Give exactly one of `points` (a polyline, `closed` closes it) or `curves` (lines and arcs end to end; each arc stays one curve edge, smooth when pulled). Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole), and curve_edges. Fails with ferro.model.invalid_curve_input (a curve not {start, end, mid?}), ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve, ferro.geom.not_planar (a point or curve off the face's plane) or ferro.geom.degenerate (the line or curve does not split the face).",
             json!({"element": id("Form id"), "face": id("Face id"), "points": {"type":"array","items": point("Point on the face"), "minItems": 2}, "closed": {"type":"boolean","description":"points: close the polyline back to the first point"}, "curves": model_curve::curves_prop(), "segments": {"type":"integer","minimum":3,"maximum":360,"description":"Facets per full turn for arcs in curves"}}), &["element", "face"]),
         tool("create_circle", "Draw a circle (segments, default 24). With element + face it is drawn on that face; otherwise a new circular face (normal defaults to up). Pulling it gives a smooth cylinder.",
             json!({"center": point("Centre"), "radius": length(), "normal": point("Normal direction"), "segments": {"type":"integer","minimum":3,"maximum":360}, "element": id("Form id"), "face": id("Face id"), "level": id("Optional level id"), "name": {"type":"string"}}), &["center", "radius"]),
@@ -1754,6 +1754,7 @@ mod tests {
         let fams = r["families"].as_array().unwrap();
         let doors = ferro_core::model::family::BUILTIN_DOORS_WINDOWS
             .iter()
+            .chain(&ferro_core::model::family::BUILTIN_VN_PACK)
             .filter(|(folder, _, _)| *folder == "doors")
             .count();
         assert_eq!(fams.len(), doors, "the user door replaces Basic Door: {r}");
@@ -2194,6 +2195,20 @@ mod tests {
         .expect("handled")
         .unwrap_err();
         assert_eq!(r["failures"][0]["code"], "ferro.model.wrong_type", "{r}");
+    }
+
+    /// M7-24.12.13: the `imprint_face` description lists the codes the
+    /// command returns for an off-plane point and a line that splits nothing.
+    #[test]
+    fn imprint_face_description_lists_not_planar_and_degenerate() {
+        let t = list()
+            .into_iter()
+            .find(|t| t["name"] == "imprint_face")
+            .expect("imprint_face");
+        let d = t["description"].as_str().unwrap_or_default();
+        for code in ["ferro.geom.not_planar", "ferro.geom.degenerate"] {
+            assert!(d.contains(code), "{code} missing: {d}");
+        }
     }
 
     /// `imprint_face` `curves` as {start, end, mid?}: the arc splits the top

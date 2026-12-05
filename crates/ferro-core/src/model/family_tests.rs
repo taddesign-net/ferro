@@ -1252,3 +1252,351 @@ fn bundled_sliding_door_draws_an_arrow_along_the_moving_leafs_track() {
         }
     }
 }
+
+/// Every combination of the min and max of a family's type length
+/// parameters, plus its catalog types.
+fn types_and_extremes(pkg: &FamilyPackage) -> Vec<(String, FamilyInputs)> {
+    let def = &pkg.family;
+    let mut cases: Vec<(String, FamilyInputs)> = pkg
+        .types
+        .iter()
+        .map(|t| (t.name.clone(), catalog_inputs(def, t)))
+        .collect();
+    let ranged: Vec<(String, f64, f64)> = def
+        .parameters
+        .iter()
+        .filter(|p| p.scope == ParameterScope::Type)
+        .filter_map(|p| {
+            let mm = |v: &FamilyValue| value_of(p, v).ok().and_then(|e| e.mm());
+            Some((p.key.clone(), mm(p.min.as_ref()?)?, mm(p.max.as_ref()?)?))
+        })
+        .collect();
+    for corner in 0..1u32 << ranged.len() {
+        let mut i = FamilyInputs::default();
+        for (k, (key, lo, hi)) in ranged.iter().enumerate() {
+            let v = if corner >> k & 1 == 0 { *lo } else { *hi };
+            i.type_values.extend(with_type(key, v).type_values);
+        }
+        cases.push((format!("extreme {corner:b}"), i));
+    }
+    cases
+}
+
+/// `true` when `p` lies on a planar face of `body` whose outward normal is
+/// `dir`, inside the face's bounds.
+fn on_face_facing(body: &crate::topo::Body, p: Point3, dir: Vec3) -> bool {
+    body.face_ids().any(|f| {
+        let (Ok(n), Ok(pts)) = (body.face_normal(f), body.face_points(f)) else {
+            return false;
+        };
+        if n.as_vec().dot(dir) < 1.0 - 1e-9 || pts.is_empty() {
+            return false;
+        }
+        let on_plane = tol::eq_len((p - pts[0]).dot(n.as_vec()), 0.0);
+        let within = |a: fn(&Point3) -> f64| {
+            let lo = pts.iter().map(a).fold(f64::INFINITY, f64::min);
+            let hi = pts.iter().map(a).fold(f64::NEG_INFINITY, f64::max);
+            a(&p) > lo - tol::VERTEX_TOL && a(&p) < hi + tol::VERTEX_TOL
+        };
+        on_plane && within(|q| q.x) && within(|q| q.y) && within(|q| q.z)
+    })
+}
+
+#[test]
+fn bundled_terminals_and_fixtures_flex_all_types_and_extremes_with_their_connectors_on_the_body() {
+    use crate::model::mep::{fitting, ConnectorDomain, FlowDirection, SystemClassification};
+    for (folder, name, text) in BUILTIN_MEP_TERMINALS.iter().chain(&BUILTIN_MEP_EQUIPMENT) {
+        let pkg = builtin(text).unwrap_or_else(|| panic!("{name} parses"));
+        let def = &pkg.family;
+        def.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        let (category, host) = match *folder {
+            "mep/air_terminals" => (Category::AirTerminals, FamilyHost::WorkPlane),
+            "mep/sprinklers" => (Category::Sprinklers, FamilyHost::WorkPlane),
+            "mep/mechanical_equipment" => (Category::MechanicalEquipment, FamilyHost::Level),
+            "mep/lighting_fixtures" => (Category::LightingFixtures, FamilyHost::WorkPlane),
+            "mep/electrical_equipment" => (Category::ElectricalEquipment, FamilyHost::Level),
+            _ => (Category::PlumbingFixtures, FamilyHost::Level),
+        };
+        assert_eq!((def.category, def.host), (category, host), "{name}");
+        let mep = def.mep.as_ref().expect("connectors");
+        assert!(
+            !mep.connectors.is_empty() && mep.part_type.is_none(),
+            "{name}"
+        );
+        for c in &mep.connectors {
+            let want: &[ConnectorDomain] = match category {
+                Category::AirTerminals => &[ConnectorDomain::Duct],
+                Category::MechanicalEquipment => &[ConnectorDomain::Duct, ConnectorDomain::Piping],
+                Category::LightingFixtures | Category::ElectricalEquipment => {
+                    &[ConnectorDomain::Electrical]
+                }
+                _ => &[ConnectorDomain::Piping],
+            };
+            assert!(want.contains(&c.domain), "{name} {}", c.name);
+            let electrical = c.domain == ConnectorDomain::Electrical;
+            let both = c.flow == FlowDirection::Bidirectional;
+            assert_eq!(both, electrical, "{name} {}", c.name);
+            let none = c.shape == fitting::ConnectorShapeKind::None;
+            assert_eq!(none, electrical, "{name} {}", c.name);
+            assert!(c.classification.is_some(), "{name} {}", c.name);
+        }
+        assert!(pkg.types.len() >= 2, "{name}");
+        for (case, inputs) in types_and_extremes(&pkg) {
+            let mut faces = Vec::new();
+            for detail in [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine] {
+                let what = format!("{name} {case} {detail:?}");
+                let r = regenerate_family(def, &inputs, detail, None)
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                assert!(r.body.is_closed(), "{what}");
+                r.body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                let local = fitting::local_directions(def, &inputs).expect("connectors");
+                for ((o, d), c) in local.iter().zip(&mep.connectors) {
+                    assert!(
+                        on_face_facing(&r.body, *o, d.as_vec()),
+                        "{what}: connector {} at {o:?} sits on a face facing {d:?}",
+                        c.name
+                    );
+                }
+                faces.push(r.body.face_ids().count());
+            }
+            assert!(
+                faces[0] < faces[1] && faces[1] < faces[2],
+                "{name} {case}: each level adds parts {faces:?}"
+            );
+        }
+    }
+    let class = |name: &str, c: &str| {
+        let text = BUILTIN_MEP_TERMINALS
+            .iter()
+            .chain(&BUILTIN_MEP_EQUIPMENT)
+            .find(|f| f.1 == name)
+            .expect(name)
+            .2;
+        let def = builtin(text).expect(name).family;
+        let m = def.mep.expect("connectors");
+        let c = m.connectors.into_iter().find(|x| x.name == c).expect(c);
+        (c.flow, c.classification)
+    };
+    use FlowDirection::{In, Out};
+    use SystemClassification as S;
+    assert_eq!(class("supply_diffuser", "supply"), (In, Some(S::SupplyAir)));
+    assert_eq!(class("return_grille", "return"), (Out, Some(S::ReturnAir)));
+    assert_eq!(
+        class("pendent_sprinkler", "inlet"),
+        (In, Some(S::FireProtectionWet))
+    );
+    assert_eq!(class("wc", "waste"), (Out, Some(S::Sanitary)));
+    assert_eq!(class("sink", "hot_water"), (In, Some(S::DomesticHotWater)));
+    assert_eq!(class("floor_drain", "outlet"), (Out, Some(S::Sanitary)));
+    assert_eq!(
+        class("fan_coil_unit", "supply_air"),
+        (Out, Some(S::SupplyAir))
+    );
+    assert_eq!(
+        class("fan_coil_unit", "return_air"),
+        (In, Some(S::ReturnAir))
+    );
+    assert_eq!(
+        class("air_handling_unit", "chilled_water_supply"),
+        (In, Some(S::SupplyHydronic))
+    );
+    assert_eq!(
+        class("air_handling_unit", "chilled_water_return"),
+        (Out, Some(S::ReturnHydronic))
+    );
+    let both = FlowDirection::Bidirectional;
+    assert_eq!(
+        class("recessed_panel_light", "power"),
+        (both, Some(S::Lighting))
+    );
+    assert_eq!(class("panel_board", "power"), (both, Some(S::Power)));
+}
+
+#[test]
+fn bundled_sprinklers_hang_below_or_stand_above_their_inlet() {
+    for (name, below) in [("pendent_sprinkler", true), ("upright_sprinkler", false)] {
+        let text = BUILTIN_MEP_TERMINALS
+            .iter()
+            .find(|f| f.1 == name)
+            .expect(name)
+            .2;
+        let def = builtin(text).expect(name).family;
+        let inputs = FamilyInputs::default();
+        let b = regenerate_family(&def, &inputs, DetailLevel::Fine, None)
+            .expect("regenerates")
+            .body
+            .bounding_box()
+            .expect("bounds");
+        let (o, d) = crate::model::mep::fitting::local_directions(&def, &inputs).expect("inlet")[0];
+        assert!(tol::eq_len(o.z, 0.0), "{name}: inlet at the origin");
+        if below {
+            assert!(
+                tol::eq_len(b.max.z, 0.0) && b.min.z < -50.0,
+                "{name}: {b:?}"
+            );
+            assert!(d.as_vec().is_almost_equal(Vec3::Z), "{name}: pipe above");
+        } else {
+            assert!(tol::eq_len(b.min.z, 0.0) && b.max.z > 50.0, "{name}: {b:?}");
+            assert!(d.as_vec().is_almost_equal(-Vec3::Z), "{name}: pipe below");
+        }
+    }
+}
+
+#[test]
+fn bundled_fixture_drains_follow_tcvn_4474_and_nothing_else_claims_a_standard() {
+    let size = |def: &FamilyDefinition, values: &BTreeMap<String, FamilyValue>, n: &str| {
+        let p = def.parameter(n).expect(n);
+        let v = values.get(n).or(p.default.as_ref()).expect("a value");
+        value_of(p, v).ok().and_then(|e| e.mm()).expect("a length")
+    };
+    for (folder, name, text) in BUILTIN_MEP_TERMINALS.iter().chain(&BUILTIN_MEP_EQUIPMENT) {
+        let pkg = builtin(text).expect(name);
+        let def = &pkg.family;
+        if *folder != "plumbing" {
+            assert!(def.standards.is_empty(), "{name}: nominal sizes");
+            continue;
+        }
+        assert_eq!(def.standards, ["TCVN 4474:1987"], "{name}");
+        let (param, allowed): (&str, &[f64]) = match *name {
+            "sink" => ("Waste diameter", &[50.0]),
+            "wc" => ("Waste diameter", &[100.0]),
+            _ => ("Outlet diameter", &[50.0, 75.0, 100.0]),
+        };
+        let empty = BTreeMap::new();
+        let all = pkg.types.iter().map(|t| &t.values).chain([&empty]);
+        for values in all {
+            let d = size(def, values, param);
+            assert!(
+                allowed.iter().any(|a| tol::eq_len(*a, d)),
+                "{name}: {param} {d} is a TCVN 4474 drain size"
+            );
+        }
+    }
+}
+
+#[test]
+fn vn_pack_types_defaults_and_bounds_meet_the_standards_their_family_names() {
+    let standard = |name: &str| {
+        BUILTIN_DOORS_WINDOWS
+            .iter()
+            .find(|f| f.1 == name)
+            .map(|f| builtin(f.2).expect("standard family").family)
+            .expect(name)
+    };
+    for (_, file, text) in BUILTIN_VN_PACK {
+        let name = if file == "single_door" {
+            "basic_door"
+        } else {
+            file
+        };
+        let pkg = builtin(text).unwrap_or_else(|| panic!("{name} parses"));
+        let def = &pkg.family;
+        def.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        assert!(!def.standards.is_empty(), "{name} names a standard");
+        let base = standard(name);
+        assert_ne!(def.uid, base.uid, "{name}: its own uid");
+        assert_eq!(
+            (&def.forms, &def.symbolic_lines, &def.host_cut, def.category),
+            (
+                &base.forms,
+                &base.symbolic_lines,
+                &base.host_cut,
+                base.category
+            ),
+            "{name}: the standard family's geometry"
+        );
+        let door = def.category == Category::Doors;
+        let length = |n: &str, v: Option<&FamilyValue>| {
+            let p = def.parameter(n).expect(n);
+            value_of(
+                p,
+                v.unwrap_or_else(|| panic!("{name}: {n} has a value, min and max")),
+            )
+            .ok()
+            .and_then(|e| e.mm())
+            .expect("a length")
+        };
+        let bound = |n: &str| {
+            let p = def.parameter(n).expect(n);
+            (
+                length(n, p.default.as_ref()),
+                length(n, p.min.as_ref()),
+                length(n, p.max.as_ref()),
+            )
+        };
+        let ((w0, w_lo, w_hi), (h0, h_lo, h_hi)) = (bound("Width"), bound("Height"));
+        let leaf = def
+            .parameter("Leaf thickness")
+            .map_or(0.0, |p| length("Leaf thickness", p.default.as_ref()));
+        let mut cases: Vec<(String, f64, f64)> = pkg
+            .types
+            .iter()
+            .map(|t| {
+                let (w, h) = (
+                    length("Width", t.values.get("Width")),
+                    length("Height", t.values.get("Height")),
+                );
+                (t.name.clone(), w, h)
+            })
+            .collect();
+        cases.push(("default".into(), w0, h0));
+        for (w, h) in [(w_lo, h_lo), (w_lo, h_hi), (w_hi, h_lo), (w_hi, h_hi)] {
+            cases.push((format!("bound {w} × {h}"), w, h));
+        }
+        for (case, w, h) in cases {
+            let what = format!("{} {case}", def.name);
+            let mut inputs = with_type("ferro.family.width", w);
+            inputs
+                .type_values
+                .extend(with_type("ferro.family.height", h).type_values);
+            let frame = 50.0_f64.min(w / 4.0).min(h / 4.0);
+            let clear_height = h - frame;
+            // Clear width with the leaves open (QCVN 06 §3.2.9): a swing leaf at 90°
+            // takes its thickness; a double door counts its one opening leaf (jamb to
+            // the middle); a sliding leaf covers the other half less the lap.
+            let clear_width = match name {
+                "basic_door" => w - 2.0 * frame - leaf,
+                "double_swing_door" => w / 2.0 - frame - leaf,
+                "sliding_door" => (w - 2.0 * frame) / 2.0 - 25.0_f64.min(w / 20.0),
+                _ => 0.0,
+            };
+            for s in &def.standards {
+                let ok = match (s.as_str(), door) {
+                    ("QCVN 06:2022/BXD", true) => clear_width >= 800.0 && clear_height >= 1900.0,
+                    ("QCVN 10:2024/BXD", true) => clear_width >= 800.0,
+                    ("TCVN 9366-2:2012", true) => w <= 2000.0 && h <= 2400.0,
+                    ("TCVN 9366-2:2012", false) => {
+                        w <= 1600.0 && h <= 1800.0 && 2.0 * (w + h) <= 8800.0
+                    }
+                    other => panic!("{what}: no check for {other:?}"),
+                };
+                assert!(ok, "{what}: {s} (clear {clear_width} × {clear_height})");
+            }
+            for detail in [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine] {
+                let r = regenerate_family(def, &inputs, detail, None)
+                    .unwrap_or_else(|e| panic!("{what} {detail:?}: {e:?}"));
+                assert!(r.body.is_closed(), "{what} {detail:?}");
+                r.body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{what} {detail:?}: {e:?}"));
+                let c = r.cut.expect("host cut");
+                assert!(
+                    tol::eq_len(c.x1 - c.x0, w) && tol::eq_len(c.z1 - c.z0, h),
+                    "{what}: the opening is Width × Height"
+                );
+            }
+        }
+        if name == "basic_door" {
+            let entrance = pkg
+                .types
+                .iter()
+                .any(|t| length("Width", t.values.get("Width")) - 100.0 - leaf >= 900.0);
+            assert!(
+                entrance,
+                "a type for an accessible entrance (QCVN 10 §2.3.1)"
+            );
+        }
+    }
+}

@@ -77,6 +77,9 @@ pub struct ScriptRun {
     opens: u32,
     /// The pointer and the button held across steps.
     hold: hold::Hold,
+    /// The folded Ribbon group (`group:<caption>`) a `click_registry` step
+    /// opened to reach its entry; the step runs again once it is open.
+    unfolded: Option<String>,
 }
 
 /// Frame times recorded between `perf_start` and `perf_report`.
@@ -183,6 +186,7 @@ impl ScriptRun {
             hold_until: None,
             opens: 0,
             hold: hold::Hold::default(),
+            unfolded: None,
         }
     }
 
@@ -336,6 +340,7 @@ impl ScriptRun {
         let mac = cfg!(target_os = "macos");
         let mods = |m: &[String]| step::modifiers(m, mac);
         let drawn = |id: &str| crate::ui::drawn::rect_of(ctx, id);
+        let mut via = None;
         if let Some(e) = self.hold.blocks(kind) {
             self.result(i, kind, Err(e));
             return false;
@@ -440,17 +445,26 @@ impl ScriptRun {
                     return true;
                 }
                 self.invoked = None;
-                match crate::ui::drawn::covered_by(ctx, id) {
-                    Some(over) => Err(format!("`{id}` is covered by window {over:?}")),
-                    None => crate::ui::drawn::rect_of(ctx, id)
-                        .map(|r| {
-                            step::click(
-                                r.center(),
-                                egui::PointerButton::Primary,
-                                Default::default(),
-                            )
-                        })
-                        .ok_or_else(|| format!("`{id}` is not on screen")),
+                let click = |r: egui::Rect| {
+                    step::click(r.center(), egui::PointerButton::Primary, Default::default())
+                };
+                let opened = self.unfolded.take();
+                match (crate::ui::drawn::covered_by(ctx, id), drawn(id)) {
+                    (Some(over), _) => Err(format!("`{id}` is covered by window {over:?}")),
+                    (None, Some(r)) => {
+                        via = opened;
+                        Ok(click(r))
+                    }
+                    (None, None) => match (opened, folded_group(app, ctx, id)) {
+                        (Some(g), _) => Err(format!("`{id}` is not on screen after opening `{g}`")),
+                        (None, Some((g, r))) => {
+                            self.push(click(r), SETTLE_FRAMES);
+                            self.unfolded = Some(g);
+                            self.next = i;
+                            return false;
+                        }
+                        (None, None) => Err(format!("`{id}` is not on screen")),
+                    },
                 }
             }
             Step::Hover { id } => crate::ui::drawn::rect_of(ctx, id)
@@ -573,7 +587,10 @@ impl ScriptRun {
                     Step::Pinch { settle, .. } => settle.unwrap_or(SETTLE_FRAMES),
                     _ => SETTLE_FRAMES,
                 };
-                let what = describe(s);
+                let what = match via {
+                    Some(g) => format!("{} via {g}", describe(s)),
+                    None => describe(s),
+                };
                 self.push(frames, settle);
                 self.result(i, kind, Ok(what));
             }
@@ -808,6 +825,21 @@ pub fn copy_name(name: &Path, n: u32) -> PathBuf {
         Some(e) => PathBuf::from(format!("{stem}-{n}.{}", e.to_string_lossy())),
         None => PathBuf::from(format!("{stem}-{n}")),
     }
+}
+
+/// The folded group of the shown Ribbon tab that holds entry `id`: its
+/// drawn key (`group:<caption>`) and rect, when it is on screen and clear.
+fn folded_group(app: &FerroApp, ctx: &egui::Context, id: &str) -> Option<(String, egui::Rect)> {
+    crate::ui::registry::groups_of(app.ribbon.tab)
+        .iter()
+        .filter(|g| g.slots.iter().any(|s| s.ids().contains(&id)))
+        .map(|g| crate::ui::drawn::group_key(g.caption))
+        .find_map(|k| {
+            let r = crate::ui::drawn::rect_of(ctx, &k)?;
+            crate::ui::drawn::covered_by(ctx, &k)
+                .is_none()
+                .then_some((k, r))
+        })
 }
 
 /// The latest status message, for a failed command or open.
