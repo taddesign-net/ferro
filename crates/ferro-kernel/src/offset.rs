@@ -3,9 +3,11 @@
 //! Ferro lineage.
 
 use crate::record::{body_to_record, record_faces};
-use crate::solidcore_kernel::{failed, fixes, from_solidcore, on_kernel_thread, sources};
+use crate::solidcore_kernel::{
+    failed, fixes, from_solidcore, near_origin, on_kernel_thread, sources,
+};
 use ferro_core::algo::{assemble_kernel_result, FaceSource, KernelError, KernelFace, KernelResult};
-use ferro_core::math::{tol, Transform, Vec3};
+use ferro_core::math::{tol, Transform};
 use ferro_core::topo::{Body, FaceId};
 use solidcore_ops::history::{recorded, Made};
 
@@ -29,13 +31,8 @@ pub(crate) fn thicken_faces(
         )));
     }
     // solidcore refuses offsets 5 km out as having no room: offset near the
-    // origin, moved by whole metres so the move is exact, and move back.
-    let to = body.bounding_box().map_or(Vec3::new(0.0, 0.0, 0.0), |b| {
-        let m = |x: f64| (x / 1000.0).round() * 1000.0;
-        Vec3::new(m(b.min.x), m(b.min.y), m(b.min.z))
-    });
-    let mut near = body.clone();
-    near.transform(&Transform::translation(-to));
+    // origin and move back.
+    let (near, to) = near_origin(body);
     let body = &near;
     let rec = body_to_record(body)?;
     let mut picked: Vec<usize> = Vec::with_capacity(faces.len());
