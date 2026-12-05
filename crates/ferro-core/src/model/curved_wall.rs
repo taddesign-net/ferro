@@ -41,6 +41,20 @@ fn facet_params(c: &Curve) -> Vec<f64> {
 /// am. 1 §5): on the inside of a bend a face lies at least the radius of
 /// curvature, less `VERTEX_TOL`, from the location curve.
 pub(super) fn too_tight(lay: &WallLayout, a: f64, b: f64) -> bool {
+    folds_within(lay, a, b, 1.0)
+}
+
+/// `true` when somewhere on the whole curve a face inside a bend comes
+/// within 10 % of the radius of curvature: the uncut builders may refuse
+/// such a wall, so it still goes through them for their exact error.
+pub(super) fn near_fold(lay: &WallLayout) -> bool {
+    folds_within(lay, 0.0, lay.length(), 0.9)
+}
+
+/// `true` when between stations `a` and `b` a face inside a bend lies at
+/// least `ratio` × the radius of curvature, less `VERTEX_TOL`, from the
+/// location curve.
+fn folds_within(lay: &WallLayout, a: f64, b: f64, ratio: f64) -> bool {
     if lay.frame().is_some() {
         return false;
     }
@@ -77,7 +91,7 @@ pub(super) fn too_tight(lay: &WallLayout, a: f64, b: f64) -> bool {
         let r = 1.0 / k.abs();
         [lay.ext, lay.int]
             .iter()
-            .any(|off| off * k > 0.0 && off.abs() >= r - tol::VERTEX_TOL)
+            .any(|off| off * k > 0.0 && off.abs() >= r * ratio - tol::VERTEX_TOL)
     })
 }
 

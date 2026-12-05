@@ -492,3 +492,31 @@ fn too_tall_refuses_on_create_and_warns_after_a_wall_edit() {
         assert!(v > len * T * 2000.0 * 0.995 && v < v_cut, "{at}: not cut");
     }
 }
+
+/// Timing note (M7-7.11.22): regenerating a 40 m NURBS wall with 20
+/// windows. Run with `--ignored --nocapture`.
+#[test]
+#[ignore]
+fn timing_twenty_openings_in_a_nurbs_wall() {
+    let long = [
+        (0.0, 0.0, 0.0),
+        (10000.0, 3000.0, 0.0),
+        (20000.0, -2000.0, 0.0),
+        (30000.0, 2500.0, 0.0),
+        (40000.0, 0.0, 0.0),
+    ];
+    let mut s = session();
+    let (_, w) = nurbs_wall(&mut s, &placed(30.0, 0.0), &long);
+    for i in 0..20 {
+        opening(&mut s, w, "window", 1500.0 + 1900.0 * i as f64);
+    }
+    let runs = 10;
+    let t = std::time::Instant::now();
+    for _ in 0..runs {
+        // Full generation of every wall body (the regeneration's work).
+        let bodies = crate::model::generate::uncut_bodies(s.doc());
+        assert!(bodies.contains_key(&w));
+    }
+    let ms = t.elapsed().as_secs_f64() * 1000.0 / runs as f64;
+    println!("regenerate, 40 m NURBS wall, 20 windows: {ms:.1} ms per run");
+}

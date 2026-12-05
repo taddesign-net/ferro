@@ -890,24 +890,8 @@ fn nurbs_wall(lay: &WallLayout, id: ElementId) -> Result<Body, GenIssue> {
         ));
     };
     let geo = |e: crate::geom::GeomError| GenIssue::error(e.code(), e.to_string(), id);
+    nurbs_precheck(lay, id)?;
     let z = n.control_points().first().map_or(0.0, |p| p.z);
-    if n.control_points()
-        .iter()
-        .any(|p| (p.z - z).abs() > tol::VERTEX_TOL)
-    {
-        return Err(GenIssue::error(
-            "ferro.wall.not_horizontal",
-            "wall curve must lie in a horizontal plane",
-            id,
-        ));
-    }
-    if n.is_closed() {
-        return Err(GenIssue::error(
-            "ferro.algo.unsupported",
-            "a wall on a closed NURBS curve is not supported; split the curve",
-            id,
-        ));
-    }
     let lift = crate::math::Transform::translation(Vec3::new(0.0, 0.0, lay.z0 - z));
     let c = lay.curve.transformed(&lift).map_err(geo)?;
     let plane = Plane::horizontal(lay.z0);
@@ -931,6 +915,28 @@ fn nurbs_wall(lay: &WallLayout, id: ElementId) -> Result<Body, GenIssue> {
     let (body, _) = extrude_profile(&profile, lay.height())
         .map_err(|e| GenIssue::error(e.code(), e.to_string(), id))?;
     Ok(body)
+}
+
+/// The cheap refusals of [`nurbs_wall`]: a tilted or a closed NURBS curve.
+fn nurbs_precheck(lay: &WallLayout, id: ElementId) -> Result<(), GenIssue> {
+    let Curve::Nurbs(n) = &lay.curve else {
+        return Ok(());
+    };
+    if !is_horizontal(&lay.curve) {
+        return Err(GenIssue::error(
+            "ferro.wall.not_horizontal",
+            "wall curve must lie in a horizontal plane",
+            id,
+        ));
+    }
+    if n.is_closed() {
+        return Err(GenIssue::error(
+            "ferro.algo.unsupported",
+            "a wall on a closed NURBS curve is not supported; split the curve",
+            id,
+        ));
+    }
+    Ok(())
 }
 
 /// Why the location curve of wall `e` (with body `w`) gives no wall body,
@@ -1236,7 +1242,7 @@ fn generate_full(
                 })
             }
             Curve::Arc(_) | Curve::Nurbs(_) => {
-                let plain = match lay.curve {
+                let plain = || match lay.curve {
                     Curve::Arc(_) => arc_wall(lay, *id),
                     _ => nurbs_wall(lay, *id),
                 };
@@ -1247,26 +1253,37 @@ fn generate_full(
                 let cuts = resolve_cuts(hosted, lay, range, &mut issues, &family_cuts);
                 out.issues.append(&mut issues);
                 let joined_end = ends.iter().any(Option::is_some);
-                match plain {
-                    Ok(body) if cuts.is_empty() && !joined_end => Ok(body),
-                    Ok(body) => match super::curved_wall::curved_wall(lay, &cuts, faces, *id) {
-                        Ok(cut) => {
-                            for c in &cuts {
-                                if let Some(ob) = opening_body(lay, c) {
-                                    opening_geom.insert(c.id, ob);
+                if cuts.is_empty() && !joined_end {
+                    plain()
+                } else {
+                    // The uncut body is built only for its refusal (a wall
+                    // close to folding) or as the fallback of a failed cut.
+                    let checked = nurbs_precheck(lay, *id).and_then(|()| {
+                        if super::curved_wall::near_fold(lay) {
+                            plain().map(|_| ())
+                        } else {
+                            Ok(())
+                        }
+                    });
+                    match checked {
+                        Err(i) => Err(i),
+                        Ok(()) => match super::curved_wall::curved_wall(lay, &cuts, faces, *id) {
+                            Ok(cut) => {
+                                for c in &cuts {
+                                    if let Some(ob) = opening_body(lay, c) {
+                                        opening_geom.insert(c.id, ob);
+                                    }
                                 }
+                                Ok(cut)
                             }
-                            Ok(cut)
-                        }
-                        // Never lose the wall: keep it uncut, its openings warned.
-                        Err(_) => {
-                            for c in &cuts {
-                                out.issues.push(curved_host(c.id));
-                            }
-                            Ok(body)
-                        }
-                    },
-                    Err(i) => Err(i),
+                            // Never lose the wall: keep it uncut, its openings warned.
+                            Err(_) => plain().inspect(|_| {
+                                for c in &cuts {
+                                    out.issues.push(curved_host(c.id));
+                                }
+                            }),
+                        },
+                    }
                 }
             }
         };
