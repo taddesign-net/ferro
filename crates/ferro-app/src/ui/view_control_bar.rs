@@ -45,8 +45,9 @@ pub const ANALYTICAL_REASON: &str = "Needs the structural analytical model (late
 const CROP_REASON: &str = "Crop applies to plan and section views";
 const SECTION_BOX_REASON: &str = "Section box applies to 3D views";
 const PERSPECTIVE_REASON: &str = "Perspective views have no scale";
-pub const TEMPORARY_PROPERTIES_REASON: &str =
-    "Temporary view properties are not built yet (ADR 0021 §6, M7-16.9)";
+pub const TEMPLATE_REASON: &str = "Needs view templates (D-33, later ADR)";
+/// The frame of temporary view properties (purple, ADR 0021 §6).
+pub const TEMPORARY_PROPERTIES_FRAME: Color32 = Color32::from_rgb(0x7A, 0x3C, 0xC8);
 const NOT_WORKSHARED: &str = "This project is not workshared";
 const CENTRAL_REASON: &str = "Needs a central model (ADR 0020 phase 2)";
 const RENDER_STYLE_REASON: &str = "Needs RenderStyle (D-49)";
@@ -61,6 +62,9 @@ enum Act {
     Temporary(bool, bool),
     ResetTemporary,
     ApplyTemporary,
+    EnableProperties,
+    RestoreProperties,
+    ApplyProperties,
     Reveal,
     UnhideSelected(bool),
     SectionBox,
@@ -335,8 +339,38 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
         acts.push(Act::Crop(true, !region));
     }
 
-    // 8. Temporary view properties: not built yet.
-    pending(app, ui, bar("temporary_view_properties"));
+    // 8. Temporary view properties.
+    let on = app.temporary_properties_on();
+    let e = bar("temporary_view_properties");
+    let r = icon_button(ui, e.icon, on, true, e.tip, "");
+    note(ui, e.id, e.label, &r);
+    menu(&r, |ui| {
+        let blocked = app.temporary_properties_blocked();
+        if item(
+            ui,
+            "Enable Temporary View Properties",
+            on,
+            !on && blocked.is_none(),
+            blocked.unwrap_or("Temporary view properties are on"),
+        ) {
+            acts.push(Act::EnableProperties);
+        }
+        let off = "Temporary view properties are off";
+        if item(ui, "Restore View Properties", false, on, off) {
+            acts.push(Act::RestoreProperties);
+        }
+        if item(ui, "Apply Temporary Properties to View", false, on, off) {
+            acts.push(Act::ApplyProperties);
+        }
+        ui.separator();
+        item(
+            ui,
+            "Temporarily Apply Template…",
+            false,
+            false,
+            TEMPLATE_REASON,
+        );
+    });
 
     // 9. Temporary hide / isolate.
     let t = app.temporary_view();
@@ -537,6 +571,7 @@ fn pickers(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
         let filter = app.phasing.filter;
         let r = text_button(ui, &format!("{name} · {}", filter.label()), false, true)
             .on_hover_text(bar("phase_picker").tip);
+        note(ui, "phase_picker", bar("phase_picker").label, &r);
         menu(&r, |ui| {
             for p in &phases {
                 if item(ui, &p.label(), Some(p.id) == pick, true, "") {
@@ -563,6 +598,9 @@ fn apply(app: &mut FerroApp, a: Act) {
         Act::Temporary(isolate, category) => app.temporary_hide(isolate, category),
         Act::ResetTemporary => app.reset_temporary_hide(),
         Act::ApplyTemporary => app.apply_temporary_hide(),
+        Act::EnableProperties => app.enable_temporary_properties(),
+        Act::RestoreProperties => app.restore_view_properties(),
+        Act::ApplyProperties => app.apply_temporary_properties(),
         Act::Reveal => app.toggle_reveal_hidden(),
         Act::UnhideSelected(category) => app.unhide_selected(category),
         Act::SectionBox => app.toggle_section_box(),
@@ -578,10 +616,14 @@ fn apply(app: &mut FerroApp, a: Act) {
 }
 
 /// The frames of the temporary modes over the viewport `rect` (ADR 0021
-/// §9): magenta outside, then cyan, each with its label on a filled chip.
+/// §6, §9): purple outside, then magenta, then cyan, each with its label
+/// on a filled chip.
 pub fn frames(app: &FerroApp, ui: &egui::Ui, rect: Rect) {
     let t = app.temporary_view();
     let mut list: Vec<(Color32, &str)> = Vec::new();
+    if app.temporary_properties_on() {
+        list.push((TEMPORARY_PROPERTIES_FRAME, "Temporary View Properties"));
+    }
     if t.reveal {
         list.push((REVEAL_FRAME, "Reveal Hidden Elements"));
     }
@@ -628,7 +670,7 @@ mod tests {
             CROP_REASON,
             SECTION_BOX_REASON,
             PERSPECTIVE_REASON,
-            TEMPORARY_PROPERTIES_REASON,
+            TEMPLATE_REASON,
             NOT_WORKSHARED,
             CENTRAL_REASON,
             RENDER_STYLE_REASON,

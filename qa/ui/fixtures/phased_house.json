@@ -1,0 +1,19 @@
+[
+  {"id": "l1", "tool": "create_level", "args": {"name": "Ground", "elevation": 0}},
+  {"id": "existing", "tool": "create_phase", "args": {"name": "Existing"}},
+  {"id": "new", "tool": "create_phase", "args": {"name": "New Construction"}},
+  {"id": "walls", "tool": "create_walls", "args": {
+    "points": [[0, 0], [0, "6m"], ["8m", "6m"], ["8m", 0]],
+    "closed": true, "height": "3m", "level": {"$ref": "l1.result.element"}}},
+  {"id": "floor", "tool": "create_floor", "args": {
+    "points": [[0, 0], ["8m", 0], ["8m", "6m"], [0, "6m"]],
+    "level": {"$ref": "l1.result.element"}}},
+  {"tool": "set_element_phase", "args": {
+    "elements": [{"$ref": "walls.result.elements.0"}, {"$ref": "walls.result.elements.1"}, {"$ref": "floor.result.element"}],
+    "created": {"$ref": "existing.result.element"}}},
+  {"tool": "set_element_phase", "args": {
+    "elements": [{"$ref": "walls.result.elements.2"}, {"$ref": "walls.result.elements.3"}],
+    "created": {"$ref": "new.result.element"}}},
+  {"tool": "create_view", "args": {"name": "3D View", "view_type": "view_3d",
+    "phase": {"$ref": "new.result.element"}}}
+]

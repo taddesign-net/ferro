@@ -2422,8 +2422,9 @@ pub const ENTRIES: &[RegistryEntry] = &[
         id: "temporary_view_properties",
         label: "Temporary View Properties",
         icon: Icon::TemporaryViewProperties,
-        tip: "Temporary view properties",
-        run: Pending(super::view_control_bar::TEMPORARY_PROPERTIES_REASON),
+        tip: "Try view settings without changing the view; restore them, or apply them as one undo step",
+        run: Bar,
+        mcp: &["set_view"],
         ..E
     },
     RegistryEntry {

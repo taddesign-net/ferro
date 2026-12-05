@@ -51,6 +51,9 @@ pub struct ViewState {
     /// not drawn (app state, never saved; shown again when the view or its
     /// cut changes).
     pub(super) section_hidden: bool,
+    /// Temporary view properties (ADR 0021 §6): the view they belong to
+    /// and the edited copy of its state the screen draws from.
+    temp: Option<(ElementId, View)>,
 }
 
 /// What the section indicator shows for the active 3D view: its
@@ -248,13 +251,20 @@ impl FerroApp {
             return;
         };
         let Some(e) = doc.get(id) else { return };
-        let Some(v) = e.as_view().cloned() else {
+        let Some(mut v) = e.as_view().cloned() else {
             return;
         };
+        if let Some((_, copy)) = self.views.temp.as_ref().filter(|(t, _)| *t == id) {
+            let camera = v.camera;
+            v = copy.clone();
+            v.camera = camera;
+        }
         if self.views.loaded.as_ref() == Some(&v) {
             return;
         }
-        let cut = doc.view_cut_plane(e);
+        let cut = v.cut_plane(ferro_core::model::generate::level_elevation(
+            doc, e.level_id,
+        ));
         let same_cut = self.views.loaded.is_some() && cut == self.section;
         if !same_cut {
             self.views.section_hidden = false;
@@ -393,6 +403,9 @@ impl FerroApp {
     /// Change the active view as one undo step. Without views, the
     /// in-memory default is first created as "3D View" in the same step.
     pub(crate) fn edit_view(&mut self, f: impl FnOnce(&mut SetView)) -> bool {
+        if self.temporary_properties_on() {
+            return self.edit_temporary_properties(f);
+        }
         if let Some(v) = self.views.active {
             let mut cmd = SetView::new(v);
             f(&mut cmd);
@@ -421,6 +434,118 @@ impl FerroApp {
             }
         }
         ok
+    }
+
+    /// Whether temporary view properties are on for the active view.
+    pub(crate) fn temporary_properties_on(&self) -> bool {
+        self.views
+            .temp
+            .as_ref()
+            .is_some_and(|(v, _)| Some(*v) == self.views.active)
+    }
+
+    /// The temporary copy of view `id`'s state, while it is on.
+    pub(crate) fn temporary_properties_of(&self, id: ElementId) -> Option<&View> {
+        self.views
+            .temp
+            .as_ref()
+            .filter(|(v, _)| *v == id)
+            .map(|(_, c)| c)
+    }
+
+    /// Why temporary view properties cannot start now, if they cannot.
+    pub(crate) fn temporary_properties_blocked(&self) -> Option<&'static str> {
+        match self.active_view() {
+            None => Some("Change a view setting first, so the view exists"),
+            Some(_) => None,
+        }
+    }
+
+    /// *Enable temporary view properties*: copy the active view's state;
+    /// later view changes edit the copy only, with no undo step.
+    pub(crate) fn enable_temporary_properties(&mut self) {
+        let Some(id) = self.active_view() else { return };
+        let Some(v) = self
+            .session
+            .doc()
+            .get(id)
+            .and_then(|e| e.as_view())
+            .cloned()
+        else {
+            return;
+        };
+        self.views.temp = Some((id, v));
+        crate::report::record("temporary view properties on".to_string());
+    }
+
+    /// *Restore view properties*: drop the copy; the view's own state is
+    /// back on screen.
+    pub(crate) fn restore_view_properties(&mut self) {
+        if self.views.temp.take().is_some() {
+            crate::report::record("temporary view properties restored".to_string());
+        }
+    }
+
+    /// *Apply temporary properties to view*: one `set_view` with the
+    /// differences, then leave the mode.
+    pub(crate) fn apply_temporary_properties(&mut self) {
+        let Some((id, copy)) = self.views.temp.clone() else {
+            return;
+        };
+        let Some(base) = self
+            .session
+            .doc()
+            .get(id)
+            .and_then(|e| e.as_view())
+            .cloned()
+        else {
+            self.views.temp = None;
+            return;
+        };
+        match view_difference(id, &base, &copy) {
+            Some(cmd) => {
+                if self.exec_view(cmd.into()).is_some() {
+                    self.views.temp = None;
+                }
+            }
+            None => self.views.temp = None,
+        }
+    }
+
+    /// Run `f`'s `set_view` on the temporary copy: on a scratch session of
+    /// the document whose view first gets the copy's state, so the command
+    /// validates as usual. The real document is not touched.
+    fn edit_temporary_properties(&mut self, f: impl FnOnce(&mut SetView)) -> bool {
+        let Some((id, copy)) = self.views.temp.clone() else {
+            return false;
+        };
+        let doc = self.session.doc().clone();
+        let Some(base) = doc.get(id).and_then(|e| e.as_view()).cloned() else {
+            self.views.temp = None;
+            return false;
+        };
+        let mut scratch =
+            ferro_core::ops::Session::new(doc, Box::new(ferro_core::ops::SequentialIds::new(1)));
+        let ctx = self.ctx();
+        if let Some(seed) = view_difference(id, &base, &copy) {
+            if let Err(f) = scratch.execute(seed.into(), &ctx) {
+                self.say(super::failure_text(&f), true);
+                return false;
+            }
+        }
+        let mut cmd = SetView::new(id);
+        f(&mut cmd);
+        if let Err(f) = scratch.execute(cmd.into(), &ctx) {
+            self.say(super::failure_text(&f), true);
+            return false;
+        }
+        match scratch.doc().get(id).and_then(|e| e.as_view()) {
+            Some(v) => {
+                self.views.temp = Some((id, v.clone()));
+                true
+            }
+            None => false,
+        }
     }
 
     /// Set the display style of the active view.
@@ -910,12 +1035,165 @@ impl FerroApp {
     }
 }
 
+/// The `set_view` that turns view `id`'s state `from` into `to` (camera,
+/// name and design options excluded); `None` when nothing differs.
+pub(crate) fn view_difference(id: ElementId, from: &View, to: &View) -> Option<SetView> {
+    let mut c = SetView::new(id);
+    let mut any = false;
+    let mut set = |changed: bool| {
+        any |= changed;
+        changed
+    };
+    if set(from.display_style != to.display_style) {
+        c.display_style = Some(to.display_style);
+    }
+    match (&from.view_type, &to.view_type) {
+        (
+            ViewType::View3D {
+                section_plane: p0,
+                section_box: b0,
+            },
+            ViewType::View3D {
+                section_plane: p1,
+                section_box: b1,
+            },
+        ) => {
+            if set(p0 != p1) {
+                c.section_plane = Some(p1.map(Box::new));
+            }
+            if set(b0 != b1) {
+                c.section_box = Some(b1.map(Box::new));
+            }
+        }
+        (ViewType::PlanView { view_range: r0 }, ViewType::PlanView { view_range: r1 }) => {
+            if set(r0 != r1) {
+                c.view_range = Some(Box::new(*r1));
+            }
+        }
+        (
+            ViewType::SectionView {
+                section_plane: p0,
+                depth: d0,
+            },
+            ViewType::SectionView {
+                section_plane: p1,
+                depth: d1,
+            },
+        ) => {
+            if set(p0 != p1) {
+                c.section_plane = Some(Some(Box::new(*p1)));
+            }
+            if set(d0 != d1) {
+                c.depth = Some(*d1);
+            }
+        }
+        _ => {}
+    }
+    c.hide = to
+        .hidden_elements
+        .iter()
+        .filter(|e| !from.hidden_elements.contains(e))
+        .copied()
+        .collect();
+    c.unhide = from
+        .hidden_elements
+        .iter()
+        .filter(|e| !to.hidden_elements.contains(e))
+        .copied()
+        .collect();
+    set(!c.hide.is_empty() || !c.unhide.is_empty());
+    if set(from.hidden_tags != to.hidden_tags) {
+        c.hidden_tags = Some(to.hidden_tags.clone());
+    }
+    if set(from.phase != to.phase) {
+        c.phase = Some(to.phase);
+    }
+    if set(from.phase_filter != to.phase_filter) {
+        c.phase_filter = Some(to.phase_filter);
+    }
+    let s = &mut c.settings;
+    if set(from.scale != to.scale) {
+        s.scale = Some(to.scale);
+    }
+    if set(from.detail_level != to.detail_level) {
+        s.detail_level = Some(to.detail_level);
+    }
+    if set(from.crop_region != to.crop_region) {
+        s.crop_region = Some(to.crop_region);
+    }
+    if set(from.crop_view != to.crop_view) {
+        s.crop_view = Some(to.crop_view);
+    }
+    if set(from.show_crop_region != to.show_crop_region) {
+        s.show_crop_region = Some(to.show_crop_region);
+    }
+    if set(from.section_box_active != to.section_box_active) {
+        s.section_box_active = Some(to.section_box_active);
+    }
+    s.hide_categories = to
+        .hidden_categories
+        .iter()
+        .filter(|k| !from.hidden_categories.contains(k))
+        .copied()
+        .collect();
+    s.unhide_categories = from
+        .hidden_categories
+        .iter()
+        .filter(|k| !to.hidden_categories.contains(k))
+        .copied()
+        .collect();
+    set(!s.hide_categories.is_empty() || !s.unhide_categories.is_empty());
+    if set(from.workset_visibility != to.workset_visibility) {
+        s.workset_visibility = Some(to.workset_visibility.clone());
+    }
+    if set(from.worksharing_display != to.worksharing_display) {
+        s.worksharing_display = Some(to.worksharing_display);
+    }
+    any.then_some(c)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use ferro_core::ops::{ExecContext, SequentialIds};
     use ferro_core::{Point3, Session};
     use serde_json::json;
+
+    #[test]
+    fn the_view_difference_turns_the_view_into_the_temporary_copy() {
+        let mut s = Session::new(
+            Document::new("T"),
+            Box::new(SequentialIds::new(1_764_000_000_000)),
+        );
+        let ctx = ExecContext::user();
+        let cam = camera_to_view(&OrbitCamera::default());
+        let Some(id) = s
+            .execute(CreateView::view_3d("3D", cam).into(), &ctx)
+            .ok()
+            .and_then(|o| o.output["element"].as_u64())
+            .map(ElementId)
+        else {
+            panic!("create_view");
+        };
+        let view = |s: &Session| s.doc().get(id).and_then(|e| e.as_view()).cloned();
+        let Some(base) = view(&s) else { panic!("view") };
+        assert!(view_difference(id, &base, &base).is_none(), "untouched");
+        let mut copy = base.clone();
+        copy.display_style = DisplayStyle::Wireframe;
+        copy.phase_filter = PhaseFilter::ShowNew;
+        copy.hidden_categories = vec![ferro_core::model::Category::Walls];
+        copy.detail_level = ferro_core::model::DetailLevel::Fine;
+        let Some(cmd) = view_difference(id, &base, &copy) else {
+            panic!("a difference");
+        };
+        assert!(s.execute(cmd.into(), &ctx).is_ok());
+        assert_eq!(view(&s), Some(copy.clone()), "one set_view makes the copy");
+        let Some(back) = view_difference(id, &copy, &base) else {
+            panic!("the way back");
+        };
+        assert!(s.execute(back.into(), &ctx).is_ok());
+        assert_eq!(view(&s), Some(base));
+    }
 
     #[test]
     fn camera_round_trips_through_the_view() {
