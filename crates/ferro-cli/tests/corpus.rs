@@ -381,6 +381,14 @@ fn oracle_worksets() {
     // Each view keeps its own work plane.
     assert_eq!(named("WP plan")["work_plane"].as_u64(), id("On level"));
     assert_eq!(named("WP free")["work_plane"].as_u64(), id("Free tilted"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Edge cleanup (ADR 0010, M7-24.12): a split box merged back to a box, and
+/// an open box given its face again.
+#[test]
+fn edge_cleanup_oracles() {
+    let dir = tmp("oracle-edge-cleanup");
     let f = fingerprint("edge-cleanup.json", &dir);
     let el = |id: &str| f["elements"][id].clone();
     // A 2 × 1 × 1 m box, its top split by a line and a rectangle drawn on
