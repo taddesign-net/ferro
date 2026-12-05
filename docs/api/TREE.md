@@ -4579,7 +4579,15 @@ Datum draw records: what a renderer needs to draw a grid or a reference plane, w
 
 Edges to draw for a body.
 
-- fn `visible_edges` — Edges to draw (model coordinates, mm): every edge of the body except one
+- enum `EdgeKind` — The set an edge of a body is in (ADR 0030 amendment 4): neither, soft
+- enum `EdgeView` — Where edges are drawn: a display style, or the element being edited.
+- fn `EdgeKind::drawn` — How an edge of this kind shows in `view`: `None` when it is not
+- fn `EdgeKind::pickable` — Whether an edge of this kind can be picked: a hidden edge only in
+- fn `edge_kind` — The kind of edge `e` of `body`.
+- fn `body_edges` — Every edge of the body with its kind (model coordinates, mm), in the
+- fn `drawn_edges` — The edges of `body` drawn in `view`, each with whether it is dashed.
+- fn `pick_edges` — The edges of `body` that can be picked (`editing`: the body is being
+- fn `visible_edges` — The hard edges (model coordinates, mm): what the shaded and hidden-line
 
 ### `ferro_scene::layers`
 
