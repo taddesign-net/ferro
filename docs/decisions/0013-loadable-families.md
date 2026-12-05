@@ -238,6 +238,11 @@ The definition's `host` (the Revit template) is one of:
 - **Wrong host.** Placing a `wall` family without a wall fails with
   `ferro.family.host_required`. A host whose category the family does not
   accept fails with `ferro.family.wrong_host`.
+  A family instance may host another on a face; hosts regenerate before
+  the instances they host. A host that would close a cycle (the instance
+  itself, or one it hosts) also fails with `ferro.family.wrong_host`; a
+  cycle read from a file regenerates once with that code as a warning
+  (M7-7.12.40).
 - **Mirror** (ADR 0017) of an instance toggles `flip_hand` and moves the
   point. It never mirrors the local body, as in Revit.
 
