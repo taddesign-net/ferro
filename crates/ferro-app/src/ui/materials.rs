@@ -67,7 +67,7 @@ impl FerroApp {
         self.material_editor_ui(ui);
         panel::section(ui, "new_material", "New material", None, true, |ui| {
             panel::toolbar(ui, |ui| {
-                ui.color_edit_button_rgb(&mut self.new_material_color);
+                crate::theme::colour_button(ui, &mut self.new_material_color);
                 ui.add(
                     egui::TextEdit::singleline(&mut self.new_material_name).desired_width(110.0),
                 );

@@ -493,14 +493,14 @@ impl MaterialDraft {
                 ui.add_enabled(false, egui::Label::new(format!("#{}", self.material.0)));
             }
             Row::Colour => {
-                ui.color_edit_button_rgb(&mut self.color);
+                crate::theme::colour_button(ui, &mut self.color);
             }
             Row::Roughness => {
                 crate::theme::slider(ui, egui::Slider::new(&mut self.roughness, 0.0..=1.0));
             }
             Row::Appearance(i) => num(ui, &mut self.appearance[i], APPEARANCE[i].unit),
             Row::EmissionColour => {
-                ui.color_edit_button_rgb(&mut self.emission_color);
+                crate::theme::colour_button(ui, &mut self.emission_color);
             }
             Row::Physical(i) => num(ui, &mut self.physical[i], PHYSICAL[i].unit),
             Row::Thermal(i) => num(ui, &mut self.thermal[i], THERMAL[i].unit),
@@ -655,6 +655,60 @@ mod tests {
             panic!("U-value after the edit");
         };
         assert!((v - 1.0 / 0.27).abs() < 1e-9, "{v}");
+    }
+
+    #[test]
+    fn an_appearance_edit_keeps_the_image_mappings() {
+        use ferro_core::model::material::{AppearanceAsset, ImageMapping};
+        use ferro_core::ops::{ExecContext, SequentialIds, Session};
+        use ferro_core::{AnyCommand, Document};
+        let mut s = Session::new(
+            Document::new("Test"),
+            Box::new(SequentialIds::new(1_764_000_000_000)),
+        );
+        let args = serde_json::json!({"name": "Oak", "color": "#a0703c"});
+        let Some(id) = AnyCommand::from_tool("create_material", &args)
+            .ok()
+            .and_then(|c| s.execute(c, &ExecContext::user()).ok())
+            .and_then(|o| serde_json::from_value::<ElementId>(o.output["element"].clone()).ok())
+        else {
+            panic!("create_material");
+        };
+        let image = ImageMapping {
+            path: "oak.png".into(),
+            width_mm: 600.0,
+            height_mm: 300.0,
+            rotation_rad: 0.0,
+        };
+        let seed = SetMaterial {
+            material: id,
+            color: None,
+            roughness: None,
+            appearance: serde_json::to_value(AppearanceAsset {
+                base_color_image: Some(image.clone()),
+                ..Default::default()
+            })
+            .ok(),
+            physical: None,
+            thermal: None,
+            environmental: None,
+            cost: None,
+            clear: vec![],
+        };
+        assert!(s.execute(seed.into(), &ExecContext::user()).is_ok());
+        let mat = |s: &Session| match s.doc().get(id).map(|e| e.body.clone()) {
+            Some(ElementBody::Material(m)) => m,
+            _ => panic!("material"),
+        };
+        let mut d = MaterialDraft::from_material(id, "Oak".into(), &mat(&s));
+        d.appearance[0] = "0.5".into();
+        let Ok(cmd) = d.to_command() else {
+            panic!("draft");
+        };
+        assert!(s.execute(cmd.into(), &ExecContext::user()).is_ok());
+        let a = mat(&s).appearance.unwrap_or_default();
+        assert!((a.base_metalness - 0.5).abs() < 1e-12);
+        assert_eq!(a.base_color_image, Some(image), "image mapping kept");
     }
 
     #[test]
