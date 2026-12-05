@@ -42,6 +42,11 @@ A JSON array of calls with the same tool names and arguments as MCP
 - `{"$ref": "<step>.<path>"}` as an argument value is replaced by a value from
   the result of an earlier **successful** step: `<step>` is its `id` or 0-based
   index; `<path>` walks keys and array indices of that step's result.
+- `expect_error` (optional): a failure code the call must be refused with.
+  The step then passes only when the call fails with that code and changes
+  nothing (no undo step, no element added); its line gains `expected_error`
+  and `as_expected`. A call that succeeds or fails otherwise counts as failed.
+  Corpus scripts use it to keep refusals next to the model they refuse on.
 - Unknown keys in a step are an error (typos are not ignored).
 
 Example: [`tests/scripts/house.json`](tests/scripts/house.json).

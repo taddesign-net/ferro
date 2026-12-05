@@ -30,7 +30,8 @@ fn stats(samples: &[f64]) -> Value {
 
 /// Run the script `repeat` times; prints
 /// `{"repeat", "calls": [{step, tool, median_ms, max_ms}], "total": {…}}`.
-/// A failing call stops the bench: its line is printed and the exit code is 1.
+/// A failing call (or an `expect_error` call that is not refused with its
+/// code) stops the bench: its line is printed and the exit code is 1.
 pub fn bench(steps: &[Step], input: Option<&Path>, repeat: usize) -> Result<ExitCode, CliError> {
     let mut times: Vec<Vec<f64>> = vec![Vec::with_capacity(repeat); steps.len()];
     let mut totals = Vec::with_capacity(repeat);
@@ -42,7 +43,11 @@ pub fn bench(steps: &[Step], input: Option<&Path>, repeat: usize) -> Result<Exit
             let t = Instant::now();
             let r = runner.step(&mut server, step);
             let ms = t.elapsed().as_secs_f64() * 1000.0;
-            if r.is_err() {
+            let passed = match &step.expect_error {
+                None => r.is_ok(),
+                Some(code) => script::refused_with(&r, code),
+            };
+            if !passed {
                 crate::outln!("{}", script::line(Some(i), &step.tool, &r));
                 return Ok(ExitCode::from(1));
             }

@@ -688,6 +688,30 @@ fn mep_oracles() {
     );
     let (ta, tb) = (5_003_000.0 - a[0], b[1] - 5_000_000.0);
     assert!(ta > 0.0 && close(ta, tb), "{ta} {tb}");
+
+    // Cross-domain refusals (M7-14.30 / .31): a pipe stub ends on the open
+    // end of the duct "Main upsized", a conduit stub on the open start of
+    // the tray; connecting them, or starting a pipe on the duct end, is
+    // refused with ferro.mep.cannot_connect and changes nothing (the run
+    // fails otherwise): the stubs stay unconnected, the duct keeps only
+    // its transition.
+    let at = |id: u64, i: usize| [0, 1, 2].map(|k| connector(id, i, "origin", k));
+    let same = |a: [f64; 3], b: [f64; 3]| (0..3).all(|k| close(a[k], b[k]));
+    let (pipe, duct) = (one("Pipe stub at a duct end"), one("Main upsized"));
+    assert!(
+        same(at(pipe, 1), at(duct, 1)),
+        "coincident pipe and duct ends"
+    );
+    assert!(neighbours(pipe).is_empty() && neighbours(duct).len() == 1);
+    let conduit = one("Conduit stub at a tray end");
+    let tray_start = [0.0, 20000.0, 3000.0];
+    assert!(same(at(conduit, 1), tray_start));
+    assert!(neighbours(conduit).is_empty());
+    let tray = named("Tray")
+        .into_iter()
+        .find(|t| same(at(*t, 0), tray_start))
+        .expect("the tray's open start");
+    assert!(neighbours(tray).iter().all(|n| *n != conduit));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -12,6 +12,8 @@
 //! An argument `{"$ref": "<step>.<path>"}` is replaced by a value from the
 //! result of an earlier successful step: `<step>` is its `id` or its 0-based
 //! index, `<path>` walks object keys and array indices (`result.elements.0`).
+//! `"expect_error": "<code>"` makes a step pass only when the call is refused
+//! with that code and nothing changed.
 
 use crate::{codes, CliError, Io};
 use ferro_core::ops::Actor;
@@ -31,6 +33,9 @@ pub struct Step {
     pub tool: String,
     /// Tool arguments (same as MCP; units as strings allowed).
     pub args: Value,
+    /// The failure code this call must be refused with; it then counts as
+    /// passed only when refused with that code and nothing changed.
+    pub expect_error: Option<String>,
 }
 
 /// How `run` treats failures.
@@ -93,10 +98,10 @@ pub fn parse(text: &str) -> Result<Vec<Step>, CliError> {
         };
         if let Some(k) = o
             .keys()
-            .find(|k| !["tool", "args", "id"].contains(&k.as_str()))
+            .find(|k| !["tool", "args", "id", "expect_error"].contains(&k.as_str()))
         {
             return Err(bad(format!(
-                "step {i}: unknown key {k:?} (use tool, args, id)"
+                "step {i}: unknown key {k:?} (use tool, args, id, expect_error)"
             )));
         }
         let tool = match o.get("tool") {
@@ -124,7 +129,21 @@ pub fn parse(text: &str) -> Result<Vec<Step>, CliError> {
                 )))
             }
         };
-        steps.push(Step { id, tool, args });
+        let expect_error = match o.get("expect_error") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(c)) if !c.is_empty() => Some(c.clone()),
+            Some(_) => {
+                return Err(bad(format!(
+                    "step {i}: \"expect_error\" must be a failure code"
+                )))
+            }
+        };
+        steps.push(Step {
+            id,
+            tool,
+            args,
+            expect_error,
+        });
     }
     Ok(steps)
 }
@@ -206,6 +225,15 @@ impl Runner {
         }
         Ok(v.clone())
     }
+}
+
+/// Whether `r` is a refusal carrying failure `code`.
+pub fn refused_with(r: &Result<Value, Value>, code: &str) -> bool {
+    r.as_ref().err().is_some_and(|e| {
+        e["failures"]
+            .as_array()
+            .is_some_and(|f| f.iter().any(|x| x["code"] == code))
+    })
 }
 
 /// A failure entry in the kernel's JSON shape.
@@ -293,10 +321,22 @@ pub fn run(steps: &[Step], io: &Io, opts: &RunOpts) -> ExitCode {
     let mut failed = 0;
     let mut calls = 0;
     for (i, step) in steps.iter().enumerate() {
+        let before = (server.session.undo_depth(), server.session.doc().len());
         let r = runner.step(&mut server, step);
         calls += 1;
-        crate::outln!("{}", line(Some(i), &step.tool, &r));
-        if r.is_err() {
+        let mut out = line(Some(i), &step.tool, &r);
+        let passed = match &step.expect_error {
+            None => r.is_ok(),
+            Some(code) => {
+                let after = (server.session.undo_depth(), server.session.doc().len());
+                let ok = refused_with(&r, code) && after == before;
+                out["expected_error"] = json!(code);
+                out["as_expected"] = json!(ok);
+                ok
+            }
+        };
+        crate::outln!("{}", out);
+        if !passed {
             failed += 1;
             if !opts.keep_going {
                 break;
@@ -335,6 +375,7 @@ pub fn call_one(tool: &str, args: Value, io: &Io) -> ExitCode {
         id: None,
         tool: tool.into(),
         args,
+        expect_error: None,
     };
     let r = Runner::default().step(&mut server, &step);
     crate::outln!("{}", line(None, tool, &r));
