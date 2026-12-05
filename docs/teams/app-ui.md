@@ -3,7 +3,7 @@
 Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 
 ## Owns
-- `crates/ferro-app/src/{app.rs,app/{design_options,joins,phases,pins,views}.rs,ui/**}`, except the files owned by [drawing-tools](drawing-tools.md), [viewport-render](viewport-render.md) and [ai-agents](ai-agents.md)
+- `crates/ferro-app/src/{app.rs,app/{design_options,history,joins,phases,pins,view_control,views}.rs,ui/**}`, except the files owned by [drawing-tools](drawing-tools.md), [viewport-render](viewport-render.md) and [ai-agents](ai-agents.md)
 - `crates/ferro-app/src/{theme/**,logo.rs,material_editor.rs,settings_window.rs,app_settings.rs,units.rs,keymap.rs,report.rs,main.rs}`
 - `brand/**`, `packaging/Ferro.icns`
 

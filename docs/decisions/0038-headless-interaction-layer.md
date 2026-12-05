@@ -100,18 +100,24 @@ Each input is a plain serde enum, so tests, MCP and replay logs share one form:
 
 | Input | Carries |
 |---|---|
-| `Pointer` | The cursor as a `Ray` (world, mm), the cursor position, a `Projection` (§3.1) and the held modifiers (`shift` locks the inferred direction, `ctrl` copies while moving; the host maps macOS Cmd to `ctrl`), so a held key changes the preview before any click. |
+| `Pointer` | `{ cursor, projection, modifiers }`: the cursor position in points (the space of `projection.rect`), the view's `Projection` (§3.1) and the held modifiers; the picking `Ray` is derived (`projection.ray(cursor)`), not carried (as built in M7-26.13, 2026-12-05). Modifiers: (`shift` locks the inferred direction, `ctrl` copies while moving; the host maps macOS Cmd to `ctrl`), so a held key changes the preview before any click. |
 | `Click` / `DoubleClick` | The button and the modifiers (`shift`, `ctrl`, `alt`). |
 | `DragStart` / `DragTo` / `DragEnd` | The button and the modifiers. Position comes from the last `Pointer`. |
-| `Key` | `Tab`, `Esc`, `Enter`, `Backspace`, arrow locks, `Delete`, plus the modifiers. |
+| `Key` | An `InputKey` (`Tab`, `Esc`, `Enter`, `Backspace`, arrow locks, `Delete`) plus the modifiers. The value type is `InputKey`, not `Key`, because *Key* is a forbidden word in the glossary (the `ElementId` row) (M7-26.2.1, 2026-12-04). |
 | `Text` | Typed VCB text (`"3000"`, `"3m"`, `"*4"`). Units are converted at this edge, as today. |
 | `StartTool` | `{ tool, method }`: a tool kind plus an optional `DrawingMethod` key (`wall.chain`). This is what Ribbon, Tool Strip, keymap and MCP send. |
 | `SetOptions` | The whole typed `ToolOptions` (type ids, mm values, `chain`, `multiple`, curve, MEP and family options), as `apply_tool_options` takes it today; no string keys (app-ui review, 2026-12-04). |
-| `Select` | Set / toggle / clear by `ElementId`s; for the Project Browser, schedules and MCP, and for box select: the host computes the box hits (it needs the scene meshes, the hidden set and the annotation overlay rects) and sends them as `Select { ids, op }`. A sub-pick box needs only `Projection` and stays inside. |
+| `Select` | Set / toggle / clear by `ElementId`s; for the Project Browser, schedules and MCP, and for box select: the host computes the box hits (it needs the scene meshes, the hidden set and the annotation overlay rects) and sends them as `Select { ids, op }`. A sub-pick box needs only `Projection` and stays inside. `Select { ids, op, from }` with `from: SelectFrom`: `ById` (Project Browser, search, schedules, System Browser, MCP; kept while editing, a list pick is not a pick in the view; the default, also in serde: a journal entry or an agent's `Select` without `from` is `ById` and keeps its ids while editing) or `Viewport` (box select; while editing only what is edited is picked) (as built in M7-26.10, 2026-12-05). |
 | `Edit` | Enter or leave Form, Element or Type editing (`Finish`, `Cancel`). |
 | `View` | Activate, open or close a view; temporary hide / isolate / reset; reveal hidden. |
 | `Answer` | `{ choice }`: the user's answer to the last `Output.ask` (§4). |
 | `Undone` / `Redone` | `{ step }`: the host ran undo or redo on its `Session`; `Interaction` restores the selection around that step and cancels a running tool. |
+
+*Interim `Pointer` (2026-12-04, from M7-26.2.1):* until step 3, `Pointer` is
+`{ ray, snap, modifiers }`, where `snap` is the host's `ferro_snap::SnapResult` under the
+cursor. Step 3 (M7-26.4, crate side M7-26.13, done 2026-12-05) replaced it with the cursor
+position and a `Projection`, so `Interaction` runs the snap itself (§5). `Input` gets no serde derive and no MCP shape
+while `snap` is there, so the interim field never becomes a stable string.
 
 #### 3.1 `Projection`
 
@@ -127,8 +133,13 @@ Each input is a plain serde enum, so tests, MCP and replay logs share one form:
   `Pointer::at(point, projection)` uses `ray()`, so headless and app rays match, and an
   agent can "click at (3000, 0, 0)" and still get the user's snapping.
 - The host builds it from its camera, which stays viewport-render's. Tests and MCP build
-  it with `Projection::plan(level, mm_per_point, rect)` or
-  `Projection::looking(eye, target, …, rect)`.
+  it with `Projection::plan(centre, mm_per_point, rect)`, a plan view down onto the
+  horizontal plane through `centre` (a `Point3`; for a level, its `z` is the level
+  elevation), screen up along +Y, or `Projection::looking(eye, target, up, fov_y, parallel,
+  rect)`, perspective with the vertical field of view `fov_y` (radians) or, with
+  `parallel`, the parallel view framed as the perspective one at the target. Both return
+  `None` on degenerate input. `view_proj` is f64, because an f32 inverse loses depth
+  precision (wording as built in M7-26.4, 2026-12-05).
 
 ### 4. Output (`Output`)
 
@@ -158,6 +169,13 @@ One `Interaction::input(&mut self, doc: &Document, input: Input) -> Output`, whe
   (M7-24.16, `FamilyEditWarning`). The host shows its modal and sends `Input::Answer`; the
   harness and MCP answer it directly, so an agent sees the question instead of a silent
   no-op.
+- **`panel`**: `Option<Panel>` (`Properties` for Element editing, `Type` for Type editing):
+  the panel the host shows when editing starts.
+- **`text_edit`**: `Option<ElementId>`: a text note whose text the host edits in place
+  (ADR 0016 §9), e.g. after a double-click on it.
+- The edit base (where the current edit started, for Finish / Cancel) lives only in
+  `Interaction`; the host reads it with `Interaction::edit_base()` and keeps no copy
+  (`panel`, `text_edit` and the one edit base as built in M7-26.10, 2026-12-05).
 
 The host loop is three steps: translate the event, call `input`, run `undo_step` through
 `Session`, and draw from `Output` plus `Interaction`'s read accessors.
@@ -206,6 +224,10 @@ The host loop is three steps: translate the event, call `input`, run `undo_step`
 - the scene, ghosts and rendering: preview evaluation (start / rollback on a copy) and its
   tessellation into the ghost mesh stay in `scene.rs`, so `ferro-interaction` never
   depends on `ferro-scene`;
+- the Select overlay pick of datums and annotation (levels, grids, reference planes, text
+  notes, dimensions, tags), which needs the overlay's screen rects: the host does it and
+  sends the hit as `Select`, so a headless hover never picks a datum or a tag
+  (viewport-render review of M7-26.13, 2026-12-05);
 - the dock, the Ribbon, the registry's placement data, chat, settings, plugins and the
   Ferro Link server.
 
@@ -283,7 +305,10 @@ New stable strings (proposed, never renamed once released):
 - the codes `ferro.interaction.unknown_tool`, `ferro.interaction.unknown_method`,
   `ferro.interaction.bad_input` (text that does not parse, or an input with no meaning in
   the current step);
-- the serde tags of `Input`.
+- the serde tags of `Input` (incl. `SelectFrom`'s `by_id` / `viewport`, M7-26.10);
+- the `Output.ask` question code `ferro.interaction.edit_family_freely` ("Edit family
+  freely?", §4) and its `Answer` choices `continue` (go ahead) and `cancel` (change
+  nothing) (added 2026-12-04, from M7-26.2.1).
 
 ### 8. Tests and UI scripts
 
@@ -328,6 +353,18 @@ Order:
 - Steps 4 and 5 follow steps 2 and 3 (Wall needs the snap pipeline from step 3); 4b follows 4.
 - Step 6 follows steps 4 and 5.
 - Step 7 runs alongside steps 4–6.
+
+*Interim host bridge (Brain, 2026-12-04, for step 2):* from step 2, `Interaction` is the
+single owner of the tool, the selection and the editing state; `ferro-app` keeps no copy.
+Code not yet moved (the snap and locks in `ui/viewport.rs`, grips in `ui/handles.rs`, the
+tools of steps 4 and 8+) reaches that state through a host bridge on `Interaction`:
+`tool_mut`, `tool_parts_mut`, `selection_mut`, `sub_selection_mut`, `set_editing` and
+`set_converted_direct` (as built in M7-26.3), plus `locks_mut` (M7-26.14: the direction locks, for the
+host's click and Esc paths not yet sent as inputs; goes with steps 4 and 8+). `Select`, `Edit::Enter` / `DoubleClick` and
+`Answer` also stay on the bridge until M7-26.10 / M7-26.11, because routing them through
+`input()` changes behaviour today. The bridge is not part of `Input` /
+`Output`, has no MCP shape and no stable strings, and each part goes when its step moves
+the caller in (steps 3, 4 and 8+); it is removed with the last of them.
 
 ### 10. Ownership
 

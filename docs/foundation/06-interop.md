@@ -18,6 +18,14 @@
   text). Full saves keep the table; *Detach* drops it. `.fro.json` never
   carries it. The central itself is a folder, never a `.fro` (ADR 0020 §4.1,
   `ferro-worksharing`).
+- **Format 13** is one shared, unreleased step (ADR 0030 amendment 4 §3): it brings the
+  local copy's `worksharing` table (above) and, on each body, `soft_edges` and
+  `hidden_edges` (edge ids; soft edges draw only as silhouettes, hidden edges never
+  draw; display only, Revit and IFC export unchanged). `migrate_v12_to_v13` writes
+  `soft_edges` on every body without the key from the edges between two different faces
+  of one smooth group, and the same runs on a file already at 13 that lacks the key;
+  the migration writes no `hidden_edges`: a body without the key hides no edge (M7-24.12.2). Other keys of the release join 13 too
+  (M7-7.12.21); the next step after a release is 14.
 - The **JSON interchange form** (`.fro.json`) carries the same logical schema
   for AI agents, git diffs and external tools. Its top-level keys:
 

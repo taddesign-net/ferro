@@ -94,6 +94,20 @@ nhiên, M7-15.2.18).
 
 ---
 
+### Q-I8. Chuyển thư viện family Revit (.rfa → .ffa) trên máy Windows có Revit 🟠
+
+**Bối cảnh:** TaD chuyển thư viện family lớn trên máy Windows có Revit. Bản nháp: ADR 0039 (đề xuất). Add-in xuất dữ liệu từng `.rfa`, lõi Rust ghi `.ffa`; uid ổn định khi chuyển lại; mỗi family ghi nguồn gốc và giấy phép. Interop bắt đầu sau M7-24.27.
+
+| Câu hỏi | Khuyến nghị | Phương án khác |
+|---|---|---|
+| Thư viện chuyển xong dùng cho ai | Chỉ dùng riêng (pack riêng trong thư viện người dùng), không phát hành theo Ferro | Phát hành một phần: TaD phải sở hữu bản quyền các `.rfa` đó (tự làm, không phải của Autodesk / hãng), sửa D-66 |
+| Mức chi tiết | Cả ba: Coarse / Medium / Fine | Chỉ Medium (file nhỏ hơn) |
+| Family lồng nhau (nested) | Gộp vào family cha | Chuyển riêng rồi lồng sau (Ferro chưa có family lồng nhau) |
+
+**TaD trả lời:** ☐ theo khuyến nghị · ghi chú:
+
+---
+
 ## J. Interop
 
 ### Q-J1. IFC 🔴

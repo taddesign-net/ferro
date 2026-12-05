@@ -269,7 +269,11 @@ a central from a folder to a server without losing history.
    of step 3, like an edit on what they deleted. The sync stops with
    `ferro.worksharing.sync_conflict` and lists the new reference's path;
    *mine* keeps the deleted element, *theirs* drops the new reference. Never
-   a silent cascade delete or a silent restore.
+   a silent cascade delete or a silent restore. The new elements and rows that
+   depend on the deleted element, directly or through one another (a door in
+   the wall and that door's tag), are one conflict entry. *Mine* keeps them all;
+   *theirs* drops them all, so no choice leaves a dangling reference
+   (qa-release, M7-15.2.18 ✗, 2026-12-05).
    Steps 2–5 are all or nothing: a failure leaves the central and the
    local copy as they were. The local undo stack is cleared after a sync
    (Revit does the same); the journal keeps everything.
