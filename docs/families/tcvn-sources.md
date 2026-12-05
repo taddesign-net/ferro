@@ -38,3 +38,51 @@ still cite both.
 | Sprinkler spacing per hazard group | C Bảng 1 (§5.1.3) is scrambled in the public copy. |
 | Fan coil unit, air handling unit, panel light and panel board sizes (M7-14.17.1) | Not searched separately: no TCVN is known to set equipment or luminaire dimensions or connection sizes, which come from manufacturers. A verifier who finds one opens a leaf. All types are common nominal sizes, and no family names a standard. |
 | Diffuser and grille sizes | No TCVN found that sets them (TCVN 5687:2010 was not read for this). Sizes are common nominal sizes. |
+
+## PVC-U drainage pipe sizes (for bim-model M7-14.33)
+
+Pipe connectors match on the nominal diameter, so the drainage pipe type needs pairs: a
+nominal drainage diameter (as TCVN 4474:1987 names fixture drains) and the PVC-U pipe that is
+used for it. Read on 2026-12-05.
+
+| Ref | Source | Page read |
+|---|---|---|
+| D | TCVN 8491-2:2011 (ISO 1452-2:2009, modified) *PVC-U pipes for water supply, drainage and sewerage under pressure, part 2: pipes*. Scope (§1) includes drainage | https://caselaw.vn/van-ban-phap-luat/252054-tieu-chuan-quoc-gia-tcvn-8491-2-2011-iso-1452-2-2009-co-sua-doi-ve-he-thong-ong-bang-chat-deo-dung-cho-he-thong-cap-nuoc-thoat-nuoc-va-cong-ranh-duoc-dat-ngam-va-noi-tren-mat-dat-trong-dieu-kien-co-ap-suat-poly-vinyl-clorua-khong-hoa-deo-pvc-u-phan-2-ong-nam-2011 |
+| E | Bình Minh metric PVC-U catalogue (12/2023): names ISO 1452:2009 (TCVN 8491:2011) as its standard; its tables are scrambled, so used for the standard name only | https://binhminhplastic.com.vn/Data/Sites/1/media/catalogue/pvc-he-met-1452-2009-12-2023.pdf |
+
+D Table 1 (§6.2), nominal outside diameters dn (mm): 12, 16, 20, 25, 32, 40, 50, 63, 75, 90,
+110, 125, 140, 160, 180, 200, 225, 250, 280, 315, 355, 400, 450, 500, 560, 630, 710, 800, 900,
+1000.
+
+D Table 2 (§6.4), wall thickness (mm), PN 6 / 8 / 10 / 12.5 / 16 / 20 (/ 25). Rows dn 110 to 200
+are clean in the public copy. Rows dn 20 to 90 have one value fewer than the series headings;
+the columns are placed by checking wall ≈ dn / SDR, so PN 6 = S16 / SDR 33 and PN 10 = S10 /
+SDR 21 there (medium confidence; a verifier checks against the original):
+
+| dn | PN 6 | PN 8 | PN 10 | PN 12.5 | PN 16 | PN 20 | PN 25 |
+|---|---|---|---|---|---|---|---|
+| 75 | 2.3 | 2.9 | 3.6 | 4.5 | 5.6 | 6.8 | |
+| 90 | 2.8 | 3.5 | 4.3 | 5.4 | 6.7 | 8.2 | |
+| 110 | 2.7 | 3.4 | 4.2 | 5.3 | 6.6 | 8.1 | 10.0 |
+| 160 | 4.0 | 4.9 | 6.2 | 7.7 | 9.5 | 11.8 | 14.6 |
+
+Pairs, nominal drainage diameter → PVC-U pipe (dn × wall at PN 6, from D). **Every
+correspondence is open**: no public page read states which dn serves which nominal size. The
+right-hand columns are D's values for the candidate dn only.
+
+| Nominal (TCVN 4474) | Candidate PVC-U dn × wall, PN 6 | Label | Correspondence |
+|---|---|---|---|
+| 50 | 50 × 1.6 | PVC-U PN 6 / SDR 33 (S16) | open |
+| 75 | 75 × 2.3 (PN 10: 75 × 3.6) | PVC-U PN 6 / SDR 33 (S16) | open: 75, 76 or 90 not stated |
+| 100 | 110 × 2.7 | PVC-U PN 6 / SDR 41 (S20) | open |
+| 125 | 125 × 3.1 or 140 × 3.5 | PVC-U PN 6 / SDR 41 (S20) | open |
+| 150 | 160 × 4.0 | PVC-U PN 6 / SDR 41 (S20) | open |
+
+Also open:
+- TCVN 6151 (ISO 4422), the older PVC-U water pipe standard, is replaced by TCVN 8491. The
+  inch-based outside-diameter series sold in Vietnam (21, 27, 34, 42, 49, 60, 90, 114, 168) was
+  seen only on a retailer page that names no standard, so its standard is open.
+- TCVN 12119 (ISO 3633), PVC-U soil and waste pipes inside buildings (2018; one site lists a
+  2021 edition): its size tables are not public.
+- Whether "Ø76" on retail pages is the inch-series outside diameter for the 75 nominal.
+- Closing the pairs needs a readable TCVN 4474:1987 Bảng 1 or the TCVN 12119 tables.
