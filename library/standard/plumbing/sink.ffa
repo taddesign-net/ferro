@@ -1,6 +1,6 @@
 {
   "format": "ferro-family",
-  "format_version": 1,
+  "format_version": 2,
   "app_version": "0.1.0",
   "family": {
     "uid": "202c71e5-8856-8807-afa5-e7689ea4e242",

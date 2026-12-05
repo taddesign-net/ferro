@@ -491,7 +491,7 @@ def package(name, label, category, host, params, forms, conns, types, standards=
     family["mep"] = {"connectors": conns}
     return {
         "format": "ferro-family",
-        "format_version": 1,
+        "format_version": 2,
         "app_version": "0.1.0",
         "family": family,
         "types": types,
