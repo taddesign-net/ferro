@@ -15,6 +15,7 @@ use crate::geom::Surface;
 use crate::math::{Angle, Point2, Point3, Transform, UnitVec3, Vec3};
 use crate::topo::{Body, FaceId};
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 
 /// Where a hosted instance sits in its host's frame.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -508,6 +509,83 @@ pub fn hosts_any(doc: &Document, ids: &[ElementId]) -> bool {
             .and_then(|fi| fi.host.as_ref())
             .is_some_and(|h| ids.contains(&h.element))
     })
+}
+
+/// The regeneration order of `instances`: indices into it, every host
+/// instance before the instances it hosts, otherwise in the given order;
+/// and, per index, whether it is in a hosting cycle. O(n).
+pub fn host_order(instances: &[&Element]) -> (Vec<usize>, Vec<bool>) {
+    let n = instances.len();
+    let index: HashMap<ElementId, usize> = instances
+        .iter()
+        .enumerate()
+        .map(|(i, e)| (e.id, i))
+        .collect();
+    let parent: Vec<Option<usize>> = instances
+        .iter()
+        .map(|e| {
+            let h = e.as_family_instance()?.host.as_ref()?;
+            index.get(&h.element).copied()
+        })
+        .collect();
+    const NEW: u8 = 0;
+    const ON_PATH: u8 = 1;
+    const DONE: u8 = 2;
+    let mut state = vec![NEW; n];
+    let mut in_cycle = vec![false; n];
+    let mut order = Vec::with_capacity(n);
+    let mut path: Vec<usize> = Vec::new();
+    for start in 0..n {
+        path.clear();
+        let mut j = start;
+        loop {
+            if state[j] == DONE {
+                break;
+            }
+            if state[j] == ON_PATH {
+                let from = path.iter().position(|&k| k == j).unwrap_or(0);
+                for &k in &path[from..] {
+                    in_cycle[k] = true;
+                }
+                break;
+            }
+            state[j] = ON_PATH;
+            path.push(j);
+            match parent[j] {
+                Some(k) => j = k,
+                None => break,
+            }
+        }
+        for &k in path.iter().rev() {
+            state[k] = DONE;
+            order.push(k);
+        }
+    }
+    (order, in_cycle)
+}
+
+/// `true` when hosting `instance` on `host` would make a hosting cycle:
+/// `host` is `instance` or is hosted, through any chain, by it.
+pub fn would_host_cycle(doc: &Document, instance: ElementId, host: ElementId) -> bool {
+    let mut seen = HashSet::new();
+    let mut at = host;
+    loop {
+        if at == instance {
+            return true;
+        }
+        if !seen.insert(at) {
+            return false;
+        }
+        let next = doc
+            .get(at)
+            .and_then(|e| e.as_family_instance())
+            .and_then(|fi| fi.host.as_ref())
+            .map(|h| h.element);
+        match next {
+            Some(h) => at = h,
+            None => return false,
+        }
+    }
 }
 
 /// `true` for an instance of a wall-hosted family.
