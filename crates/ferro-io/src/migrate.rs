@@ -19,7 +19,7 @@
 //! | 10 | M7 | wave 5 (ADR 0013 §8): no `opening` bodies; doors and windows are `family_instance`s of the built-in Basic Door / Basic Window, with the family and one type per size (`W × H`) in the file |
 //! | 11 | M7 | curve edges (ADR 0030 amendment 2): `curve_edges` on Form bodies (omitted when empty), runs of facet edges kept with their exact curve |
 //! | 12 | M7 | work planes (ADR 0037): category `work_planes` with `{"kind":"work_plane"}` bodies (host as a level / reference plane uid, a face reference or a free plane; offset; resolved plane), `work_plane` (a uid) on views (omitted when none) |
-//! | 13 | M7 | shared unreleased step (ADR 0030 amendment 4 §3): the `worksharing` table of a local copy (ADR 0020 §4.3: central, local copy uid, user, last synced seq, closed worksets, sync base as `.fro.json` text); `.fro.json` never carries it |
+//! | 13 | M7 | shared unreleased step (ADR 0030 amendment 4 §3): the `worksharing` table of a local copy (ADR 0020 §4.3: central, local copy uid, user, last synced seq, closed worksets, sync base as `.fro.json` text); `.fro.json` never carries it; `symbolic_lines` on family definitions (ADR 0013 amendment *symbolic lines*; omitted when empty) |
 //!
 //! Versions 2 to 7 only add data, so older files need no rewriting; the
 //! steps are still listed so every version has one and the chain is tested.
@@ -48,7 +48,8 @@
 //! Version 13 is additive: a format 12 reader would open a local copy as a
 //! plain file and drop its `worksharing` table on the next full save,
 //! silently detaching it from its central. Later keys of the same
-//! unreleased step join this version.
+//! unreleased step join this version: a family's `symbolic_lines` too (a
+//! format 12 reader would drop them on save; a format 12 family has none).
 
 use crate::IoError;
 use ferro_core::model::Document;
@@ -138,7 +139,8 @@ fn v11_to_v12(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), Io
 }
 
 /// 12 → 13: additive (the `worksharing` table of a local copy, ADR 0020
-/// §4.3); a format 12 file has none. Nothing to rewrite.
+/// §4.3; family `symbolic_lines`); a format 12 file has none. Nothing to
+/// rewrite.
 fn v12_to_v13(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
     Ok(())
 }
@@ -260,6 +262,47 @@ mod file_tests {
             .unwrap();
         assert_eq!(v, super::FORMAT_VERSION.to_string());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Format 13: a loaded family's symbolic lines survive a save and load
+    /// byte for byte in `.fro.json` and `.fro`; a format 12 file (none)
+    /// opens and saves as the current version.
+    #[test]
+    fn family_symbolic_lines_round_trip_and_format_12_opens() {
+        use ferro_core::model::Document;
+        use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds, Session};
+        let mut pkg =
+            serde_json::to_value(ferro_core::model::family::basic_door().unwrap()).unwrap();
+        pkg["family"]["symbolic_lines"] = serde_json::json!([
+            {"name": "swing_leaf", "plane": "plan", "points": [["leaf_left", 0], ["leaf_left", "Width"]]},
+            {"name": "swing_arc", "plane": "plan", "points": [["leaf_left", "Width"],
+                {"at": ["leaf_right", 0], "through": ["-Width / 2 + Width * cos(45°)", "Width * sin(45°)"]}]}
+        ]);
+        let mut s = Session::new(Document::new("s"), Box::new(SequentialIds::new(1)));
+        s.execute(
+            AnyCommand::from_tool("load_family", &serde_json::json!({"family": pkg})).unwrap(),
+            &ExecContext::user(),
+        )
+        .unwrap_or_else(|f| panic!("load_family: {f:?}"));
+        let text = document_to_json(s.doc()).unwrap();
+        assert!(text.contains("\"symbolic_lines\"") && text.contains("\"swing_arc\""));
+        let back = document_from_json(&text).unwrap();
+        assert_eq!(document_to_json(&back).unwrap(), text, "byte-equal");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("lines.fro");
+        save_fro(&path, s.doc(), &[]).unwrap();
+        assert_eq!(document_to_json(&load_fro(&path).unwrap().0).unwrap(), text);
+        let doc = document_from_json(M4_HOUSE).unwrap();
+        let current = document_to_json(&doc).unwrap();
+        let v12 = current.replace(
+            &format!("\"format_version\": {}", super::FORMAT_VERSION),
+            "\"format_version\": 12",
+        );
+        assert_ne!(v12, current);
+        assert_eq!(
+            document_to_json(&document_from_json(&v12).unwrap()).unwrap(),
+            current
+        );
     }
 
     /// Format 11: a Form with an imprinted circle keeps its curve edge

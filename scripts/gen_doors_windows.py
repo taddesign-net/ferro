@@ -149,7 +149,7 @@ def package(category, name, label, params, forms, types, lines=(), version=VERSI
                           "bottom": "ref_level", "top": "top"}
     return {
         "format": "ferro-family",
-        "format_version": 1,
+        "format_version": 2,
         "app_version": "0.1.0",
         "family": family,
         "types": [{"name": f"{w} × {h}", "values": {"Height": float(h), "Width": float(w)}}

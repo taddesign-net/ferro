@@ -181,7 +181,7 @@ def rectangular_damper():
 def package(name, label, category, params, forms, conns, types):
     return {
         "format": "ferro-family",
-        "format_version": 1,
+        "format_version": 2,
         "app_version": "0.1.0",
         "family": {
             "uid": uid(f"ferro.mep.accessory.{name}"),
