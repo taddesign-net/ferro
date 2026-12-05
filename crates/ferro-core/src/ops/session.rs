@@ -94,6 +94,9 @@ pub struct Outcome {
     pub output: CommandOutput,
     pub changed: DocumentChanged,
     pub warnings: Vec<Failure>,
+    /// Uids committed offline as *unconfirmed* by the ownership check
+    /// (ADR 0020 §3.6); empty without one or online.
+    pub unconfirmed: Vec<crate::model::Uid>,
 }
 
 #[derive(Debug, Clone)]
@@ -123,6 +126,7 @@ pub struct Session {
     group: Option<Group>,
     ids: Box<dyn IdSource + Send>,
     kernel: Option<Arc<dyn Kernel>>,
+    ownership: Option<Arc<dyn super::OwnershipCheck>>,
     cut_cache: Arc<CutCache>,
     seq: u64,
     groups_opened: u64,
@@ -138,6 +142,7 @@ impl Session {
             group: None,
             ids,
             kernel: None,
+            ownership: None,
             cut_cache: Arc::new(CutCache::new()),
             seq: 0,
             groups_opened: 0,
@@ -150,6 +155,18 @@ impl Session {
     pub fn with_kernel(mut self, kernel: Arc<dyn Kernel>) -> Session {
         self.kernel = Some(kernel);
         self
+    }
+
+    /// The same session with an ownership check (ADR 0020 §3.4), asked by
+    /// every commit; without one everything is granted.
+    pub fn with_ownership(mut self, check: Arc<dyn super::OwnershipCheck>) -> Session {
+        self.ownership = Some(check);
+        self
+    }
+
+    /// Attach or remove the ownership check.
+    pub fn set_ownership(&mut self, check: Option<Arc<dyn super::OwnershipCheck>>) {
+        self.ownership = check;
     }
 
     /// Attach or remove the geometry kernel.
@@ -320,7 +337,8 @@ impl Session {
             &name,
             &self.doc,
             self.ids.as_mut(),
-        );
+        )
+        .with_ownership(self.ownership.clone());
         let output = cmd.execute(&mut tx).map_err(|e| vec![e.into_failure()])?;
         let done = tx.finish()?;
         Ok(self.land(&name, done, output, vec![cmd], ctx))
@@ -352,7 +370,8 @@ impl Session {
             &name,
             &self.doc,
             self.ids.as_mut(),
-        );
+        )
+        .with_ownership(self.ownership.clone());
         let output = cmd.execute(&mut tx).map_err(|e| vec![e.into_failure()])?;
         let created: Vec<_> = tx
             .doc()
@@ -378,7 +397,7 @@ impl Session {
     fn land(
         &mut self,
         name: &str,
-        (after, changed, warnings): (Document, DocumentChanged, Vec<Failure>),
+        (after, changed, warnings, unconfirmed): super::transaction::Finished,
         output: CommandOutput,
         cmds: Vec<AnyCommand>,
         ctx: &ExecContext,
@@ -402,6 +421,7 @@ impl Session {
             output,
             changed,
             warnings,
+            unconfirmed,
         }
     }
 
@@ -444,7 +464,7 @@ impl Session {
             self.ids.as_mut(),
         );
         let output = cmd.execute(&mut tx).map_err(|e| vec![e.into_failure()])?;
-        let (edited, changed, mut warnings) = tx.finish()?;
+        let (edited, changed, mut warnings, _) = tx.finish()?;
         let changes = layer_from_edit(&base_others, &edited).map_err(|e| fail(e.into()))?;
         let set = SetDesignOption {
             option,
@@ -458,6 +478,7 @@ impl Session {
             output,
             changed,
             warnings,
+            unconfirmed: outer.unconfirmed,
         })
     }
 
@@ -478,7 +499,7 @@ impl Session {
         let mut ids = SequentialIds::new(0);
         let mut tx = Self::transaction(&self.kernel, &self.cut_cache, cmd.name(), doc, &mut ids);
         let output = cmd.execute(&mut tx).map_err(|e| vec![e.into_failure()])?;
-        let (doc, _, _) = tx.finish()?;
+        let (doc, _, _, _) = tx.finish()?;
         Ok((doc, output))
     }
 

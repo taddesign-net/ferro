@@ -112,6 +112,17 @@ After an intended change: `FERRO_BLESS=1 cargo test -p ferro-cli --test
 corpus`, then review the fingerprint diff in the PR. Add a script to the
 corpus for every new modelling feature.
 
+## Worksharing harness (M7-15.2.9)
+
+`cargo test -p ferro-cli --test worksharing` runs two local copies of one
+central on a temporary folder (ADR 0020 §4, §5): random edit / sync / reload
+sessions with concurrent syncs from two threads, a sync process killed at a
+random moment, a broken change set, and the ownership rules of §3.5. Every
+session ends with the central's state equal to both copies, in memory and
+reopened from disk. `FERRO_WS_SESSIONS` (default 12; CI 100) sets the number
+of random sessions, `FERRO_WS_SEED` the first seed, `FERRO_WS_TRACE=1` prints
+each step to replay a failing seed.
+
 ## Exit codes
 
 | Code | Meaning |

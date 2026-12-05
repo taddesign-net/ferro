@@ -16,3 +16,6 @@ ferro-io = { path = "../ferro-io" }
 ferro-kernel = { path = "../ferro-kernel" }
 ferro-mcp = { path = "../ferro-mcp" }
 serde_json.workspace = true
+
+[dev-dependencies]
+ferro-worksharing = { path = "../ferro-worksharing" }

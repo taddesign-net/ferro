@@ -3319,6 +3319,17 @@ Mirror and align (ADR 0017): `mirror_elements` reflects elements across a plane 
 - struct `AlignElements` — Align elements to a reference (Revit *Align*, ADR 0017 §2): translate
 - fn `AlignElements::vector` — The translation (mm) that aligns the target to the reference.
 
+### `ferro_core::ops::ownership`
+
+The worksharing seam of a commit (ADR 0020 §3.4–§3.6): a `Transaction` asks an injected [`OwnershipCheck`] whether the uids it touches may be edited. Core only lists them; who owns what lives in the central.
+
+- enum `UidChange` — How a commit touches a uid.
+- const `PROJECT_SETTINGS_KEY` — The ownership key of document-level settings (ADR 0020 §12): project
+- enum `TouchedKind` — What a [`TouchedUid`] names.
+- struct `TouchedUid` — One uid a commit touches, for an [`OwnershipCheck`].
+- trait `OwnershipCheck` — Whether a commit may edit what it touches (ADR 0020 §3.4); injected
+- fn `touched_uids` — What going from `base` to `work` touches: changed elements with their
+
 ### `ferro_core::ops::parameter_commands`
 
 Commands on parameter definitions (ADR 0004 §2.3). Each `NAME` is also the MCP tool name.
@@ -3404,6 +3415,8 @@ Room commands (ADR 0015 §5): `create_room`, `set_room`, `create_room_separation
 - struct `Session` — Owns the current document, undo / redo, transaction groups and the journal.
 - fn `Session::new`
 - fn `Session::with_kernel` — The same session with a geometry kernel (ADR 0007, D-78), injected
+- fn `Session::with_ownership` — The same session with an ownership check (ADR 0020 §3.4), asked by
+- fn `Session::set_ownership` — Attach or remove the ownership check.
 - fn `Session::set_kernel` — Attach or remove the geometry kernel.
 - fn `Session::kernel` — The attached geometry kernel, if any.
 - fn `Session::cut_cache` — The session's cache of cut results (M5-5.7), shared by its
@@ -3494,8 +3507,10 @@ Column and beam commands (ADR 0015 §5): `create_column_type`, `set_column_type`
 - struct `SequentialIds` — Deterministic ids: UUID v7 with a fixed timestamp and a counter.
 - fn `SequentialIds::new`
 - struct `Transaction` — An atomic unit of change (§4.3). Commands mutate a working copy; `finish`
+- type `Finished` — A finished transaction: the new document, what changed, its warnings and
 - fn `Transaction::new`
 - fn `Transaction::with_kernel` — The same transaction with a geometry kernel (ADR 0007), injected like
+- fn `Transaction::with_ownership` — The same transaction with an ownership check (ADR 0020 §3.4), asked
 - fn `Transaction::with_cut_cache` — The same transaction with a cache of cut results (M5-5.7), shared
 - fn `Transaction::kernel` — The session's geometry kernel, for commands that need booleans.
 - fn `Transaction::name`
@@ -5138,9 +5153,28 @@ Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, c
 - const `UNSUPPORTED_SHARE` — `ferro.worksharing.unsupported_share`: the folder cannot give exclusive create across machines.
 - const `INVALID_CENTRAL` — `ferro.worksharing.invalid_central`: unknown format or a broken file in the central.
 - const `OWNED_BY_OTHER` — `ferro.worksharing.owned_by_other`: the key is owned by someone else.
+- const `OUT_OF_DATE` — `ferro.worksharing.out_of_date`: the key changed in the central after this copy's last sync.
+- const `UNSYNCED_CHANGES` — `ferro.worksharing.unsynced_changes`: the key has changes not yet synchronised.
+- const `REQUEST_EXPIRED` — `ferro.worksharing.request_expired`: the editing request expired or was already answered.
 - const `SYNC_CONFLICT` — `ferro.worksharing.sync_conflict`: a sync stopped with an unresolved conflict list.
 - fn `failure`
 - fn `unreachable`
+
+### `ferro_worksharing::borrow`
+
+Strict ownership at commit (ADR 0020 §3.5), workset claims and relinquish (§4.6): the `OwnershipCheck` of a local copy.
+
+- struct `CentralOwnership` — The ownership check of one local copy against its central (strict mode):
+- fn `CentralOwnership::new` — The check of `local`, talking to `central`.
+- fn `CentralOwnership::open` — The check of `local`, opening its central.
+- fn `CentralOwnership::owner` — The owner this local copy edits as.
+- fn `CentralOwnership::central` — The central the check asks.
+- fn `CentralOwnership::claim_workset` — Make a workset editable (Revit *Editable*): claim its key when no
+- fn `key_of_path` — The ownership key a change path is under: `/elements/<uid>…` and
+- fn `workset_key` — The workset key an element is under in `doc`, if the document has worksets.
+- fn `element_ownership` — Who owns the element `uid` of `doc`: its own record, else its workset's
+- struct `Relinquished` — What `relinquish_elements` gave back.
+- fn `relinquish_elements` — Give back my ownership (`relinquish_elements`): of `elements`, or of
 
 ### `ferro_worksharing::central`
 
@@ -5149,6 +5183,7 @@ Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, c
 - enum `OwnershipMode` — How edits are guarded (ADR 0020 §3.8); a folder central is always strict.
 - struct `CentralInfo` — The contents of `central.json`.
 - struct `Central` — A central folder `<project>.ferro-central/` on a file share (ADR 0020 §4.1).
+- struct `ReadSets` — What [`Central::read_after`] read.
 - fn `Central::create` — Make a new central at `root` (absent or empty) with `base` as `base/0.fro`.
 - fn `Central::open` — Open the central at `root`, checking the share and `central.json`.
 - fn `Central::root` — The central's folder.
@@ -5159,11 +5194,13 @@ Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, c
 - fn `Central::read_base` — Read the base snapshot `base/<seq>.fro`.
 - fn `Central::write_base` — Write the base snapshot `base/<seq>.fro` (under `sync.lock`); never replaces one.
 - fn `Central::change_sets_after` — The change sets after `seq`, oldest first; stops at a sync still writing.
+- fn `Central::read_after` — The change sets after `seq` up to a fresh claim, and that claim.
 - fn `Central::last_seq` — Highest seq claimed or written, or the base seq when there is none.
 - fn `Central::write_change_set` — Write `set` as the next change set (under `sync.lock`): claim the seq, then publish.
 - fn `Central::owner_of` — Who owns `key`, if anyone.
 - fn `Central::claim_ownership` — Take ownership of `key` for `owner`: granted when free or already theirs.
 - fn `Central::release_ownership` — Give back `key` if `owner` holds it; `Ok(false)` when they did not.
+- fn `Central::transfer_ownership` — Hand `key` from `from`, who must hold it, to `to` (a granted request).
 - fn `Central::ownership` — Every ownership record in the central, sorted by key.
 
 ### `ferro_worksharing::change_set`
@@ -5186,6 +5223,15 @@ Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, c
 - fn `read_optional` — Read a file; `Ok(None)` when it does not exist.
 - fn `list` — Names of the entries of `dir` ending in `.{ext}`, temp files left out.
 
+### `ferro_worksharing::history`
+
+History and blame of an element (ADR 0020 §6), read from the central's change sets.
+
+- struct `HistoryEntry` — One change set that touched an element (`get_element_history`).
+- struct `BlameLine` — The change set that last set one path of an element (`get_blame`).
+- fn `get_element_history` — The change sets that touched `element`, newest first, with the paths
+- fn `get_blame` — For each path of `element`, the change set that last set it, by path
+
 ### `ferro_worksharing::local`
 
 Save as central, local copies and detach (ADR 0020 §4.2, §4.3, §4.9).
@@ -5203,6 +5249,18 @@ Save as central, local copies and detach (ADR 0020 §4.2, §4.3, §4.9).
 - fn `OwnershipKey::file_stem` — File stem under `locks/`: the key with `/` written as `+`.
 - fn `OwnershipKey::from_file_stem` — The key a `locks/` file stem names.
 - struct `OwnershipRecord` — One `locks/<key>.json` file: who owns the key and since when.
+
+### `ferro_worksharing::request`
+
+Editing requests (ADR 0020 §4.7): `requests/<uid>.json` names the owner; the owner grants (ownership moves to the requester) or denies; a pending request expires.
+
+- const `REQUEST_EXPIRES_AFTER` — Default life of an editing request, in seconds (24 h).
+- enum `RequestStatus` — Where an editing request stands.
+- struct `EditingRequest` — One `requests/<uid>.json`: who asks whom for which elements.
+- fn `EditingRequest::is_expired` — `true` when still pending at `now` (Unix seconds) but past its expiry.
+- fn `request_elements` — Ask the owners of `elements` for them (`request_elements`): one pending
+- fn `set_editing_request` — Answer a request made to me (`set_editing_request`). Granting needs the
+- fn `list_editing_requests` — Every editing request in the central, oldest first (`list_editing_requests`).
 
 ### `ferro_worksharing::share`
 

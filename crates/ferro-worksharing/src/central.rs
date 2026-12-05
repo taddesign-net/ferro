@@ -43,6 +43,16 @@ pub struct Central {
     root: PathBuf,
 }
 
+/// What [`Central::read_after`] read.
+#[derive(Debug, Clone)]
+pub struct ReadSets {
+    /// The change sets in order, up to `blocked`.
+    pub sets: Vec<ChangeSet>,
+    /// The seq of a fresh claim the reading stopped at: a sync still
+    /// writing, or one that died less than a stale period ago.
+    pub blocked: Option<u64>,
+}
+
 impl Central {
     /// Make a new central at `root` (absent or empty) with `base` as `base/0.fro`.
     pub fn create(root: &Path, project: Uid, base: &Document) -> Result<Central, Failure> {
@@ -208,6 +218,11 @@ impl Central {
 
     /// The change sets after `seq`, oldest first; stops at a sync still writing.
     pub fn change_sets_after(&self, seq: u64) -> Result<Vec<ChangeSet>, Failure> {
+        Ok(self.read_after(seq)?.sets)
+    }
+
+    /// The change sets after `seq` up to a fresh claim, and that claim.
+    pub fn read_after(&self, seq: u64) -> Result<ReadSets, Failure> {
         let written = self.seqs("json")?;
         let claims: BTreeMap<u64, PathBuf> = self
             .seqs("claim")?
@@ -223,14 +238,13 @@ impl Central {
             .unwrap_or(0);
         while want <= last {
             if written.binary_search(&want).is_ok() {
-                let path = self.change_set_path(want);
-                let bytes = read_optional(&path)?.ok_or_else(|| {
-                    failure(INVALID_CENTRAL, format!("{} vanished", path.display()))
-                })?;
-                out.push(ChangeSet::from_bytes(&bytes, want)?);
+                out.push(self.read_change_set(want)?);
             } else if let Some(claim) = claims.get(&want) {
                 if !is_stale(claim) {
-                    break;
+                    return Ok(ReadSets {
+                        sets: out,
+                        blocked: Some(want),
+                    });
                 }
             } else {
                 return Err(failure(
@@ -240,7 +254,17 @@ impl Central {
             }
             want += 1;
         }
-        Ok(out)
+        Ok(ReadSets {
+            sets: out,
+            blocked: None,
+        })
+    }
+
+    fn read_change_set(&self, seq: u64) -> Result<ChangeSet, Failure> {
+        let path = self.change_set_path(seq);
+        let bytes = read_optional(&path)?
+            .ok_or_else(|| failure(INVALID_CENTRAL, format!("{} vanished", path.display())))?;
+        ChangeSet::from_bytes(&bytes, seq)
     }
 
     /// Highest seq claimed or written, or the base seq when there is none.
@@ -359,6 +383,56 @@ impl Central {
             }
             _ => Ok(false),
         }
+    }
+
+    /// Hand `key` from `from`, who must hold it, to `to` (a granted request).
+    pub fn transfer_ownership(
+        &self,
+        key: OwnershipKey,
+        from: &Owner,
+        to: &Owner,
+    ) -> Result<OwnershipRecord, Failure> {
+        match self.owner_of(key)? {
+            Some(r) if r.owner == *from => {
+                let record = OwnershipRecord {
+                    key,
+                    owner: to.clone(),
+                    since: unix_now(),
+                };
+                write_atomic(&self.lock_path(key), &record.to_bytes()?)?;
+                Ok(record)
+            }
+            Some(r) => Err(failure(
+                OWNED_BY_OTHER,
+                format!("{key} is owned by {}", r.owner),
+            )),
+            None => Err(failure(
+                OWNED_BY_OTHER,
+                format!("{key} is not owned by {from}"),
+            )),
+        }
+    }
+
+    fn request_path(&self, uid: Uid) -> PathBuf {
+        self.root.join("requests").join(format!("{uid}.json"))
+    }
+
+    /// Write `requests/<uid>.json` (create or answer).
+    pub(crate) fn write_request(&self, uid: Uid, bytes: &[u8]) -> Result<(), Failure> {
+        write_atomic(&self.request_path(uid), bytes)
+    }
+
+    /// Read `requests/<uid>.json`, if it exists.
+    pub(crate) fn read_request(&self, uid: Uid) -> Result<Option<Vec<u8>>, Failure> {
+        read_optional(&self.request_path(uid))
+    }
+
+    /// The uids of every file under `requests/`.
+    pub(crate) fn request_uids(&self) -> Result<Vec<Uid>, Failure> {
+        Ok(list(&self.root.join("requests"), "json")?
+            .iter()
+            .filter_map(|s| s.parse().ok())
+            .collect())
     }
 
     /// Every ownership record in the central, sorted by key.
