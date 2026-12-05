@@ -220,11 +220,7 @@ impl Desk {
                     json!({"start": [x, y, 0.0], "end": end, "level": level, "height": 3000}),
                 )
             }
-            // Offline, only An deletes: a delete against the other copy's new
-            // reference to the element still fails the merge.
-            4 if walls.len() > 4 && (self.owned || self.who() == "an") => {
-                self.edit("delete_elements", json!({"elements": [pick]}))
-            }
+            4 if walls.len() > 4 => self.edit("delete_elements", json!({"elements": [pick]})),
             _ => self.edit(
                 "set_name",
                 json!({"element": pick, "name": format!("x{n}")}),
@@ -596,6 +592,38 @@ fn both_copies_delete_the_same_wall_offline() {
     o.b.sync(&mut rng);
     converge(&mut o, &mut rng, "double delete");
     assert!(o.b.element_by_uid(uid).is_none());
+}
+
+/// M7-15.2.18, rule A: An deletes a wall while Binh puts a door in it; the
+/// second sync stops with a conflict at the door's reference, and either
+/// side resolves to one document with no dangling reference.
+#[test]
+fn a_delete_against_a_new_door_in_that_wall_is_a_conflict() {
+    for seed in [31, 32] {
+        let mut rng = Rng::new(seed);
+        let mut o = office("delete-vs-door", false);
+        let uid = o.a.walls()[3].0;
+        let wa = o.a.element_by_uid(uid).expect("wall");
+        o.a.edit("delete_elements", json!({"elements": [wa]}))
+            .expect("delete");
+        o.a.sync(&mut rng);
+        let wb = o.b.element_by_uid(uid).expect("wall");
+        o.b.edit(
+            "create_opening",
+            json!({"wall": wb, "kind": "door", "position": 1000}),
+        )
+        .expect("door");
+        let e = synchronize_central(&o.b.path, o.b.s.doc(), &[], &SyncOptions::default(), None)
+            .expect_err("a conflict");
+        assert_eq!(e.failure.code, SYNC_CONFLICT, "{:?}", e.failure);
+        assert!(
+            e.conflicts.iter().any(|c| c.path.ends_with("/host_id")),
+            "{:?}",
+            e.conflicts.iter().map(|c| &c.path).collect::<Vec<_>>()
+        );
+        o.b.sync(&mut rng);
+        converge(&mut o, &mut rng, "delete vs door");
+    }
 }
 
 #[test]

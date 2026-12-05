@@ -12,10 +12,13 @@ use crate::change_set::{Author, ChangeSet};
 use crate::ownership::{Owner, OwnershipKey};
 use crate::{failure, CENTRAL_BUSY, INVALID_CENTRAL, SYNC_CONFLICT};
 use ferro_core::algo::Kernel;
-use ferro_core::model::change::{conflicts, diff_results, Change};
+use ferro_core::model::change::{
+    conflicts, diff_results, escape, unescape_segment, visit_element_refs, Change, REF_FIELDS,
+};
 use ferro_core::model::{Document, Uid};
 use ferro_core::ops::{AnyCommand, ExecContext, Failure, JournalEntry, SequentialIds, Session};
 use ferro_io::LocalCopy;
+use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -246,6 +249,110 @@ fn pull(
     })
 }
 
+/// References in `refs` to an element `removes` deletes: each reference
+/// path (`/elements/<uid>/<field>` or a relationship row) with the path of
+/// the deleted element. An `element_ref` parameter may name a deleted
+/// element and is no conflict.
+fn dangling_references(refs: &[Change], removes: &[Change]) -> BTreeMap<String, String> {
+    let deleted: BTreeMap<String, String> = removes
+        .iter()
+        .filter_map(|c| match c {
+            Change::Remove { path } => {
+                let uid = path.strip_prefix("/elements/")?;
+                (!uid.contains('/')).then(|| (unescape_segment(uid), path.clone()))
+            }
+            Change::Set { .. } => None,
+        })
+        .collect();
+    let mut out = BTreeMap::new();
+    if deleted.is_empty() {
+        return out;
+    }
+    for c in refs {
+        let Change::Set { path, value } = c else {
+            continue;
+        };
+        for (at, uid) in references(path, value) {
+            if let Some(d) = deleted.get(&uid) {
+                out.insert(at, d.clone());
+            }
+        }
+    }
+    out
+}
+
+/// The element uids a `Set` at `path` writes as references, with the path
+/// of each: one top-level field per referenced element for a whole element,
+/// the path itself for an edit inside one, any uid string for a
+/// relationship row.
+fn references(path: &str, value: &Value) -> Vec<(String, String)> {
+    let found = |obj: &mut serde_json::Map<String, Value>| {
+        let mut uids = Vec::new();
+        let _ = visit_element_refs::<()>(obj, &mut |v, may_dangle| {
+            if let (false, Some(u)) = (may_dangle, v.as_str()) {
+                uids.push(u.to_string());
+            }
+            Ok(())
+        });
+        uids
+    };
+    if path.starts_with("/relationships/") {
+        let mut uids = Vec::new();
+        strings(value, &mut uids);
+        return uids.into_iter().map(|u| (path.to_string(), u)).collect();
+    }
+    let Some(rest) = path.strip_prefix("/elements/") else {
+        return Vec::new();
+    };
+    let segs: Vec<String> = rest.split('/').map(unescape_segment).collect();
+    if segs.len() == 1 {
+        let Value::Object(obj) = value else {
+            return Vec::new();
+        };
+        // One path per referenced element: a reference field such as
+        // `host_id` before the body.
+        let mut best: BTreeMap<String, String> = BTreeMap::new();
+        for (k, v) in obj {
+            let mut one = serde_json::Map::new();
+            one.insert(k.clone(), v.clone());
+            for u in found(&mut one) {
+                let at = format!("{path}/{}", escape(k));
+                let field = REF_FIELDS.contains(&k.as_str());
+                match best.get(&u) {
+                    Some(_) if !field => {}
+                    _ => {
+                        best.insert(u, at);
+                    }
+                }
+            }
+        }
+        return best.into_iter().map(|(u, at)| (at, u)).collect();
+    }
+    // Rebuild the element around the edited value so the visit sees it.
+    let mut v = value.clone();
+    for seg in segs[1..].iter().rev() {
+        let mut m = serde_json::Map::new();
+        m.insert(seg.clone(), v);
+        v = Value::Object(m);
+    }
+    match v {
+        Value::Object(mut obj) => found(&mut obj)
+            .into_iter()
+            .map(|u| (path.to_string(), u))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn strings(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::String(s) => out.push(s.clone()),
+        Value::Array(a) => a.iter().for_each(|x| strings(x, out)),
+        Value::Object(m) => m.values().for_each(|x| strings(x, out)),
+        _ => {}
+    }
+}
+
 fn related(p: &str, q: &str) -> bool {
     p == q || q.starts_with(&format!("{p}/")) || p.starts_with(&format!("{q}/"))
 }
@@ -260,21 +367,27 @@ fn merge(
     kernel: Option<&Arc<dyn Kernel>>,
 ) -> Result<(Document, Vec<Failure>), SyncError> {
     let mine = diff_results(&pulled.my_base, current).map_err(|e| failure(e.code, e.message))?;
-    let paths = conflicts(&mine, &pulled.theirs);
+    // A reference on one side to an element the other side deletes is a
+    // conflict at the reference path that also covers the deleted element.
+    let mut linked: BTreeMap<String, String> = dangling_references(&mine, &pulled.theirs);
+    linked.extend(dangling_references(&pulled.theirs, &mine));
+    let mut paths = conflicts(&mine, &pulled.theirs);
+    paths.extend(linked.keys().cloned());
+    paths.sort();
+    paths.dedup();
+    let rel = |c: &Change, p: &String| {
+        related(c.path(), p) || linked.get(p).is_some_and(|d| related(c.path(), d))
+    };
     let unresolved: Vec<Conflict> = paths
         .iter()
         .filter(|p| !resolutions.contains_key(*p))
         .map(|p| Conflict {
             path: p.clone(),
-            mine: mine
-                .iter()
-                .filter(|c| related(c.path(), p))
-                .cloned()
-                .collect(),
+            mine: mine.iter().filter(|c| rel(c, p)).cloned().collect(),
             theirs: pulled
                 .theirs
                 .iter()
-                .filter(|c| related(c.path(), p))
+                .filter(|c| rel(c, p))
                 .cloned()
                 .collect(),
         })
@@ -304,7 +417,7 @@ fn merge(
     let mut changes: Vec<Change> = diff_results(current, &pulled.my_base)
         .map_err(|e| failure(e.code, e.message))?
         .into_iter()
-        .filter(|c| take_theirs.iter().any(|p| related(c.path(), p)))
+        .filter(|c| take_theirs.iter().any(|p| rel(c, p)))
         .collect();
     // An edit both sides made (the same element deleted twice) is already in
     // mine.
@@ -312,7 +425,7 @@ fn merge(
         pulled
             .theirs
             .iter()
-            .filter(|c| !keep_mine.iter().any(|p| related(c.path(), p)))
+            .filter(|c| !keep_mine.iter().any(|p| rel(c, p)))
             .filter(|c| !mine.contains(c))
             .cloned(),
     );
@@ -1075,6 +1188,128 @@ mod tests {
         make_stale(&claim);
         let done = compact_central(&o.b.path, wait).unwrap();
         assert_eq!(done.change_sets, vec![1]);
+    }
+
+    fn door_in(desk: &mut Desk, wall: ElementId) -> ElementId {
+        id(&run(
+            &mut desk.s,
+            "create_opening",
+            json!({"wall": wall, "kind": "door", "position": 1500}),
+        ))
+    }
+
+    fn has(desk: &Desk, uid: Uid) -> bool {
+        desk.s.doc().elements().any(|e| e.uid == uid)
+    }
+
+    fn resolve(e: &SyncError, side: Side) -> SyncOptions {
+        let mut o = SyncOptions::default();
+        for c in &e.conflicts {
+            o.resolutions.insert(c.path.clone(), side);
+        }
+        o
+    }
+
+    /// Rule A (ADR 0020 §4.4, director 2026-12-05): An deletes a wall while
+    /// Binh, offline, puts a door in it. Binh's sync stops at the door's
+    /// `host_id`; `mine` brings the wall back with the door, `theirs` drops
+    /// the door; either way both copies end equal and valid.
+    #[test]
+    fn a_reference_to_an_element_the_other_copy_deleted_is_a_conflict() {
+        for side in [Side::Mine, Side::Theirs] {
+            let mut o = office(false);
+            let wa = o.a.wall(0);
+            let wall = o.a.s.doc().get(wa).unwrap().uid;
+            run(&mut o.a.s, "delete_elements", json!({"elements": [wa]}));
+            o.a.sync(&SyncOptions::default()).unwrap();
+            let wb = o.b.wall(0);
+            let door = door_in(&mut o.b, wb);
+            let door = o.b.s.doc().get(door).unwrap().uid;
+            let e = o.b.sync(&SyncOptions::default()).unwrap_err();
+            assert_eq!(e.failure.code, SYNC_CONFLICT, "{:?}", e.failure);
+            let paths: Vec<&str> = e.conflicts.iter().map(|c| c.path.as_str()).collect();
+            assert_eq!(paths, [format!("/elements/{door}/host_id")], "{side:?}");
+            assert!(e.conflicts[0]
+                .theirs
+                .iter()
+                .any(|c| c.path() == format!("/elements/{wall}")));
+            o.b.sync(&resolve(&e, side)).unwrap();
+            o.a.sync(&SyncOptions::default()).unwrap();
+            same(o.a.s.doc(), o.b.s.doc());
+            let kept = side == Side::Mine;
+            assert_eq!((has(&o.a, wall), has(&o.a, door)), (kept, kept), "{side:?}");
+        }
+    }
+
+    /// The other order: Binh's door is in the central first, then An, who
+    /// deleted its wall offline, syncs: the same conflict on An's side;
+    /// `mine` keeps An's delete and drops the door, `theirs` brings the wall
+    /// back.
+    #[test]
+    fn a_delete_against_a_reference_already_in_the_central_is_a_conflict() {
+        for side in [Side::Mine, Side::Theirs] {
+            let mut o = office(false);
+            let wb = o.b.wall(0);
+            let door = door_in(&mut o.b, wb);
+            let door = o.b.s.doc().get(door).unwrap().uid;
+            o.b.sync(&SyncOptions::default()).unwrap();
+            let wa = o.a.wall(0);
+            let wall = o.a.s.doc().get(wa).unwrap().uid;
+            run(&mut o.a.s, "delete_elements", json!({"elements": [wa]}));
+            let e = o.a.sync(&SyncOptions::default()).unwrap_err();
+            assert_eq!(e.failure.code, SYNC_CONFLICT, "{:?}", e.failure);
+            assert!(
+                e.conflicts
+                    .iter()
+                    .any(|c| c.path == format!("/elements/{door}/host_id")),
+                "{:?}",
+                e.conflicts
+            );
+            o.a.sync(&resolve(&e, side)).unwrap();
+            o.b.sync(&SyncOptions::default()).unwrap();
+            same(o.a.s.doc(), o.b.s.doc());
+            let kept = side == Side::Theirs;
+            assert_eq!((has(&o.b, wall), has(&o.b, door)), (kept, kept), "{side:?}");
+        }
+    }
+
+    /// A relationship row naming the deleted wall is a conflict at the row;
+    /// a door in a wall nobody deleted is none.
+    #[test]
+    fn a_relationship_row_to_a_deleted_wall_is_a_conflict_and_other_references_are_none() {
+        let mut o = office(false);
+        let wa = o.a.wall(0);
+        run(&mut o.a.s, "delete_elements", json!({"elements": [wa]}));
+        o.a.sync(&SyncOptions::default()).unwrap();
+        let (w0, w1) = (o.b.wall(0), o.b.wall(1));
+        let boxed = id(&run(
+            &mut o.b.s,
+            "create_box",
+            json!({"origin": [9000, 9000, 0], "width": 500, "depth": 500, "height": 500}),
+        ));
+        run(
+            &mut o.b.s,
+            "create_relationship",
+            json!({"kind": "cut", "elements": [w0, boxed]}),
+        );
+        door_in(&mut o.b, w1);
+        let e = o.b.sync(&SyncOptions::default()).unwrap_err();
+        assert_eq!(e.failure.code, SYNC_CONFLICT);
+        let paths: Vec<&str> = e.conflicts.iter().map(|c| c.path.as_str()).collect();
+        assert_eq!(paths.len(), 1, "{paths:?}");
+        assert!(paths[0].starts_with("/relationships/"), "{paths:?}");
+        o.b.sync(&resolve(&e, Side::Theirs)).unwrap();
+        o.a.sync(&SyncOptions::default()).unwrap();
+        same(o.a.s.doc(), o.b.s.doc());
+        assert_eq!(
+            o.a.s
+                .doc()
+                .elements()
+                .filter(|e| e.as_family_instance().is_some())
+                .count(),
+            1,
+            "the door in wall 1 merged"
+        );
     }
 
     #[test]
