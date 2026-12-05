@@ -37,7 +37,7 @@ pub(crate) struct Common {
 }
 
 /// Rounded radians so signatures ignore float noise.
-fn rad(a: f64) -> f64 {
+pub(crate) fn rad(a: f64) -> f64 {
     (a * 1e12).round() / 1e12
 }
 

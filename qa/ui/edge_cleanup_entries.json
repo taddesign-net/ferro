@@ -1,0 +1,24 @@
+{
+ "steps": [
+  {"do": "open", "path": "fixtures/house.fro"},
+  {"do": "wait_idle"},
+  {"do": "resize", "size": [1440, 900]},
+  {"do": "click_registry", "id": "tab:modify"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "hover", "id": "ribbon:clean_up"},
+  {"do": "wait_frames", "n": 30},
+  {"do": "screenshot", "name": "01-modify-clean-up-pending"},
+  {"do": "hover", "id": "ribbon:make_faces"},
+  {"do": "wait_frames", "n": 30},
+  {"do": "screenshot", "name": "02-modify-make-faces-pending"},
+  {"do": "click_registry", "id": "ribbon:clean_up"},
+  {"do": "click_registry", "id": "ribbon:make_faces"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "click_registry", "id": "tab:massing"},
+  {"do": "move", "at": {"viewport": [0.5, 0.6]}},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "03-massing-1440"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
+ ]
+}

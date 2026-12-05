@@ -470,15 +470,18 @@ a command. Geometry is derived from location + parameters + type.
   reshapes. Not exported to IFC or Revit yet (ADR 0014 §9, M7-7.11.15).
 - **Drives** (ADR 0014 §6.3): a `drive [model curve, wall]` row makes the
   wall's location curve the model curve's single curve on the plan (z
-  ignored; a horizontal line or arc), in the transaction that creates the
+  ignored; a horizontal line, arc or open NURBS curve, ADR 0014 §6.1), in the transaction that creates the
   row or edits the curve. A wall has at most one driving curve; one curve
   may drive several walls. Editing the wall's curve directly (moving it
   alone, `set_wall`) removes the row in the same transaction with the
   warning `ferro.model.drive_removed`; moving curve and wall together keeps
   it. Deleting the model curve deletes the row and the wall keeps its last
-  curve. A chain the wall cannot follow (several curves, a sloped arc, a
-  vertical line) leaves the wall as it is with the warning
-  `ferro.model.drive_unsupported`. A drive may not move a pinned wall
+  curve. A chain the wall cannot follow (several curves, a sloped arc or NURBS
+  curve, a vertical line, a closed curve, or a curve tighter than half the
+  wall's thickness) leaves the wall as it is with the warning
+  `ferro.model.drive_unsupported`, whether the row is created or the curve
+  is edited; the row stays, and the wall follows again once the curve can
+  be followed. A drive may not move a pinned wall
   (`ferro.model.pinned`).
 - Loadable family instances are hosted per their family's `FamilyHost`; a
   family with a host cut cuts its host like an opening (ADR 0013 §4).

@@ -1262,3 +1262,114 @@ fn an_up_along_the_pipe_puts_the_connectors_off_its_axis_and_is_refused() {
     assert_eq!(e[0].code, "ferro.mep.cannot_connect");
     assert_eq!(snapshot(&s), before);
 }
+
+/// A point `(x, y, z)` of a layout turned by `deg` about +Z and moved to
+/// `(ox, oy)`.
+fn turned(ox: f64, oy: f64, deg: f64, x: f64, y: f64, z: f64) -> Value {
+    let (s, c) = deg.to_radians().sin_cos();
+    p(ox + x * c - y * s, oy + x * s + y * c, z)
+}
+
+#[test]
+fn curves_of_two_domains_refuse_to_connect_and_change_nothing() {
+    for (ox, oy, deg) in [
+        (0.0, 0.0, 0.0),
+        (0.0, 0.0, 30.0),
+        (0.0, 0.0, 45.0),
+        (5.0e6, 5.0e6, 30.0),
+    ] {
+        let at = |x, y, z| turned(ox, oy, deg, x, y, z);
+        let mut s = kernel_session();
+        let l = level(&mut s);
+        let duct = run(
+            &mut s,
+            "create_duct",
+            json!({"level": l, "points": [at(3000.0, 0.0, 0.0), at(3000.0, 2000.0, 0.0)], "size": {"diameter": 200}}),
+        );
+        let d = ids(&duct.output["curves"])[0];
+        let (pa, _, _) = pipe(
+            &mut s,
+            json!({"level": l, "points": [at(0.0, 0.0, 0.0), at(3000.0, 0.0, 0.0)], "size": {"diameter": 50}}),
+        );
+        let before = snapshot(&s);
+        let refused = |s: &mut Session, tool: &str, args: Value| {
+            let f = try_run(s, tool, args).expect_err("refused");
+            assert_eq!(
+                f[0].code, "ferro.mep.cannot_connect",
+                "{tool} at {deg}°: {f:?}"
+            );
+            assert!(
+                f[0].message.contains("piping") && f[0].message.contains("duct"),
+                "{f:?}"
+            );
+        };
+        // A pipe started on the duct's end, with and without its index.
+        refused(
+            &mut s,
+            "create_pipe",
+            json!({"level": l, "points": [at(3000.0, 0.0, 0.0), at(6000.0, 0.0, 0.0)], "size": {"diameter": 50}, "start": {"element": d}}),
+        );
+        refused(
+            &mut s,
+            "create_pipe",
+            json!({"level": l, "points": [at(3000.0, 0.0, 0.0), at(6000.0, 0.0, 0.0)], "size": {"diameter": 50}, "start": {"element": d, "connector": 0}}),
+        );
+        // A pipe ending on the duct's body (no split).
+        refused(
+            &mut s,
+            "create_pipe",
+            json!({"level": l, "points": [at(5000.0, 1000.0, 0.0), at(3000.0, 1000.0, 0.0)], "size": {"diameter": 50}, "end": {"element": d}}),
+        );
+        // Coincident pipe and duct ends, both ways round.
+        refused(
+            &mut s,
+            "connect_mep",
+            json!({"a": {"element": pa[0], "connector": 1}, "b": {"element": d, "connector": 0}}),
+        );
+        refused(
+            &mut s,
+            "connect_mep",
+            json!({"a": {"element": d}, "b": {"element": pa[0]}}),
+        );
+        assert_eq!(snapshot(&s), before, "at {deg}°");
+        assert_eq!(connections(&s), 0);
+        assert!(fittings_of(&s).is_empty());
+
+        // The same end still joins a pipe.
+        let (pb, _, w) = pipe(
+            &mut s,
+            json!({"level": l, "points": [at(3000.0, 0.0, 0.0), at(3000.0, 0.0, 2000.0)], "size": {"diameter": 50}}),
+        );
+        assert!(w.is_empty(), "{w:?}");
+        let o = run(
+            &mut s,
+            "connect_mep",
+            json!({"a": {"element": pb[0], "connector": 0}, "b": {"element": pa[0], "connector": 1}}),
+        );
+        let elbow = ids(&o.output["fittings"]);
+        assert_eq!(elbow.len(), 1, "at {deg}°");
+        assert_eq!(part(&s, elbow[0]), Some(FittingPartType::Elbow));
+    }
+}
+
+#[test]
+fn a_tray_and_a_conduit_refuse_to_connect() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let tray = run(
+        &mut s,
+        "create_cable_tray",
+        json!({"level": l, "points": [p(0.0, 0.0, 3000.0), p(4000.0, 0.0, 3000.0)]}),
+    );
+    let t = ids(&tray.output["curves"])[0];
+    let before = snapshot(&s);
+    let f = try_run(
+        &mut s,
+        "create_conduit",
+        json!({"level": l, "points": [p(4000.0, 0.0, 3000.0), p(4000.0, 3000.0, 3000.0)], "start": {"element": t}}),
+    )
+    .expect_err("refused");
+    assert_eq!(f[0].code, "ferro.mep.cannot_connect");
+    assert!(f[0].message.contains("cable_tray"), "{f:?}");
+    assert_eq!(snapshot(&s), before);
+}

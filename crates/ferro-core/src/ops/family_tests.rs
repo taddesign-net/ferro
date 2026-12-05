@@ -1308,3 +1308,247 @@ fn basic_door_handle_moves_to_the_other_jamb_under_flip_hand_at_medium_and_fine(
         );
     }
 }
+
+/// `table_json` with `edit` applied to its definition.
+fn table_edited(version: u32, edit: impl FnOnce(&mut Value)) -> Value {
+    let mut v = table_json(version, false);
+    edit(&mut v["family"]);
+    v
+}
+
+#[test]
+fn load_family_refuses_unknown_plane_references_and_changes_nothing() {
+    let (mut s, l1, _) = fixture();
+    let line = |pts: Value| json!([{"name": "outline", "plane": "front", "points": pts}]);
+    let bad: Vec<(Value, &str, &str)> = vec![
+        (
+            table_edited(1, |f| {
+                f["forms"][0]["profile"][0] = json!(["nowhere", "ref_level"])
+            }),
+            "form block",
+            "nowhere",
+        ),
+        (
+            table_edited(1, |f| f["forms"][0]["end"] = json!("depth")),
+            "form block",
+            "depth",
+        ),
+        (
+            table_edited(1, |f| {
+                f["forms"][0]["profile"][1] = json!(["right", "Width + gap"])
+            }),
+            "form block",
+            "gap",
+        ),
+        // `top` is a plane of normal z, bound here along x.
+        (
+            table_edited(1, |f| {
+                f["forms"][0]["profile"][0] = json!(["top", "ref_level"])
+            }),
+            "form block",
+            "top",
+        ),
+        (
+            table_edited(1, |f| {
+                f["symbolic_lines"] = line(json!([["nowhere", 0], ["right", "top"]]))
+            }),
+            "symbolic line outline",
+            "nowhere",
+        ),
+        (
+            table_edited(1, |f| {
+                f["symbolic_lines"] =
+                    line(json!([["left", 0], {"at": ["right", 0], "through": [0, "lintel"]}]))
+            }),
+            "symbolic line outline",
+            "lintel",
+        ),
+        // A front line's v is local Z: `left` (normal x) does not bind there.
+        (
+            table_edited(1, |f| {
+                f["symbolic_lines"] = line(json!([["left", "left"], ["right", "top"]]))
+            }),
+            "symbolic line outline",
+            "left",
+        ),
+    ];
+    for (v, item, name) in bad {
+        // `checked` asserts the document, undo stack and journal are unchanged.
+        match checked(&mut s, "load_family", json!({ "family": v })) {
+            Ok(_) => panic!("{item} {name}: loaded"),
+            Err(f) => {
+                assert_eq!(f[0].code, codes::UNKNOWN_REFERENCE, "{item} {name}: {f:?}");
+                assert!(
+                    f[0].message.contains(item) && f[0].message.contains(name),
+                    "{item} {name}: {}",
+                    f[0].message
+                );
+            }
+        }
+    }
+    // Planes and parameters bound on their own axes still load and place.
+    let good = table_edited(1, |f| {
+        f["symbolic_lines"] = line(json!([["left", "ref_level"], ["right", "top"],
+                                          {"at": ["left", "Height / 2"], "through": [0, "top"]}]))
+    });
+    let (_, types) = load(&mut s, good);
+    run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(1000.0, 3000.0, 0.0), "level": l1}),
+    );
+}
+
+#[test]
+fn a_reload_naming_an_unknown_plane_is_refused_and_keeps_placed_instances() {
+    let (mut s, l1, _) = fixture();
+    let (fid, types) = load(&mut s, table_json(1, false));
+    let placed = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(1000.0, 3000.0, 0.0), "level": l1}),
+    ));
+    let before = snapshot(&s);
+    for v in [
+        table_edited(2, |f| {
+            f["forms"][0]["profile"][2] = json!(["far_right", "top"])
+        }),
+        table_edited(2, |f| {
+            f["symbolic_lines"] = json!([{"name": "outline", "plane": "plan",
+                                          "points": [["left", 0], ["far_right", 0]]}])
+        }),
+    ] {
+        match checked(&mut s, "load_family", json!({ "family": v })) {
+            Ok(_) => panic!("reloaded"),
+            Err(f) => assert_eq!(f[0].code, codes::UNKNOWN_REFERENCE, "{f:?}"),
+        }
+        assert_eq!(snapshot(&s), before);
+    }
+    assert!(s.doc().get(placed).is_some());
+    // The same edit with the plane added reloads.
+    let fixed = table_edited(2, |f| {
+        f["reference_planes"]
+            .as_array_mut()
+            .expect("planes")
+            .push(json!({"name": "far_right", "normal": "x", "from": "right", "value": 100}));
+        f["forms"][0]["profile"][2] = json!(["far_right", "top"]);
+    });
+    let o = run(&mut s, "load_family", json!({ "family": fixed }));
+    assert_eq!(o.output["reloaded"], json!(true));
+    assert_eq!(o.output["family"], json!(fid));
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before);
+}
+
+/// `table_json` with one symbolic line per entry of `lines` (ADR 0013
+/// amendment *symbolic lines*), at `version`.
+fn table_with_lines(version: u32, lines: Value) -> Value {
+    let mut v = table_json(version, false);
+    v["family"]["symbolic_lines"] = lines;
+    v
+}
+
+/// A plan outline of the table top, flexing with Width.
+fn outline() -> Value {
+    json!([{"name": "outline", "plane": "plan", "closed": true,
+            "points": [["left", -400], ["right", -400], ["right", 400], ["left", 400]]}])
+}
+
+#[test]
+fn bad_symbolic_lines_are_refused_and_change_nothing() {
+    let (mut s, l1, _) = fixture();
+    // Definition and plane reference errors: load_family refuses them.
+    let bad_definition = [
+        (
+            json!([{"name": "block", "plane": "plan", "points": [[0, 0], [100, 0]]}]),
+            "a line named like a form",
+            codes::INVALID_DEFINITION,
+        ),
+        (
+            json!([{"name": "swing", "plane": "plan",
+                    "points": [{"at": [0, 0], "through": [50, 50]}, [100, 0]]}]),
+            "an open line whose first point has a through",
+            codes::INVALID_DEFINITION,
+        ),
+        (
+            json!([{"name": "edge", "plane": "front", "points": [["nowhere", 0], ["right", "top"]]}]),
+            "an unknown plane",
+            codes::UNKNOWN_REFERENCE,
+        ),
+    ];
+    for (lines, what, code) in bad_definition {
+        let mut v = table_with_lines(1, lines);
+        v["family"]["uid"] = json!("01934d2c-0000-7000-8000-0000000000dd");
+        // `checked` asserts the document, undo stack and journal are unchanged.
+        match checked(&mut s, "load_family", json!({ "family": v })) {
+            Ok(_) => panic!("{what}: loaded"),
+            Err(f) => assert_eq!(f[0].code, code, "{what}: {f:?}"),
+        }
+    }
+    // Regeneration errors: the family loads (as forms do), and placing an
+    // instance is refused with the amendment's code.
+    let bad_regeneration = [
+        (
+            json!([{"name": "dot", "plane": "plan", "points": [["left", 0], ["left", 0.004]]}]),
+            codes::EMPTY_FORM,
+            "fewer than two distinct points",
+        ),
+        (
+            json!([{"name": "tri", "plane": "plan", "closed": true,
+                    "points": [[0, 0], [1000, 0], [1000, 0.004]]}]),
+            codes::EMPTY_FORM,
+            "a closed line with fewer than three distinct points",
+        ),
+        (
+            json!([{"name": "shown", "plane": "plan", "points": [[0, 0], [100, 0]], "visible": "Width"}]),
+            codes::UNKNOWN_REFERENCE,
+            "visible names a length",
+        ),
+    ];
+    for (k, (lines, code, what)) in bad_regeneration.into_iter().enumerate() {
+        let mut v = table_with_lines(1, lines);
+        v["family"]["uid"] = json!(format!("01934d2c-0000-7000-8000-0000000001{k:02}"));
+        v["family"]["name"] = json!(format!("Table {k}"));
+        let (_, types) = load(&mut s, v);
+        match checked(
+            &mut s,
+            "place_family_instance",
+            json!({"type": types[0], "point": p(1000.0, 3000.0, 0.0), "level": l1}),
+        ) {
+            Ok(_) => panic!("{what}: placed"),
+            Err(f) => assert_eq!(f[0].code, code, "{what}: {f:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_reload_whose_symbolic_lines_cannot_regenerate_is_refused() {
+    let (mut s, l1, _) = fixture();
+    let (_, types) = load(&mut s, table_with_lines(1, outline()));
+    let placed = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(1000.0, 3000.0, 0.0), "level": l1}),
+    ));
+    let before = snapshot(&s);
+    // Version 2 names a plane that does not exist: refused at load.
+    let broken = json!([{"name": "outline", "plane": "plan",
+                         "points": [["nowhere", 0], ["right", 0]]}]);
+    let r = checked(
+        &mut s,
+        "load_family",
+        json!({ "family": table_with_lines(2, broken) }),
+    );
+    assert!(r.is_err(), "refused: {r:?}");
+    assert_eq!(snapshot(&s), before);
+    assert!(s.doc().get(placed).is_some());
+    // A good reload is one undo step.
+    let o = run(
+        &mut s,
+        "load_family",
+        json!({ "family": table_with_lines(3, outline()) }),
+    );
+    assert_eq!(o.output["reloaded"], json!(true));
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before);
+}

@@ -17,6 +17,7 @@ use crate::app::FerroApp;
 use crate::app_settings::OrbitStyle;
 use crate::camera::CameraTool;
 use crate::keymap::{KeyScheme, Target};
+use crate::tools::ToolKind;
 use eframe::egui;
 use ferro_core::model::DisplayStyle;
 use ferro_core::ops::phase_commands::RenovationStatus;
@@ -142,7 +143,8 @@ pub enum AppCommand {
 fn selected_mep_curves(app: &FerroApp) -> Vec<ferro_core::ElementId> {
     let doc = app.doc();
     let mut v: Vec<_> = app
-        .selection
+        .interaction
+        .selection()
         .iter()
         .copied()
         .filter(|id| {
@@ -171,7 +173,7 @@ fn ok_if(cond: bool, why: &'static str) -> Result<(), &'static str> {
 
 /// The one selected element, if exactly one is selected.
 pub fn single_selected(app: &FerroApp) -> Option<ferro_core::ElementId> {
-    let mut it = app.selection.iter();
+    let mut it = app.interaction.selection().iter();
     match (it.next(), it.next()) {
         (Some(id), None) => Some(*id),
         _ => None,
@@ -339,7 +341,7 @@ impl AppCommand {
     /// `Ok` when the command can run now, else why not.
     pub fn available(self, app: &FerroApp) -> Result<(), &'static str> {
         use AppCommand as C;
-        let any = !app.selection.is_empty();
+        let any = !app.interaction.selection().is_empty();
         match self {
             C::Copy | C::CopyToClipboard | C::Renovate(_) | C::FlipAlong(_) => {
                 ok_if(any, SELECT_FIRST)
@@ -360,7 +362,7 @@ impl AppCommand {
                 "No section plane or box in this 3D view",
             ),
             C::CreateSystem => {
-                let sel: Vec<_> = app.selection.iter().copied().collect();
+                let sel: Vec<_> = app.interaction.selection().iter().copied().collect();
                 super::system_browser::create_system_command(app.doc(), &sel, None).map(|_| ())
             }
             C::RegenerateMepFittings => ok_if(
@@ -404,7 +406,7 @@ impl AppCommand {
             }
             C::ClearSelection => Some(format!(
                 "Clear the selection ({} selected, Esc)",
-                app.selection.len()
+                app.interaction.selection().len()
             )),
             // Named as the button reads now (Edit type / Edit Form).
             C::EditInPlace => self
@@ -434,6 +436,9 @@ pub enum Run {
     Target(Target),
     /// A palette create entry, by its stable id (`palette_create::ENTRIES`).
     Create(&'static str),
+    /// Starts a tool on one drawing method, by the method's stable key
+    /// (Structural Column → `column.structural`, ADR 0038 §6).
+    ToolMethod(ToolKind, &'static str),
     /// An app command.
     App(AppCommand),
     /// Heads a dropdown of other entries ([`Slot::Menu`]); runs nothing.
@@ -531,6 +536,7 @@ impl RegistryEntry {
     pub fn action(&self) -> Option<SearchAction> {
         match self.run {
             Run::App(c) => Some(SearchAction::Command(c)),
+            Run::ToolMethod(tool, key) => Some(SearchAction::ToolMethod(tool, key)),
             _ => self.target().map(SearchAction::Target),
         }
     }
@@ -547,7 +553,9 @@ impl RegistryEntry {
             Run::Target(t) => target_state(app, t),
             Run::App(c) => (c.available(app), c.is_on(app)),
             Run::Pending(why) => (Err(why), false),
-            Run::Create(_) | Run::Menu | Run::Widget(_) | Run::Bar => (Ok(()), false),
+            Run::Create(_) | Run::ToolMethod(..) | Run::Menu | Run::Widget(_) | Run::Bar => {
+                (Ok(()), false)
+            }
         };
         EntryState { enabled, on }
     }
@@ -582,14 +590,15 @@ impl RegistryEntry {
 /// Enabled and selected state of a keymap target.
 fn target_state(app: &FerroApp, t: Target) -> (Result<(), &'static str>, bool) {
     if let Some(k) = t.tool() {
-        let running = app.tool.kind == k;
+        let running = app.interaction.tool().kind == k;
         let gate = tool_strip::tool_drawable(app, k);
         return (ok_if(running || gate, DRAW_GATE), running);
     }
-    let any = !app.selection.is_empty();
+    let any = !app.interaction.selection().is_empty();
     let pinned = |p: bool| {
         let doc = app.doc();
-        app.selection
+        app.interaction
+            .selection()
             .iter()
             .any(|id| doc.get(*id).is_some_and(|e| e.pinned == p))
     };
@@ -599,7 +608,10 @@ fn target_state(app: &FerroApp, t: Target) -> (Result<(), &'static str>, bool) {
             !app.hidden.is_empty() || !app.view_hidden_categories().is_empty(),
             "Nothing is hidden in this view",
         ),
-        Target::Delete => ok_if(any || !app.sub_sel.is_empty(), SELECT_FIRST),
+        Target::Delete => ok_if(
+            any || !app.interaction.sub_selection().is_empty(),
+            SELECT_FIRST,
+        ),
         Target::Pin => ok_if(pinned(false), "Select unpinned elements first"),
         Target::Unpin => ok_if(pinned(true), "Select pinned elements first"),
         Target::HideCategory
@@ -649,7 +661,7 @@ pub fn invoke(app: &mut FerroApp, e: &RegistryEntry) {
     app.ribbon.invoked += 1;
     if let Run::Target(t) = e.run {
         if let Some(k) = t.tool() {
-            if app.tool.kind == k && t != Target::Select {
+            if app.interaction.tool().kind == k && t != Target::Select {
                 app.restart_tool();
                 return;
             }
@@ -669,13 +681,13 @@ impl FerroApp {
         }
         match c {
             C::Copy => {
-                let mut v: Vec<_> = self.selection.iter().copied().collect();
+                let mut v: Vec<_> = self.interaction.selection().iter().copied().collect();
                 v.sort();
                 self.clipboard = v;
                 self.paste();
             }
             C::CopyToClipboard => {
-                let mut v: Vec<_> = self.selection.iter().copied().collect();
+                let mut v: Vec<_> = self.interaction.selection().iter().copied().collect();
                 v.sort();
                 let n = v.len();
                 self.clipboard = v;
@@ -683,14 +695,15 @@ impl FerroApp {
             }
             C::Paste => self.paste(),
             C::SelectAll => {
-                self.selection = self
+                let ids = self
                     .doc()
                     .elements()
                     .filter(|e| e.geometry().is_some())
                     .map(|e| e.id)
                     .collect();
+                self.select_by_id(ids);
             }
-            C::ClearSelection => self.selection.clear(),
+            C::ClearSelection => self.interaction.selection_mut().clear(),
             C::EditInPlace => {
                 if let Some(id) = single_selected(self) {
                     super::type_edit::on_double_click(self, id);
@@ -759,7 +772,7 @@ impl FerroApp {
             C::LoadFamily => self.manage.load_family_open = true,
             C::ProjectParameters => self.manage.parameters_open = true,
             C::FlipAlong(axis) => {
-                let sel: Vec<_> = self.selection.iter().copied().collect();
+                let sel: Vec<_> = self.interaction.selection().iter().copied().collect();
                 let label = ["Flip Along Red", "Flip Along Green", "Flip Along Blue"]
                     .get(usize::from(axis))
                     .copied();
@@ -839,7 +852,7 @@ impl FerroApp {
 // ------------------------------------------------------------ entries
 
 use AppCommand as A;
-use Run::{App, Bar, Create, Menu, Pending, Widget};
+use Run::{App, Bar, Create, Menu, Pending, ToolMethod, Widget};
 
 const fn tool(id: &'static str, label: &'static str, icon: Icon, t: Target) -> RegistryEntry {
     RegistryEntry {
@@ -867,6 +880,9 @@ const fn head(
         ..E
     }
 }
+
+/// Why *Clean Up* and *Make Faces* are not available yet.
+const EDGE_EDITING: &str = "Runs on the edited Form once the edge editing tools land (M7-24.12.5)";
 
 /// A function Revit has and Ferro does not yet: shown disabled with `why`.
 const fn pending(
@@ -1147,7 +1163,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         label: "Roof by Extrusion",
         icon: Icon::RoofExtrusion,
         tip: "Gable roof extruded from a profile",
-        run: Create("roof_extrusion"),
+        run: ToolMethod(ToolKind::Roof, "roof.extrusion"),
         ..E
     },
     RegistryEntry {
@@ -1178,9 +1194,10 @@ pub const ENTRIES: &[RegistryEntry] = &[
     RegistryEntry {
         id: "room_separation",
         label: "Room Separator",
+        long: "Room separation lines",
         icon: Icon::RoomSeparation,
         tip: "Room separation lines (bound rooms without walls)",
-        run: Create("room_separation"),
+        run: ToolMethod(ToolKind::Room, "room.separator"),
         mcp: &["create_room_separation_lines"],
         ..E
     },
@@ -1322,7 +1339,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         label: "Structural Column",
         icon: Icon::StructuralColumn,
         tip: "Structural column from the active level to the next",
-        run: Create("structural_column"),
+        run: ToolMethod(ToolKind::Column, "column.structural"),
         mcp: &["create_column"],
         ..E
     },
@@ -1339,30 +1356,30 @@ pub const ENTRIES: &[RegistryEntry] = &[
     RegistryEntry {
         id: "foundation_isolated",
         label: "Isolated",
-        long: "Isolated foundation",
+        long: "Foundation: isolated footing",
         icon: Icon::Foundation,
         tip: "Isolated footing: click, or a window over the grids",
-        run: Create("foundation_isolated"),
+        run: ToolMethod(ToolKind::Foundation, "foundation.isolated"),
         mcp: &["create_foundation"],
         ..E
     },
     RegistryEntry {
         id: "foundation_wall",
         label: "Wall",
-        long: "Wall foundation",
+        long: "Foundation: wall",
         icon: Icon::Foundation,
         tip: "Wall foundation: pick walls",
-        run: Create("foundation_wall"),
+        run: ToolMethod(ToolKind::Foundation, "foundation.wall"),
         mcp: &["create_foundation"],
         ..E
     },
     RegistryEntry {
         id: "foundation_slab",
         label: "Slab",
-        long: "Foundation slab",
+        long: "Foundation: slab",
         icon: Icon::Foundation,
         tip: "Foundation slab: sketch, or click inside walls",
-        run: Create("foundation_slab"),
+        run: ToolMethod(ToolKind::Foundation, "foundation.slab_sketch"),
         mcp: &["create_foundation"],
         ..E
     },
@@ -1565,6 +1582,17 @@ pub const ENTRIES: &[RegistryEntry] = &[
             Icon::EdgeFillet,
             Target::FilletEdges,
         )
+    },
+    RegistryEntry {
+        long: "Clean up (merge coplanar faces)",
+        tip: "Erase the edges between faces in one plane on the edited Form (SketchUp CleanUp)",
+        mcp: &["merge_coplanar_faces"],
+        ..pending("clean_up", "Clean Up", Icon::FaceMerge, EDGE_EDITING)
+    },
+    RegistryEntry {
+        tip: "Give each closed planar loop of open edges on the edited Form a face (SketchUp Make Faces)",
+        mcp: &["create_faces"],
+        ..pending("make_faces", "Make Faces", Icon::FaceFromEdges, EDGE_EDITING)
     },
     RegistryEntry {
         tip: "Move several faces together along their normals, out or in; the faces around them follow (SketchUp Joint Push Pull)",
@@ -2094,12 +2122,77 @@ pub const ENTRIES: &[RegistryEntry] = &[
     },
     RegistryEntry {
         id: "parallel",
-        label: "Parallel",
-        long: "Parallel projection",
+        label: "Orthographic",
+        long: "Orthographic / Perspective toggle",
         icon: Icon::Parallel,
-        tip: "Parallel projection (off = perspective)",
+        tip: "Orthographic projection (off = Perspective)",
         run: App(A::Parallel),
         ..E
+    },
+    head(
+        "view_cube",
+        "View Cube",
+        Icon::ViewIso,
+        "The View Cube's commands: Home, Front, projection, compass, orient and roll",
+    ),
+    RegistryEntry {
+        tip: "The View Cube's Home view",
+        ..tool("cube_go_home", "Go Home", Icon::Home, Target::GoHome)
+    },
+    RegistryEntry {
+        long: "Save View (View Cube)",
+        tip: "Save the screen as a new 3D view",
+        ..tool("cube_save_view", "Save View", Icon::Save, Target::SaveView)
+    },
+    RegistryEntry {
+        tip: "Orbiting and View Cube clicks centre on the selection (toggle)",
+        ..tool("cube_lock_to_selection", "Lock to Selection", Icon::Pin, Target::LockToSelection)
+    },
+    RegistryEntry {
+        long: "Perspective projection",
+        tip: "Show the active view in perspective",
+        ..tool("projection_perspective", "Perspective", Icon::ViewIso, Target::Perspective)
+    },
+    RegistryEntry {
+        long: "Orthographic (Parallel Projection)",
+        tip: "Show the active view without perspective (parallel projection)",
+        ..tool("projection_orthographic", "Orthographic", Icon::Parallel, Target::Orthographic)
+    },
+    RegistryEntry {
+        tip: "Make the current view the View Cube's Home",
+        ..tool("cube_set_home", "Set Current View as Home", Icon::Home, Target::SetHomeView)
+    },
+    RegistryEntry {
+        tip: "Turn the View Cube so FRONT faces the current view direction",
+        ..tool("cube_set_front", "Set View as Front", Icon::ViewFront, Target::SetFrontView)
+    },
+    RegistryEntry {
+        tip: "FRONT faces −Y again in this view",
+        ..tool("cube_reset_front", "Reset Front", Icon::ViewFront, Target::ResetFront)
+    },
+    RegistryEntry {
+        tip: "Show or hide the compass ring under the View Cube",
+        ..tool("cube_show_compass", "Show Compass", Icon::Protractor, Target::ShowCompass)
+    },
+    RegistryEntry {
+        long: "Orient to a Plane…",
+        tip: "Look straight at a face, reference plane or level: click it next",
+        ..tool("cube_orient_to_plane", "Orient to a Plane", Icon::WorkPlane, Target::OrientToPlane)
+    },
+    RegistryEntry {
+        long: "Roll view 90° clockwise",
+        tip: "Roll the view 90° clockwise about the view direction",
+        ..tool("cube_roll_clockwise", "Roll Clockwise", Icon::Rotate, Target::RollClockwise)
+    },
+    RegistryEntry {
+        long: "Roll view 90° counterclockwise",
+        tip: "Roll the view 90° counterclockwise about the view direction",
+        ..tool("cube_roll_counterclockwise", "Roll Counterclockwise", Icon::Rotate, Target::RollCounterclockwise)
+    },
+    RegistryEntry {
+        long: "View Cube Options…",
+        tip: "Compass, orbit style, Home and Front",
+        ..tool("cube_options", "View Cube Options", Icon::Options, Target::ViewCubeOptions)
     },
     RegistryEntry {
         id: "show_voids",
@@ -2793,7 +2886,7 @@ fn mep_selected(app: &FerroApp) -> bool {
 
 fn curves_selected(app: &FerroApp) -> bool {
     let doc = app.doc();
-    app.selection.iter().any(|id| {
+    app.interaction.selection().iter().any(|id| {
         doc.get(*id)
             .is_some_and(|e| matches!(e.body, ferro_core::ElementBody::ModelCurve(_)))
     })
@@ -2822,7 +2915,7 @@ pub const SELECT_GROUP: RibbonGroup = group("Select", &[Large("modify")]);
 
 /// Something is in progress that Finish (FE, Enter) would finish.
 pub fn finishing(app: &FerroApp) -> bool {
-    app.command_active() || app.editing.is_some()
+    app.command_active() || app.interaction.editing().is_some()
 }
 
 /// Revit's *Mode* group after Select while a command or edit mode runs: Finish.
@@ -2855,7 +2948,7 @@ const GEOMETRY: RibbonGroup = group(
         Stack(&["subtract", "unite", "intersect"]),
         Stack(&["trim", "split_forms", "outer_shell"]),
         Stack(&["intersect_faces", "chamfer_edges", "fillet_edges"]),
-        Stack(&["follow_me"]),
+        Stack(&["follow_me", "clean_up", "make_faces"]),
     ],
 );
 
@@ -3120,6 +3213,7 @@ pub const RIBBON: &[TabLayout] = &[
                         Small::Button("thin_lines"),
                         Small::Check("show_voids"),
                     ]),
+                    Rows(&[Small::Check("parallel")]),
                 ],
             ),
             group(
@@ -3142,10 +3236,28 @@ pub const RIBBON: &[TabLayout] = &[
                         &["view_iso", "view_top", "view_front"],
                         &["view_right", "view_back", "view_left"],
                     ]),
-                    Rows(&[
-                        Small::Check("parallel"),
-                        Small::Combo("orbit_styles", &["orbit_sketchup", "orbit_revit"]),
-                    ]),
+                    Rows(&[Small::Combo(
+                        "orbit_styles",
+                        &["orbit_sketchup", "orbit_revit"],
+                    )]),
+                    Slot::Menu(
+                        "view_cube",
+                        &[
+                            "cube_go_home",
+                            "cube_save_view",
+                            "cube_lock_to_selection",
+                            "projection_perspective",
+                            "projection_orthographic",
+                            "cube_set_home",
+                            "cube_set_front",
+                            "cube_reset_front",
+                            "cube_show_compass",
+                            "cube_orient_to_plane",
+                            "cube_roll_clockwise",
+                            "cube_roll_counterclockwise",
+                            "cube_options",
+                        ],
+                    ),
                 ],
             ),
             group(
@@ -3259,6 +3371,7 @@ pub const VIEW_CONTROL_BAR: &[&str] = &[
     "view_scale",
     "detail_level",
     "display_style",
+    "parallel",
     "sun_path",
     "shadows",
     "crop_view",
@@ -3429,6 +3542,8 @@ pub enum Elsewhere {
     /// A user verb with no UI yet, and the task that adds it. The registry
     /// test only lets this list shrink.
     Gap(&'static str),
+    /// Run by a modifier or step of this tool (Eraser + Ctrl softens).
+    Tool(&'static str),
 }
 
 #[cfg_attr(not(test), allow(dead_code))]
@@ -3447,6 +3562,10 @@ const PHASES: Elsewhere = Elsewhere::Panel("Phases window");
 #[cfg_attr(not(test), allow(dead_code))]
 const MEP_TOOLS_GAP: Elsewhere =
     Elsewhere::Gap("M7-14.14 MEP drawing tools: Connect Into, method 4 (ADR 0019 §12)");
+
+#[cfg_attr(not(test), allow(dead_code))]
+const WORKSHARING_GAP: Elsewhere =
+    Elsewhere::Gap("M7-15.2.8 worksharing commands and dialogs (ADR 0020 §8)");
 
 /// Every MCP tool without a registry entry, and where it lives instead.
 #[cfg_attr(not(test), allow(dead_code))]
@@ -3538,6 +3657,11 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("set_foundation_type", TYPE),
     ("set_foundation", PROPS),
     ("list_worksets", Elsewhere::Query),
+    (
+        "soften_edges",
+        Elsewhere::Tool("Eraser + Ctrl (M7-24.12.5)"),
+    ),
+    ("hide_edges", Elsewhere::Tool("Eraser + Shift (M7-24.12.5)")),
     ("set_workset", BROWSER),
     ("delete_workset", BROWSER),
     ("set_pipe", PROPS),
@@ -3562,6 +3686,18 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("set_mep_system_type", TYPE),
     ("connect_mep", MEP_TOOLS_GAP),
     ("set_mep_system", PROPS),
+    ("get_element_ownership", Elsewhere::Query),
+    ("list_editing_requests", Elsewhere::Query),
+    ("get_element_history", Elsewhere::Query),
+    ("get_blame", Elsewhere::Query),
+    ("create_central", WORKSHARING_GAP),
+    ("create_local", WORKSHARING_GAP),
+    ("synchronize_central", WORKSHARING_GAP),
+    ("reload_central", WORKSHARING_GAP),
+    ("relinquish_elements", WORKSHARING_GAP),
+    ("request_elements", WORKSHARING_GAP),
+    ("set_editing_request", WORKSHARING_GAP),
+    ("compact_central", WORKSHARING_GAP),
 ];
 
 #[cfg(test)]

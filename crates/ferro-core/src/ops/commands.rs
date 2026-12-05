@@ -10,6 +10,7 @@ use super::curve_commands::*;
 use super::curve_edit_commands::*;
 use super::datum_commands::*;
 use super::design_option_commands::*;
+use super::edge_commands::*;
 use super::family_commands::*;
 use super::form_commands::*;
 use super::foundation_commands::*;
@@ -1010,6 +1011,10 @@ any_command!(
     FilletEdges,
     ThickenFaces,
     FollowMe,
+    SoftenEdges,
+    HideEdges,
+    MergeCoplanarFaces,
+    CreateFaces,
     SetGeometrySource,
     SetProjectUnits,
     SetSiteLocation,

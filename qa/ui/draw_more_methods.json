@@ -435,6 +435,10 @@
    "name": "Tab"
   },
   {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
    "do": "wait_frames",
    "n": 5
   },

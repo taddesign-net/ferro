@@ -43,6 +43,7 @@ Elements, types, parameters, relationships, phases, options, views, pins, workse
 - M7-24.3: a hosted element whose generator reads the host's parametric body (opening, wall foundation, railing) must be frozen with its host. Before this, freezing a wall left its wall foundation with `ferro.foundation.no_host` and freezing a floor left its railing with `ferro.railing.no_host`. Add any new host-driven body to `shaped_by_host` in `ops/geometry_source.rs`.
 - M7-7.4.3.2: a new `ElementBody` variant breaks exhaustive matches outside ferro-core: `ferro-revit/src/plan.rs` (Revit sync) and `ferro-tools/src/lib.rs` (element summary). Add a minimal arm there (interop / ai-agents review) in the same PR and run workspace clippy. Grep cargo output only with `CARGO_TERM_COLOR=never`: coloured output hid an E0063 / E0004 from `grep "^error"` and the build looked clean.
 - M5-15.1/.2: every command gets the full scenario set through `from_tool` and `execute`:
+- M7-7.12.28: `load_family` only checked the definition's shape, so a form or symbolic line naming a plane the family lacks loaded and failed later at `place_family_instance`. A load checks every reference its regeneration resolves (plane names, plane normals, parameter names), so the refusal comes where the bad input enters.
   - basic and degenerate cases;
   - missing ids and ids of the wrong kind;
   - tolerance edges;
@@ -51,6 +52,10 @@ Elements, types, parameters, relationships, phases, options, views, pins, workse
   - exact undo and redo.
 
   `valid_calls_cover_every_command` must list the new command.
+- M7-24.12.1: an empty `DocumentChanged` doesn't mean the document is unchanged; project-level edits such as `set_project_name` report no element. The no-undo-step rule (04 §4.3 rule 4) also compares the documents.
+- M7-24.12.1: a hunk another team stacks on your branch (kernel's `blend.rs`) can change corpus fingerprints: the fillet bodies gained `soft_edges` and `scripts/ferro-check` failed after `cargo test -p ferro-kernel` passed. After every stacked commit, re-run `cargo test -p ferro-cli --test corpus` before ferro-check; bless only after reading the diff.
+- M7-7.11.13: a `drive` checked only the curve's shape (`wall_curve`), so a closed or too-tight NURBS driving curve reached generation and its error (`ferro.algo.unsupported`, `ferro.geom.offset_too_large`) refused the whole `set_model_curve`: the user could not edit their own curve because a wall depended on it. A derived element must never block an edit of its driver: test whether the new curve builds a body (`generate::wall_curve_issue`) and warn instead. Test the driver edit, not only drawing the row.
+- M7-14.30: `connect_end` (the `start` / `end` of a create command and `connect_mep`) compared domains only on the family-connector path (`sizes_match`); a pipe onto a duct's end or body went to the node resolver, which makes nothing across domains, and the call returned `ok` with no row, fitting or warning. Check every precondition before the resolver: a resolver that finds no rule must never be the only refusal. Test a connection by its rows (`connections`) and the document snapshot, not by `ok`.
 
 ## Element recipe
 

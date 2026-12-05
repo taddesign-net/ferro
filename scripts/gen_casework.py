@@ -105,7 +105,7 @@ def package(name, label, sizes, defaults, forms, types, doors=True, extra=()):
         out_types.append({"name": " × ".join(str(v) for v in t), "values": values})
     return {
         "format": "ferro-family",
-        "format_version": 1,
+        "format_version": 2,
         "app_version": "0.1.0",
         "family": {
             "uid": uid(base),

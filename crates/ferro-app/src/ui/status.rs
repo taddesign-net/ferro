@@ -21,7 +21,7 @@ impl FerroApp {
             let hint = match current {
                 Some(s) if s.error => RichText::new(&s.text).color(Color32::from_rgb(200, 40, 40)),
                 Some(s) => RichText::new(&s.text),
-                None => RichText::new(self.tool.hint()).weak(),
+                None => RichText::new(self.interaction.tool().hint()).weak(),
             };
             // The value box and snap first, from the right; the message gets
             // what is left and is cut short there (a long path must not run
@@ -35,7 +35,9 @@ impl FerroApp {
                 if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                     self.apply_vcb();
                 }
-                ui.label(typography::caption_text(self.tool.value_label()));
+                ui.label(typography::caption_text(
+                    self.interaction.tool().value_label(),
+                ));
                 self.option_status(ui);
                 if let Some(s) = self.last_snap {
                     ui.label(RichText::new(s.kind.label()).weak());

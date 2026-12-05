@@ -243,6 +243,7 @@ pub(crate) fn solid_of(f: &Facets) -> Result<KernelResult, KernelError> {
         spec.smooth_group =
             curved_source.map(|i| *group.entry(i).or_insert_with(|| body.alloc_smooth_group()));
     }
+    let groups: Vec<Option<u32>> = specs.iter().map(|s| s.smooth_group).collect();
     let vertices = body.vertex_map();
     let ids = body.rebuild(vertices, specs).map_err(|e| {
         KernelError::new(
@@ -250,6 +251,7 @@ pub(crate) fn solid_of(f: &Facets) -> Result<KernelResult, KernelError> {
             format!("the facets do not make a solid: {e}"),
         )
     })?;
+    body.soften_spec_groups(&ids, &groups, &Default::default());
     body.validate_solid().map_err(|e| {
         KernelError::new(
             KernelError::INVALID_RESULT,

@@ -6,9 +6,15 @@
 //! the fingerprint lists each face by its persistent id with its vertex
 //! count, area and normal, plus counts, volume and bounding box. A kernel
 //! change that renames faces, loses lineage or changes a quantity shows up
-//! as a difference. Lengths in mm, areas in mm², volumes in mm³.
+//! as a difference. Annotation (text notes, dimensions, tags) lists its
+//! scope, placement and what it shows: the shown text, the dimension values
+//! and labels, the tag label. Lengths in mm, areas in mm², volumes in mm³,
+//! angles in radians.
 
-use ferro_core::model::{Document, Element};
+use ferro_core::math::Point3;
+use ferro_core::model::annotation_tag::{annotation_tag_type, tag_label};
+use ferro_core::model::text_note::{display_text, text_note_type, AnnotationScope};
+use ferro_core::model::{DimensionKind, DimensionReference, Document, Element, ElementBody};
 use serde_json::{json, Map, Value};
 
 /// Relative tolerance used by `--expect` (numbers are rounded to 0.001 too).
@@ -109,6 +115,9 @@ fn element(doc: &Document, e: &Element) -> Value {
             json!({"primary": o.is_primary, "status": o.status, "changes": paths}),
         );
     }
+    if let Some(a) = annotation(doc, e) {
+        m.insert("annotation".into(), a);
+    }
     if let Some(g) = e.geometry() {
         let faces: Vec<Value> = g
             .face_ids()
@@ -127,6 +136,13 @@ fn element(doc: &Document, e: &Element) -> Value {
             "counts".into(),
             json!({"faces": g.face_count(), "edges": g.edge_count(), "vertices": g.vertex_count()}),
         );
+        let (soft, hidden) = (g.soft_edges().count(), g.hidden_edges().count());
+        if soft > 0 {
+            m.insert("soft_edges".into(), json!(soft));
+        }
+        if hidden > 0 {
+            m.insert("hidden_edges".into(), json!(hidden));
+        }
         m.insert("closed".into(), json!(g.is_closed()));
         if g.is_closed() {
             m.insert("volume".into(), json!(r(g.volume())));
@@ -149,6 +165,79 @@ fn element(doc: &Document, e: &Element) -> Value {
         m.insert("relationships".into(), Value::Array(rels));
     }
     Value::Object(m)
+}
+
+fn pt(p: Point3) -> Value {
+    json!([r(p.x), r(p.y), r(p.z)])
+}
+
+fn scope(s: &AnnotationScope) -> Value {
+    match s.view() {
+        Some(v) => json!({"view": v}),
+        None => json!("model"),
+    }
+}
+
+/// What a text note, dimension or tag shows, `None` for other elements.
+fn annotation(doc: &Document, e: &Element) -> Option<Value> {
+    Some(match &e.body {
+        ElementBody::TextNote(t) => {
+            let base = text_note_type(doc, e).map(|x| x.format).unwrap_or_default();
+            let format = t.format.resolve(&base);
+            json!({
+                "scope": scope(&t.scope),
+                "origin": pt(t.origin),
+                "facing": t.facing,
+                "content": t.content,
+                "shown": display_text(&t.content, format.case),
+                "format": format,
+                "leaders": t.leaders.len(),
+            })
+        }
+        ElementBody::Dimension(d) => {
+            let refs: Vec<Value> = d
+                .references
+                .iter()
+                .map(|x| match x {
+                    DimensionReference::Point { at } => json!({"point": pt(*at)}),
+                    DimensionReference::Element {
+                        element,
+                        anchor,
+                        at,
+                    } => json!({"element": element, "anchor": anchor, "at": pt(*at)}),
+                })
+                .collect();
+            let values = d.values();
+            // Radians need more decimals than the mm rounding keeps.
+            let round = |v: f64| match d.kind {
+                DimensionKind::Angular => (v * 1e9).round() / 1e9,
+                _ => r(v),
+            };
+            let labels: Vec<String> = (0..values.len()).map(|i| d.label(doc, i)).collect();
+            json!({
+                "scope": scope(&d.scope),
+                "kind": d.kind,
+                "references": refs,
+                "values": values.iter().map(|v| round(*v)).collect::<Vec<_>>(),
+                "labels": labels,
+            })
+        }
+        ElementBody::AnnotationTag(t) => {
+            let base = annotation_tag_type(doc, e)
+                .map(|x| x.format)
+                .unwrap_or_default();
+            let format = t.format.resolve(&base);
+            json!({
+                "scope": scope(&t.scope),
+                "tagged": t.tagged,
+                "head": pt(t.head),
+                "leader": t.leader,
+                "label": tag_label(doc, e),
+                "shown": display_text(&tag_label(doc, e), format.case),
+            })
+        }
+        _ => return None,
+    })
 }
 
 /// The fingerprint of a document: `{elements: {"<id>": {...}}}` in id

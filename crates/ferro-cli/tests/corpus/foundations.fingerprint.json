@@ -919,6 +919,7 @@
         }
       ],
       "level": 1,
+      "soft_edges": 34,
       "type": 2,
       "volume": 4573380075.952
     },
@@ -1445,6 +1446,7 @@
       ],
       "host": 4,
       "level": 1,
+      "soft_edges": 34,
       "type": 7,
       "volume": 3508603381.346
     },

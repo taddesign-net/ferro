@@ -20,7 +20,8 @@ Revit ── FerroRevit.dll (C#) ── Ferro Link (TCP, localhost) ── Ferro
 
 Doors and windows use the first door / window family loaded in the project,
 with one type per size ("Ferro 900 x 2100 mm"). Load the families you want
-first.
+first. A family edited freely in Ferro (Direct, ADR 0030 §1) is built as its
+own loadable family instead (see Status).
 
 ## Install
 
@@ -57,5 +58,16 @@ The project references Revit 2025 API reference assemblies from NuGet
       dimensions from wall / grid / door / window references, tags; each in
       the plan view of its level (the model needs one). Not run inside Revit yet.
       Revit → Ferro annotation is not imported yet.
+- [x] Direct families (ADR 0030 §1): a Ferro family whose geometry was edited
+      freely is built from the Door / Window / Generic Model template, its
+      solids added as `FreeFormElement`s, one family type per Ferro type
+      (doors and windows: the template opening set to the Direct size), and
+      loaded under the Ferro family name before the main transaction. Its
+      doors and windows place that type; its free-standing instances are placed
+      at their point, offset and rotation. Revit → Ferro: the family and type
+      names come back; a Direct door moved in Revit moves (position, sill),
+      its size stays the family's, a swapped family or type is reported and
+      Ferro keeps its own. Not run inside Revit yet: the template origin and
+      facing must match the Ferro family frame.
 - [ ] Revit 2024 and older (.NET Framework 4.8)
 - [ ] Roofs, rooms, grids, curved-wall openings, loadable families

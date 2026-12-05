@@ -658,7 +658,6 @@ fn imprint_polyline(
             .collect();
         spec.id = if k == 0 { Some(face) } else { None };
         spec.surface = Some(f.surface);
-        spec.smooth_group = f.smooth_group;
         specs.push(spec);
     }
     // New vertices on the old boundary must also appear in neighbour loops.
@@ -1013,5 +1012,195 @@ mod tests {
         imprint_face(&mut b, t, &near, false).unwrap();
         b.validate_solid().unwrap();
         assert_eq!(b.face_count(), 7);
+    }
+
+    // ------------------------------------------- soft edges (amendment 4 §2)
+
+    use crate::math::{tol, UnitVec3};
+    use crate::topo::EdgeId;
+
+    const SIDES: usize = 8;
+    const R: f64 = 1000.0;
+    const H: f64 = 1000.0;
+
+    /// 0°, 30° and 45° about Z, the last 5 km from the origin.
+    const PLACES: [(f64, f64); 3] = [(0.0, 0.0), (30.0, 0.0), (45.0, 5.0e6)];
+
+    /// An 8-sided prism (radius `R`, height `H`) with every side edge soft,
+    /// placed, with the transform to place drawn points.
+    fn soft_prism(deg: f64, far: f64) -> (Body, Transform) {
+        let mut pts = Vec::new();
+        for z in [0.0, H] {
+            for k in 0..SIDES {
+                let a = std::f64::consts::TAU * k as f64 / SIDES as f64;
+                pts.push(Point3::new(R * a.cos(), R * a.sin(), z));
+            }
+        }
+        let mut faces = vec![
+            (0..SIDES).rev().collect::<Vec<_>>(),
+            (SIDES..2 * SIDES).collect(),
+        ];
+        for k in 0..SIDES {
+            let j = (k + 1) % SIDES;
+            faces.push(vec![k, j, SIDES + j, SIDES + k]);
+        }
+        let (mut b, _) = Body::from_polygons(&pts, &faces).unwrap();
+        let t = Transform::rotation(Point3::ORIGIN, UnitVec3::Z, Angle::from_deg(deg))
+            .then(&Transform::translation(Vec3::new(far, far, 0.0)));
+        b.transform(&t);
+        let sides: Vec<EdgeId> = (0..SIDES).map(|k| side(&b, &t, k)).collect();
+        b.set_soft(&sides, true).unwrap();
+        (b, t)
+    }
+
+    /// The point on side edge `k` at height `z`, placed.
+    fn on_side(t: &Transform, k: usize, z: f64) -> Point3 {
+        let a = std::f64::consts::TAU * k as f64 / SIDES as f64;
+        t.apply(Point3::new(R * a.cos(), R * a.sin(), z))
+    }
+
+    /// The edge from `p` to `q` (either way, within 1e-3 mm).
+    fn edge_at(b: &Body, p: Point3, q: Point3) -> EdgeId {
+        let near = |a: Point3, c: Point3| a.distance_to(c) < 1e-3;
+        b.edges()
+            .find(|(_, a, c)| (near(*a, p) && near(*c, q)) || (near(*a, q) && near(*c, p)))
+            .map(|(e, _, _)| e)
+            .unwrap_or_else(|| panic!("no edge {p:?} {q:?}"))
+    }
+
+    /// Side edge `k`, bottom to top.
+    fn side(b: &Body, t: &Transform, k: usize) -> EdgeId {
+        edge_at(b, on_side(t, k, 0.0), on_side(t, k, H))
+    }
+
+    /// The side face between side edges 0 and 1.
+    fn side0(b: &Body, t: &Transform) -> FaceId {
+        let a = std::f64::consts::TAU / (2.0 * SIDES as f64);
+        let out = t.apply_vec(Vec3::new(a.cos(), a.sin(), 0.0));
+        b.face_ids()
+            .max_by(|x, y| {
+                let sx = b.face_normal(*x).unwrap().as_vec().dot(out);
+                let sy = b.face_normal(*y).unwrap().as_vec().dot(out);
+                sx.total_cmp(&sy)
+            })
+            .unwrap()
+    }
+
+    /// Drawn in every style: neither soft nor hidden.
+    fn drawn(b: &Body, e: EdgeId) -> bool {
+        !b.is_soft(e) && !b.is_hidden(e)
+    }
+
+    #[test]
+    fn an_imprint_line_across_a_softened_side_is_hard_and_drawn() {
+        for (deg, far) in PLACES {
+            let what = format!("{deg}° {far}");
+            let (mut b, t) = soft_prism(deg, far);
+            let old: Vec<EdgeId> = (0..SIDES).map(|k| side(&b, &t, k)).collect();
+            let f = side0(&b, &t);
+            let (a, c) = (on_side(&t, 0, 500.0), on_side(&t, 1, 400.0));
+            let (res, _) = imprint_face(&mut b, f, &[a, c], false).unwrap();
+            b.validate_solid().unwrap();
+            assert_eq!(res.faces.len(), 2, "{what}");
+            assert!(drawn(&b, edge_at(&b, a, c)), "{what}: the line is drawn");
+            // The two soft edges the line ends on were split: their ids are
+            // gone and the pieces are new edges, so drawn too.
+            for (k, mid) in [(0, a), (1, c)] {
+                assert!(b.edge_faces(old[k]).is_none(), "{what}: side {k} split");
+                let lo = edge_at(&b, on_side(&t, k, 0.0), mid);
+                let hi = edge_at(&b, mid, on_side(&t, k, H));
+                assert!(drawn(&b, lo) && drawn(&b, hi), "{what}: side {k} pieces");
+            }
+            // Every other side edge keeps its id and its flag.
+            for (k, e) in old.iter().enumerate().skip(2) {
+                assert!(b.is_soft(*e), "{what}: side {k} stays soft");
+            }
+            assert_eq!(b.soft_edges().count(), SIDES - 2, "{what}");
+            assert_eq!(b.hidden_edges().count(), 0, "{what}");
+            for g in &res.faces {
+                assert_eq!(b.face(*g).unwrap().smooth_group, None, "{what}: {g}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_imprint_that_splits_no_soft_edge_keeps_every_side_soft() {
+        for (deg, far) in PLACES {
+            let what = format!("{deg}° {far}");
+            let (mut b, t) = soft_prism(deg, far);
+            let old: Vec<EdgeId> = (0..SIDES).map(|k| side(&b, &t, k)).collect();
+            // A diagonal from corner to corner: no edge is split.
+            let f = side0(&b, &t);
+            let (a, c) = (on_side(&t, 0, 0.0), on_side(&t, 1, H));
+            let (res, _) = imprint_face(&mut b, f, &[a, c], false).unwrap();
+            b.validate_solid().unwrap();
+            assert!(
+                drawn(&b, edge_at(&b, a, c)),
+                "{what}: the diagonal is drawn"
+            );
+            assert!(old.iter().all(|e| b.is_soft(*e)), "{what}: sides stay soft");
+            assert_eq!(b.soft_edges().count(), SIDES, "{what}");
+            // Known limit (amendment 4 §2): the halves still shade with the
+            // ring through the soft sides, so they keep its smooth group.
+            let ring = b.face(side0(&b, &t)).unwrap().smooth_group;
+            assert!(ring.is_some(), "{what}");
+            for g in &res.faces {
+                assert_eq!(b.face(*g).unwrap().smooth_group, ring, "{what}: {g}");
+            }
+            // A rectangle inside the lower half: four drawn edges, the sides
+            // still soft.
+            let lower = *res
+                .faces
+                .iter()
+                .find(|g| {
+                    let vs = b.loop_vertices(b.face(**g).unwrap().outer);
+                    vs.iter()
+                        .any(|v| b.point(*v).unwrap().distance_to(on_side(&t, 1, 0.0)) < 1e-3)
+                })
+                .unwrap();
+            let pt =
+                |u: f64, z: f64| on_side(&t, 0, z) + (on_side(&t, 1, z) - on_side(&t, 0, z)) * u;
+            let r = [
+                pt(0.6, 100.0),
+                pt(0.9, 100.0),
+                pt(0.9, 300.0),
+                pt(0.6, 300.0),
+            ];
+            imprint_face(&mut b, lower, &r, true).unwrap();
+            b.validate_solid().unwrap();
+            for i in 0..4 {
+                assert!(drawn(&b, edge_at(&b, r[i], r[(i + 1) % 4])), "{what}: {i}");
+            }
+            assert!(old.iter().all(|e| b.is_soft(*e)), "{what}: sides stay soft");
+        }
+    }
+
+    #[test]
+    fn a_line_end_near_a_corner_at_the_tolerance_edge() {
+        for (deg, far) in PLACES {
+            // 0.5 × VERTEX_TOL from the corner lands on it: side 0 is not
+            // split and stays soft. 10 × VERTEX_TOL splits it: hard pieces.
+            for (d, split) in [
+                (0.5 * tol::VERTEX_TOL, false),
+                (10.0 * tol::VERTEX_TOL, true),
+            ] {
+                let what = format!("{deg}° {far} d {d}");
+                let (mut b, t) = soft_prism(deg, far);
+                let s0 = side(&b, &t, 0);
+                let f = side0(&b, &t);
+                let (a, c) = (on_side(&t, 0, d), on_side(&t, 1, 400.0));
+                imprint_face(&mut b, f, &[a, c], false).unwrap();
+                b.validate_solid().unwrap();
+                assert_eq!(b.edge_faces(s0).is_none(), split, "{what}: side 0 split");
+                assert_eq!(b.is_soft(s0), !split, "{what}: side 0 soft");
+                // Unsplit, the line starts at the corner it snapped to.
+                let start = if split { a } else { on_side(&t, 0, 0.0) };
+                assert!(
+                    drawn(&b, edge_at(&b, start, c)),
+                    "{what}: the line is drawn"
+                );
+                assert_eq!(b.soft_edges().count(), SIDES - 1 - split as usize, "{what}");
+            }
+        }
     }
 }

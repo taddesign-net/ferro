@@ -6,7 +6,13 @@ not a tool you pick: it is what the viewport does when no command runs
 (first button of every tab). Status: partial. Code:
 `ferro-app/src/ui/viewport.rs` (click, window/crossing, double-click,
 `pick_sub`), `ui/type_edit.rs` (`on_double_click`, `editable`), `app.rs`
-(`end_command`). Shared mechanics:
+(`end_command`). Headless (ADR 0038 step 1b, M7-26.2.1):
+`ferro-interaction` `interaction.rs` (`Interaction::input`: click, Shift
+toggle, `Select { ids, op }` for box hits the host computes, double-click
+into editing, the Esc ladder, `Undone` / `Redone`, the family question with
+`Answer`), `editing.rs` (`EditState`, `edit_target`, `editable`) and
+`selection.rs` (`SelectionSteps`); the app switches to it in step 2
+(app-ui). Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).
 
 ## Input methods (Tab cycle)
@@ -89,6 +95,9 @@ Highlight, window / crossing rectangle; edit handles on the selection
 `ux_move_edge_along_its_own_axis`, `ux_double_click_wall_enters_element_editing`,
 `ux_edit_type_button_enters_type_editing`, `ux_wall_corner_by_tab_then_move`;
 `tools::sub` unit tests; script `qa/ui/sub_element_wall.json`.
+Headless: `cargo test -p ferro-interaction select` (`select_tests.rs`, on
+the `harness.rs` host: it runs each undo step, merges or undoes an edit's
+steps on `EditingLeft`, and sends `Undone` / `Redone` after undo / redo).
 
 ## Gaps vs free-3D principle
 1. ~~Ctrl add, Ctrl+Shift subtract~~ (M7-24.4, in editing).

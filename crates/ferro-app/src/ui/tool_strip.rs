@@ -20,24 +20,12 @@ pub const WIDTH: f32 = 40.0;
 /// Side of one button, points.
 const BUTTON: f32 = 32.0;
 
-/// Whether `k` is a drawing tool of the strip (gated by [`drawing_enabled`]).
-pub fn is_drawing_tool(k: ToolKind) -> bool {
-    matches!(
-        k,
-        ToolKind::Line
-            | ToolKind::Rectangle
-            | ToolKind::Circle
-            | ToolKind::Arc
-            | ToolKind::Polygon
-            | ToolKind::Freehand
-            | ToolKind::PushPull
-    )
-}
+pub use ferro_interaction::tools::is_drawing_tool;
 
 /// Drawing tools are enabled while a Form or a parametric element that converts to Direct is edited, or nothing is selected.
 pub fn drawing_enabled(app: &FerroApp) -> bool {
     app.editing_form().is_some()
-        || app.selection.is_empty()
+        || app.interaction.selection().is_empty()
         || super::type_edit::free_target(app).is_some()
 }
 
@@ -45,7 +33,7 @@ pub fn drawing_enabled(app: &FerroApp) -> bool {
 pub fn tool_drawable(app: &FerroApp, k: ToolKind) -> bool {
     !is_drawing_tool(k)
         || drawing_enabled(app)
-        || (k == ToolKind::PushPull && app.editing.is_some())
+        || (k == ToolKind::PushPull && app.interaction.editing().is_some())
 }
 
 /// Frame of the strip: the panel colour with a hairline on the right.

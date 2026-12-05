@@ -985,6 +985,7 @@ dependencies = [
  "ferro-io",
  "ferro-kernel",
  "ferro-mcp",
+ "ferro-worksharing",
  "serde_json",
 ]
 
@@ -1016,6 +1017,7 @@ dependencies = [
  "ferro-core",
  "ferro-kernel",
  "ferro-snap",
+ "serde",
  "serde_json",
 ]
 
@@ -1106,6 +1108,7 @@ dependencies = [
  "ferro-core",
  "ferro-io",
  "ferro-revit",
+ "ferro-worksharing",
  "serde",
  "serde_json",
  "tempfile",

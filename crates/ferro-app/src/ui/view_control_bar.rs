@@ -56,6 +56,7 @@ enum Act {
     Scale(u32),
     Detail(DetailLevel),
     Style(DisplayStyle),
+    ToggleProjection,
     Crop(bool, bool),
     Temporary(bool, bool),
     ResetTemporary,
@@ -291,6 +292,30 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
         item(ui, "Consistent colours", false, false, RENDER_STYLE_REASON);
     });
 
+    // Projection: the same entry as the View tab's Orthographic toggle.
+    let e = bar("parallel");
+    let why = app.projection_locked();
+    let r = icon_button(
+        ui,
+        e.icon,
+        app.camera.parallel,
+        why.is_none(),
+        &format!(
+            "{}: {}",
+            e.label,
+            if app.camera.parallel {
+                "on"
+            } else {
+                "off (Perspective)"
+            }
+        ),
+        why.unwrap_or_default(),
+    );
+    note(ui, e.id, e.label, &r);
+    if r.clicked() {
+        acts.push(Act::ToggleProjection);
+    }
+
     // 4, 5. Sun path, shadows: not built.
     pending(app, ui, bar("sun_path"));
     pending(app, ui, bar("shadows"));
@@ -315,7 +340,7 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
 
     // 9. Temporary hide / isolate.
     let t = app.temporary_view();
-    let picked = !app.selection.is_empty();
+    let picked = !app.interaction.selection().is_empty();
     let e = bar("hide_isolate");
     let r = icon_button(ui, e.icon, t.is_active(), true, e.tip, "");
     note(ui, e.id, e.label, &r);
@@ -533,6 +558,7 @@ fn apply(app: &mut FerroApp, a: Act) {
         Act::Scale(s) => app.set_view_scale(s),
         Act::Detail(d) => app.set_view_detail_level(d),
         Act::Style(s) => app.set_display_style(s),
+        Act::ToggleProjection => app.run_app_command(registry::AppCommand::Parallel),
         Act::Crop(region, on) => app.set_crop(region, on),
         Act::Temporary(isolate, category) => app.temporary_hide(isolate, category),
         Act::ResetTemporary => app.reset_temporary_hide(),

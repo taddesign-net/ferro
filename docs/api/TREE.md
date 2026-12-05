@@ -104,12 +104,6 @@ Undo and redo in the app (ADR 0010, 2026-11-25 amendment "Undo and redo", Revit 
 - fn `create_view_label` — The step name of a new view of type `kind`: "New 3D view", "New Plan",
 - fn `command_step_label` — The step name `cmd`'s arguments give when its name alone would mislead
 - fn `tool_step_label` — The step name for command `name` run by drawing tool `tool` on drawing
-- struct `EditBase` — Undo and redo depths when editing started: undo stops there.
-- struct `SelectionSteps` — The selection before and after each undo step, by undo depth, so undo
-- fn `SelectionSteps::observe` — Record the steps added since the last call (`names` most recent
-- fn `SelectionSteps::moved` — Accept the undo depth and selection after an undo or redo without
-- fn `SelectionSteps::before` — The selection to show after undoing back to `depth`: the one before
-- fn `SelectionSteps::after` — The selection to show after redoing up to `depth` (≥ 1): the one
 
 ### `ferro_app::app::joins`
 
@@ -216,6 +210,11 @@ App settings (ADR 0010): the dock layout, recent projects and the `OrbitStyle`, 
 - struct `RecentProject` — A project opened or saved recently (Start screen list).
 - struct `AppSettings` — The app's own settings (`app` key of `settings.json`).
 - struct `ViewCubeSettings` — The View Cube's preferences (ADR 0028 §2): compass and redefined fronts.
+- enum `ViewCubeSize` — The View Cube's size on screen (Revit's names).
+- fn `ViewCubeSize::scale` — Scale of the cube's drawing against Normal.
+- fn `ViewCubeSize::label` — UI label.
+- enum `ViewCubePosition` — The viewport corner the View Cube sits in.
+- fn `ViewCubePosition::label` — UI label.
 - struct `HomeView` — A saved camera pose: the View Cube's Home view.
 - fn `settings_path` — `~/.ferro/settings.json` (or `$FERRO_HOME/settings.json`).
 - fn `write_key` — Replace one top-level key of `settings.json`, keeping the others.
@@ -236,6 +235,7 @@ Orbit camera (Z up). Rendering is camera-relative (D-05): GPU positions are `f32
 - fn `OrbitCamera::roll_for_up` — The roll (radians) that makes `up` the screen up for this yaw and
 - fn `OrbitCamera::look_along` — Turn so the eye lies along `eye_dir` from the target (the view looks
 - fn `OrbitCamera::orbit`
+- fn `OrbitCamera::tumble` — Turn freely by screen pixels about the screen up (`dx`) and screen
 - fn `OrbitCamera::pan` — Pan by screen pixels.
 - fn `OrbitCamera::zoom` — Zoom by a factor (> 1 = closer), moving towards `focus` when given.
 - fn `OrbitCamera::zoom_extents`
@@ -256,6 +256,7 @@ Orbit camera (Z up). Rendering is camera-relative (D-05): GPU positions are `f32
 - fn `CameraTools::previous` — Previous view: put `cam` back in the view before the last change
 - struct `FrameCamera` — Camera snapshot for one frame: projection and picking in a viewport rect.
 - fn `FrameCamera::new`
+- fn `FrameCamera::projection` — This frame's view as a [`Projection`] (ADR 0038 §3.1); `None` for a
 - fn `FrameCamera::ray` — Picking ray through a screen position (egui points), in `f64` from
 - fn `FrameCamera::mm_per_point` — Model length (mm) one screen point spans at `p`, measured across
 - fn `FrameCamera::toward_eye` — Unit direction from `p` towards the eye (in parallel projection,
@@ -476,11 +477,12 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 
 ### `ferro_app::settings_window`
 
-The *Project settings…* window (M5-24.2): display units and decimals per quantity, site location, currency and auto-pinning of new levels (ADR 0008).
+The *Project settings…* window (M5-24.2): display units and decimals per quantity, site location, currency and auto-pinning of new levels (ADR 0008), and the View Cube section of the app settings.
 
 - const `LISTED` — Quantities listed in the window, in this order: the geometric ones first,
 - struct `ProjectSettingsDraft` — Text being edited in the window; reloaded from the document whenever the
 - fn `ProjectSettingsDraft::ui` — Draw the window contents. Returns the commands to run (empty when
+- fn `view_cube_section` — The View Cube section of the app settings (ADR 0028 §2): size, idle
 - fn `format_utc_offset` — `"+07:00"` for 420 minutes, `"-03:30"` for −210.
 - fn `parse_utc_offset` — Read `"+7"`, `"7"`, `"+07:00"`, `"-3:30"`, `"5.5"` or `"UTC+7"` as
 
@@ -504,6 +506,7 @@ The app's brand colours (ADR 0011): one [`Theme`] for light mode and one for dar
 - fn `of` — The theme `ui` is drawn with.
 - fn `of_painter` — The theme a painter's context is drawn with (icons, viewport overlays).
 - fn `install` — Give `ctx` the Ferro fonts, type scale, grid and visuals for both light
+- fn `slider` — Add `slider` with a rail that shows on the window fill: the rail in the
 
 ### `ferro_app::theme::spacing`
 
@@ -514,6 +517,7 @@ The layout grid (`brand/README.md`, Type and grid): gaps, paddings, row heights 
 - const `TAB_BAR` — Height of a dock tab bar and of the view tab bar (points).
 - const `STATUS_BAR` — Height of the status bar (points).
 - const `GAP_X` — Horizontal gap between controls in a row (points).
+- const `SLIDER_WIDTH` — Length of a slider's rail, points (30 grid steps).
 - const `GAP_Y` — Vertical gap between rows (points).
 - const `PANEL_PAD` — Inner margin of a dock panel's body (points).
 - const `GRID_GAP` — Column and row gap of a property grid: rows sit close, as in Revit's
@@ -561,7 +565,7 @@ The app side of the drawing tools (ADR 0038 §5): the state machines live in `fe
 
 ### `ferro_app::tools::family_edit`
 
-Family freeform editing entry (ADR 0030 amendment 3 §11): editing an instance of a parametric family first warns once, then makes the family Direct and edits the instance; a Direct family edits without asking.
+Family freeform editing (ADR 0030 amendment 3 §11): editing an instance of a parametric family first warns once (`Interaction` asks; its *Continue* makes the family Direct and edits the instance).
 
 
 ### `ferro_app::ui`
@@ -872,18 +876,12 @@ The Options Bar (glossary, Revit Options Bar): a fixed-height row under the Ribb
 
 ### `ferro_app::ui::palette_create`
 
-Command palette create entries (`Target::Create`), listed after the built-in targets, each with its Ribbon button through the command registry (ADR 0022). An entry with a drawing method (`tools::entry_method`) starts that tool on it; any other entry builds one command with default parameters from the document and the active level.
+Command palette create entries (`Target::Create`), listed after the built-in targets, each with its Ribbon button through the command registry (ADR 0022). Each entry builds one command with default parameters from the document and the active level; functions that start a tool on a drawing method are `Run::ToolMethod` entries instead.
 
 - struct `CreateEntry` — One palette entry: its label and how it builds its command. `build`
 - const `ENTRIES` — Palette entries, in palette order.
 - fn `index_of` — Index of the entry with stable id `id`.
 - fn `label` — Label of entry `i`; empty when there is no such entry.
-
-### `ferro_app::ui::palette_create::envelope`
-
-Palette default for the roof by extrusion (ADR 0015 §5): over the walls of the active level, or a 6 × 4 m outline at the origin when it has none.
-
-- fn `extrusion_roof` — A 30° gable roof by extrusion over the walls of the level: the profile
 
 ### `ferro_app::ui::panel`
 
@@ -1131,7 +1129,6 @@ The in-place text editor (ADR 0016 §9): double-clicking a text note opens a mul
 The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the left of the viewport, inside the Viewport dock tab.
 
 - const `WIDTH` — Width of the strip, points.
-- fn `is_drawing_tool` — Whether `k` is a drawing tool of the strip (gated by [`drawing_enabled`]).
 - fn `drawing_enabled` — Drawing tools are enabled while a Form or a parametric element that converts to Direct is edited, or nothing is selected.
 - fn `tool_drawable` — Whether `k` can start: drawing tools per [`drawing_enabled`], Push/Pull also while editing.
 - fn `frame` — Frame of the strip: the panel colour with a hairline on the right.
@@ -1144,24 +1141,20 @@ Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form ed
 
 - const `GHOST_TYPE` — Opacity of elements ghosted during Type editing.
 - const `GHOST_FORM` — Opacity of the rest of the model during Form editing (faded, as in
-- enum `EditState` — What a double-click is editing (`app.editing`).
-- const `TYPED_CATEGORIES` — Categories whose elements have types today (system family types,
-- fn `is_type_of` — Whether `e` is a type of `category` (a wall type for walls, a floor
-- fn `type_category` — The category whose types `e` is one of, if `e` is a type.
-- fn `takes_type_of` — Whether `e` can take a type of `category` (`set_element_type`): a
 - fn `structure_of` — The compound structure of a wall or floor type.
 - fn `types_of` — Every type of `category` in `doc`, sorted by name (then id).
 - fn `instances_of` — The instances of type `type_id`: elements (not definitions) whose
 - fn `instance_counts` — Number of instances of every type that has at least one, in one pass.
-- fn `edit_target` — Double-click: Form editing for a Form, Element editing for any other
-- fn `type_target` — The Type editing that *Edit Type* opens for `element`, if it is typed.
 - fn `unique_type_name` — A type name of `category` not used yet: `base`, else `base 2`,
 - fn `set_type_cmd` — `set_wall_type` / `set_floor_type`: edit `type_id` in place (new name
 - fn `on_double_click` — The viewport calls this when `element` is double-clicked while no
+- fn `apply_entry` — Apply the host's part of entering editing: conversion, panel, text editor, message.
 - fn `editable` — Whether `element` may be picked while editing: the edited Form or
 - fn `cancel` — Leave editing and undo every step made since it started (the banner's
+- fn `edit_ended` — Apply an edit that `Interaction` ended: Finish merges its `n` undo steps
 - fn `enter_type` — Enter (or switch) Type editing of `type_id` and focus the Type panel.
 - fn `finish` — Leave editing, keeping the changes as one undo step named for the
+- fn `edit_step_name` — The undo step name of the current edit.
 - fn `leave` — Leave editing without touching the undo steps (the edited element is
 - fn `ghost_alpha` — Opacity to draw `element` with while something is edited (`Some(a)`,
 - fn `highlighted` — Elements the viewport tints with the accent colour: during Type
@@ -1202,7 +1195,7 @@ The View Control Bar (ADR 0021 §1): a one-row strip at the bottom of the Viewpo
 
 ### `ferro_app::ui::view_cube`
 
-The View Cube (glossary, ADR 0010 §6, ADR 0028), top right of the viewport, and its orbit settings (`app.settings.orbit_style`, saved with `app.settings.save()`).
+The View Cube (glossary, ADR 0010 §6, ADR 0028), in a corner of the viewport sized and placed by `app.settings.view_cube`, and its orbit settings (`app.settings.orbit_style`, saved with `app.settings.save()`).
 
 - type `CubeDir` — A cube direction: each component −1, 0 or 1, not all 0. A face has one
 - fn `target_view` — The camera yaw and pitch (radians, cube space) looking from cube
@@ -1235,7 +1228,7 @@ The View Cube (glossary, ADR 0010 §6, ADR 0028), top right of the viewport, and
 - fn `start_save_view` — *Save View*: ask for a name, then create a 3D view from the screen.
 - fn `open_options` — *Options…*: the cube's options window.
 - fn `cube_box` — The screen rect the View Cube's box (cube, ring, Home and menu buttons,
-- fn `view_cube` — Draw the View Cube in the top-right corner of `viewport_rect` and
+- fn `view_cube` — Draw the View Cube in its corner of `viewport_rect` and
 - fn `orbit_about` — Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
 - fn `navigate` — Camera navigation by mouse drags on the viewport, per `OrbitStyle`:
 
@@ -1567,6 +1560,7 @@ A kernel's planar result turned into a Ferro [`Body`] in operand `a`'s id space,
 - fn `assemble_kernel_result` — Turn a kernel's planar faces into a [`KernelResult`] in `a`'s id space.
 - fn `assemble_imprint_result` — [`assemble_kernel_result`] for an imprint (`Kernel::intersect_faces`):
 - fn `KernelResult::keep_tool_curve_edges` — Add the `CurveEdge`s of the tool `b` whose edges all survive in
+- fn `KernelResult::keep_operand_soft_edges` — Make soft exactly the result edges that come from a soft edge of
 - struct `NestedShell` — One shell of a body and where it sits (see [`shell_nesting`]).
 - fn `shell_nesting` — The shells of `body`, in order of their smallest face id, with their
 - fn `KernelResult::keep_outer_shells` — Keep only the outer shells of `body` (SketchUp Outer Shell): void
@@ -2287,13 +2281,24 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - struct `FormRotate` — A rotation of a form about the line where two named planes meet.
 - struct `FamilyForm` — One form of a family (ADR 0013 §2.5). Fields that a kind does not use
 - enum `HostCut` — What a hosted instance removes from its host (ADR 0013 §2.6).
+- enum `SymbolicPlane` — The frame a symbolic line is drawn in (ADR 0013 amendment *symbolic
+- fn `SymbolicPlane::normal` — The local axis normal to the frame: Z for `plan`, Y for `front`.
+- fn `SymbolicPlane::point` — The family-frame point at `[u, v]` of this frame (mm).
+- enum `SymbolicPoint` — A point `[u, v]` of a symbolic line; with `through`, the edge arriving
+- struct `SymbolicLine` — A symbolic line of a model family (ADR 0013 amendment *symbolic lines*):
+- enum `SymbolicEdge` — One edge of an evaluated symbolic line (mm).
+- fn `SymbolicEdge::transformed` — The edge mapped by `t`; an arc stays the arc through the mapped
+- fn `SymbolicEdge::start` — Where the edge starts (mm).
+- fn `SymbolicEdge::end` — Where the edge ends (mm).
+- struct `EvaluatedSymbolicLine` — A symbolic line evaluated for one set of values: its edges in the
+- fn `EvaluatedSymbolicLine::transformed` — The line mapped by `t` (a placement, flips included).
 - struct `RevitFamilyMapping` — Revit mapping overrides (ADR 0013 §10).
 - struct `IfcFamilyMapping` — IFC mapping overrides (ADR 0013 §9).
 - struct `FamilyDefinition` — A family definition (ADR 0013 §2): the `family` object of a `.ffa`.
 - struct `CatalogType` — A named type of the type catalog with its type parameter values, keyed
 - struct `Family` — The `Family` element body: the definition and its type catalog, so a
 - struct `FamilyPackage` — A family and its catalog as one value: the `load_family` argument and
-- fn `FamilyDefinition::varies_by_detail` — Whether some form shows at only some detail levels.
+- fn `FamilyDefinition::varies_by_detail` — Whether some form or symbolic line shows at only some detail levels.
 - fn `FamilyDefinition::parameter` — The parameter with this name.
 - fn `FamilyDefinition::parameter_by_key` — The parameter stored under this key.
 - fn `FamilyDefinition::validate` — Check the schema rules that regeneration does not: unique parameter,
@@ -2364,6 +2369,7 @@ The `FamilyInstance` body (ADR 0013 §4): one placement of a family type (Revit 
 - fn `regenerate_instance` — Regenerate one instance: its family body at the instance's values,
 - fn `regenerate_instance_at` — [`regenerate_instance`] at a detail level; the model keeps Fine.
 - fn `instance_body_at` — The body of instance `e` at `detail`, placed in the model, with hosts
+- fn `instance_symbolic_lines_at` — The symbolic lines of instance `e` at `detail`, placed in the model,
 - fn `varies_by_detail` — Whether instance `e`'s family shows different forms at different
 - fn `hosts_any` — `true` when one of `ids` hosts a family instance by reference (face and
 - fn `is_wall_hosted` — `true` for an instance of a wall-hosted family.
@@ -2439,6 +2445,7 @@ Regeneration of derived BIM geometry (Foundation Spec §4.4, D-41).
 - fn `WallLayout::frame` — Straight walls only: start, unit direction and left normal in plan.
 - fn `WallLayout::length` — Plan length of the location curve, mm.
 - fn `wall_layout` — Placement of a wall element. Fails with `ferro.wall.*` codes.
+- fn `wall_curve_issue` — Why the location curve of wall `e` (with body `w`) gives no wall body,
 - fn `floor_body` — Build a floor body: the sketch at level + offset, extruded down by the
 - fn `affects_bim` — `true` if a change to this element can affect derived BIM geometry.
 - fn `straight_walls` — Every straight wall of `doc` whose layout resolves, as end joins see it
@@ -3180,6 +3187,15 @@ Design-option commands (ADR 0006 §Design options, M5-23.9) and the change-list 
 - struct `AcceptDesignOption` — Accept a design option (ADR 0006 §4): its layer is merged into the
 - struct `ApplyChanges` — Apply a change list (the change format, M5-26: `[{op: set, path,
 
+### `ferro_core::ops::edge_commands`
+
+Edge and face clean-up on Forms (ADR 0030 amendment 4): soft and hidden edges, *Clean up* and *Make Faces*. Each command is one transaction; each `NAME` is also the MCP tool name.
+
+- struct `SoftenEdges` — Make edges of a Form soft (`soft: true`, default) or hard again
+- struct `HideEdges` — Hide edges of a Form (`hidden: true`, default) or show them again
+- struct `MergeCoplanarFaces` — Merge adjacent faces of a Form that lie in one plane (*Clean up*,
+- struct `CreateFaces` — Give each closed planar loop of open edges of a Form a face (*Make
+
 ### `ferro_core::ops::events`
 
 - struct `DocumentChanged` — Emitted after every commit, undo and redo (§4.6). Renderer, UI, MCP and the
@@ -3303,6 +3319,17 @@ Mirror and align (ADR 0017): `mirror_elements` reflects elements across a plane 
 - struct `AlignElements` — Align elements to a reference (Revit *Align*, ADR 0017 §2): translate
 - fn `AlignElements::vector` — The translation (mm) that aligns the target to the reference.
 
+### `ferro_core::ops::ownership`
+
+The worksharing seam of a commit (ADR 0020 §3.4–§3.6): a `Transaction` asks an injected [`OwnershipCheck`] whether the uids it touches may be edited. Core only lists them; who owns what lives in the central.
+
+- enum `UidChange` — How a commit touches a uid.
+- const `PROJECT_SETTINGS_KEY` — The ownership key of document-level settings (ADR 0020 §12): project
+- enum `TouchedKind` — What a [`TouchedUid`] names.
+- struct `TouchedUid` — One uid a commit touches, for an [`OwnershipCheck`].
+- trait `OwnershipCheck` — Whether a commit may edit what it touches (ADR 0020 §3.4); injected
+- fn `touched_uids` — What going from `base` to `work` touches: changed elements with their
+
 ### `ferro_core::ops::parameter_commands`
 
 Commands on parameter definitions (ADR 0004 §2.3). Each `NAME` is also the MCP tool name.
@@ -3388,6 +3415,8 @@ Room commands (ADR 0015 §5): `create_room`, `set_room`, `create_room_separation
 - struct `Session` — Owns the current document, undo / redo, transaction groups and the journal.
 - fn `Session::new`
 - fn `Session::with_kernel` — The same session with a geometry kernel (ADR 0007, D-78), injected
+- fn `Session::with_ownership` — The same session with an ownership check (ADR 0020 §3.4), asked by
+- fn `Session::set_ownership` — Attach or remove the ownership check.
 - fn `Session::set_kernel` — Attach or remove the geometry kernel.
 - fn `Session::kernel` — The attached geometry kernel, if any.
 - fn `Session::cut_cache` — The session's cache of cut results (M5-5.7), shared by its
@@ -3478,8 +3507,10 @@ Column and beam commands (ADR 0015 §5): `create_column_type`, `set_column_type`
 - struct `SequentialIds` — Deterministic ids: UUID v7 with a fixed timestamp and a counter.
 - fn `SequentialIds::new`
 - struct `Transaction` — An atomic unit of change (§4.3). Commands mutate a working copy; `finish`
+- type `Finished` — A finished transaction: the new document, what changed, its warnings and
 - fn `Transaction::new`
 - fn `Transaction::with_kernel` — The same transaction with a geometry kernel (ADR 0007), injected like
+- fn `Transaction::with_ownership` — The same transaction with an ownership check (ADR 0020 §3.4), asked
 - fn `Transaction::with_cut_cache` — The same transaction with a cache of cut results (M5-5.7), shared
 - fn `Transaction::kernel` — The session's geometry kernel, for commands that need booleans.
 - fn `Transaction::name`
@@ -3556,6 +3587,14 @@ Topology layer (Foundation Spec §2.6): half-edge boundary representation.
 - fn `Body::curve_edge_vertices` — Vertices of a curve edge in curve order (a closed one does not repeat
 - fn `Body::face_specs` — Current faces as specs (with ids), for algorithms that rebuild.
 - fn `Body::vertex_map`
+- fn `Body::soft_edges` — The soft edges, in id order (ADR 0030 amendment 4).
+- fn `Body::hidden_edges` — The hidden edges, in id order (ADR 0030 amendment 4).
+- fn `Body::is_soft` — Whether `e` is a soft edge.
+- fn `Body::is_hidden` — Whether `e` is a hidden edge.
+- fn `Body::edge_faces` — The faces on the two sides of edge `e` (`None` for an open side);
+- fn `Body::soften_spec_groups` — Make soft every edge not in `kept` between two of `faces` whose
+- fn `Body::set_soft` — Make `edges` soft (`soft`) or hard. Softening a hidden edge shows it.
+- fn `Body::set_hidden` — Hide `edges` (`hidden`) or show them. Hiding a soft edge makes it
 - fn `Body::alloc_smooth_group` — Allocate a fresh smooth-group number.
 - fn `Body::face_ids`
 - fn `Body::face`
@@ -3580,6 +3619,11 @@ Topology layer (Foundation Spec §2.6): half-edge boundary representation.
 - fn `Body::transform` — Apply a transform to all geometry.
 - fn `Body::validate` — Validity of the body: links consistent, manifold, planar faces planar,
 - fn `Body::validate_solid` — Validity as a solid: structurally valid, closed and outward-facing (D-11).
+
+### `ferro_core::topo::clean`
+
+- fn `Body::merge_coplanar_faces` — Merge adjacent faces that lie in one plane (SketchUp CleanUp, ADR
+- fn `Body::create_faces` — Give each closed planar loop of open edges a face (SketchUp Make
 
 ### `ferro_core::topo::curve_edge`
 
@@ -3619,55 +3663,162 @@ C ABI for ferro-core.
 Headless interaction layer (ADR 0038): the state and logic between user input and commands. Depends on `ferro-core` and `ferro-snap` only; no window, no GPU, no clock.
 
 
+### `ferro_interaction::editing`
+
+Editing state (ADR 0010 §8, ADR 0030 amendment 1, ADR 0038 §5): what a double-click or *Edit Type* is editing, which elements can be picked meanwhile, and the element types that Type editing lists.
+
+- enum `EditState` — What a double-click is editing (Form, Type or Element editing).
+- const `TYPED_CATEGORIES` — Categories whose elements have types today (system family types,
+- fn `is_type_of` — Whether `e` is a type of `category` (a wall type for walls, a floor
+- fn `type_category` — The category whose types `e` is one of, if `e` is a type.
+- fn `takes_type_of` — Whether `e` can take a type of `category` (`set_element_type`): a
+- fn `edit_target` — Double-click: Form editing for a Form, Element editing for any other
+- fn `type_target` — The Type editing that *Edit Type* opens for `element`, if it is typed.
+- fn `editable` — Whether `element` may be picked while `editing`: the edited Form or
+- fn `sub_editing` — The element whose vertices, edges and faces are picked while
+- fn `still_there` — Whether the edited type or element still exists (undo or a delete can
+
+### `ferro_interaction::harness`
+
+Test harness (ADR 0038 §8): a `Session` with levels and an `Interaction`, driven as the app drives them. It plays the host: it runs each undo step, merges or undoes an edit's steps when editing ends, and reports undo and redo back as `Undone` / `Redone`.
+
+- const `RECT` — The harness view's viewport `[x, y, width, height]` (points).
+- const `MM_PER_POINT` — The harness plan view's scale (mm per point).
+- struct `Harness` — A session and an interaction on it, with Level 1 at 0 mm.
+- fn `Harness::new` — An empty project with Level 1.
+- fn `Harness::run` — Run a command as setup (a panel or an agent would), and let the
+- fn `Harness::box_at` — A box Form from `origin` with `size` (mm).
+- fn `Harness::send` — Send one input, then do what the host does with its output.
+- fn `Harness::hover` — Move the pointer over `p` in a plan view centred on it: it snaps
+- fn `Harness::hover_from` — Move the pointer over `p` seen from `eye` (a perspective view).
+- fn `Harness::hover_in` — Move the pointer over `p` in `view`.
+- fn `Harness::click_at_scale` — Hover over `p` in a plan view at `mm_per_point` and click: a fine
+- fn `Harness::click_at` — Hover over `p` and click with `modifiers`.
+- fn `Harness::double_click_at` — Hover over `p` and double-click.
+- fn `Harness::key` — Press `key` with no modifiers.
+- fn `Harness::undo` — Undo one step on the session, as Ctrl+Z does, and tell the
+- fn `Harness::redo` — Redo one step on the session and tell the interaction.
+- fn `Harness::selected` — The selection, sorted.
+- fn `id` — The element id a create command returned.
+
 ### `ferro_interaction::interaction`
 
 `Interaction`: the headless state between user input and commands (ADR 0038 §1, §4).
 
-- enum `Input` — One abstract user event (ADR 0038 §3).
-- struct `Output` — What one input produced (ADR 0038 §4).
-- struct `Interaction` — The running tool with its drawing method, options and picks.
+- const `ASK_EDIT_FAMILY_FREELY` — Code of the question asked before a parametric family is edited freely.
+- const `ANSWER_CONTINUE` — The answer that goes ahead.
+- const `ANSWER_CANCEL` — The answer that changes nothing.
+- enum `Button` — A pointer button.
+- enum `InputKey` — A key with a meaning for the interaction.
+- enum `SelectionOp` — How [`Input::Select`] changes the selection.
+- enum `SelectFrom` — Where an [`Input::Select`] comes from: it decides whether editing
+- enum `Panel` — A panel the host shows after an input.
+- struct `EditBase` — Where editing started: the undo and redo depths then. Undo and redo
+- enum `EditInput` — Enter or leave editing.
+- enum `Input` — One abstract user event (ADR 0038 §3). Its serde tags are stable
+- struct `UndoStep` — The commands that finish one step, run by the host as one undo step
+- struct `EditEnd` — How editing ended: what the host does with the edit's undo steps.
+- enum `Change` — One part of the interaction state that an input changed.
+- struct `Question` — A step that needs the user's confirmation before it goes on.
+- struct `Output` — What one input produced (ADR 0038 §4). The host applies an
+- struct `Interaction` — The headless app state: the running tool, the selection and
 - fn `Interaction::new` — Idle, with the Select tool.
 - fn `Interaction::tool` — The running tool.
+- fn `Interaction::hover` — The snap under the pointer after the locks, as the last
+- fn `Interaction::locks` — The direction locks that hold.
+- fn `Interaction::locks_mut` — Interim host bridge (step 3): the direction locks, for the host's
+- fn `Interaction::set_snap_inputs` — The host's level, axis frame and hidden elements for snapping.
+- fn `Interaction::press_snap` — The snap of a press at `pointer` (a drag's first pick): no anchor,
+- fn `Interaction::selection` — The selected elements.
+- fn `Interaction::sub_selection` — The picked faces, edges and vertices of the edited element.
+- fn `Interaction::editing` — What is being edited, if anything.
+- fn `Interaction::converted_direct` — The edited element that *Edit freely* converted to Direct in this
+- fn `Interaction::edit_steps` — Undo steps made since editing started (0 when not editing).
+- fn `Interaction::edit_base` — Where the current edit started; `None` when not editing.
+- fn `Interaction::asked` — The warning waiting for an [`Input::Answer`].
+- fn `Interaction::tool_mut` — Interim host bridge (ADR 0038 §9 step 2): the running tool, for the
+- fn `Interaction::tool_parts_mut` — Interim host bridge (step 2): the running tool with the selection
+- fn `Interaction::selection_mut` — Interim host bridge (step 2): the selection, for host paths not
+- fn `Interaction::sub_selection_mut` — Interim host bridge (step 2): the sub-selection, for host paths not
+- fn `Interaction::set_editing` — Interim host bridge (step 2): set the editing state from the host's
+- fn `Interaction::set_converted_direct` — Interim host bridge (step 2): note that *Edit freely* converted the
+- fn `Interaction::observe` — Notice the undo steps the host ran since the last call, from any
 - fn `Interaction::input` — Apply one input against `doc`. Never mutates `doc`.
+- fn `edit_label` — How the banner, messages and an edit's undo step name `element`:
+- fn `category_label` — A category as Title Case words ("Walls", "Flex Ducts"); a curve
+
+### `ferro_interaction::pointer`
+
+The pointer and the snap under it (ADR 0038 §3, §5): `Interaction` runs `ferro_snap::snap`, the direction locks and the connector snap itself, so a headless pick snaps as the app's does.
+
+- struct `Modifiers` — The modifier keys held with an input (macOS Cmd arrives as `ctrl`).
+- struct `Pointer` — Where the pointer is: the cursor in the view's points, the view's
+- fn `Pointer::at` — The pointer over model point `point` (mm) in `projection`, as an
+- fn `Pointer::ray` — The picking ray through the cursor (mm); `None` for a degenerate
+- struct `SnapInputs` — What the host still owns that snapping reads: the active level, the
+- struct `Hover` — The snap under the pointer after the locks.
+- struct `Locks` — The direction locks (SketchUp inference locking).
+- fn `Locks::any` — Any lock holds.
+- struct `Snapper` — The snap state kept between inputs: the scene caches, the last hovered
+- fn `Snapper::press` — The snap of a press (the first pick of a drag): where the button
+- fn `Snapper::hover` — The hover at `pointer`: the snap from the tool's anchor, the
+- fn `Snapper::toggle_axis` — An arrow key: lock to its axis, or release it when it holds.
+- fn `Snapper::cycle_edge` — ↓: parallel to the reference edge, then perpendicular, then off.
 
 ### `ferro_interaction::projection`
 
 The view projection that snapping reads (ADR 0038 §3.1).
 
 - struct `Projection` — A view's projection: an origin-relative view-projection matrix and the
+- fn `Projection::looking` — A view from `eye` towards `target` with `up` as the screen up:
+- fn `Projection::plan` — A plan view down onto the horizontal plane through `centre`, screen
+- fn `Projection::is_parallel` — Whether the view is parallel (orthographic): every ray has the same
+- fn `Projection::ray` — The picking ray through the screen point `cursor` (points): from the
+- fn `Projection::mm_per_point` — Model length (mm) one screen point spans at `p`, across the screen:
+
+### `ferro_interaction::selection`
+
+The selection history: the selection before and after each undo step, so undo and redo restore what was being worked on (Revit; ADR 0010 amendment "Undo and redo", ADR 0038 §5).
+
+- struct `SelectionSteps` — The selection before and after each undo step, by undo depth, so undo
+- fn `SelectionSteps::observe` — Record the steps added since the last call (`names` most recent
+- fn `SelectionSteps::moved` — Accept the undo depth and selection after an undo or redo without
+- fn `SelectionSteps::before` — The selection to show after undoing back to `depth`: the one before
+- fn `SelectionSteps::after` — The selection to show after redoing up to `depth` (≥ 1): the one
+- fn `SelectionSteps::depth` — The undo depth seen by the last [`observe`](Self::observe) or
 
 ### `ferro_interaction::tools`
 
 Drawing tools (D-72): headless state machines. Each tool previews by evaluating a command on a copy of the document, and commits exactly one named command, so a human and an AI agent produce identical history.
 
-- fn `entry_method` — The tool and drawing method that a Ribbon create entry starts, by the
-- enum `ToolKind`
+- enum `ToolKind` — A tool of the Ribbon, Tool Strip or keymap (D-72). Its serde form
 - fn `ToolKind::is_chain` — Tools that draw a chain of clicked points, or run drawing methods
 - fn `ToolKind::variants` — The Tab variants of a tool without drawing methods (SketchUp
 - fn `ToolKind::tab_cycles` — Whether Tab cycles something in this tool (methods or variants).
 - fn `ToolKind::methods` — The tool's drawing methods in Tab order (ADR 0012 §2); index 0 is
 - fn `ToolKind::has_methods` — Whether the tool runs drawing methods.
 - fn `ToolKind::is_solid` — The solid tools: pick a target, then the other element.
-- fn `ToolKind::is_bim`
+- fn `ToolKind::is_bim` — Whether the tool places BIM elements (it has drawing methods).
 - fn `ToolKind::is_curve` — The Model Line tool and the curve edit tools (ADR 0014 §8).
-- fn `ToolKind::label`
+- fn `ToolKind::label` — The tool's name as the Ribbon shows it.
 - enum `ToolOption` — One control a command shows in the Options Bar (Revit Options Bar).
 - fn `ToolOption::label` — Label shown in the Options Bar.
 - struct `ToolOptions` — The values of the Options Bar, kept between commands (app state, never
 - fn `ToolKind::options` — What the Options Bar shows for this command (empty for the idle
 - fn `ToolKind::stays_active` — Whether the command stays after one finished use (its Chain or
 - fn `ToolKind::drags` — Tools whose press, drag and release make the two clicks of
-- fn `ToolKind::repeats`
+- fn `ToolKind::repeats` — Whether the tool keeps running after a commit (Chain or Multiple ticked).
 - struct `ToolCtx` — What the tool sees each frame.
 - enum `SubPick` — Part of a Form picked while editing it (SketchUp group editing).
 - fn `pick_sub` — The vertex, edge or face of `element` under the snap.
-- enum `SelectOp`
-- enum `ToolEvent`
-- struct `ToolState`
+- fn `is_drawing_tool` — Whether `k` draws sketch geometry (the Tool Strip's drawing tools):
+- enum `SelectOp` — How a tool's click changes the selection.
+- enum `ToolEvent` — What one tool step asks the host to do.
+- struct `ToolState` — A running tool: its kind, options, drawing method and picks (D-72 state machine).
 - fn `distance_along` — Signed distance along `normal` from `start` that a face drag sets (mm),
 - enum `RefMark` — A face, edge or point reference of Align or Mirror, to highlight.
 - fn `align_edge_normal`
-- fn `ToolState::new`
+- fn `ToolState::new` — A fresh tool of `kind` with default options and no picks.
 - fn `ToolState::held` — A drag of this tool is held (press seen, release not yet).
 - fn `ToolState::set_held` — The press of a drag was taken (`true`) or its release (`false`).
 - fn `ToolState::cancel_held` — Esc while the button is held: drop the picks of this use, keep the
@@ -3676,7 +3827,7 @@ Drawing tools (D-72): headless state machines. Each tool previews by evaluating 
 - fn `ToolState::set_method_key` — Start on the method or variant with stable `key`; `false` if the
 - fn `ToolState::cycle_variant` — Tab on a tool with variants: the next or previous one, dropping the
 - fn `ToolState::track` — Each frame with the cursor: Freehand samples its stroke.
-- fn `ToolState::is_active`
+- fn `ToolState::is_active` — Whether the tool has picks that are not committed yet.
 - fn `ToolState::awaiting_confirm` — A transform, Mirror or Align result waits as a ghost for a click, Enter or FE (ADR 0017 amendments).
 - fn `ToolState::cancel_pending` — Esc on a waiting result: drop it, back one pick; `false` if none waited.
 - fn `ToolState::ghosts_preview` — The preview is drawn as a ghost beside the unchanged original (transform tools).
@@ -3684,9 +3835,9 @@ Drawing tools (D-72): headless state machines. Each tool previews by evaluating 
 - fn `ToolState::align_arrow` — Align's motion (target point → where it lands, mm), drawn as an arrow.
 - fn `ToolState::cancel` — Drop the picks in progress (keeps the last push distance and the options).
 - fn `ToolState::preset_pivot` — Rotate about `centre` (the selection's centre, Options Bar *Centre
-- fn `ToolState::backspace`
+- fn `ToolState::backspace` — Drop the last pick (Backspace).
 - fn `ToolState::anchor` — Anchor for axis inference.
-- fn `ToolState::polygon_first`
+- fn `ToolState::polygon_first` — The first pick of a chain or sketch, to close it on.
 - fn `ToolState::moving` — Elements being moved (excluded from snapping).
 - fn `ToolState::start_paste` — Start a Move-copy of `elements` from `base` (paste).
 - fn `ToolState::is_paste` — A Copy or Paste is running: Move's state, placing a copy.
@@ -3696,13 +3847,13 @@ Drawing tools (D-72): headless state machines. Each tool previews by evaluating 
 - fn `ToolState::section_preview` — Section being placed: the clicked face's plane moved to the cursor
 - fn `ToolState::preview` — Command to preview this frame, if any.
 - fn `ToolState::measurement` — Live measurement shown in the value box.
-- fn `ToolState::value_label`
-- fn `ToolState::hint`
+- fn `ToolState::value_label` — The label of the VCB value box for this tool and step.
+- fn `ToolState::hint` — The one-line hint for the tool's current step.
 - fn `ToolState::prompt` — The prompt shown at the top of the viewport: what to do next, then
 - fn `ToolState::ctrl` — Ctrl held this frame, and whether a key was pressed with it: a new
 - fn `ToolState::typed_preview` — While a drag is held with a value typed: the command that value
 - fn `ToolState::double_click` — Double-click (Push/Pull repeats the last distance on the face).
-- fn `ToolState::click`
+- fn `ToolState::click` — A click at the snap in `ctx`; `shift` toggles a selection pick.
 - fn `ToolState::committed` — The last commit ran and left the undo stack `depth` deep.
 - fn `ToolState::amend_depth` — Undo depth the last amendable commit left, if any.
 - fn `ToolState::confirm` — Commit the waiting transform, Mirror or Align result; Align's Multiple or Ctrl keeps the reference.
@@ -3760,14 +3911,14 @@ Dimension tool: references picked on walls and openings (ADR 0016 §5).
 The plane a drawing tool draws on, with an in-plane frame.
 
 - struct `DrawPlane` — A plane to draw on, with an in-plane frame.
-- fn `DrawPlane::horizontal`
-- fn `DrawPlane::on_face`
+- fn `DrawPlane::horizontal` — A horizontal plane at height `z` (mm), on `level` if given.
+- fn `DrawPlane::on_face` — The plane through `p` with normal `n`, on a picked `face` if given.
 - fn `DrawPlane::aligned` — The plane with u along `frame`'s red laid into it (v = n × u), when
 - fn `DrawPlane::is_model_aligned` — u is model X (a horizontal plane's rectangle is `create_rectangle`).
-- fn `DrawPlane::is_horizontal`
-- fn `DrawPlane::local`
-- fn `DrawPlane::at`
-- fn `DrawPlane::project`
+- fn `DrawPlane::is_horizontal` — Whether the plane faces up or down.
+- fn `DrawPlane::local` — `p` in the plane's (u, v) coordinates (mm).
+- fn `DrawPlane::at` — The model point at plane coordinates (`a`, `b`) (mm).
+- fn `DrawPlane::project` — `p` projected onto the plane along its normal.
 - fn `distance_to_boundary` — Closest distance from `p` to the polygon boundary (2D in `plane`).
 
 ### `ferro_interaction::tools::edges`
@@ -4388,6 +4539,17 @@ Revit link for annotation (ADR 0016 §7): text note types, text notes, dimension
 - struct `OpAnnotationTag` — `IndependentTag.Create(doc, planViewOfLevel, reference, leader,
 - fn `annotation_ops` — Annotation operations: `(types, annotation, warnings)`. Types go before
 
+### `ferro_revit::direct_family`
+
+Direct families to Revit (ADR 0030 §1): a family whose geometry became Direct goes as a loadable family built from its solids (family free-form solids), and its instances as instances of it, so the family and its type names round-trip.
+
+- struct `OpMesh` — A triangle mesh in feet.
+- struct `OpDirectFamily` — A Direct family as a Revit loadable family: a family document from the
+- struct `OpFamilyInstance` — An instance of a Direct family that no wall hosts:
+- struct `DirectRef` — Where an instance of a Direct family points: its family and type.
+- fn `direct_ref` — The Direct family of instance `e`, if its family is Direct.
+- fn `direct_family_ops` — One [`OpDirectFamily`] per Direct family that has an instance to send
+
 ### `ferro_revit::envelope`
 
 Roofs, ceilings and floor slopes → Revit operations (ADR 0015 §5): `NewFootPrintRoof`, `NewExtrusionRoof`, `Ceiling.Create` and the floor slope arrow. Lengths in feet, angles in radians.
@@ -4395,6 +4557,7 @@ Roofs, ceilings and floor slopes → Revit operations (ADR 0015 §5): `NewFootPr
 - struct `OpRoofEdge` — One footprint edge for `FootPrintRoof`: `slope` in radians (the add-in
 - struct `OpSlope` — A slope arrow on an outline edge: index into the first loop as sent and
 - struct `Common` — Fields every roof and ceiling operation carries.
+- fn `rad` — Rounded radians so signatures ignore float noise.
 - fn `op_slope` — The slope of an outline as sent: when the outline is sent reversed
 - fn `roof_op` — The operation for a roof at level elevation `z` (mm).
 - fn `ceiling_op` — The operation for a ceiling at level elevation `z` (mm).
@@ -4556,7 +4719,15 @@ Datum draw records: what a renderer needs to draw a grid or a reference plane, w
 
 Edges to draw for a body.
 
-- fn `visible_edges` — Edges to draw (model coordinates, mm): every edge of the body except one
+- enum `EdgeKind` — The set an edge of a body is in (ADR 0030 amendment 4): neither, soft
+- enum `EdgeView` — Where edges are drawn: a display style, or the element being edited.
+- fn `EdgeKind::drawn` — How an edge of this kind shows in `view`: `None` when it is not
+- fn `EdgeKind::pickable` — Whether an edge of this kind can be picked: a hidden edge only in
+- fn `edge_kind` — The kind of edge `e` of `body`.
+- fn `body_edges` — Every edge of the body with its kind (model coordinates, mm), in the
+- fn `drawn_edges` — The edges of `body` drawn in `view`, each with whether it is dashed.
+- fn `pick_edges` — The edges of `body` that can be picked (`editing`: the body is being
+- fn `visible_edges` — The hard edges (model coordinates, mm): what the shaded and hidden-line
 
 ### `ferro_scene::layers`
 
@@ -4971,6 +5142,26 @@ Structure and datum tools (ADR 0015 §5, WP4): columns, beams, foundations, thei
 - fn `normalize` — Convert the nested user units of these tools: profile sizes and custom
 - fn `summarize` — Summary fields of a column, beam, foundation, their types, a grid or a
 
+### `ferro_tools::worksharing`
+
+Worksharing tools and queries (ADR 0020 §8) over `ferro-worksharing`: Save as central, Create local, Synchronize with Central, Reload Latest, relinquish, editing requests, ownership, history and blame. An agent edits with the user's ownership (§3.7): the owner is the local copy's user, the journal and the change set still name the agent. An agent proposal is checked at accept, not when proposed ([`ProposalOwnership`]).
+
+- const `NAMES` — The worksharing tool and query names, in [`tools`] order.
+- struct `Worksharing` — The open document's local copy, with the ownership check its commits ask.
+- fn `Worksharing::open` — The local copy at `path`; `None` when the file is not one.
+- fn `Worksharing::path` — The local copy's `.fro` file.
+- fn `Worksharing::local` — The local copy's `worksharing` table.
+- fn `Worksharing::check` — The ownership check of this local copy, for [`Session::set_ownership`].
+- fn `Worksharing::save` — Save `session`'s document and journal in place, keeping the `worksharing` table.
+- struct `ProposalOwnership` — The ownership check while an agent proposal is open (ADR 0020 §3.7).
+- fn `ProposalOwnership::new` — A proposal check that defers to `inner` at accept.
+- fn `ProposalOwnership::accept` — Ask the deferred check once for everything the proposal touched.
+- fn `begin_proposal` — Open an agent proposal whose commits are recorded, not checked, until accept.
+- fn `accept_proposal` — Accept the open proposal, checking everything it touched once.
+- fn `reject_proposal` — Reject the open proposal: roll it back and attach the local copy's check again.
+- fn `tools` — Tool definitions (name, description, JSON schema) of [`NAMES`].
+- fn `call` — Run a worksharing tool; `None` when `name` is not one.
+
 ## `ferro-worksharing`
 
 ### `ferro_worksharing`
@@ -4982,9 +5173,28 @@ Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, c
 - const `UNSUPPORTED_SHARE` — `ferro.worksharing.unsupported_share`: the folder cannot give exclusive create across machines.
 - const `INVALID_CENTRAL` — `ferro.worksharing.invalid_central`: unknown format or a broken file in the central.
 - const `OWNED_BY_OTHER` — `ferro.worksharing.owned_by_other`: the key is owned by someone else.
+- const `OUT_OF_DATE` — `ferro.worksharing.out_of_date`: the key changed in the central after this copy's last sync.
+- const `UNSYNCED_CHANGES` — `ferro.worksharing.unsynced_changes`: the key has changes not yet synchronised.
+- const `REQUEST_EXPIRED` — `ferro.worksharing.request_expired`: the editing request expired or was already answered.
 - const `SYNC_CONFLICT` — `ferro.worksharing.sync_conflict`: a sync stopped with an unresolved conflict list.
 - fn `failure`
 - fn `unreachable`
+
+### `ferro_worksharing::borrow`
+
+Strict ownership at commit (ADR 0020 §3.5), workset claims and relinquish (§4.6): the `OwnershipCheck` of a local copy.
+
+- struct `CentralOwnership` — The ownership check of one local copy against its central (strict mode):
+- fn `CentralOwnership::new` — The check of `local`, talking to `central`.
+- fn `CentralOwnership::open` — The check of `local`, opening its central.
+- fn `CentralOwnership::owner` — The owner this local copy edits as.
+- fn `CentralOwnership::central` — The central the check asks.
+- fn `CentralOwnership::claim_workset` — Make a workset editable (Revit *Editable*): claim its key when no
+- fn `key_of_path` — The ownership key a change path is under: `/elements/<uid>…` and
+- fn `workset_key` — The workset key an element is under in `doc`, if the document has worksets.
+- fn `element_ownership` — Who owns the element `uid` of `doc`: its own record, else its workset's
+- struct `Relinquished` — What `relinquish_elements` gave back.
+- fn `relinquish_elements` — Give back my ownership (`relinquish_elements`): of `elements`, or of
 
 ### `ferro_worksharing::central`
 
@@ -4993,6 +5203,8 @@ Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, c
 - enum `OwnershipMode` — How edits are guarded (ADR 0020 §3.8); a folder central is always strict.
 - struct `CentralInfo` — The contents of `central.json`.
 - struct `Central` — A central folder `<project>.ferro-central/` on a file share (ADR 0020 §4.1).
+- struct `Compacted` — What [`Central::compact`] archived.
+- struct `ReadSets` — What [`Central::read_after`] read.
 - fn `Central::create` — Make a new central at `root` (absent or empty) with `base` as `base/0.fro`.
 - fn `Central::open` — Open the central at `root`, checking the share and `central.json`.
 - fn `Central::root` — The central's folder.
@@ -5002,12 +5214,15 @@ Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, c
 - fn `Central::base_path` — Path of the base snapshot `base/<seq>.fro`.
 - fn `Central::read_base` — Read the base snapshot `base/<seq>.fro`.
 - fn `Central::write_base` — Write the base snapshot `base/<seq>.fro` (under `sync.lock`); never replaces one.
+- fn `Central::compact` — Move change sets, claims and bases older than `base_seq` into
 - fn `Central::change_sets_after` — The change sets after `seq`, oldest first; stops at a sync still writing.
+- fn `Central::read_after` — The change sets after `seq` up to a fresh claim, and that claim.
 - fn `Central::last_seq` — Highest seq claimed or written, or the base seq when there is none.
 - fn `Central::write_change_set` — Write `set` as the next change set (under `sync.lock`): claim the seq, then publish.
 - fn `Central::owner_of` — Who owns `key`, if anyone.
 - fn `Central::claim_ownership` — Take ownership of `key` for `owner`: granted when free or already theirs.
 - fn `Central::release_ownership` — Give back `key` if `owner` holds it; `Ok(false)` when they did not.
+- fn `Central::transfer_ownership` — Hand `key` from `from`, who must hold it, to `to` (a granted request).
 - fn `Central::ownership` — Every ownership record in the central, sorted by key.
 
 ### `ferro_worksharing::change_set`
@@ -5030,6 +5245,15 @@ Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, c
 - fn `read_optional` — Read a file; `Ok(None)` when it does not exist.
 - fn `list` — Names of the entries of `dir` ending in `.{ext}`, temp files left out.
 
+### `ferro_worksharing::history`
+
+History and blame of an element (ADR 0020 §6), read from the central's change sets.
+
+- struct `HistoryEntry` — One change set that touched an element (`get_element_history`).
+- struct `BlameLine` — The change set that last set one path of an element (`get_blame`).
+- fn `get_element_history` — The change sets that touched `element`, newest first, with the paths
+- fn `get_blame` — For each path of `element`, the change set that last set it, by path
+
 ### `ferro_worksharing::local`
 
 Save as central, local copies and detach (ADR 0020 §4.2, §4.3, §4.9).
@@ -5048,6 +5272,18 @@ Save as central, local copies and detach (ADR 0020 §4.2, §4.3, §4.9).
 - fn `OwnershipKey::from_file_stem` — The key a `locks/` file stem names.
 - struct `OwnershipRecord` — One `locks/<key>.json` file: who owns the key and since when.
 
+### `ferro_worksharing::request`
+
+Editing requests (ADR 0020 §4.7): `requests/<uid>.json` names the owner; the owner grants (ownership moves to the requester) or denies; a pending request expires.
+
+- const `REQUEST_EXPIRES_AFTER` — Default life of an editing request, in seconds (24 h).
+- enum `RequestStatus` — Where an editing request stands.
+- struct `EditingRequest` — One `requests/<uid>.json`: who asks whom for which elements.
+- fn `EditingRequest::is_expired` — `true` when still pending at `now` (Unix seconds) but past its expiry.
+- fn `request_elements` — Ask the owners of `elements` for them (`request_elements`): one pending
+- fn `set_editing_request` — Answer a request made to me (`set_editing_request`). Granting needs the
+- fn `list_editing_requests` — Every editing request in the central, oldest first (`list_editing_requests`).
+
 ### `ferro_worksharing::share`
 
 - fn `cloud_drive_marker` — The cloud drive a path lies in, if a folder name or marker file shows one.
@@ -5065,6 +5301,7 @@ Synchronize with Central and Reload Latest (ADR 0020 §4.4, §4.5) and compactio
 - struct `Synced` — A finished sync or reload.
 - struct `SyncError` — A sync or reload that stopped: its failure, and the conflict list when
 - fn `synchronize_central` — Synchronize with Central (`synchronize_central`, ADR 0020 §4.4): pull,
+- fn `compact_central` — Compact Central (`compact_central`, ADR 0020 §4.8) from the local copy
 - fn `reload_central` — Reload Latest (`reload_central`, ADR 0020 §4.5): pull and merge as a
 
 ### `ferro_worksharing::sync_lock`

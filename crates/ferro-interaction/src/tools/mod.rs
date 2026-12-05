@@ -46,21 +46,10 @@ pub use method::{DrawingMethod, MethodRun};
 pub use shapes::{flip_along, MethodName};
 pub use solid::{join_command, outer_shell_command, solid_command};
 
-/// The tool and drawing method that a Ribbon create entry starts, by the
-/// entry's stable id (Structural Column, Roof by Extrusion, Room Separator).
-pub fn entry_method(id: &str) -> Option<(ToolKind, &'static str)> {
-    Some(match id {
-        "structural_column" => (ToolKind::Column, "column.structural"),
-        "roof_extrusion" => (ToolKind::Roof, "roof.extrusion"),
-        "room_separation" => (ToolKind::Room, "room.separator"),
-        "foundation_isolated" => (ToolKind::Foundation, "foundation.isolated"),
-        "foundation_wall" => (ToolKind::Foundation, "foundation.wall"),
-        "foundation_slab" => (ToolKind::Foundation, "foundation.slab_sketch"),
-        _ => return None,
-    })
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// A tool of the Ribbon, Tool Strip or keymap (D-72). Its serde form
+/// (`push_pull`) is a stable string (ADR 0038 §7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ToolKind {
     Select,
     Line,
@@ -283,6 +272,7 @@ impl ToolKind {
                 | ToolKind::SwitchJoinOrder
         )
     }
+    /// Whether the tool places BIM elements (it has drawing methods).
     pub fn is_bim(self) -> bool {
         self.has_methods()
     }
@@ -290,6 +280,7 @@ impl ToolKind {
     pub fn is_curve(self) -> bool {
         curves::methods_of(self).is_some()
     }
+    /// The tool's name as the Ribbon shows it.
     pub fn label(self) -> &'static str {
         match self {
             ToolKind::Select => "Modify",
@@ -608,6 +599,7 @@ impl ToolKind {
         )
     }
 
+    /// Whether the tool keeps running after a commit (Chain or Multiple ticked).
     pub fn repeats(self, o: &ToolOptions) -> bool {
         let opts = self.options();
         self == ToolKind::Select
@@ -675,23 +667,47 @@ pub fn pick_sub(doc: &Document, element: ElementId, s: &SnapResult) -> Option<Su
     }
 }
 
+/// Whether `k` draws sketch geometry (the Tool Strip's drawing tools):
+/// it starts only with nothing selected, outside a Form, and ending it
+/// drops the selection its commits made.
+pub fn is_drawing_tool(k: ToolKind) -> bool {
+    matches!(
+        k,
+        ToolKind::Line
+            | ToolKind::Rectangle
+            | ToolKind::Circle
+            | ToolKind::Arc
+            | ToolKind::Polygon
+            | ToolKind::Freehand
+            | ToolKind::PushPull
+    )
+}
+
+/// How a tool's click changes the selection.
 pub enum SelectOp {
+    /// These elements become the selection.
     Set(Vec<ElementId>),
+    /// Add the element, or remove it when already selected.
     Toggle(ElementId),
+    /// Nothing is selected.
     Clear,
 }
 
+/// What one tool step asks the host to do.
 pub enum ToolEvent {
+    /// Nothing.
     None,
     /// Show a message (measurements).
     Message(String),
     /// Cut the view with a section plane: geometry on the side `normal`
     /// points to is not drawn (view state, not a document change).
     Section(SectionPlane),
+    /// Run this command as one undo step.
     Commit(AnyCommand),
     /// Several commands committed as one undo step (`*n` arrays, one
     /// element per picked edge, face or grid intersection).
     CommitAll(Vec<AnyCommand>),
+    /// Change the selection.
     Select(SelectOp),
     /// Paint's sampler (Ctrl / Cmd click): this material becomes current.
     SetMaterial(ElementId),
@@ -722,6 +738,7 @@ struct OffsetPick {
     plane: DrawPlane,
 }
 
+/// A running tool: its kind, options, drawing method and picks (D-72 state machine).
 #[derive(Debug, Clone)]
 pub struct ToolState {
     pub kind: ToolKind,
@@ -1047,6 +1064,7 @@ fn is_form(doc: &Document, e: ElementId) -> bool {
 }
 
 impl ToolState {
+    /// A fresh tool of `kind` with default options and no picks.
     pub fn new(kind: ToolKind) -> Self {
         ToolState {
             kind,
@@ -1230,6 +1248,7 @@ impl ToolState {
         self.close_chain(!open)
     }
 
+    /// Whether the tool has picks that are not committed yet.
     pub fn is_active(&self) -> bool {
         !self.run.picks.is_empty()
             || self.rect_first.is_some()
@@ -1377,6 +1396,7 @@ impl ToolState {
         }
     }
 
+    /// Drop the last pick (Backspace).
     pub fn backspace(&mut self) {
         if self.kind.has_methods() {
             self.method_backspace();
@@ -1407,6 +1427,7 @@ impl ToolState {
         }
     }
 
+    /// The first pick of a chain or sketch, to close it on.
     pub fn polygon_first(&self) -> Option<Point3> {
         if self.kind.has_methods() {
             return self.run.picks.first().map(|p| p.point);
@@ -2190,6 +2211,7 @@ impl ToolState {
         }
     }
 
+    /// The label of the VCB value box for this tool and step.
     pub fn value_label(&self) -> &'static str {
         match self.kind {
             ToolKind::Rectangle if self.rotated() => "Length",
@@ -2213,6 +2235,7 @@ impl ToolState {
         }
     }
 
+    /// The one-line hint for the tool's current step.
     pub fn hint(&self) -> &'static str {
         if let Some(m) = self.method() {
             return m.prompt_at(self.run.picks.len());
@@ -2428,6 +2451,7 @@ impl ToolState {
         }
     }
 
+    /// A click at the snap in `ctx`; `shift` toggles a selection pick.
     pub fn click(&mut self, ctx: &ToolCtx, shift: bool) -> ToolEvent {
         let before = self.amend_base();
         let ev = self.click_pick(ctx, shift);

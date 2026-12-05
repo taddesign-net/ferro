@@ -13,7 +13,7 @@ use ferro_core::geom::Plane;
 use ferro_core::model::{Document, ElementId, PhaseStatus};
 use ferro_core::topo::FaceId;
 use ferro_core::{BoundingBox3, Point2, Point3, UnitVec3};
-use ferro_scene::{DisplayScene, DrawRecord, SharedMesh};
+use ferro_scene::{DisplayScene, DrawRecord, EdgeKind, EdgeView, SharedMesh};
 use std::collections::{HashMap, HashSet};
 
 pub use ferro_scene::same_doc;
@@ -54,6 +54,10 @@ pub const REVEAL_GHOST: f32 = 0.18;
 /// Dash and gap of demolished edges, mm.
 const DASH_MM: f64 = 120.0;
 const GAP_MM: f64 = 80.0;
+/// Dash and gap of soft and hidden edges, mm: finer, since they are
+/// often the short facets of a curved surface.
+const SOFT_DASH_MM: f64 = 40.0;
+const SOFT_GAP_MM: f64 = 30.0;
 
 /// What every chunk depends on besides its record: origin bits, X-ray,
 /// wireframe, hidden line.
@@ -540,13 +544,40 @@ fn chunk(
     let mut lines = Vec::with_capacity(m.edges.len() * 2);
     for [a, b] in &m.edges {
         if demolished || void {
-            for (p, q) in dashes(*a, *b) {
+            for (p, q) in dashes(*a, *b, DASH_MM, GAP_MM) {
                 lines.push(line_vertex(rel(p), edge));
                 lines.push(line_vertex(rel(q), edge));
             }
         } else {
             lines.push(line_vertex(rel(*a), edge));
             lines.push(line_vertex(rel(*b), edge));
+        }
+    }
+    // Soft and hidden edges (ADR 0030 amendment 4 §4): the edited element
+    // shows both, wireframe shows soft ones, always dashed. On the edited
+    // element they are dark, since the selection blue vanishes on its faces.
+    let soft_edge = if emphasis { EDGE } else { edge };
+    let view = if emphasis {
+        EdgeView::Editing
+    } else if wireframe {
+        EdgeView::Wireframe
+    } else if hidden_line {
+        EdgeView::HiddenLine
+    } else {
+        EdgeView::Shaded
+    };
+    for (set, kind) in [
+        (&m.soft_edges, EdgeKind::Soft),
+        (&m.hidden_edges, EdgeKind::Hidden),
+    ] {
+        if kind.drawn(view).is_none() {
+            continue;
+        }
+        for [a, b] in set {
+            for (p, q) in dashes(*a, *b, SOFT_DASH_MM, SOFT_GAP_MM) {
+                lines.push(line_vertex(rel(p), soft_edge));
+                lines.push(line_vertex(rel(q), soft_edge));
+            }
         }
     }
     Chunk {
@@ -563,20 +594,20 @@ fn chunk(
     }
 }
 
-/// Dashes along the edge `a`–`b` (model mm): about [`DASH_MM`] on and
-/// [`GAP_MM`] off, scaled so the edge starts and ends with a dash; an edge
-/// shorter than one dash and gap stays whole.
+/// Dashes along the edge `a`–`b` (model mm): about `dash` on and `gap`
+/// off, scaled so the edge starts and ends with a dash; an edge shorter
+/// than one dash and gap stays whole.
 /// At most 200 dashes per edge.
-fn dashes(a: Point3, b: Point3) -> Vec<(Point3, Point3)> {
+fn dashes(a: Point3, b: Point3, dash: f64, gap: f64) -> Vec<(Point3, Point3)> {
     let len = a.distance_to(b);
-    let period = DASH_MM + GAP_MM;
-    if len <= DASH_MM + GAP_MM || !len.is_finite() {
+    let period = dash + gap;
+    if len <= period || !len.is_finite() {
         return vec![(a, b)];
     }
     // n dashes and n - 1 gaps, scaled to fit exactly: both ends are dashed.
-    let n = (((len + GAP_MM) / period).round() as usize).clamp(1, 200);
-    let unit = len / (n as f64 * DASH_MM + (n - 1) as f64 * GAP_MM);
-    let (on, step) = (DASH_MM * unit, period * unit);
+    let n = (((len + gap) / period).round() as usize).clamp(1, 200);
+    let unit = len / (n as f64 * dash + (n - 1) as f64 * gap);
+    let (on, step) = (dash * unit, period * unit);
     let d = (b - a) * (1.0 / len);
     (0..n)
         .map(|i| {
@@ -1044,19 +1075,67 @@ mod tests {
     }
 
     #[test]
+    fn soft_and_hidden_edges_show_per_style_and_in_editing() {
+        let (mut s, ids) = boxes(1);
+        let e = ids[0];
+        let edge_ids: Vec<_> = s
+            .doc()
+            .get(e)
+            .and_then(|x| x.geometry())
+            .map(|b| b.edges().map(|(id, _, _)| id).collect())
+            .unwrap_or_default();
+        for (tool, id) in [("soften_edges", edge_ids[0]), ("hide_edges", edge_ids[1])] {
+            let args = json!({"element": e, "edges": [id]});
+            s.execute(
+                AnyCommand::from_tool(tool, &args).unwrap(),
+                &ExecContext::user(),
+            )
+            .unwrap();
+        }
+        let none = HashSet::new();
+        let lines = |wireframe: bool, hidden_line: bool, editing: bool| {
+            let mut c = SceneCache {
+                wireframe,
+                hidden_line,
+                ..SceneCache::default()
+            };
+            if editing {
+                c.emphasis.insert(e);
+            }
+            c.update(s.doc(), Point3::ORIGIN, &none);
+            c.lines.len()
+        };
+        // Shaded and hidden line: the 10 hard edges only, solid.
+        assert_eq!(lines(false, false, false), 10 * 2);
+        assert_eq!(lines(false, true, false), 10 * 2);
+        // Wireframe adds the soft edge's dashes; editing adds the hidden one's too.
+        let wire = lines(true, false, false);
+        let editing = lines(false, false, true);
+        assert!(wire > 10 * 2 + 2, "{wire}");
+        assert!(editing > wire, "{editing} vs {wire}");
+        assert_eq!(lines(true, false, true), editing);
+    }
+
+    #[test]
     fn dashes_cover_the_edge_from_end_to_end() {
         let a = Point3::ORIGIN;
         let b = Point3::new(1000.0, 0.0, 0.0);
-        let d = dashes(a, b);
+        let d = dashes(a, b, DASH_MM, GAP_MM);
         assert_eq!(d.len(), 5);
         assert!(d[0].0.distance_to(a) < 1e-9);
         assert!(d[4].1.distance_to(b) < 1e-9);
         assert!(d.iter().all(|(p, q)| p.distance_to(*q) < DASH_MM * 1.2));
         // Short and zero-length edges stay whole.
-        assert_eq!(dashes(a, Point3::new(50.0, 0.0, 0.0)).len(), 1);
-        assert_eq!(dashes(a, a), vec![(a, a)]);
+        assert_eq!(
+            dashes(a, Point3::new(50.0, 0.0, 0.0), DASH_MM, GAP_MM).len(),
+            1
+        );
+        assert_eq!(dashes(a, a, DASH_MM, GAP_MM), vec![(a, a)]);
         // Very long edges are capped.
-        assert_eq!(dashes(a, Point3::new(1e9, 0.0, 0.0)).len(), 200);
+        assert_eq!(
+            dashes(a, Point3::new(1e9, 0.0, 0.0), DASH_MM, GAP_MM).len(),
+            200
+        );
     }
 
     #[test]

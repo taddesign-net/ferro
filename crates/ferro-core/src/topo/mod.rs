@@ -7,6 +7,7 @@
 //!   Open bodies (sheets, SketchUp-style loose faces) are valid Form geometry.
 
 mod body;
+mod clean;
 mod curve_edge;
 mod error;
 mod fold;

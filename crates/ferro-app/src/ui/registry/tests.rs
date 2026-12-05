@@ -6,7 +6,8 @@ use crate::tools::ToolKind;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Most `Elsewhere::Gap` rows allowed: the gap list may only shrink.
-const MAX_GAPS: usize = 2;
+// 2 + the 8 worksharing user verbs until M7-15.2.8 gives them their UI.
+const MAX_GAPS: usize = 10;
 
 /// Every entry id placed on the Ribbon (tabs, Select group, tab row, Quick
 /// Access, File menu) or the View Control Bar, with how many times.
@@ -108,6 +109,58 @@ fn every_palette_create_entry_has_exactly_one_entry() {
             );
         }
     }
+}
+
+/// Every `ToolMethod` key is a drawing method of its tool (ADR 0038 §6),
+/// and the functions that start a tool on a method keep their method.
+#[test]
+fn every_tool_method_key_is_a_drawing_method_of_its_tool() {
+    let mut n = 0;
+    for e in ENTRIES {
+        if let Run::ToolMethod(tool, key) = e.run {
+            n += 1;
+            assert!(
+                tool.methods().iter().any(|m| m.key == key),
+                "{}: {tool:?} has no drawing method {key}",
+                e.id
+            );
+            assert!(
+                crate::tools::ToolState::new(tool).set_method_key(key),
+                "{}: {key}",
+                e.id
+            );
+        }
+    }
+    for (id, tool, key) in [
+        ("structural_column", ToolKind::Column, "column.structural"),
+        ("roof_extrusion", ToolKind::Roof, "roof.extrusion"),
+        ("room_separation", ToolKind::Room, "room.separator"),
+        (
+            "foundation_isolated",
+            ToolKind::Foundation,
+            "foundation.isolated",
+        ),
+        ("foundation_wall", ToolKind::Foundation, "foundation.wall"),
+        (
+            "foundation_slab",
+            ToolKind::Foundation,
+            "foundation.slab_sketch",
+        ),
+    ] {
+        let e = get(id).unwrap_or_else(|| panic!("{id}"));
+        assert!(
+            matches!(e.run, Run::ToolMethod(t, k) if t == tool && k == key),
+            "{id}"
+        );
+        assert_eq!(
+            e.action(),
+            Some(SearchAction::ToolMethod(tool, key)),
+            "{id}"
+        );
+    }
+    assert_eq!(n, 6);
+    // The check itself refuses a key the tool does not have.
+    assert!(!crate::tools::ToolState::new(ToolKind::Wall).set_method_key("wall.no_such_method"));
 }
 
 #[test]
@@ -364,6 +417,7 @@ fn every_ribbon_tab_has_one_layout() {
 fn every_user_verb_mcp_tool_has_an_entry_or_a_documented_place() {
     let tools: BTreeSet<String> = ferro_tools::list()
         .iter()
+        .chain(ferro_tools::worksharing::tools().iter())
         .filter_map(|t| t.get("name").and_then(|n| n.as_str()).map(str::to_string))
         .collect();
     let on_ribbon: BTreeSet<&str> = ENTRIES.iter().flat_map(|e| e.mcp.iter().copied()).collect();
@@ -608,4 +662,48 @@ fn every_strip_flyout_is_headed_by_a_menu_entry() {
             assert!(ids.len() > 1, "{head} folds several tools");
         }
     }
+}
+
+#[test]
+fn every_view_cube_command_is_in_the_view_cube_menu_and_searchable() {
+    let cube = [
+        Target::GoHome,
+        Target::SaveView,
+        Target::LockToSelection,
+        Target::Perspective,
+        Target::Orthographic,
+        Target::SetHomeView,
+        Target::SetFrontView,
+        Target::ResetFront,
+        Target::ShowCompass,
+        Target::OrientToPlane,
+        Target::RollClockwise,
+        Target::RollCounterclockwise,
+        Target::ViewCubeOptions,
+    ];
+    let menu: Vec<&str> = RIBBON
+        .iter()
+        .flat_map(|t| t.groups.iter())
+        .flat_map(|g| g.slots.iter())
+        .filter(|s| matches!(s, Slot::Menu("view_cube", _)))
+        .flat_map(|s| s.ids())
+        .collect();
+    for t in cube {
+        let e = ENTRIES
+            .iter()
+            .find(|e| matches!(e.run, Run::Target(x) if x == t));
+        let Some(e) = e else {
+            panic!("{t:?} has no entry");
+        };
+        assert!(
+            menu.contains(&e.id),
+            "{} is not in the View Cube menu",
+            e.id
+        );
+    }
+    let ortho = get("projection_orthographic").map(|e| e.search_label());
+    assert!(
+        ortho.is_some_and(|l| l.contains("Parallel Projection")),
+        "Type to Search finds Orthographic as Parallel Projection"
+    );
 }
