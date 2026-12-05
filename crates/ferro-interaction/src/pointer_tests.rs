@@ -376,3 +376,40 @@ fn a_harness_click_commits_where_the_snap_put_it() {
     let anchor = h.interaction.tool().anchor().expect("a first pick");
     assert!(anchor.distance_to(Point3::new(2000.0, 1000.0, 1000.0)) < VERTEX_TOL);
 }
+
+#[test]
+fn a_hidden_edge_snaps_only_while_its_form_is_edited() {
+    for o in [Point3::ORIGIN, Point3::new(5.0e6, -5.0e6, 0.0)] {
+        let mut h = Harness::new();
+        let b = h.box_at([o.x, o.y, o.z], [2000.0, 1000.0, 1000.0]);
+        let body = h.session.doc().get(b).and_then(|e| e.geometry()).cloned();
+        let body = body.expect("a box body");
+        let front_top =
+            |p: Point3| (p.y - o.y).abs() < VERTEX_TOL && (p.z - 1000.0).abs() < VERTEX_TOL;
+        let edge = body
+            .edges()
+            .find(|(_, a, c)| front_top(*a) && front_top(*c))
+            .map(|(e, _, _)| e)
+            .expect("the top front edge");
+        h.run("hide_edges", json!({"element": b, "edges": [edge]}));
+        start(&mut h, ToolKind::Line);
+        let p = o + Vec3::new(500.0, 0.0, 1000.0);
+        let eye = p + Vec3::new(-2000.0, -6000.0, 4000.0);
+        let on_hidden = |h: &Harness| {
+            h.interaction
+                .hover()
+                .and_then(|x| x.snap)
+                .is_some_and(|s| s.kind == SnapKind::OnEdge && front_top(s.point))
+        };
+        h.hover_from(eye, p, NONE);
+        assert!(!on_hidden(&h), "not editing");
+        h.send(Input::Edit(EditInput::Enter(b)));
+        start(&mut h, ToolKind::Line);
+        h.hover_from(eye, p, NONE);
+        assert!(on_hidden(&h), "editing its Form");
+        h.send(Input::Edit(EditInput::Finish));
+        start(&mut h, ToolKind::Line);
+        h.hover_from(eye, p, NONE);
+        assert!(!on_hidden(&h), "editing left");
+    }
+}

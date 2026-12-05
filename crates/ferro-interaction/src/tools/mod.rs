@@ -24,6 +24,7 @@ mod dimension;
 mod draw_plane;
 mod edges;
 mod elements;
+pub mod eraser;
 pub mod family_edit;
 pub mod family_place;
 mod geometry;
@@ -572,7 +573,8 @@ impl ToolKind {
     /// Multiple option is ticked). The idle selection always stays.
     /// Shape tools stay active after a commit, as in SketchUp (ADR 0030
     /// amendment 1 §2), and so do Tape and Protractor (a typed rescale
-    /// follows a measurement): Esc or Space goes back to Select.
+    /// follows a measurement), and the Eraser: Esc or Space goes back to
+    /// Select.
     pub fn stays_active(self) -> bool {
         matches!(
             self,
@@ -587,15 +589,21 @@ impl ToolKind {
                 | ToolKind::Freehand
                 | ToolKind::Tape
                 | ToolKind::Protractor
+                | ToolKind::Eraser
         )
     }
 
     /// Tools whose press, drag and release make the two clicks of
-    /// click-move-click, committing on release (ADR 0030 §4).
+    /// click-move-click, committing on release (ADR 0030 §4); the Eraser's
+    /// drag is one stroke.
     pub fn drags(self) -> bool {
         matches!(
             self,
-            ToolKind::PushPull | ToolKind::Move | ToolKind::Rotate | ToolKind::Scale
+            ToolKind::PushPull
+                | ToolKind::Move
+                | ToolKind::Rotate
+                | ToolKind::Scale
+                | ToolKind::Eraser
         )
     }
 
@@ -655,14 +663,24 @@ pub fn pick_sub(doc: &Document, element: ElementId, s: &SnapResult) -> Option<Su
             .vertices()
             .find(|(_, p)| p.distance_to(s.point) <= 0.5)
             .map(|(v, _)| SubPick::Vertex(v)),
-        SnapKind::OnEdge | SnapKind::Midpoint => body
-            .edges()
-            .find(|(_, a, b)| {
-                let ab = *b - *a;
-                let t = ((s.point - *a).dot(ab) / ab.length_squared().max(1e-12)).clamp(0.0, 1.0);
-                (*a + ab * t).distance_to(s.point) <= 0.5
-            })
-            .map(|(e, _, _)| SubPick::Edge(e)),
+        SnapKind::OnEdge | SnapKind::Midpoint => {
+            let near: Vec<EdgeId> = body
+                .edges()
+                .filter(|(_, a, b)| {
+                    let ab = *b - *a;
+                    let t =
+                        ((s.point - *a).dot(ab) / ab.length_squared().max(1e-12)).clamp(0.0, 1.0);
+                    (*a + ab * t).distance_to(s.point) <= 0.5
+                })
+                .map(|(e, _, _)| e)
+                .collect();
+            // A hidden edge is a target only when the snap is on it alone
+            // (the snap scene offers it only while editing).
+            near.iter()
+                .find(|e| !body.is_hidden(**e))
+                .or(near.first())
+                .map(|e| SubPick::Edge(*e))
+        }
         _ => s.face.map(SubPick::Face),
     }
 }
@@ -819,6 +837,8 @@ pub struct ToolState {
     /// The primary button is held in a drag that this tool takes (ADR
     /// 0030 §4): the release makes the next pick.
     held: bool,
+    /// Eraser: the picks of the click or stroke under way.
+    stroke: Option<eraser::Stroke>,
     /// Index into [`ToolKind::variants`] (Tab cycles it).
     variant: usize,
     /// Circle: segments typed as `Ns` (24 until then).
@@ -1104,6 +1124,7 @@ impl ToolState {
             sub_tab: (None, 0),
             sub_hover: None,
             held: false,
+            stroke: None,
             variant: 0,
             segments: None,
             sides: shapes::DEFAULT_SIDES,
@@ -1119,6 +1140,23 @@ impl ToolState {
     }
 
     /// A drag of this tool is held (press seen, release not yet).
+    /// An Eraser click: the press of a stroke starts it, its release (or a
+    /// plain click) sends its one command, from the modifiers at the press.
+    fn eraser_click(&mut self, ctx: &ToolCtx, shift: bool) -> ToolEvent {
+        let mut st = self
+            .stroke
+            .take()
+            .unwrap_or_else(|| eraser::Stroke::new(eraser::EraseMode::of(ctx.copy, shift)));
+        if let Some(s) = ctx.snap {
+            st.add(ctx.doc, &s);
+        }
+        if self.held {
+            self.stroke = Some(st);
+            return ToolEvent::None;
+        }
+        st.event()
+    }
+
     pub fn held(&self) -> bool {
         self.held
     }
@@ -1201,6 +1239,10 @@ impl ToolState {
 
     /// Each frame with the cursor: Freehand samples its stroke.
     pub fn track(&mut self, ctx: &ToolCtx) {
+        if let (Some(st), Some(s), true) = (self.stroke.as_mut(), ctx.snap, self.held) {
+            st.add(ctx.doc, &s);
+            return;
+        }
         if self.kind != ToolKind::Freehand || self.poly.is_empty() {
             return;
         }
@@ -1268,6 +1310,7 @@ impl ToolState {
             || self.align_ref.is_some()
             || (self.kind == ToolKind::Mirror && !self.move_elems.is_empty())
             || self.mirror_set.is_some()
+            || self.stroke.is_some()
     }
 
     /// A transform, Mirror or Align result waits as a ghost for a click, Enter or FE (ADR 0017 amendments).
@@ -2279,7 +2322,8 @@ impl ToolState {
             ToolKind::Align if self.align_target.is_some() => "Check the aligned ghost: click, Enter or FE to confirm, Esc to pick the target again. Type an offset to change the gap.",
             ToolKind::Align if self.opts.multiple => "Click the edge or face of each element to align; the reference stays. Type an offset and press Enter first to keep a gap.",
             ToolKind::Align => "Click the edge or face of the element to align (Ctrl keeps the reference). Type an offset and press Enter first to keep a gap.",
-            ToolKind::Eraser => "Click an element to delete it.",
+            ToolKind::Eraser if self.stroke.is_some() => "Drag over what to erase; release to apply it as one step.",
+            ToolKind::Eraser => "Click or drag over elements to delete them; on Form edges Ctrl softens, Shift hides (shows a hidden one while editing), Ctrl+Shift un-softens.",
             ToolKind::Arc if self.variant == 2 && self.arc.is_empty() => "Click the centre of the pie (on a face to draw on it).",
             ToolKind::Arc if self.variant == 2 && self.arc.len() == 1 => "Click the start of the arc: it sets the radius.",
             ToolKind::Arc if self.variant == 2 => "Click the end of the arc (counter-clockwise from the start).",
@@ -2506,6 +2550,9 @@ impl ToolState {
         if self.kind == ToolKind::FollowMe && ctx.snap.and_then(|s| s.element).is_none() {
             return self.follow_commit();
         }
+        if self.kind == ToolKind::Eraser {
+            return self.eraser_click(ctx, shift);
+        }
         let Some(s) = ctx.snap else {
             return ToolEvent::None;
         };
@@ -2515,10 +2562,6 @@ impl ToolState {
                 Some(e) => ToolEvent::Select(SelectOp::Set(vec![e])),
                 None if shift => ToolEvent::None,
                 None => ToolEvent::Select(SelectOp::Clear),
-            },
-            ToolKind::Eraser => match s.element {
-                Some(e) => ToolEvent::Commit(DeleteElements { elements: vec![e] }.into()),
-                None => ToolEvent::None,
             },
             ToolKind::ThickenFaces => {
                 let hit = s

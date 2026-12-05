@@ -1,0 +1,383 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1400,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 2000,
+    "depth": 1000,
+    "height": 1500
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "click_registry",
+   "id": "eraser"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "tool_active": "eraser"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "01-eraser-on-the-box"
+  },
+  {
+   "do": "assert",
+   "element_count": 2
+  },
+  {
+   "do": "click",
+   "at": [
+    859,
+    631
+   ],
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "02-ctrl-softens-the-vertical-edge"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Soften edges",
+   "element_count": 2
+  },
+  {
+   "do": "click",
+   "at": [
+    859,
+    631
+   ],
+   "mods": [
+    "cmd",
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "03-ctrl-shift-makes-it-hard-again"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Soften edges"
+  },
+  {
+   "do": "click",
+   "at": [
+    572,
+    414
+   ],
+   "mods": [
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "04-shift-hides-the-front-top-edge"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Hide edges"
+  },
+  {
+   "do": "drag",
+   "from": [
+    913,
+    443
+   ],
+   "to": [
+    685,
+    356
+   ],
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "05-ctrl-stroke-softens-two-edges"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Soften edges"
+  },
+  {
+   "do": "key",
+   "name": "Z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "assert",
+   "undo_label": "Hide edges"
+  },
+  {
+   "do": "key",
+   "name": "Z",
+   "mods": [
+    "cmd",
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "assert",
+   "undo_label": "Soften edges"
+  },
+  {
+   "do": "click",
+   "at": [
+    572,
+    414
+   ],
+   "mods": [
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Soften edges"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "double_click",
+   "at": [
+    700,
+    600
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "edit_state": "form"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "06-editing-draws-the-hidden-edge-dashed"
+  },
+  {
+   "do": "click_registry",
+   "id": "eraser"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    572,
+    414
+   ],
+   "mods": [
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "07-editing-shift-shows-it-again"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Hide edges",
+   "edit_state": "form"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "click_registry",
+   "id": "finish"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "eraser"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    700,
+    600
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "08-a-plain-click-deletes-the-box"
+  },
+  {
+   "do": "assert",
+   "element_count": 1
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
