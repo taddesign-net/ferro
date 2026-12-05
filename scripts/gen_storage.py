@@ -2,7 +2,7 @@
 """Write the bundled storage furniture (ADR 0039 wave 3, ADR 0013 §12).
 
 Ladder bookcase, cube storage, three-door and sliding-door wardrobes,
-dresser, tall chest, TV stand, entertainment center, sideboard, display,
+dresser, tall chest, TV stand, entertainment centre, sideboard, display,
 file, lateral file, storage and pantry cabinets, kitchen cart, jewellery
 armoire, hall tree, shoe rack, coat stand, makeup vanity, toy storage and
 planter box into library/standard/furniture/<name>.ffa. The wardrobe and
@@ -405,7 +405,7 @@ def entertainment_center():
     for k in range(4):
         a, b = split(f"{L} + 2mm", f"{R} - 2mm", 4, k)
         forms.append(bar(f"console_handle_{k + 1}", mid(a, b), f"{cz} - 60mm"))
-    return make("entertainment_center", "Entertainment Center", ((2000, 3600), (400, 550), (1800, 2400)),
+    return make("entertainment_center", "Entertainment Centre", ((2000, 3600), (400, 550), (1800, 2400)),
                 (2600, 450, 2000), forms,
                 [(2200, 450, 2000), (2600, 450, 2000), (3000, 500, 2200), (3400, 500, 2200)])
 
