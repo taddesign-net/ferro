@@ -792,3 +792,43 @@ fn bundled_beds_name_a_material_parameter_per_form_and_refuse_sizes_out_of_range
         ],
     );
 }
+
+#[test]
+fn bundled_storage_names_a_material_parameter_per_form_and_refuses_sizes_out_of_range() {
+    let storage = [
+        "ladder_bookcase",
+        "cube_storage",
+        "shoe_rack",
+        "three_door_wardrobe",
+        "sliding_wardrobe",
+        "dresser",
+        "tall_chest",
+        "sideboard",
+        "tv_stand",
+        "entertainment_center",
+        "display_cabinet",
+        "file_cabinet",
+        "lateral_file_cabinet",
+        "storage_cabinet",
+        "pantry_cabinet",
+        "kitchen_cart",
+        "jewellery_armoire",
+        "hall_tree",
+        "makeup_vanity",
+        "toy_storage",
+        "planter_box",
+    ];
+    assert_materials_and_size_bounds(
+        &storage,
+        &[
+            "ferro.family.width",
+            "ferro.family.depth",
+            "ferro.family.height",
+        ],
+    );
+    // The Coat Stand is round: a Diameter on the width key and no Depth.
+    assert_materials_and_size_bounds(
+        &["coat_stand"],
+        &["ferro.family.width", "ferro.family.height"],
+    );
+}

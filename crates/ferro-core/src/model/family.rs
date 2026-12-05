@@ -2093,9 +2093,9 @@ pub const BUILTIN_DOORS_WINDOWS: [(&str, &str, &str); 7] = [
     ),
 ];
 
-/// The bundled furniture, tables, desks and beds compiled in, as `(name, .ffa text)` of
+/// The bundled furniture, tables, desks, beds and storage compiled in, as `(name, .ffa text)` of
 /// `library/standard/furniture/<name>.ffa`.
-pub const BUILTIN_FURNITURE: [(&str, &str); 35] = [
+pub const BUILTIN_FURNITURE: [(&str, &str); 57] = [
     (
         "bed",
         include_str!("../../../../library/standard/furniture/bed.ffa"),
@@ -2235,6 +2235,94 @@ pub const BUILTIN_FURNITURE: [(&str, &str); 35] = [
     (
         "divan",
         include_str!("../../../../library/standard/furniture/divan.ffa"),
+    ),
+    (
+        "ladder_bookcase",
+        include_str!("../../../../library/standard/furniture/ladder_bookcase.ffa"),
+    ),
+    (
+        "cube_storage",
+        include_str!("../../../../library/standard/furniture/cube_storage.ffa"),
+    ),
+    (
+        "shoe_rack",
+        include_str!("../../../../library/standard/furniture/shoe_rack.ffa"),
+    ),
+    (
+        "three_door_wardrobe",
+        include_str!("../../../../library/standard/furniture/three_door_wardrobe.ffa"),
+    ),
+    (
+        "sliding_wardrobe",
+        include_str!("../../../../library/standard/furniture/sliding_wardrobe.ffa"),
+    ),
+    (
+        "dresser",
+        include_str!("../../../../library/standard/furniture/dresser.ffa"),
+    ),
+    (
+        "tall_chest",
+        include_str!("../../../../library/standard/furniture/tall_chest.ffa"),
+    ),
+    (
+        "sideboard",
+        include_str!("../../../../library/standard/furniture/sideboard.ffa"),
+    ),
+    (
+        "tv_stand",
+        include_str!("../../../../library/standard/furniture/tv_stand.ffa"),
+    ),
+    (
+        "entertainment_center",
+        include_str!("../../../../library/standard/furniture/entertainment_center.ffa"),
+    ),
+    (
+        "display_cabinet",
+        include_str!("../../../../library/standard/furniture/display_cabinet.ffa"),
+    ),
+    (
+        "file_cabinet",
+        include_str!("../../../../library/standard/furniture/file_cabinet.ffa"),
+    ),
+    (
+        "lateral_file_cabinet",
+        include_str!("../../../../library/standard/furniture/lateral_file_cabinet.ffa"),
+    ),
+    (
+        "storage_cabinet",
+        include_str!("../../../../library/standard/furniture/storage_cabinet.ffa"),
+    ),
+    (
+        "pantry_cabinet",
+        include_str!("../../../../library/standard/furniture/pantry_cabinet.ffa"),
+    ),
+    (
+        "kitchen_cart",
+        include_str!("../../../../library/standard/furniture/kitchen_cart.ffa"),
+    ),
+    (
+        "jewellery_armoire",
+        include_str!("../../../../library/standard/furniture/jewellery_armoire.ffa"),
+    ),
+    (
+        "hall_tree",
+        include_str!("../../../../library/standard/furniture/hall_tree.ffa"),
+    ),
+    (
+        "coat_stand",
+        include_str!("../../../../library/standard/furniture/coat_stand.ffa"),
+    ),
+    (
+        "makeup_vanity",
+        include_str!("../../../../library/standard/furniture/makeup_vanity.ffa"),
+    ),
+    (
+        "toy_storage",
+        include_str!("../../../../library/standard/furniture/toy_storage.ffa"),
+    ),
+    (
+        "planter_box",
+        include_str!("../../../../library/standard/furniture/planter_box.ffa"),
     ),
 ];
 

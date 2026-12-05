@@ -436,6 +436,38 @@
     {
       "category": "furniture",
       "host": "level",
+      "id": "standard/furniture/coat_stand",
+      "name": "Coat Stand",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACMUlEQVR42u3dsUoDQRCA4bzZdfcQBxaCQQgSCFgKCwkRCxFsrLQRrrKzS7XVPde4s3ebi0mWxEZx559BNEk13272bk+YnUwIgiAIgviLqF0tIZ3Z8qfShpxaJRjG3+4cqN1MnCykMQtQbWdAZXUVEC+vAcDuVQAAAAAAAAAAAAAAAFs7AJcDCPvDysCoj9vf7wD99hgAACwADAS7AOn5kBUATZ8A9K+U5QO4HYLDdBYAXBrxJ7mSRubjjHAWAIZx1t/XsglfgWaY+pYWwe13ftOvATK+a2kRDHkpF3urgB0Ar4/Fl7KIj8XHOcF9gIHNUJXdDFXG/kXC8wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+c/HaUSr1EnNm+strP8m+Zc5U1pIA1nrIQmqmVZVcvO8L74ZMAOn1AOGLRNDix9KPAyQGRSiufD1PpDsLoOvPHfGFld8dyRyAZlEE9ZHRPwXQlnN51MtdlwF4kwfJf1rIxTEPEJe7g6WxSIBckflcl9RhVMe5/VH5bVmt9Wr/Eu/92jOL19uheVFXgXik0k38vrcnitep35R3/FJP8CyzYdnbh2jje3Usfl7q6VO6GM7kUT7kXlYHLZXnIZfhpym7vXLaC65COrmTT3mXW1nE8tN+0MqzgLHDtE+vJwRBEARB/GZ8AXr3MF9yYg/cAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 1750.0,
+          "name": "Ø400 × 1750",
+          "width": 400.0
+        },
+        {
+          "height": 1800.0,
+          "name": "Ø450 × 1800",
+          "width": 450.0
+        },
+        {
+          "height": 1800.0,
+          "name": "Ø500 × 1800",
+          "width": 500.0
+        },
+        {
+          "height": 1900.0,
+          "name": "Ø500 × 1900",
+          "width": 500.0
+        }
+      ],
+      "uid": "50033c09-ac18-8f55-a633-4877884c10a1",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
       "id": "standard/furniture/coffee_table",
       "name": "Coffee Table",
       "pack": "standard",
@@ -700,6 +732,43 @@
     {
       "category": "furniture",
       "host": "level",
+      "id": "standard/furniture/cube_storage",
+      "name": "Cube Storage Unit",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEB0lEQVR42u3dy5HjIBAGYGfmG0Ho7pOqSMFVrlIAXJyBY9ijTxOGY9FKRjJ68GiwJTXdNFV7nNH/DUIgvPh0KlWqVKlSpUptVeIqWnHlHL69tP2/7BB0+Kb969qDG8I0/Ng+CE9xZheeDUIf/tLF/PM0sgiQ8GQRYsKTQ0gJTwbhm/CZI4hzd8Ffh88U4bfhDUKTA8I24U1DjbB1eOQIvxjwskboL2iv+CgRRFu/l7bNMQhXFD2gfiOIYxCOXkz3l1BxRuh//b298UXQAHe+CAaAKcIcQDfJCcEGwArBBTBFqCkj+AAMgqKLEAIgjwABIH07QAFGBEENIQbgWAT9eu1wgCXCPu8S9NvFCgtA38RuCLr7V+/4qADUcElbIkzDV9h6gOpuhS1vh8cs/G34XegAthkTxnvehL9jBtAXV/0IwR4eFYD+i88BlovpNAR3eDQAcghnA/gOoVnd83dsAHISygVgEFTXoAjh8IcDyEUYH0AcAiz8gQC3VXgIAAwBHv4gAB3BdvEQAP+YEBf+AAB3+BgAO0J8+J0B/OFjAdbvm+PD7wgQDp8CMEUQCeF3AoCFTwUwk6j48DsAwMN/B6ASJ9+bAsSFJwdQJbzeIgWQ8nYvFaDCCJCyAZYCMK4iEfaA+F3AWAA5/PwG5yAYvxUaAyAnPxcpQP8ciOsJUAC5+AgWSgDzEGzAu4AQANsqssE5Bkw/KwhDCAFIx7yiyeMp0AS3Qn0A0jOpQgmg2tf7stYI7l1AF4AMzCjRArwiEWwAEjCAogYII5i/7XpfAPb0QA8ARVjuDEEXUlkAaITaizDdG4xZRWYD0Ld/XoQ6egmdHYAL4fJZ1MRvgGUHYEd4DLOHlA2wDAFsCGIYKmN3AbMFMAjTp0DKLmDGAFME8xishhEBhpA9gEHoAcbpj97Xh9wOJAD6JlbTpQdoTCAGsAwb7gnEAOYDIwSBHMDLg2AbGEkCxCCQBTDrSD8CcYDwmHChDhBGYADgQ2AD4EZgBKARWD0FXI3RUyCEcMG5NaZ2ABgR0AGoNgUhDeA1TIowAVynH19U/ADe5wglIBACGPtBHAI1gLNo558WCiEQA1iOCWpgUPwAoAikASAI5AHWQ6Pq5vXMANYI9QeBDYALgRWADYEdgB2BGYBvTNgeQG5zgMLeCGkA4/80QgIwIDxTEOIB5PQIjecJU+nzaOMQ4gBm4a+ID+WFI8AB5LaHp2yBoAAIMIB5+Apb13cjqCBCGGDR7d/tlEdBEPwA8wEvy8P5RwTXmOAGIBAeMjDaAQiFDyGsAeb3/IlS2RDmAITDuxDqAUCfTFINBzAR/66qJcJ4gAKL8HYEZuGXCILn99SZhbTAP7vfnID6d9OVKlWqVKlSR9Z/3gUCTZcxLkYAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 770.0,
+          "name": "770 × 390 × 770",
+          "width": 770.0
+        },
+        {
+          "height": 1470.0,
+          "name": "770 × 390 × 1470",
+          "width": 770.0
+        },
+        {
+          "height": 1130.0,
+          "name": "1130 × 390 × 1130",
+          "width": 1130.0
+        },
+        {
+          "height": 770.0,
+          "name": "1470 × 390 × 770",
+          "width": 1470.0
+        },
+        {
+          "height": 1470.0,
+          "name": "1470 × 390 × 1470",
+          "width": 1470.0
+        }
+      ],
+      "uid": "b4184fd8-28c9-8ff8-94d8-260a990097f6",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
       "id": "standard/furniture/daybed",
       "name": "Daybed",
       "pack": "standard",
@@ -776,6 +845,38 @@
         }
       ],
       "uid": "99007ccc-9bde-8734-a677-5362bb665b97",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/display_cabinet",
+      "name": "Display Cabinet",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAC20lEQVR42u3dMW7DIBQG4NzMG4fI3gnJV4gUKQdg6Q16BsZOOYbPQh1jDBhIk7SKxPv/56FSu/T/aniEUOdwYLFYLBaL9Y5Sg/qerwE3vLu4D6ccHEIIf12uLywEdUrDX7EQ5vCuDB8RLpIR7oePl0iER8OLRHg2vDCE18ILQlBO/4mge4TbHaCREZQzS3yP8DG3uj8hOHXqDmBaCLT/9fEQAsDkLCaCB7j9ygYTIQD46IAIAWDaopv56/8idAMQEfS/IKz3QF8AKYJ+uTv4F8/H+eoSIB0OoUU+vk5Ydw6W8Ed37hVgWr4frkcRQni1hv+cLyEANhkYdYRaeDEAKpsYS4RWeEEA++4QEe6FFwRQa5Fpj6iHFwbQXie0wgsEqK0TxmZ4oQD5OgEUIP6cAAQQAWDRAfTS2qCHgC0QAOeAHAF0EowI0F3A7wGAt0HNdQABkv0Aiw7g3zYBHgJ2+WrQ54AUAXYSDAjQXcC/fgBvg5rrAAIQgAAEIICUPUGLvitcbovCDYE9AuQckCLAToIBAboLxHd/2QYJAAug1lPk4bU/KIC/pu00OdQbI2o7CJVOjGBzQATYI8BOgvsWCXpKzPCUGNcBBCAAAQjAg5JCABQPSvKg5IYw8aCkQe8CNjkjCNsGLQ9KciFEgAigeVDSFgiAQyBHAJ0DIgLwJBj+eRa6C1gelOQ6gAAEIAD3BLkn2D2A3vq5QtwTDM8VNpU7AQTgRqBdDQEIwGQP1gwIGgZgCKfA9gggALWZwCANgfZ0GAHMSwDn5bGKh54qRUhf86un9wTP6zMlOwNo3wklQhsghB/7BGjPCTlCHSAP392zxp9BKAHy8GOvf/0dwneJoLOhMSbhxy18Zx3gl3VCgZA/Ti+EPyfhP2XcATWE/ba4Kv7yPry8z6LZEPJt8aOPKzt8G0El4f0QkP95VMP+8wiAwtcnRrDwOcI6CKA/lRA1PIvFYrFY764f1+TQ0EYaROMAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 1800.0,
+          "name": "800 × 400 × 1800",
+          "width": 800.0
+        },
+        {
+          "height": 1800.0,
+          "name": "1000 × 400 × 1800",
+          "width": 1000.0
+        },
+        {
+          "height": 2000.0,
+          "name": "1000 × 450 × 2000",
+          "width": 1000.0
+        },
+        {
+          "height": 2000.0,
+          "name": "1200 × 450 × 2000",
+          "width": 1200.0
+        }
+      ],
+      "uid": "556cd6be-daf9-8f82-9d84-b9e4bbaafcf6",
       "version": 1
     },
     {
@@ -860,6 +961,139 @@
     {
       "category": "furniture",
       "host": "level",
+      "id": "standard/furniture/dresser",
+      "name": "Dresser",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEYklEQVR42u3cS46jMBAG4NwsOx+C/awicQWkkfoA3uQGfQYvs8oxchY6wRBjcPkBLlzGNhqN1Bm1VF/8+s3A5VJbbbXVVltttcVurGM96wou/l//07O+QARZ/G//HK6iENiVPebFP0tCgIqfrt/3Z6dFcBV/agTf4k+JEFr8yRD02f5ZEsL7m99V/BKBXQvo9g6ERxYIsYvPCgGr+CwQsIsnjXBU8UQRhkh7WPEEEVh3G4LMz8EEZBA+AKLniRDGHJkSQQ6BghFYx8fSC0X4ALzel+hvZSJMAMUizAEUAut5eoQuCcAS4ZYS4YgwbQIg1ROwESCAOYJIj3BNAlDExOgCOD2CD8AcgZ8NwRfgtBMjDPDp8MKCIM6xRMo0uC5ffsdy5JtoToOg0qAZgI0jHyLKHuEzBNQsv+7q6hKUEa675wA3AjRXpJ0TdvcCcxo0DQZ4tWArhCPOGH+H4pv+//tPJAC4J/DetlhKHH044J4yy/PET/FtzB5g7wkugNdBCMvi28/fHVIa9EPQhwcmwrr4+/tCAdC3vyEAWAjm4lEB9J1fCEB8BKh4dAAfBPgTrp0sbUWQs/0w1geE++JCB3Ah2PsH/+4mwxFUt2+A4g8DsCEw5yyh33nwQ9DHPFQ8IgB3pMEQgFAE/+IjADBHGuROBD8AX4Sw4qMAuNIgMyLw7yf+AC6E8OKjDAFo++ubBiEA+Xu5J8JUfBtUfLQ5wB6EmMdSB/P4ILCx+Caw+KiT4NY0CCHofci0rVYIbGPx0VcBCIF7jm1uIXD1ky3FoyyDoWnQhXDzGkbNYoObECAkCPkhCMtEOi2lLS0A3yAU0hPsiZIgQBwE4XmoQhQgBoLPbEIaYLnzw0AgD+Da9OxFIAjAHSc9WxHIAdh3+RgInBrAljQYezgkHQLuIOS6NwhNnO4gRGYOMO/8YqXBG3i2NH1CYhI0r/eYaVAhkMkCEALfmAFuzrlE/Rsyy2DcDCA80qCgmAY5AoLIbScYf73PcCvMaxp8IQehTMJQTYM1De5FsB21Jg1D/LA0CJ83JwOY8iA/LA2aERICQAix0qA7CBEAUM8QF5cG9cmwwDSoA/Dx5vSeNCjySoNrgLt870u09Z54GjQDwKvDPgSCGyF9P8Df30MzAow/feBmADIA07tE1s9lyZ/H3vkRBHDjxNz5ZQaAj5ABAC5CJgB4CBkB4CBkBjBHEGdIg/sQoG6dVRrEQMgqDWIgHJUGGxov7jQh4KfBltbr+VwItjQYPgRami9otCHE2wjJ/1LfUH1rrX112AvQjk8rk5j+YiH4ArSz51SIA4wIXbw0OI15eXiTBYA6bNmbBucTXnYAPggwgHxocj7bZwngQjADrItXx3dM9orc3l0OIawBzMXPzyrzfXV750qDtuJP0pYICqCA4nUEPgMoqPjlfWkmS8d9dyBtBPncoLopUxbB4rZcBagAFaA0ADEAlDsJPr7nho9LmW04PnkUuAeorbbaaqutNtz2B6BvkjZvmi4uAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 800.0,
+          "name": "1000 × 450 × 800",
+          "width": 1000.0
+        },
+        {
+          "height": 800.0,
+          "name": "1200 × 500 × 800",
+          "width": 1200.0
+        },
+        {
+          "height": 850.0,
+          "name": "1400 × 500 × 850",
+          "width": 1400.0
+        },
+        {
+          "height": 900.0,
+          "name": "1600 × 500 × 900",
+          "width": 1600.0
+        }
+      ],
+      "uid": "122b2717-1135-861c-b702-a8b3f2013167",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/entertainment_center",
+      "name": "Entertainment Center",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEfklEQVR42u3dvZHrIBAAYHd2GUVc7kgzasEzb4YCSK4D16DQ0ZWhWnSyMeZHwC7Iz4IFlPl+5P2MAAErn0699NJLL7300svewi5sYZeGgz8vfGFLgwgy+Ovy+ziaQmBf7GYGr47r+hp5hFDwjSCs4a/hhYJvAOHR4q8HBwg0AvsiBiAWseAQngS0EO4A83pohGskeK4ZbkQQFICJ4DaIOninLlBAMAF8CNvgiSG4ADYC1DIQQPABmAgD2DhWjhACUATzMtFGgAFm2gg4ADwCrw0BD4BF+K0LIQ2AIEI6gEY4AzdRVSDkARBCgACmCAEJBAjgPhQijRAHGJd/y/d7EUqbVoEAftaDNAIGgDQCFkAeIz2ENICf9TWBQJB/XQVCOoD62X4E/ppzOBAhD2AvgrxzVK8f2kXmA+Qi2MEffjnsA0hF4N7gD0XYD6ARBIDASmwY3wOgh84C+DlmDeqjCOFJ0VQACEE8p1hxCB8j8AOoTysVIIYgjC40jiBrwHetACEE4XShfgT+Ou9YM4APQXi6UBuBW+esHsBFEIEuVCLwzflIAJgIItKFMv+NFw0A8/+FRwjbM5ECCF0CHaADdIAO0AFKBLi/3aFtgDnrbrADdIAO0AEaAJjA6U/SAGpeT7QHIFeI5cS2XN4QiQCiXgAzeHuBSyTNCVQJIIP3ZxJc0ZdDxQAjMJPPUQhV1wB4OQNGqBhA1YJ9CJUD4BFCDWORAPekySFxHMCQeSSifACZMSrf7JQwEhRZCMUByJRJnQjnbnIIDYTk76UjFAgwGLmCWwS3EVRjgXMmQoEAwkmTsxHscYAZZh7CUCbAHEBQGyTGQHh5CIUC6P2dJgLc3vsQwnuAeGTz/eEA03P91kY4I7ayyMAwCLy022Ff1rCwasIv+sAgFA1gL2BPYHXOQSgcQO0MgzLJ48f5tV9wW5MqANi+rfTLQTWgW4QqAeasNsGPwOoEmN+IUC1APgIHdolVBCCccUJa7xDbJVYJgMoh3INQHMCQVAP0dZw3WDoXB/AFTWNuk+f1SEEj8IRaUNzKkJwUEUiA0EYahr5nKHJpLLzShwGY0DkAhQI8CG5+BIZc7sQhFAugZoe3CCxhvRdGKBrAj8CSFrzFEn8sW/EAW4Q0AGZMpfkQqgCwEdIAzI0TPoRqAGyEWEqkO7iV7YAIpMRUBRBuGLGbXuxawYGdBEUCwAgCcZHYbUJo/dj/pIJSHrEQRMABuJeDb/14ky71ubzBPQh4ABfBXTq1kuU+mze4p2FMA4ghvEJeP/expDYgjpBTA4QX4VHhj8kb3DdOyLkEmPMM2+uxeYP/c5wQugRcEF8nWDjAE+GiJ8pwALhdKJUA2PMJoZECPO9YOUAcoRGAMEJDAH6ExgBMBLVQ3hyAjTC0CQD3Dg0AYBFIA2AQ/AByTyqZ77GIIWwBnsEvJ1pFI0zgVMj4SNE40St2F+kCyE9ePceW3U40i3sDJQHc4Il9lU+sTbhPhTQV/BbhfjyDvzQSvBfhdmqzyC93bOyT76WXXnrppZf3lz+0gRtNr4eDVQAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 2000.0,
+          "name": "2200 × 450 × 2000",
+          "width": 2200.0
+        },
+        {
+          "height": 2000.0,
+          "name": "2600 × 450 × 2000",
+          "width": 2600.0
+        },
+        {
+          "height": 2200.0,
+          "name": "3000 × 500 × 2200",
+          "width": 3000.0
+        },
+        {
+          "height": 2200.0,
+          "name": "3400 × 500 × 2200",
+          "width": 3400.0
+        }
+      ],
+      "uid": "7669d566-c57c-8443-8dec-6ea5357ce337",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/file_cabinet",
+      "name": "Vertical File Cabinet",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADR0lEQVR42u3dvZGrMBDA8evMGUU4d8QMLXjGMy5AiTtwDYQXXRmuRYclZBC2jECstOyuFLyv5P1/D4zgafDPjwwZMmTIkCEDx6gO1W83D3zj9UlfdaXZIbj4u/4zkxXCNP7PRzgziL9O0icImijCXDxphNh4kghL40khrI0ngZAav2uE6vz8S6fH7xJh6/hdIUDFu3nvFlBoEaDjUSPkikeJkDseFUKpeBQIpePH14Yi8e83tGXim9wAeOKPXfytmxkBMMVfTHxGAJzxmQDwxmcAwB0PChB6fIkpHhDA5ZdMv8/GQwLoyq6zCi127CpvLh4UoDYEJRDi40EBHrotgLAsHhjgkRlheTwoQKufp0GbCWFdPCiAsk/hAkfCHUU8MIAaAbwjbLNCSIsHPwV8gK0RbHyTEA/+Iagm+W6qZAQXf0uewFeB8FyPsF18UYAB4WqC4hC2jS8OsAxh+3gUAHGnA0w8GoDvCFew+CIAbn0YQnDTIrhntzewWQQgFgE6PiOAXQApA+B+FYNwA5+ZAIYHJFUP0b5+FjpSGloA9eTQrrvfrfkA2EP+HYENwHDe+wiMAEIIihPA8Bk/IJwCCIQB3hEqfgADAmOAYcmj+AI8eF0FBEAABEAABEAABIAHwLdbXRYAtU5DIHAKtEkIRD4DHEL4CTCDD8F1CMSuAssRCF4G2/7uPw6B7DogFoH0QigGgfxKcA6BxVL4GwKbe4EQAquboU8I7O4GpwhkAeY3Rtg/Jw0Qg/DcAUxuKWy3yLSvhTGzLTLjjRHtiITtFpnWbKlnvUWm4rVFRskWGX9jxCm4O4TRFpkT7y0yivcOETVa8MgWGfmvsRIAjXkTKVOABvZdtLgBGvh3y+EFaMzH7pEnwCge+kXM2AAuJruP1xneQo0JwIvP9QpuLABF4rEAFIs3AL9lt8gUje8JDhahzQ6AIN5HqFchrANAFJ+KsBzg0l/kjvi+cGENwjIAhP/yqQjxADuIX4MQB7Cj+KUI8wA7jF+C8B1gx/EjhvO6LTINhfh5hM8ATX+hO1L6bqHPCO8AJOPDCD6AF0/165R8hAGARbx/dVAvAEbx/pHwWtO7H7nEf0TgFu8hcI2XIUOGDBkysI1/0z3vCsyfHQMAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 710.0,
+          "name": "400 × 620 × 710",
+          "width": 400.0
+        },
+        {
+          "height": 1020.0,
+          "name": "400 × 620 × 1020",
+          "width": 400.0
+        },
+        {
+          "height": 1330.0,
+          "name": "400 × 620 × 1330",
+          "width": 400.0
+        },
+        {
+          "height": 710.0,
+          "name": "470 × 620 × 710",
+          "width": 470.0
+        },
+        {
+          "height": 1330.0,
+          "name": "470 × 620 × 1330",
+          "width": 470.0
+        }
+      ],
+      "uid": "eec72eb9-d29b-83e7-9b8b-70606ec774fc",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/hall_tree",
+      "name": "Hall Tree",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADHElEQVR42u3dMY6rMBAG4NwsnQ9BnwqJKyBF4gA03CBnoNwqx+AsXsA2Ng4YQ57eamb+cbPVav9vbaOAmdxuKBQKhUKh/lepu/oZx11ueN3oh1ZaHIIL/57HSxaCqsewS/i3LITt8H40vBHS4QUgKF1mEbBFUHrQvWQEpduRQDCCufiFCI9x989C0KoGAiOEOfhFhDuTvaAYx0UE+nvCFLzSnX7OCOUIIAzBAUyjmif2NQQmAK1Z2ycQ7G6g2QCYLbFcEIYZZRthCl+Mi6fjBDDY0QYzYQvBhzdLhyFAuVoOIUIcXvEEmAhKyxAiTCMMX3FdAu7nPkJQUfiOO0D4n58Q1DLtu2WwB+jtklCrIQjgcy6IBRgA0C+zQCiAnwUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKwD/KEQkgH88Khbg8xmxQAD/bHCNIApgC0EcQIwgEiBEEAsQnhcQC+B3AQAAAAAAAAAAAAAAAAAAAABgAVDs3AEUAWBOgD+S94KZApTzC3Pu/eFXJgILANNC4bOTQA4CeYC98LkIpAGOwucgkAXIDX+EQBLgbPgUAk0Ae6l7XxgxAlmA3FeitxGa1aMRkgDu7a+rCG+LQHgJTH/+v0AgCuAfeX+HQBjAvxr9DQJxgPBB5zUE8gDTZth/gUD4Mtgv1/E2mgltJoJtt0cToFjeAVfB/R9/+OEIwYWffhNJANcwJz7/1dpmCSmEMPwziE8MoIu6BoUHI/dnwn54kgCfCHHHiBAhHZ4sgG+eVNoGCcPOnpAOTxzA3A2Ot8TwElkehCcOYBZCE3zOc4fgwgNRVTI+WQAT/hF9zusDAHdcliGAC//a/LC7vj6wA9gLH88ElgBH4def+Ft+AGduiDba3URjBXDunnDD7SpQ6CvzgNUm+DyJ0HDcBFU9dRTOb7DOaw+wLZFNW+VjBEYAGyQZCKwBchDYAxwhiABIIYgB2EMQBbCFcARQ0W6re4yQAqhMc/X6xrE8wjZAxeuLFtIIlcTwC0K9BhAVPgYQFz4EYL3hHQEUEr+Gb7URSg2PQqFQKNTf1C+hqQdGlrJ/xgAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 1800.0,
+          "name": "700 × 400 × 1800",
+          "width": 700.0
+        },
+        {
+          "height": 1850.0,
+          "name": "900 × 400 × 1850",
+          "width": 900.0
+        },
+        {
+          "height": 1900.0,
+          "name": "1000 × 450 × 1900",
+          "width": 1000.0
+        },
+        {
+          "height": 1950.0,
+          "name": "1200 × 450 × 1950",
+          "width": 1200.0
+        }
+      ],
+      "uid": "13bfd332-8ef3-895a-b50c-eeb2614f5a2b",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
       "id": "standard/furniture/headboard",
       "name": "Headboard",
       "pack": "standard",
@@ -902,6 +1136,65 @@
     {
       "category": "furniture",
       "host": "level",
+      "id": "standard/furniture/jewellery_armoire",
+      "name": "Jewellery Armoire",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADeElEQVR42u2dTW60MAyG52bd+RDsu0LiCkgj9QDZcIOegeWsegzOkg/Cf3DAtJlPiW1HVSU60vR9xgl2eJs+HhoaGhoaGhr/P6AGC7Vg8Z/2y4IVCGEU/21/3BAFAT724n8kQejFvzDxK4RPvhCuxLPOBKp4lhDuimcF4bfiWUD4q/isIcQSnymEuOKzg9B/+vYdAIbxnX6d4JobW/bjfRCGd0gcwPsgTBMh3SyA2tjWSY8PYRRf9CNhBAOArh+xIXjih+9pA4gJwRdf2ab/ShZAuQCIAQET3yQNwJVAJgqEkPikATgI7tcNQTD9uIbw5aRXqPjGPtNdA0YAs9wwhLNMIIhPvBiaBJtTCPh0oIgvUi6EtgC2ENodBoNC2IsvernNbtYXy9WMAKxyywsI5+L3VzMDQIEAZPGZAriGQBWfMYAQhHFhpIrPHEAIApDFMwCAQQCy+EwBYIXRFgKQxWcBwF/oumWZC2UCkMVnAuA4x42T2AWzAxyMhjQymAKtB6EMZMCYBZXLAFYAugOE1lsBBADokEwQB4ACgT2AKwgiAGwhGKkAthsiRioADIIQAGb3qW8hiACAl8JzIVxwAwCHhQ6ClaBZtj8ZATjuB8+fs6A6YL8fjG2RC7gL4LuAwgqhawgC7gLnEITUAeFuQFAliEMQVgofIYjrBXwIIgAY9xC0RSEwBGCIvcDqFmDXC/gQwqXwDIHZFPBLX5C4LW68bQ8jsRA6a4LE3AavIAi5DYpsh2kQRFWCBvUJCCuFfQgCe4E9BBEAwhaZoUtgB+CuRWZbCj89f7AIi8z6YOQ54RBrkakmN7hYi0zFJQN+b5GpOKwBapEhu0MEWmRALTJqkVGLzHhTVIuMLItMqRYZkRaZUi0yapFRi0w3/bW4WmTUIqMWGbXICLbIgFpk5Fhk6rsWGWbNEAYhnkXmmf4hKjOCMrpFJoMjdLYABslFNItMJkfo+ACGXX54HY/XugdgFF+6n+cIoMbPGKMBmNMepmMWMgXgrgQghAFs5zwDACEIOAB/wWMCAINwBICt9owA+BD2AEK3OmYAVgjlZJEp1hOl6lCHkRmAufw9K1xGCPPTgepEXnYAJnEv+KC8bsyWhheA+9PlHMDsIJEKoAa+/4aFAmB83YNnUAGwDQWgABSAAhAOAJZu4CE1aGWzhoaGhoaGRuT4Bxiby/g2TuhVAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 1050.0,
+          "name": "400 × 350 × 1050",
+          "width": 400.0
+        },
+        {
+          "height": 1200.0,
+          "name": "450 × 350 × 1200",
+          "width": 450.0
+        },
+        {
+          "height": 1300.0,
+          "name": "500 × 400 × 1300",
+          "width": 500.0
+        }
+      ],
+      "uid": "0faef167-a1f3-8129-b662-fcbd3fd6db82",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/kitchen_cart",
+      "name": "Kitchen Cart",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFAElEQVR42u3dTW6jMBQH8NwsOx+CfdQFFXMEpEjedYMqpSfIGVhmZtFj5CyemGfA3xhIyLONs5mOqib/XwDbzzg5HPa2t73tbW9729s2jdSEkTrX8MdHeEbZiWWI8Hjnbzz8b/e45oXQHfZD+F8V4UaOGYbPBMEfPnGEsPCJIswLnxjCsvCJIPDwp8XhI0eA8NeV4UcEGhPCc8OPjygQXhU+CoRXh0eNwEf2W4RHi8A7uy0B0CEQdmfNuxAwzCMJKx8EGSOQI78KNDsCR2h3hFJCoBkidC9iRCC5IZAh+HsQxMyBvRXg/iYEmDsW7IwBYGuEMfyFVVgAtkLQw7/9GnDfEAFVeBfAqxDQhfcBAEI5ILTdv+kzw7MDhuYDuA/B1yFA+OoRvQ/PGSIBWIugh+d/hXQ/oQFoHZHL1Qh6+IIBNzKAPpb8IOLRWBGaAAQzPBz2CAHk91YHcCEQBeHqDH+Wwl+wAsBLKhSEpvupHBBUHhNhnEzDyB7CF0p45ACXbkSuI7iOAzsCld55Mzx6AHhJvFxuQ2icvYOM4AsP/99gB+jXDPTToXV0kXDyjMF84Xn55R4DgIngfvB3vVJOlsoV/uh+NoQAoQg9ABwp5+4ne/ipZ0MIEIIwAsBfGQH08JECjAjNDAARvl7ybAgB+vVEW19gAhSO8LED1I3oFJsJAN8sP3IAtdNzAtTrnw0pQMuIGPGNCBkBEMuYvxmOiaQBYAnNXD2k0vAnWQBXeJ0hSQAITwPWjRME6MOHVf4SA5gX3gCIexwwP7wOcPIseaAHWBJeB6CeVX/EADB9WbryowNA72DuLUIMsG7tzwZg22CFGmDNbVIuAB0BMUCplbefByAjoF8XWIowBTAiRLAusAQhBED9PazdoLhzcC5CMgDjOHAeQhgAjWVhREegTwCg4jrTxjMblBGmRgl+AAgPhZM2znWBKQQ3gBwedTc4vS7gQ7ADqOETWBdwI5gAZvjoi6KlNE7QEdTp8MkaPmqAsTJIrQhqQcQePloAsyxKpWOBGgCFZ39YdADumrCKoBwBns1xUQGEFsQBIbGq8HR4fXFEPgIiBwgPLyMoVWHnURDJbJDOrgio4wD3RqgI6gH0SRUhOwLyihB9ck3QREBdFL2+oCqsI6Auiq6pC09Nh/u6MOojYE1deLogIurC2FeGliKElcSuLIq1wSUICRVFl9WFwwHaeO4PmIMQAkDjqgnOQ5gCoMq+g8juEQpB8AEoxTGM1wDYyVc59nKGrRC4APTKIEaAuj84C/ccbnKFwH6DhFkcQwnAb4IuYLOLr5Rx9BXHbbfI2CqDSI+Asn+pt7DfNhH0m6RcZVGU14B+O3M3HT6GkqkIlv0CcdQDeJh/Yjf31EngQ4i2IkTqC/vprgB9RWjuyVPGXRPkl8BPsc1pyWe5jH1IaFUYOl2YeqEA+GAfYpvT0g+0AIRAgFraYYjj08nhJXXrObc1l9JQAOh0zxO/tz1Cve7lzDkCyr6fuB3SacEAN9hhVMElt84PoOt0h8+VyA2AnwA/ohPMFOCTfQ97i+eNOtIAOBL2JQAKLHOBrS+CQ6fLkvpShr7UdQ6YT8CX9aT2nRRsuqySdOOnQBlQVkkYoJxRVkkSoBIfoFKldXUPn1D9HcoqWQL8sD/SACdDgO/h/T/nCfA1jPAz/UI+PsIrYBiUYx8gLoS3jL+OcW9729ve9ra37dt/AiSMZWm8l/MAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 900.0,
+          "name": "600 × 400 × 900",
+          "width": 600.0
+        },
+        {
+          "height": 900.0,
+          "name": "800 × 500 × 900",
+          "width": 800.0
+        },
+        {
+          "height": 900.0,
+          "name": "1000 × 500 × 900",
+          "width": 1000.0
+        },
+        {
+          "height": 900.0,
+          "name": "1200 × 600 × 900",
+          "width": 1200.0
+        }
+      ],
+      "uid": "18e9ea23-caa3-81ca-b10a-d8ef76cde9ce",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
       "id": "standard/furniture/l_desk",
       "name": "L-Shaped Desk",
       "pack": "standard",
@@ -939,6 +1232,70 @@
     {
       "category": "furniture",
       "host": "level",
+      "id": "standard/furniture/ladder_bookcase",
+      "name": "Ladder Bookcase",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAD/0lEQVR42u2dS7qjIBBG784yYxHOHfVntsCIJbiErMNR1kUrBnnIo+i+/eAv8Lujmww4QarqWOrX1xhjjDHGGGOM8feGeIhNbHynL4U2h2QLYNmnPzEGsK07gCdjAHrZf3/OK0Cvx++vxYM5AL4hkDkAEwNYA+AeA+QIgtwBrI15oKkc9P73AAJgDuKUhIaqHTwAxGkd35hQABxBcPlM/QcRAlTecMYAcSGgQAAE8NRmWyNBONcMHgDpiZEihOsbIAB0mAbVIYAlTqlSuAwBTJ/kNrQ8BKjMsVwKZyAg6ZNLh+r8J+4QIINg+VMhhBUzCNY+6afLEwyAph39hEBZM13FgDYhDhoE6Ts6kyzgO9fMf70F/hoAvBigPxscwQhhugBTCqv9qEE4MC2YMkTptznKEOBK4SVIcesQAEvh2AaWIaC6gOgIIIQyBOsiitvRw0w/DwFQiLsNjQIBNguIa77MxsijFM5DmDWWEM+WNZ+LnwGEWb92EHbNYOwBlR39vicIBwABAaUUjiFAAqB5IHeAnAJtvWEWwsJJiH+HPeghCG5/Zs10mwW0JU5AWcB5y0Q5IsAK8TPxUXuyQ5IhEgjAEdD8ZPdVgAAoxG1kfwdHDgKcEF8SHsgddyME3BtGgwAIYGqAACnETXPclqv+Iwi2oxhJiD+9IFiDMGvQIJhXICpaBdeakSAA4vO5DMG6gBnDBmSb47IQ7DeUOR06R1Du9k1DsABeCGugXtakIARXkWTXUoRW1vgQPBsEocPIZY2DILBK4ZZLnGcWOHrD0HvDzO8sy2tmQu0QP8/0uSRDsDrEfblpdVhdhuCVwls4+bwRghPipfo/BQFOiLvk5rjo/a5CABTifpJLgKBhfTANAmhv2P1eoNyOcAlxhBvmfbkZZvp5CM4FADw1wPngVLmThmAB1HuJOy2FyxDUVQo7QdpxUZxtjsvKMHUJcT8u9AugENLSEKwPVm7yPZ8EVwyQLTJM+HGj722QktXHEBYHoP9ASG6Oi2UYShbQ0u1rIbDoDcsZIdTmOHn/pedkfAd71txdbtrJv/woLylrptMt0Jeb4eSjEliWE6fes4BHevJ3CHBC/EpmTGb3Lhw27wMT4sK7A+RdPV4aUIjTPFBcCoOkQW0yzF8BM5YMoUJwt0mV22i7CoLHjn5/OlAagiuF673EnQRB1+1LgRADSCdLHVeCNQh2zahbcAQBkIOgIiGuwsn3eRKUun33/22pJwk4Hwygw866TmTrursbnsMg2H0MIDwO+Q5hcTZwY/L+gRjCxGnyMQTWTx0/IKzjsetivHxlvHxlvHyFK4DmG+zhAEAJ8d8AwPsddIxfwmdaKje2IXCMMcYYY4wx/s34CSoNwRpD87shAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 1800.0,
+          "name": "600 × 350 × 1800",
+          "width": 600.0
+        },
+        {
+          "height": 1800.0,
+          "name": "800 × 400 × 1800",
+          "width": 800.0
+        },
+        {
+          "height": 2000.0,
+          "name": "600 × 350 × 2000",
+          "width": 600.0
+        },
+        {
+          "height": 2000.0,
+          "name": "800 × 450 × 2000",
+          "width": 800.0
+        }
+      ],
+      "uid": "0f02ac20-eaca-8e5a-bd65-2d206ce86a3b",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/lateral_file_cabinet",
+      "name": "Lateral File Cabinet",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADtklEQVR42u3dzW3DIBgG4GzWG0PknhOSV7BUyQNwyQadgWNPGSOz0ATbNcQ2BvP3fQBIPVSqqvcJ/6bu5dJKK6200korrcQr5Iv8vupXveHFIG6CiOoQSD+Gf8j6UxfCK7xYwj/qQtgOv9ShZISj8EUj2IYvEsE1fFEIZ8MXgfAOf3uN7g/POiH0VYbXEAQShNDhUSGMfT58eBQIvgMeaoRU4UHODrH6PAqEXOFBTJHjfj5n/MxjAhFzrRSBCCaqRiDi+aoVIxAZn9eLMHcBVmtLeEen/wAVIugtACbCdNTaRxsD+DQKPDcQbvKXF4xAVsF1BKogDCUimAGesn0sCKQ8hGOAT4TCuoMdAFwE732kPQBYhN+EALAQJgCRGAAGwhi+E/c8AAvCXIcs4e85AfIg6OGzA6RFGPcFangQAGkQtsMnA9jaK6RD2A+fBIBPkaiCwHdIwiOYwycBULfGMwJbkcRAWA942QHm2Ey2ABoRYbAKn2gM0OOoEPzjNCnMLvK42WeYBWYEutkazO3HBcEtfOJpcG706idLdluAO4J7+AzrAC7j6AjMaiI1I5wLn20h9IlALdYJ+wjnw2ddCS4IxDApmhDe+0i/8NmXwv4IV6/wIPYCKoJbd3jXu3cFsRliymOU91e7n+lgABCrrY5tSyD4AKhD77VrCRQXwNHmJlYFBZADARxAagSQACkRwAKkQgANkAIBPEBsBBQAMRHQAMRCQAUQAwEdQGgElAAhEdAChEJADRACAT2AehDCagVYLlO6IxQDoD43YuUuhMIjoAHgG/2cGx+I2j4rQrUXGM/xmfY98yUJVhKA+hiMye8xq0sSrIwxYP1UmE6f/4jAT3UHZLOAjqA+CqOGz9mEgHAaVBHUyk7NDkjXATOCPcAeAuKF0PrOED2xTkC+EuSOHWGNUMBS2A+BlvF4fAvB5VptEZuh9cCI7n5AyPviV1wA86tTQiJQXAChETiu7XAMBKQAqRFAAkgE+V4ZVi9AKgTQACkQwAPERkABoCLwWgEWhCLvB+RDQAcQGgElQEiEEACd//sD8iH4AnS5X8rpi+ADMIUXl9zFB+EsQCfPHK7+bw/JjXAGQA0P6lXdZxBcAcCGP4tgD/ANP7yC0Nv/3ZgNwLeMjSK8fqxyjGAD0C0nzdhez3+McASAOLwdggmggPDHCHsABYXXEY7vB4wDXmHh98+bdYCiw28jLABVhF8jjABVhdcRqBo9xLshMSIQTP93JhJCX+k/amyllVZaaaWVFOUPzVYB7sMchDgAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 710.0,
+          "name": "800 × 460 × 710",
+          "width": 800.0
+        },
+        {
+          "height": 1020.0,
+          "name": "900 × 460 × 1020",
+          "width": 900.0
+        },
+        {
+          "height": 1330.0,
+          "name": "900 × 460 × 1330",
+          "width": 900.0
+        },
+        {
+          "height": 1020.0,
+          "name": "1050 × 460 × 1020",
+          "width": 1050.0
+        }
+      ],
+      "uid": "c64cac37-0838-8f08-910e-ab0b855ef568",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
       "id": "standard/furniture/loft_bed",
       "name": "Loft Bed with Desk",
       "pack": "standard",
@@ -966,6 +1323,33 @@
         }
       ],
       "uid": "e32a9161-ccef-84df-891a-718bd1ad3892",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/makeup_vanity",
+      "name": "Makeup Vanity with Mirror",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADOUlEQVR42u3dQY6CMBQG4LmZux6CvSsSr0AyiQfoZm7gGVi68hichQFeC48OICg4r31/m7gwRvw/a2kLjV9fKCgoKCgoKJ8u5mTuTT3pBahd1YpgalurRjB11UTP9SIQQNk8Uks4a0MggLYNeISzLgQPYLUieIDKRc+bR1UIHKDqewJFCCHAFELSZ4cpgL8ICZ8i5wDUICwBzCLUplADMItQKALgCNYPm7UBtLXswlvC0AhALQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACIKW4RruwrAujC19emcgQlAD78w9Vrv7StACAMHyA4gDJNgLnwHKFyEPkqhIgAnoWnSveGlO56z3OESADWhW/rrbv+b/vrPs8QIgBow59XhQ8Ryh6BSCIEoPC3DeHHCPlTBMEAr4ffgiAU4P3waxFEAlD8x251CUEsQL6y138XQSxA+2E/gZDLBLD9Ofx4BKEAto9/BMKVIQgGGMZz+yM8HIJ4gOojCMJumAwBQoR9RgjjabSom6inW4A9EGHoHkUgDJ1gyW5qNAzDuG8tUQQCyJpKCByAEEzaCARwaWq3CdL11HxWbw5tCY6gkABQuL2gwbLGcT+Hm99QIQegeyZAMMHZYR8EFl4agEMoPAIHsGzx63WEcfjw2CIAxjPF4cdA3eM7p8hx+PljiwAYEMoRgG8NWxEofNa9S1Z/N8eMAIAj0PfOu8f1LcGHz1z4n6ZGA9C97v530XvYCrOMwMNfuug/EQK4dQOOwBe75hDmwkcJ0L4uq3mfYIOdQW625+aRS+HbHoCGXZEBtK/zfQKfQtEEiiMshc9oAHy3cQLwtcRwcxzfHrcY/rT+2CIBBgQbAFTD9rggPg+/5dhiAXhLsKw/sH3ndpkNnwzAuCVMA0yFTwogROAALnwxNeNPCmCYR1oGsDzTSw6AtwS/yLLHe0YFQMPm/d8zLoACAAAAAACSA2hned3sTicArQmtW8BOFOB/f1YAAAAAAAAAAADgCAAa4RmtAH4NZ8+PEBlAHBMsAAAAAAAAAAAAAIDEAMzuw/CoAPz15MTiJ9y0AQAAAAAAAAAAwAqABP9PZCOB9r9iREFBQUFB+VT5BQ7AAANp4fWDAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 1400.0,
+          "name": "900 × 450 × 1400",
+          "width": 900.0
+        },
+        {
+          "height": 1450.0,
+          "name": "1000 × 450 × 1450",
+          "width": 1000.0
+        },
+        {
+          "height": 1500.0,
+          "name": "1200 × 500 × 1500",
+          "width": 1200.0
+        }
+      ],
+      "uid": "7d5a536a-2926-8dc2-a4e5-ecfbf40a9bc4",
       "version": 1
     },
     {
@@ -1067,6 +1451,70 @@
     {
       "category": "furniture",
       "host": "level",
+      "id": "standard/furniture/pantry_cabinet",
+      "name": "Pantry Cabinet",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACC0lEQVR42u3dMQ6CMBTGcW7G1kO4OzXhCiYmHoDFG3iGjk4ew7M8KSBURAUdTN/7v8bN5fvRlhIKFAVFURRFUf8rt3PidobDb+UgTgwidOFPcmmbKQRXunMa/jIgbPUjvAp/byfNCJ/Cq0ZYGl4lwtrwqhC+Da8C4dfwWZ8eu/CHn8NvZC9VlgC79sg1IX4Lf2xapgBevHyHkIbPGKCWq4TVCNPwmQNcVyCcZsMrAFiC0J3s5sIrAbhK3QScR3gfXhXAc0/4HF4ZwONwWBJeIUCK8Dm8UoDYIsARAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANACEJr63DFD3u8Jq6wAOAAAAAAAAMwDeOkB35g+Wh0C3J3x8eMrkHPCIYPZaoIsfrF8Nxp4QbPYA1/cAnyAYXAf4ZE4IlhdC42NThleCgaUwAAAAAAAAtu4LOOvXAp5bYwAAAAAAAAAAAAAAAAAAAAAAAAAAAACwpG0sA1Txf2dXmgSo2lduOilyrLhLLN0PshagGt43minAFGE5wL496uPLVjMGaBH6/SDLAKbh9/kOgREgDLfG3gPMh89yApwbBvXTMyMpgNLw7xHuAC/Ca/vQziNC6AGMhB8QziPCfZ+YmfA9QZkixF9lJ3yCMKwPIkBlKfx0TnA2P7SXIpgNT1EURVH/rxt6crVkCzP6LQAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 2100.0,
+          "name": "450 × 580 × 2100",
+          "width": 450.0
+        },
+        {
+          "height": 2100.0,
+          "name": "600 × 580 × 2100",
+          "width": 600.0
+        },
+        {
+          "height": 2250.0,
+          "name": "600 × 580 × 2250",
+          "width": 600.0
+        },
+        {
+          "height": 2250.0,
+          "name": "800 × 580 × 2250",
+          "width": 800.0
+        }
+      ],
+      "uid": "8181d081-57e0-8538-a5a3-593db88dcf1e",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/planter_box",
+      "name": "Planter Box",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFT0lEQVR42u2dQZKrIBBA52Z/xyHcZ2UVV0hVqjyAm9wgZ8hyVnOMnMVvRBAUFOhuRAU3maqZmPci0N0o8/NTWmmllVZaaaWVRtrYnXXsl/27LnzXdLfughK+8Lfu1f2NR3MtCXN8paC7jIC6q7tJgoDn1xLw6d5dO0hgXdXDP7vHlQR8v/F2kMB68C98dZ0uIPDF0Q4CKvXz6QdCOfy9hku/HrGFgObss4EJz/ujVV2A9a/qM0uYwz/7gw+jABtes/7V56wSbPB2AaeTwP71AAN8M4N3C7BKuB8cni3g1wVMEqa/P5SEbfhtAYeV4Af/PaquHgU8hlngc3wJvvCPIe6/aVGAiAoOLcEfvlJpkPhNMyVqjyghHr4xUuJDSOhh7/rcLODllFUNcV0c/AEkyG9aBij48OESbqkk9N/7r/zgLymBBN5PwmesJsgIk1jC8oOL096I4LOTwFRwquNXpPBZSWBahC7hn0NKSws/SbjtK0GGKUKC+N65dcLDh5+uuh2vBNEFhAQ2wstiZgr4sO7QKAloyfTUBWpVv+NGF6CHD5EwdVWkigIzZmBhmY0jQUr43STo6SpTEXyjkpkmIfwuEkwB7SIgbRLD40gIGCPmAqxReWL4kClyLmHIaEJWImwCbBKanSS8QiWMI9bLt/TqEnBECY6V6d9oAceSIGex+TiysS65JeCjrfbKJDVPCa1lCOdDWRYswBaQ5iehVevSU1Av4hgkAflJeFs7wVtVpKsxlkEUkJsEvd7cjkuybLwC5FWALiBXCXIuuI1RrKxnkAjIT4Kx5jiuShELWCap81k4pQK9hsnTCVjGYmklLOGfY00joYC9JDTqnPPqNUDA2jpeThIa41zzAi5IQP4S1uHBXaDNWsI2PMoYkKcEP3i0QTAvCf7wqLMAXIJ5U1SchDB49GlQphiUEuQ1Yoe33YiXUIBeMo+PE9wSZCizDKjj4MkCIQoJ8xrTNFrEw5NGgtgSXEvzEHjyUBhTgn4j9Z92q3UDgE+SC2BJYNq69ARcbdyFuH7IZxTIkyEMCdPsIm+u59q6ZDx8snoAVAJT69Lv8dGq+cp0DDxPmw5DJLDZO8inDTgAfpd6QKwEZnSHaQjjAHhwOgwd1kLewTx3uAAbPEo9IJUEiAAXPFBAjTbB+bxDrIA1eIQx4J1MQoyALXikQRAuYUqmW2ceGSrAB56kHtACiyKuZDpEAB/hd6gH4FSGbO/gK4CrJ1Ae++QCVBJ8BITCkwVCFBK2BMTAk0aC2BLWBMTCk4fCmBJcAioAfJJcAE+CXQAEXv49eTKEI8F1BcDgk9UDoBKgyZBrsqxSpsMQCXgCzCEzeT0gVgKOgOV8AcoGaYJeKgH2yTJQwFv7EDypBJgAd6QQJuB3uvCZKktDJPivJcYLWA+TggTIx2Tlvi+VeCTpDl8OpakH+MSIgQImCcx4HmvaFYpKQhb1APPpcds+MXQSQgT4wgMErG2WQyPBV0AIPIEAOgk+AkLhiQTQSNgSEANPKABfwpqAWHhiAbgS3NlgPHwCAZgS3PUA6B0CxAL0AAoiwSUABl+nEQCXgFsPeGhBPDOupiQ70LS7CpiH8GonhFT71cVJwBEg4RdBfeodC8MlwAWY8K4tobKVABNgh89m/zHaekC28GESQPWA/Ldg3JYQLoAfbRPOdQlhAvjxdiDdkuAv4LDw6xL8BBwe3i1hW8Bp4I0QRUlYF3A6eDOZFhG7SwA//4b8oqLgrAdc49+yOAXcf67RioAi4PIC2oWAIc+7jACtesCOkORSxofsvGGPr4SLwpdWWmmllVZaaQnbfznJkF8TLuztAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 400.0,
+          "name": "600 × 400 × 400",
+          "width": 600.0
+        },
+        {
+          "height": 450.0,
+          "name": "800 × 400 × 450",
+          "width": 800.0
+        },
+        {
+          "height": 500.0,
+          "name": "1000 × 500 × 500",
+          "width": 1000.0
+        },
+        {
+          "height": 800.0,
+          "name": "1200 × 500 × 800",
+          "width": 1200.0
+        }
+      ],
+      "uid": "3206bc68-9c3d-8ab8-a9da-84e7fdd09d03",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
       "id": "standard/furniture/platform_bed",
       "name": "Platform Bed",
       "pack": "standard",
@@ -1156,6 +1604,38 @@
     {
       "category": "furniture",
       "host": "level",
+      "id": "standard/furniture/shoe_rack",
+      "name": "Shoe Rack",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFmElEQVR42u2dTY6jMBCF+2bZcYjsWUXiCkgt+QBs5gacoZdZ5Rh9FgZwO/63q8BlE7CRWupRJs37sHFVvQr5+qqjjjrqqKOOOihGc2ue83G7rvipndjUTJeDwMUv8sfpNf9srgRBXPkXv/brwcRvZ4cgxC/XfVyvfLuKF8epIXDxXK4QPyriDQj9JcVrEKaTQLDFN1EAp4Ggin/9Xfnl52M+xM3vtBD80348P4Sml9Lca/7EEOLiTwzBFg8TdgoILvHNKgx2x/9oCO5pL6b4QAChPQ4EIZ7/NNc8hzAQQBiPAYHL57G9L8AREB5nhND04mTD4tQ7PhQCR3ZwCE0/TL/TD+J6nQwCB/A7//kfkDA8BPHqg0KQAB4zggtCkAC6HRAYAYRMZRUJ4N98NJshNBQQctSWTAB8Y7wQBBuAiA5yQIC9MykEN4AtENhnQvADwEN4fSKEMIALQIgDkBnD8kqqpKgYBBiAE0OAA9gD4ZEYAkvnRuIAbIcwJIMgLbkkMwEPoORMkKU6lqq4tg3A6hpMeAi4KFCvQ6kVauFLd0sGkx+AsEyEOZ4DglqqE395OePsAFSD/PVGICGQ5AOW+G491+wAdPFMkcuIIIyOK99x2bkB+MWbU3YbhBEl/rEW8bIBsPtCfPL2QLCL8Z4rP5+LPGNyAOKGN4L9or0QbPF3Vfy862cDoHcHMMMvooJgiv+ej7sW8mQB4BaPj9jgEFqQ+CwAbPGu008JwTXt3eLJAeh9ISxS84XUhmMQcOLpAaDboSAVQfEaUVZhukus3GJj4skBqNcEm6NjIUg/ugFd+SwA/O1QqSHw2SXn2lt81BIhXgKhdqgUtWHxfvJ191X4HZzaEgG4A9uhUhTD1BujDHLA50wDoEluiYYhMBNAXxjA1kLFVgg6gBbhCxMBMLcoagg6AIYwx8mWwAMJAbsc9He2AUA7BIgA8E2IFoJaG3YDgECg3QafOoSRbCb4AcQgECdDPBvI0TATAhCCkCEdzgMhBsAHIV9BhLhNAgLA5QbmLYmRQTDjAHjDTFYAdBCsSBB4y81cFKWDYALA5JyFALRTyl4RcwnAe0WKLAHVDEsDwY4DoA0z2W+CsjwivUAOYU8+4A6EWGRDlYl0pm1Qrw0xzZ3d1zATC4X9flEWd1gVz5wTeC8ESCjs84tGSgBxG3Q/hAERCpt+Ef/XjjIZgohPMRMgkSDzdAeQATC7MBCfAUNDgM0AX3cAoS/A3qsU/fEnBIRwKBwWT7gLMGuz2gcBFwqDugNuZHFA543Z0B9/Alii7lCYRcST1gTDqUtqCO5QOCa+oC+wtb/LB8FVFg/1hZAXRKg6/XwQzCVgG+SdxyYlAxC/caWE4IoEYR4x4T2Aut1RfX8TANwgJ94F8kEwt0EhPvZ8sgwtMvs7/eIQTADfhj/t7wXP1CRFDcGeAfb/dUPI2CZHC0HfBkfwIzcSA1hqO/ztvp2NknQQoL6ACSEtgD8PyNeigoUA94jMOAD+8JWkAKTIgBtLAkEHgHoCTWoAcEj8lNOY5+5kCAahAACXZboPgisQgkEoBiAtBF8oHIdQFMB2CGZXka8qHPOTmrSfGCkHIVQW91kpwkJt09UEyy2HWBxgNtTYjdzFAeyFEA+E7Jkge8oPAsANAR8Kh30BUzxPnA4DYGtXUQxASPxwNAB4CCyYDIXEF98GY+kVDII/FA6Kp8gFykDwhcKm+E4TnzwbLAfB2S1uiX87gVT1gHIQXMZIXDwHMKhVzKM/rNcHwV0PiIlX0vdPe1axCcH3eYGweAVC/4FPq1Zbq1rHEoCJ/+ChP3xFXwKnF29CsAGc8IsZIDNBufIX+6aapwbg+XW1wS2ZN4C+AqgAKoAKoAK4FoDHGhZ3PNu/IIC3L33Br+vTIFxVfB111FFHHXXQj/9G/k/qQYTLZwAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 500.0,
+          "name": "600 × 300 × 500",
+          "width": 600.0
+        },
+        {
+          "height": 500.0,
+          "name": "800 × 300 × 500",
+          "width": 800.0
+        },
+        {
+          "height": 800.0,
+          "name": "800 × 300 × 800",
+          "width": 800.0
+        },
+        {
+          "height": 800.0,
+          "name": "1000 × 350 × 800",
+          "width": 1000.0
+        }
+      ],
+      "uid": "0b436a83-d5f4-8839-a009-7ee5b29adf98",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
       "id": "standard/furniture/side_table",
       "name": "Side Table",
       "pack": "standard",
@@ -1230,6 +1710,70 @@
     {
       "category": "furniture",
       "host": "level",
+      "id": "standard/furniture/sideboard",
+      "name": "Sideboard",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEQ0lEQVR42u3dTZLqIBAAYG82Ow7h3lWqcgWrpsoDsPEGcwaWrjyGZ2FUEhNIQ0MMEGg6m3mv9L3qT/47cQ6HFi1atGjRosX6YD/s9rx+6CYvT/IimSSHMCb/J+/vixSCSv7ySf6uI5xJJH+3XG8EWSkClnzVCL7JV4lgDnikENYmXwVCaLOvCmGr5ItE2Dr5ohBiJT8hnPaLEDv58frbKwI7fzPeV4DAzp3kkjDCqwWwJwFZhFcL6CRhBHbm8iEFXQQF8MiOkO1YZQLIjpDnbEkHIIiwBFgipFgoZUOAAQgh2AGIILgB1MVrRoAAxDtZQQPhtRTm4CfOns2fAILaC+gII8B+ECLWoFQX4AbCnMDWQtIiRCvETWOAHQEaJqfZoSsbQR8EYQRhmRn40EmKRljOAtz6qZuvml5dMAK8DsARRoDiEewLITfCHKBoBPdK0I5gAmRHOG8MwBEECCAzwrqzJRjAXARxcLHkbjcTwt+eEVwA0JTIPQCWCKf9IsAAnbYShMYEDKAYBGwWYItEbX+v4OC9w44R8FlAOD5bYdlF8nIQfA5EbDSdgeDaQonh1WkRPOoO3wBMaQnjCA3uJGkRVAs4xgWAusMcATplTNEdVPL982LxAdSfoJYA/8ssckvQkk/RAswGLpB3MqM7bFl+0ZPv5fX1UyoAXwQWqQa1TP6aHsAHgUUoxM2TP36SzwSAITCk/BKKcBmSVsn/zpLPAsCNgXCJwDxqUL4I4yd/BJPPAMDAKVFHYJ6FOAxhnjzTmn12AKYdpZoI7k2UHwI84O0AgFvWgXMEfBdpIlxWJp9pEOTIQphZdxZ4XVof7X+R5LPOAly6b7yAuw53IrhG+50BuFeCywM2fRcpQITumfYxKPndAjzQaiTcbkKT3zWAGwHeRR7RIa8wgCWCGGqO8Pv6GgH8q5EVA/ghRAPAd/ApAHCESADqJplO8h0AuBGiAcyfGsjZBbBqZFSAN8ItBGFbAI4U4tIAnLlloZoOwIWQBIB/dlk8KYBeT4DvWkoGcFUPMATcIrPNIDghcGv7SAaAD4xxZgHbLlL9f8e0AG6EWNNg8oWQG2BAuPnfIlMhwPSALa8dgH0OHexPGfN6AcbG7nrDhFAlQMjz5h1dgDmCoArwDUI1APDsQAxgDUJ1AHMEQRUgZEyoFsAXoWoAH4TqATAEEgAuBDIANgRSABACOYD5ZlvQBZgQCAOsL8RVBLCuELcOQFU4dvrFz+EIYQB9EV/kGITgDzAkLw8lhD+CH8D4mMS1FAB/BByg/9xV2JcF4IfgBhj7PHufWBcIgCPYAeajfdEAbgQYwBztiwewIywBoKmuCgAYQQewzfPVACwRJgDXIqcqAB1BAfTIF2aoR3bsJd6CEdhwszyWGF7iLRPh/cRARU07HKCyvt0AGkADaAANIAhAEAe4jUshdjvQDNK/5rFFixYtWrTYJv4BRliYuvWkHbEAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 800.0,
+          "name": "1400 × 450 × 800",
+          "width": 1400.0
+        },
+        {
+          "height": 850.0,
+          "name": "1600 × 450 × 850",
+          "width": 1600.0
+        },
+        {
+          "height": 850.0,
+          "name": "1800 × 500 × 850",
+          "width": 1800.0
+        },
+        {
+          "height": 900.0,
+          "name": "2000 × 500 × 900",
+          "width": 2000.0
+        }
+      ],
+      "uid": "9d1456a6-20f4-8840-865c-1ea37a004e66",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/sliding_wardrobe",
+      "name": "Sliding-Door Wardrobe",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACnklEQVR42u3dQY6DIBQG4LlZdxzCfVckXqHJJD0Am95gztBlVx7DszAqUkCh0NbOyHv/e+nGrv4vSFUa/PpCoVAoFAr1uRIHcRv6wDe8PuujFpodgjiZ8N3UP7wQhvDahe94IcTDuz5TRsiFJ41QGp4kwrPhSSG8Gp4Ewhj+OMzu3ZtdKYKJ323UE4IWp6oApN5mBFSKMI4AqRkjGADGCCOA0v3wEXMzQ7AAY7McCT5Ar6/8EEIAhggGQA2x+6DVRxDmm+nT7gDEFJclggWQ88Bnh2ABlHf2pxHeuWHa6ZzgA/QcEZYAeQSxMcI/E8QA0gjKu2LcAsHMBc0eAeII4UXzewg2fLPPERBHsAD9myPBD9/ods8ABkHNCA6gfxnBD9/qy9C7B/CnQOUBPI+wDl8RgB83dtT8SGYWU+7hv+/xqwKwYVPHUwhh+MuiSQCY72QEYb7YSYQnBbC8mT7fw4tkeHIAS4RceJIADsEM/UumSQKM/ei8ZwLQAgAAAAAAAACwdwABAAAAAAAAAAAAAAAAAAAAAAAAAADYAUg8EQIAAAAAgK0BFAAAAAAAAAAAAAAAAAAAAAAAAAAAYAdwxRMhANQEIHkDqOLVIaIALpriC1CGQBwgj0B0cTQeU/FeHo8jkAWII1xXS+fkAEKCNILbQoEcwHMIRAHcdCgzCIIuQAmC/Y4swBoh3Egn3EOEKMB6TnAIbABSCKwAYgiSG8AawfyrkBVADKHs2QEhAIfg7wyiNgJo6tqHuhyhBKCtcTfyUoQcQOtOqZoAJoTp1Ts5hEcArbe3VHXxSxFSAK0/ndYZvgwhBkAofB5hCUAw/GMEH4Bw+DSCBWjddEc1fIgQArAJH0eYw9+YhF8iNBxf0RcgcA2PQqFQKNRf1S/LH6AXjctNSgAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 2100.0,
+          "name": "1500 × 650 × 2100",
+          "width": 1500.0
+        },
+        {
+          "height": 2200.0,
+          "name": "1800 × 650 × 2200",
+          "width": 1800.0
+        },
+        {
+          "height": 2200.0,
+          "name": "2000 × 650 × 2200",
+          "width": 2000.0
+        },
+        {
+          "height": 2400.0,
+          "name": "2400 × 650 × 2400",
+          "width": 2400.0
+        }
+      ],
+      "uid": "439a754d-f2e1-83d0-8e3f-907af559c5ae",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
       "id": "standard/furniture/sofa",
       "name": "Sofa",
       "pack": "standard",
@@ -1279,6 +1823,112 @@
     {
       "category": "furniture",
       "host": "level",
+      "id": "standard/furniture/storage_cabinet",
+      "name": "Tall Storage Cabinet",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACHElEQVR42u3dQc6CMBCGYW/mbg7hnlUTr2Bi4gG68QaewSWr/xiepT9Yi4AUxBgDM+/M0o3fQ6FWsWw2FEVRFEX9omQrZdVbu+HDKRRBgjmEFP7v3hdbCCn85RHfFEL3yPf7Ur2iGGE8/LNVIrwbXiXC3PDKEORQxfggvhqECGAYQQ4+XIOzi1AD3Kr+EkKQw0oBzCJI6RoAkwj1m7312hTCEEAXoeitCpQh5AC+ibBagLp9kA8R4tJpt3iAcgrAfzAS4uJ5F47hvHiA1jSYA5h3OrTDn/UAvIfQD68MYArh9BJeIUAOYTi8UoCI4BuEIhteMUB7ksyHVw8QCfYj8QEAAAD9F0EAAAAAALOzgGMaBAAAAAAAAAAAAAAAAAAAAAAAALQBCACGAeKP4IYB0u1RzjqAAAAAAAAAAAAAAAAAAAAAAGAIoL4j3FkGSAE9X4oCAAAAAAAAAAAAAAAAAAAAAIAugNIZBwgCAAAAcBFkGgQAALMAUz98KAdIG+t6uwDPvYW9WYCtNLuDeYsA7VFQU1wtAnQRniPBFMAQwjjAdf1baEwhOO2bqMw5HeYDHJe/q+w0wtgfZ8YAYngpN+uuCqHMj4QcQAy/r3p1u81nPidkEIYAUvhzHV8HwBhCdxrshdcTv43g7lcF/wIQw++0hs8hRIB05I+6ww+dDmkN0Qx7W08kkyb+3u4z6R5t+qmEVsNTFEVR1K/rH41PxjOA0XtpAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 1800.0,
+          "name": "800 × 400 × 1800",
+          "width": 800.0
+        },
+        {
+          "height": 1800.0,
+          "name": "900 × 450 × 1800",
+          "width": 900.0
+        },
+        {
+          "height": 1950.0,
+          "name": "900 × 450 × 1950",
+          "width": 900.0
+        },
+        {
+          "height": 1950.0,
+          "name": "1000 × 450 × 1950",
+          "width": 1000.0
+        },
+        {
+          "height": 2000.0,
+          "name": "1200 × 500 × 2000",
+          "width": 1200.0
+        }
+      ],
+      "uid": "69f2dfb9-0dd3-80a4-831c-310b9aa402e1",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/tall_chest",
+      "name": "Tall Chest of Drawers",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADyklEQVR42u2dvXHDMAyFs1k6DuE+le68gu98pwHQeAPNwDKVx/AsjGSKlmjxV7QdAiBYOIWb94mE8AiG/vpq0aJFixYtWnwyxEkoceIsXvXqRzGEYMRf72PgBWES//MQf7Uh/IpvBk9+eBLPBII97a+8IKSJJwohTzwxCPvEE4Ggs/2wUzxyCK8RjxTCa8Uvo8cA4V3ikUDQ8q9vHhVDEKdOdQVZHz2EaQZ0CvhCmGbA9N5nC0GcQN1m8Z+DUJGV1gCmIT8EQVcIh/oAfAKCFn8ch6gTgAvC8A7xtc4AN4RXuQMj/qgu0181A3glhH4j/oIDwAJhwrAPQj+LtsUjAnC7vyLFLghr8Qd1XomvGgCMT/0ZAGTPhH5OdAen+IoB6GcNGwA5y2GIiq8aQOcFkALBFDlh8UhnwAIBHu5hDaFPevIIcgA4coAvNcIMIU98ZQC6TdpLAbAsBw0hR3xlAPR0ltkA1hBElvjqloCp+WQ2AANhevqXrFFdDvBDiAGYvnHED8APwQYg5/xPEoAbgg3AFMZkAdg+0A3gQB3A80vueQkIykvAbYaZJMHwTGAKIAUCIQDgLYhCEAgBEMEnLR8WiDCALrLebw4IhADIiDFyQ0AOoIvKjUFADkBEJ30MAno3CIkTP7xtjjoHhHcEbjwqwVQIQPk1aPvA0IQnXAqHC18mdthX8zHZEPHXfAYOIzcISiQUx8TtcAwCqbcABJKfPzEyscP+xMjIDgPtTdFOpVijZwjEGiMy0wwTsMNQuCOAfkOkfEcAvR2GIggk2uMlEIj1BcIQGPQGIaEYIu8GIdAFYtIe90PoHGdIyLpBSKwMSdthaO3xeGIkZoZkJgQ2+wE3Du1xkdwel3S3xGRyU1Tybo+bVhrj9rjpIhFoj5dDQJ4DSiCQSYIpEFxpklQlCEmVAHE3CJH2OIvusA+CdByfJt8el5ztsF3zsW2Ph49PETsqC8HrFCTv0+JuCKzssAsCucaITKr+FwgM9gTDENDb4b1nhA0E1M3REcG3+C03w4gBzBCSaj5fHXDADmBEkHxaXNJ6DS4A0o7Mw0vM0Lmeu8QWAGYBxK5TKLXDd/H1XcyvU2EXhVAG4DzfNFLp7xKkQdi7JabFH2tc/3tmQh6ARfyldgB7IIQBHC3xKAC4IEAwMfoAbK/RqzQFpkDw/2+5G4BXPK5b50cIpxiELQAi4n2WCTb3zKwBkBMfh7AAICs+DEEDIC/eD8EMtNm+HAJYOwLExa8hLBspBgAT8VsI0ycz8TaEebD+HUKu4lu0aNGiRYv/iT/ejtqq4ADqYAAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 1200.0,
+          "name": "600 × 450 × 1200",
+          "width": 600.0
+        },
+        {
+          "height": 1200.0,
+          "name": "800 × 450 × 1200",
+          "width": 800.0
+        },
+        {
+          "height": 1400.0,
+          "name": "800 × 500 × 1400",
+          "width": 800.0
+        },
+        {
+          "height": 1500.0,
+          "name": "900 × 500 × 1500",
+          "width": 900.0
+        }
+      ],
+      "uid": "ecd98a37-f06e-82c4-9d19-d3a645c14b80",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/three_door_wardrobe",
+      "name": "Three-Door Wardrobe",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACa0lEQVR42u3dzY2DMBAF4HSW2xSx95wi0UIkJArgQgfUwDGnlLG1eME2SwzGQAK7mZk3o5yQorwPW/xYck4nFAqFQqFQRxbdyNBNcfiLKQwZhQj2zJvaPGwrQ+jP/CNoJQgufD0K33fdHhOMkA4vHGFdeJEIdKb7lvCiEF4NLwLh3fBjBDpzA3i6zj/2QbizQiBzbX90sRMBQ4RuBFw9gsqRQKY0A8JFHwKZ77YVIzgAxQgDgFKEEOA4BP8c+XkIUwBlCHEARQjzAF2726TSYghFWALoR4JYhGWA46cDA4BjEPzl0TAB2BfBhc/aZgUwRSheDv/VNtkPM4CuGxvfIWx7mA7D56biCeAQaCNCMQlfcQbojq4fCW5BZRyePcC66TAfXgRAGiEdXgxAHKGOznmxAFOE5fDiAJ4RyIevFlocwICQPvOiAdzRbEV8AAAAAAAAAAAAAAAAAAAAn7c22GgGKP0TvXqAblUQAAAAAAAAAAAARCJ2q4PKAUoAAAAAAAAAAAAgDqDxb4TUAqy711MAsMQDAAAAAAAAAADWBgEAAAAAAAAAAAAAAAAAAAAAAADgBXBNvviWD2A3VJxDUADgGWYQ9ACcyW+H0OgEsAi3KYIqgBiCOoAxgkqAZ4TUa2/RACFCoxMgnA6lToD0dFACMI+gCCCOsAdAzgdgivAuQGa3WWG3K/2A8A5A5r/hxLPW3CfMA7jwGaf5/wpCHGAIn/3/dprHIkwBxuHZ/RnDNoQQQGj4FMIA0IfPZYafQxjOd7elVu4ueVLDxxDodyc5JeHD16x9V7rCRxG0hQ8QtIZHoVAoFOpv6gd5/JEvW/T8YgAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 2000.0,
+          "name": "1350 × 600 × 2000",
+          "width": 1350.0
+        },
+        {
+          "height": 2100.0,
+          "name": "1500 × 600 × 2100",
+          "width": 1500.0
+        },
+        {
+          "height": 2200.0,
+          "name": "1500 × 600 × 2200",
+          "width": 1500.0
+        },
+        {
+          "height": 2200.0,
+          "name": "1800 × 600 × 2200",
+          "width": 1800.0
+        },
+        {
+          "height": 2400.0,
+          "name": "2000 × 600 × 2400",
+          "width": 2000.0
+        }
+      ],
+      "uid": "2a7a27b5-9638-8c21-8aca-95e2b9317cd9",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
       "id": "standard/furniture/toddler_bed",
       "name": "Toddler Bed",
       "pack": "standard",
@@ -1301,6 +1951,38 @@
         }
       ],
       "uid": "2a780663-fac2-828b-81d6-e13b44dad02f",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/toy_storage",
+      "name": "Children's Toy Storage",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFa0lEQVR42u3dO26sMBQG4OwsnRdBH01hiS2MhJTCpZvZQapZAOWtUmYJsxbu8DD4cY4fMxhsjGmiKIryf4AfxwP5+Djb2c52trOd7WwxGrmSjlxLDt99d19dgQgi/O9w/JSF0If/msP/agjks4DwP1p4DeHfQRHs4Q+OMN7zrvAHRVA7vN+yEOAOrxAEv3v+oAjrhM8UYd3wmSHECb8c3+kikM/nHxY1fOIIrwx1h0IgHe+2uQISRegBHiUj9LdA0QjkGZ3ujXDdGYB3ddd01Z4I+5VVBMDteagIm48O+yDIAEUi6ADFIUAARSFgAMUg2AAWBNq1R0VwAfRHNfwpB0XwuwLuz+OyG0LU7Rc7QB/+0v1Nh4xAN0WIuAeFAzRD+PscX0doj4GAAfTnnmnh90cY+4ToADV47vdGGK+AKjaA6PT+nAd7BqcbIYjwzXByIgLUSqfnAuDPo5rnCbEQxvD1FD7iLdB4XPgmQD3DxUAQ4W9T+P6rSAC2Ts8NYCKstbekhr/FAyBvA6yJgIWPCjD+0ewtgDUQbOGjAjyeRwgCBvAOws8cGQ4fHSAEwQbwCoLrzG8G4IvgAhDzSfr8KReCb/jNABYEfGB0A4wjC5uK7hhCSPhNAfh8+cIIdgB1VoEhhIbfEIDPRRAMAQdowFnFgjDuPHx7dHi7AtBp4okh2IbBC3rbyHtQ4eE3BhDVHxgBAvBZSgkE8kL4W9ypMDe6QBmBax2jCVB5LqXYfHWFho8IIBfBYQQ+f5cPQS8KQMhSig2/i7wQPirAzYqgfvcxkch0YZPoRAHGMyl6axWhNXqJEaAOXEYnDSDO5FLweqCHAAiNnyyAHsWFsADwF0opyQHAw5cNYQEQfULWnSBBA2AIKsCCwHIFsM37IQQTYJlCsxwBXCtAHQEG8LkdEgZwL4PZjIADuBASB/BFoAiA+slD6HdkAOBzFgkKQB0IWQC001yQOwsiJoBYORLlAzYsL4ClIIIhLAD66CAvn8k0iZYRMgGgjkt5WQ7XU+kTQ+DaEJnsPMAsiLQAAgMLIvX8UyoCBb5LUp0K2y9lrk109IJII1GZceWDprkYaqwIcgw+TZw5sLHOwMjmJDrpggiE4C6I3IHJUnYA4kxCCNhiCK4G2RCSBZDPJAsoiGCLH+x2SBTArOmygIJICAJPcxjE5nv+BRFfBJ5XQQRDgAoi1AuBpzoTdC1+9DGeB26si9/BU54K+yPg9YDW63ZIeC1gq+3J25vcsrFu6xMu+awGbQj2ggi1IGRVELEhuAoiGEI2BRFuRcALIhzcWM+yIEIsCEyaCcIrQC4VRGSEbAsiKoJaEMEQqLKxTnMqiCwfaloQ5EuZaZ8PqEAECm63JwgA1/bk+5lrEx2zIFIhV0Kby2oQru2J88WNXQOObqxnWRAZV/bjC7Q40h2qlzJHnjS4O6pCiQH0nV2lPKAIIfAXCiIYQlIAIq7+OJqJEF4QwW6HxABcNNwJIDrGuydCNgB2BHUx5N5Y53kC4AjmatAXITuAAWF45ZZvQeRi7RNojgAmgq0gQj06xgwBVAQMoJWeNGDpf0LkdQR3QcT2pEHWAAIBrwe4nzTIHqAfG/CK0MP5pMGBAPTt1GXBa3vS4EAA0J7ygmAWRC5pVYXXAyAgAkm9IPIOAJ3fHzC+F1CMDj5PGhwBYIirvxRRIGRTEHkb4ROfLLWrAzTrv0Mk9mSpXQ2gkW62TBqGEA4whc/xn3lACGEAGYfHEPwBDhAeQvADOFB4CeEqnjSwA9THC68W2GwA9b6v2d1qEg0DNMcPjwM0R77sXQAFhTcB6rLCqwB1Gfc8NA6IWkHZ/7Ww1PBnO9vZzna2s8Vu/wE4BF5gM/3QmQAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 600.0,
+          "name": "650 × 300 × 600",
+          "width": 650.0
+        },
+        {
+          "height": 600.0,
+          "name": "850 × 300 × 600",
+          "width": 850.0
+        },
+        {
+          "height": 900.0,
+          "name": "850 × 300 × 900",
+          "width": 850.0
+        },
+        {
+          "height": 900.0,
+          "name": "1100 × 400 × 900",
+          "width": 1100.0
+        }
+      ],
+      "uid": "7cd047ea-bfc2-8c06-8a47-0385a907a271",
       "version": 1
     },
     {
@@ -1338,6 +2020,38 @@
         }
       ],
       "uid": "0392587d-bd2e-8779-b3ac-ea214845d0f9",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/tv_stand",
+      "name": "TV Stand",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAD8UlEQVR42u3dTZKrIBAH8NwsOw7hPqtUcQWrpooDsMkNcoYss5pjzFkcFYhgRLsRP4But+9N6v8bg83H810uVFRUVFRUVFRUVFRUVFRUYcVqdi05fKOvusjwt+bZ/LaXKA3BDm+uYhCmwheDMBc+ewRI+EwR2BUTPjOENvwbHz4ThHXhE0eIE95cz/YnJYQQN3xiCNuETwRh2/CnR9gj/KkR1KxO7AJwSgTW3NurYAQ1tz8M4X34sgqrZfPq4xeK0AH8tZdBYKUhGAB1yeaz2FUKggtQIMI3QGEI0wA2wj1vBD/AgHDPGWEeoACEZYDjEPSyyrYIMICMEeAAmSLgADJEwN4B8gthr9WEjRAwAKovkKMuIXGEdQBVeyWOgAGQfdiXBcCbR/NzJML6ZRX8IPg3AnikjRAHwEZgaSHEAxgQWEoIcQEUAksJITYA12sIt1QQYgKoL4Bw5nOnHxhjAbjhf9NBiAEwHT4RhLUA8+HPgbAhAGbRdG+E52cgPgnAngjqcyrdlWwKgN1OEzr+dgh2+KrvSjYEqNAIop9NbrUb+bT6jy58N0QvApj5XehTgKP2FEVjwGMjTIUHAKgNcjyC2wdw8E6SuQNk/4mxEMxtPw4PAghD+O4EOWgnSQGoPxnnThh/58fNOQgAjzA9F+CLC6bfAGsQlsKjALrjMvaaT+hscB5BAai47k/EnlCAhEcDdMEqEIIfoLsqL8IwCC71F3MI0PBBAFwHuDdyxR0g9JTYIDyBAMsImPDBAG2IWh2fkgFjgJjp/CAAfgSBDL8KYDhDJhFPAbHQ/t4aGbgHJayFeGj41QB+hKk+QIDmADJ4Iw4fHg3QfRBXcerv04TS2wnCR+17I1dMvLDhsQD9sWnfMoKLYM8FcM/tsLnHvf+sR8CFANAI16VzpdL6rdzQSxShky++DwD8cG3YlDYDgA/Cu/vCYBEyAbC+MDUOITMAexoFQ8gSYIwgSgRwEfyPxqwBIAjZAywhFAEwh1AMwIDgTmmLAhj6xgGhOIAxwq1EABehUID59aXtAPiZAHqE934AHLI9fsyT4bU5ALdWEC/nKrXuhEXAANjhT/rWAjwCFCCB8GEIEADuLJwn8u4S6JiwBGBv0LPRwn4WCHMAdni195wYAATBB+D85mum/2FHggBLCFMA3DoJprfy0gaYQ3ABfvRAV422cTIA8CEMAL7wGQEMCHIEMBdeAbw0QJXDa/3syZN0WxxPPNVZ6CExj7feGgRp2pvFaP3fyOuVv8NaAuDoa57VnWeVehAsFMB0eARAAARAAIU+BV6mwysRQPV47Bwv4DtwCa3k/9SBioqKioqKioqKioqKimpN/QNBUW1Xzl4N2wAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 500.0,
+          "name": "1200 × 400 × 500",
+          "width": 1200.0
+        },
+        {
+          "height": 500.0,
+          "name": "1500 × 400 × 500",
+          "width": 1500.0
+        },
+        {
+          "height": 500.0,
+          "name": "1800 × 450 × 500",
+          "width": 1800.0
+        },
+        {
+          "height": 550.0,
+          "name": "2000 × 450 × 550",
+          "width": 2000.0
+        }
+      ],
+      "uid": "0f626ea0-b5ef-855d-80ee-d092d3d5e968",
       "version": 1
     },
     {

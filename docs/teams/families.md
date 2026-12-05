@@ -46,10 +46,13 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 
 - M7-7.12.31: a form's `material` names a parameter, but `validate` does not check the name and neither regeneration nor the renderer reads it, so a typo or a missing material parameter passes every geometry test. The tables test checks that each form names an `element_ref` parameter; do the same for each new generator.
 
-- M7-7.12.31: on the director's Windows machine cargo lives in `%USERPROFILE%\.cargoin`, which is not on PATH, and `python3` is a Store alias that does not run. The families agent took the toolchain as missing and handed off untested. Prepend `$HOME/.cargo/bin` to PATH (Bash) and point `python3` at `python` (a one-line shim; `scripts/ferro-check` calls `python3`) before concluding a tool is absent.
+- M7-7.12.31: on the director's Windows machine cargo lives in `%USERPROFILE%\.cargo\bin`, which is not on PATH, and `python3` is a Store alias that does not run. The families agent took the toolchain as missing and handed off untested. Prepend `$HOME/.cargo/bin` to PATH (Bash) and point `python3` at `python` (a one-line shim; `scripts/ferro-check` calls `python3`) before concluding a tool is absent.
 
-- M7-7.12.32: `scripts/gen_family_previews.py` wrote each family with `write_text`, so on Windows every file it touched became CRLF. `--check` of the generators reads with universal newlines and passed, `git add` normalised the commit, but the working copy that `include_str!` compiles and ferro-io's byte-for-byte round trip read was CRLF. It now writes LF bytes, like the generators; any script that writes under `library/` writes bytes (or `newline="
-"`), never `write_text`.
+- M7-7.12.32: `scripts/gen_family_previews.py` wrote each family with `write_text`, so on Windows every file it touched became CRLF. `--check` of the generators reads with universal newlines and passed, `git add` normalised the commit, but the working copy that `include_str!` compiles and ferro-io's byte-for-byte round trip read was CRLF. It now writes LF bytes, like the generators; any script that writes under `library/` writes bytes (or `newline="\n"`), never `write_text`.
+
+- M7-7.12.33: a handle helper spliced a centre of `0.0` as `f"{cx} - 80mm"`, so the file cabinets read `0.0 - 80mm`: a bare number minus a length is `ferro.family.formula_units`, and every regeneration failed. A numeric pre-check in Python evaluates it happily; only the Rust flex test caught it. Splice coordinates through `plus` / `minus` of `scripts/gen_tables.py` (they drop a zero term) and give every literal a unit (`0mm`).
+
+- M7-7.12.33: two lessons above had been written through a shell string, which turned `\b` into a backspace (`.cargo\bin` read `.cargoin`) and `\n` into a line break. Write text with backslashes through a file or the editor, never an interpreted shell string.
 
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.
@@ -78,6 +81,7 @@ python3 scripts/gen_furniture.py --check          # bundled furniture is current
 python3 scripts/gen_casework.py --check           # bundled casework is current
 python3 -I scripts/gen_tables.py --check          # bundled tables and desks are current
 python3 -I scripts/gen_beds.py --check            # bundled beds and sleepers are current
+python3 -I scripts/gen_storage.py --check         # bundled storage furniture is current
 cargo test -p ferro-cli --test corpus             # after any bundled family geometry change
 scripts/ferro-check                               # FULL, not --quick, before handing off any bundled-content change
 python3 -I scripts/library_index.py --check   # after any change under library/
