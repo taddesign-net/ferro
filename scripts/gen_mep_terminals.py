@@ -50,9 +50,9 @@ VERSION = 1
 GAP = "1mm"
 COARSE, MEDIUM_FINE, FINE = ["coarse"], ["medium", "fine"], ["fine"]
 ALL = ["coarse", "medium", "fine"]
-# Fixture drain diameters (sink 50, WC 100, floor drain 50 / 100): see
-# docs/families/tcvn-sources.md. The floor drain's TCVN 75 waits for a 75
-# in the pipe size list (a 75 pipe rounds to 80 and cannot connect).
+# Fixture drain diameters (sink 50, WC 100, floor drain 50 / 75 / 100): see
+# docs/families/tcvn-sources.md. They connect to the drainage pipe type
+# (PVC-U, `drainage_pipe_segment`); the steel default rounds 75 to 80.
 # Supply sizes and plan sizes stay nominal.
 DRAINAGE = ("TCVN 4474:1987",)
 
@@ -318,7 +318,7 @@ def floor_drain():
         forms,
         [pipe("outlet", [0.0, 0.0, outlet], "-z", "Outlet diameter", "out", "sanitary")],
         [{"name": f"DN {dn} · {g} × {g}", "values": {"Outlet diameter": float(dn), "Width": float(g)}}
-         for dn, g in [(50, 100), (100, 150), (100, 200)]],
+         for dn, g in [(50, 100), (75, 150), (100, 150), (100, 200)]],
         DRAINAGE,
     )
 

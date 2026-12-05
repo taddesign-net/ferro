@@ -253,6 +253,13 @@
       }
     },
     {
+      "name": "DN 75 · 150 × 150",
+      "values": {
+        "Outlet diameter": 75.0,
+        "Width": 150.0
+      }
+    },
+    {
       "name": "DN 100 · 150 × 150",
       "values": {
         "Outlet diameter": 100.0,
