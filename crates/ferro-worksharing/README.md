@@ -3,10 +3,11 @@
 Worksharing IO (ADR 0020 §4, §5, §7). Interop owns it. `ferro-core` stays
 pure; everything that touches a central folder is here.
 
-## Central folder, format 1
+## Central folder, format 2
 
 ```
-central.json            {format: "ferro-central", format_version: 1, project, ownership_mode: "strict", base_seq}
+central.json            {format: "ferro-central", format_version: 2, project, ownership_mode: "strict", base_seq,
+                         retain_compactions: n | null, removed_through: seq | null}
 base/<seq>.fro          base snapshot; never replaced
 changes/<seq>.claim     exclusive create: this seq is taken (kept)
 changes/<seq>.json      the change set (format "ferro-change-set", version 1)
@@ -30,10 +31,23 @@ archive/changes/<seq>.* change sets and claims up to base_seq, moved by compact_
   fails with `central_busy` (writing past sets it has not read would skip
   merging them); a sync with nothing to write pulls up to the claim.
 - `compact_central` (under `sync.lock`) moves bases before `base_seq` and
-  change sets and claims up to it into `archive/`; it never deletes and
-  refuses with `central_busy` while a fresh claim has no change set. Every
-  reader (pull, `read_base`, history, blame) falls back to `archive/`, so a
-  copy synced before the base still pulls. A second call moves nothing.
+  change sets and claims up to it into `archive/`, and refuses with
+  `central_busy` while a fresh claim has no change set. Every reader (pull,
+  `read_base`, history, blame) falls back to `archive/`, so a copy synced
+  before the base still pulls. A second call moves nothing.
+- Retention (ADR 0020 §13): one archived base and the change sets up to the
+  next base are a *generation*. After archiving, `compact_central` keeps the
+  newest `retain_compactions` generations (`null`: all; `0`: none; a new
+  central: 10; a version 1 `central.json` reads as `null` and is written as
+  version 2 on its next write). It first writes `removed_through` (the newest
+  deleted change set seq) to `central.json`, then deletes archived change
+  sets and claims up to it and bases before it, and reports them in
+  `removed`. A crash in between leaves marked files that nothing reads; the
+  next `compact_central` deletes them. A sync's auto-compaction never
+  deletes. `read_after` refuses a seq before `removed_through`.
+- A copy last synced before `removed_through` cannot pull its sets: the
+  sync builds theirs as `diff_results(sync base, central state)` and merges
+  as usual, so its unsynced edits are kept and the same path is a conflict.
 - An edit both copies made (the same element deleted twice) is not a
   conflict and is not applied a second time.
 - `sync.lock` older than 600 s (by its `since`, or by file time when
@@ -141,6 +155,12 @@ archive/changes/<seq>.* change sets and claims up to base_seq, moved by compact_
   so they hold the whole history; `archive/` is read once
   `compact_central` moves sets there. The local copy keeps no pulled sets
   (that would be a `.fro` format step), so history needs the central.
+- After a removal, `element_history` ends with `{"archived_and_removed":
+  {"through_seq": n}}` when the element is in base `removed_through` (it
+  existed before the removal), and `element_blame` gives each of its leaf
+  paths in that base that no kept set touched as `{"path", "archived_and_removed":
+  {"through_seq": n}}`. `to_rows` gives the tool result arrays (blame by
+  path, the history marker last).
 
 ## Failure codes
 

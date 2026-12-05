@@ -20,12 +20,17 @@ mod sync_lock;
 
 pub use borrow::{element_ownership, relinquish_elements, CentralOwnership, Relinquished};
 pub use central::{
-    Central, CentralInfo, Compacted, OwnershipMode, ReadSets, CENTRAL_FORMAT,
-    CENTRAL_FORMAT_VERSION,
+    Central, CentralInfo, Compacted, OwnershipMode, ReadSets, Removed, CENTRAL_FORMAT,
+    CENTRAL_FORMAT_VERSION, DEFAULT_RETAIN_COMPACTIONS,
 };
 pub use change_set::{Author, ChangeSet, CHANGE_SET_FORMAT, CHANGE_SET_FORMAT_VERSION};
-pub use history::{get_blame, get_element_history, BlameLine, HistoryEntry};
-pub use local::{central_state, create_central, create_local, detach, local_changes};
+pub use history::{
+    element_blame, element_history, get_blame, get_element_history, ArchivedAndRemoved,
+    ArchivedPath, BlameLine, ElementBlame, ElementHistory, HistoryEntry,
+};
+pub use local::{
+    central_state, create_central, create_central_retaining, create_local, detach, local_changes,
+};
 pub use ownership::{Owner, OwnershipKey, OwnershipRecord};
 pub use request::{
     list_editing_requests, request_elements, set_editing_request, EditingRequest, RequestStatus,

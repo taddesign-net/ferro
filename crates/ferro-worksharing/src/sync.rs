@@ -222,6 +222,10 @@ fn pull(
     local: &LocalCopy,
     kernel: Option<&Arc<dyn Kernel>>,
 ) -> Result<Pulled, Failure> {
+    let info = central.info()?;
+    if info.removed_through.is_some_and(|r| local.synced_seq < r) {
+        return pull_past_removed(central, local, info.base_seq, kernel);
+    }
     let read = central.read_after(local.synced_seq)?;
     let sets = &read.sets;
     let mut central_now = local.sync_base.clone();
@@ -245,6 +249,40 @@ fn pull(
         theirs,
         seqs,
         last,
+        blocked: read.blocked,
+    })
+}
+
+/// The pull of a copy last synced before `removed_through` (ADR 0020
+/// §13.4): its sets are gone, so theirs is `diff(sync base, central state)`,
+/// the central state being the live base and the sets after it.
+fn pull_past_removed(
+    central: &Central,
+    local: &LocalCopy,
+    base_seq: u64,
+    kernel: Option<&Arc<dyn Kernel>>,
+) -> Result<Pulled, Failure> {
+    let read = central.read_after(base_seq)?;
+    let mut central_now = central.read_base(base_seq)?;
+    let mut seqs = Vec::new();
+    for set in &read.sets {
+        central_now = apply(
+            &central_now,
+            &set.changes,
+            kernel,
+            &format!("change set {}", set.seq),
+        )?
+        .0;
+        seqs.push(set.seq);
+    }
+    let theirs =
+        diff_results(&local.sync_base, &central_now).map_err(|e| failure(e.code, e.message))?;
+    Ok(Pulled {
+        central_now,
+        my_base: local.sync_base.clone(),
+        theirs,
+        seqs,
+        last: read.sets.last().map_or(base_seq, |s| s.seq),
         blocked: read.blocked,
     })
 }
@@ -726,9 +764,11 @@ pub fn synchronize_central(
 
 /// Compact Central (`compact_central`, ADR 0020 §4.8) from the local copy
 /// at `local_path`: under `sync.lock` (waiting up to `wait`), move change
-/// sets and bases older than the central's base into `archive/`. Nothing
-/// is deleted; syncs, history and blame still read archived sets. Calling
-/// it again with nothing new to archive changes nothing.
+/// sets and bases older than the central's base into `archive/`, then
+/// delete the archive generations beyond `retain_compactions` (§13.3;
+/// `removed_through` is written first). Syncs, history and blame read
+/// what is still archived. Calling it again with nothing new to archive
+/// changes nothing.
 ///
 /// # Errors
 /// `central_busy` (another sync holds the lock, or a fresh claim has no
@@ -903,6 +943,10 @@ mod tests {
     fn same(a: &Document, b: &Document) {
         let d = diff(a, b).unwrap();
         assert!(d.is_empty(), "{d:?}");
+    }
+
+    mod retention {
+        include!("retention_tests.rs");
     }
 
     #[test]
