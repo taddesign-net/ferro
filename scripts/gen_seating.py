@@ -559,7 +559,8 @@ def bench():
 def bench_with_back():
     """Two side frames (a back post, a seat rail and a front leg in one
     piece), a seat and a backrest between them; fine splits the seat and
-    backrest into slats and adds a stretcher."""
+    backrest into slats and adds lower side rails and a stretcher between
+    them."""
     s0, s1 = "350mm", "450mm"
     side = [[0.0, 0.0], ["60mm", 0.0], ["60mm", s0], [f"{D} - 60mm", s0], [f"{D} - 60mm", 0.0], [D, 0.0],
             [D, s1], ["60mm", s1], ["60mm", H], [0.0, H]]
@@ -570,6 +571,8 @@ def bench_with_back():
              box("seat", xi0, xi1, "61mm", D, f"{s1} - 40mm", s1, MEDIUM, MAT),
              box("backrest", xi0, xi1, "15mm", "45mm", zb0, zb1, MEDIUM, MAT),
              *stack("back_slat", xi0, xi1, "15mm", "45mm", zb0, zb1, 3, FINE, MAT, gap="30mm"),
+             box("lower_rail_left", L, f"{L} + 50mm", "61mm", f"{D} - 61mm", "120mm", "160mm", FINE, FRAME),
+             box("lower_rail_right", f"{R} - 50mm", R, "61mm", f"{D} - 61mm", "120mm", "160mm", FINE, FRAME),
              box("stretcher", xi0, xi1, f"{D} / 2 - 20mm", f"{D} / 2 + 20mm", "120mm", "160mm", FINE, FRAME)]
     for k in range(4):
         y0, y1 = split("61mm", D, 4, k, gap="8mm")
@@ -581,7 +584,7 @@ def bench_with_back():
 def outdoor_bench():
     """Back legs the full height, front legs up to the arms, seat rails and
     arms at each end, a slatted seat and back; fine adds a middle seat
-    support and a stretcher."""
+    support, lower side rails and a stretcher between them."""
     s0, s1, a = "380mm", "440mm", "620mm"
     xi0, xi1 = f"{L} + 51mm", f"{R} - 51mm"
     zb0, zb1 = f"{s1} + 80mm", f"{H} - 10mm"
@@ -590,7 +593,8 @@ def outdoor_bench():
         forms += [box(f"leg_back_{side}", x0, x1, 0.0, "60mm", 0.0, H, MEDIUM_FINE, FRAME),
                   box(f"leg_front_{side}", x0, x1, f"{D} - 60mm", D, 0.0, f"{a} - 1mm", MEDIUM_FINE, FRAME),
                   box(f"seat_rail_{side}", x0, x1, "61mm", f"{D} - 61mm", s0, s1, MEDIUM_FINE, FRAME),
-                  box(f"arm_{side}", x0, x1, "61mm", D, a, f"{a} + 30mm", MEDIUM_FINE, MAT)]
+                  box(f"arm_{side}", x0, x1, "61mm", D, a, f"{a} + 30mm", MEDIUM_FINE, MAT),
+                  box(f"lower_rail_{side}", x0, x1, "61mm", f"{D} - 61mm", "120mm", "160mm", FINE, FRAME)]
     forms += [box("seat", xi0, xi1, "61mm", f"{D} - 5mm", f"{s1} - 30mm", s1, MEDIUM, MAT),
               box("backrest", xi0, xi1, "10mm", "40mm", zb0, zb1, MEDIUM, MAT),
               *stack("back_slat", xi0, xi1, "10mm", "40mm", zb0, zb1, 4, FINE, MAT, gap="25mm"),
