@@ -2093,9 +2093,9 @@ pub const BUILTIN_DOORS_WINDOWS: [(&str, &str, &str); 7] = [
     ),
 ];
 
-/// The bundled furniture, tables, desks, beds, storage and seating compiled in, as `(name, .ffa text)` of
-/// `library/standard/furniture/<name>.ffa`.
-pub const BUILTIN_FURNITURE: [(&str, &str); 79] = [
+/// The bundled furniture compiled in, from beds and tables to utility objects.
+/// Each is `(name, .ffa text)` of `library/standard/furniture/<name>.ffa`.
+pub const BUILTIN_FURNITURE: [(&str, &str); 94] = [
     (
         "bed",
         include_str!("../../../../library/standard/furniture/bed.ffa"),
@@ -2411,6 +2411,66 @@ pub const BUILTIN_FURNITURE: [(&str, &str); 79] = [
     (
         "round_pouf",
         include_str!("../../../../library/standard/furniture/round_pouf.ffa"),
+    ),
+    (
+        "trash_can_round_pedal",
+        include_str!("../../../../library/standard/furniture/trash_can_round_pedal.ffa"),
+    ),
+    (
+        "trash_can_round_swing",
+        include_str!("../../../../library/standard/furniture/trash_can_round_swing.ffa"),
+    ),
+    (
+        "trash_can_rect_pedal",
+        include_str!("../../../../library/standard/furniture/trash_can_rect_pedal.ffa"),
+    ),
+    (
+        "bath_mat",
+        include_str!("../../../../library/standard/furniture/bath_mat.ffa"),
+    ),
+    (
+        "soap_dispenser",
+        include_str!("../../../../library/standard/furniture/soap_dispenser.ffa"),
+    ),
+    (
+        "tumbler",
+        include_str!("../../../../library/standard/furniture/tumbler.ffa"),
+    ),
+    (
+        "towel_stand",
+        include_str!("../../../../library/standard/furniture/towel_stand.ffa"),
+    ),
+    (
+        "clothes_rack",
+        include_str!("../../../../library/standard/furniture/clothes_rack.ffa"),
+    ),
+    (
+        "drying_rack",
+        include_str!("../../../../library/standard/furniture/drying_rack.ffa"),
+    ),
+    (
+        "floor_mirror",
+        include_str!("../../../../library/standard/furniture/floor_mirror.ffa"),
+    ),
+    (
+        "plant_stand_tiered",
+        include_str!("../../../../library/standard/furniture/plant_stand_tiered.ffa"),
+    ),
+    (
+        "display_pedestal",
+        include_str!("../../../../library/standard/furniture/display_pedestal.ffa"),
+    ),
+    (
+        "valet_stand",
+        include_str!("../../../../library/standard/furniture/valet_stand.ffa"),
+    ),
+    (
+        "patio_umbrella",
+        include_str!("../../../../library/standard/furniture/patio_umbrella.ffa"),
+    ),
+    (
+        "storage_box",
+        include_str!("../../../../library/standard/furniture/storage_box.ffa"),
     ),
 ];
 

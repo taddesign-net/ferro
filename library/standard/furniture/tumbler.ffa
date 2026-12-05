@@ -1,0 +1,344 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "841dc6e5-4235-861c-bd93-53ea30fe9658",
+    "name": "Toothbrush Tumbler",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Diameter",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 75.0,
+        "min": 55.0,
+        "max": 100.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 110.0,
+        "min": 80.0,
+        "max": 140.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "base",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "6mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "cup",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": "7mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "wall",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (Diameter / 2 - 2mm)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2 - 2mm)",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2 - 2mm))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2 - 2mm",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2 - 2mm)",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2 - 2mm))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (Diameter / 2 - 2mm)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2 - 2mm))",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2 - 2mm))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2 - 2mm)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2 - 2mm))",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2 - 2mm))"
+            ]
+          }
+        ],
+        "start": "7mm",
+        "end": "Height - 11mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "rim",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": "Height - 10mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "Ø70 × 100",
+      "values": {
+        "Diameter": 70.0,
+        "Height": 100.0
+      }
+    },
+    {
+      "name": "Ø75 × 110",
+      "values": {
+        "Diameter": 75.0,
+        "Height": 110.0
+      }
+    },
+    {
+      "name": "Ø80 × 120",
+      "values": {
+        "Diameter": 80.0,
+        "Height": 120.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEeklEQVR42u2dv2rcQBDG/WbX6SG29mI4jgWDy4BARgFXVxjkJk0CqtzFBBITojSXLr2LNCbg+C0m2r9a3enOZ1vSjM6z0x2H7e+3M7PjE/ft0REvXrx48eLFa5yVzJI0iiqBOqrWa7NDlN2IhbwVqzrar9h3WSiHIbyWI4PYfUO/X1oU0wRRp3plhZfPEr4epQdRTag0bLrLV0pvY3AQ0imIN3W+GiBcf0iJp/0w4lsQaJaD3vthxbcgUMsDvfflKPJtT9B58Gblk0MwvnxSCOrWhyA/IJgR2H+JIl+HxM8B3ftXiIF+HiRpjgogRwcA6AAAGcAKOdABlKjyS3wAb74EJCoAiQ1AAWYR6AIQuACu4AoSxAao6kAG8AhYZaDTv6AAoKr/CIkgX0BGA8AjPIyOQMsvTCjsU8AC0AjGaoe29RUusI/B1AN4gEvo97Pg7Z8PqyC/wP9n6CoAuIdbWMCQo1Fu9j6L5Ct0ALMkAnBvIMzds6B+pcsN8bYA0D8SSVLVAnAPd3Us3XPAsoekt88D1Jp0HYLGp8MJ/NgAYCGcgH8yWL5IuH06KDrFF3U2IDfAeBwuOgDcwe86ruHCgfAPScudosNDUSM865Tuqh97DG5mgcqMpN0AbPyCn/ARzus49g/AO0OYn7RddpP8uh8oKgAe4Z/ZkdudAHx8g89RfIriw5PCfeoLCkNQG4AdhRaDAxDRGEQMwAN8N3PAcjAAau0oJAfgbxiG5nDTK4DM7Xy2BoQgAB1fzRwwr/t/HwCUEd/VGskC+OPmgLnp7Bd1vASAMim/fQ4gD8B2gXgOODexC4AKsp+aAyYDoCmC873nALXXcTg5AE0RbMuA4pnBABgAA2AADIABMAAGwAAYAANgAAyAATAABsAAGAADYAAMgAEwAAbAABgAA2AADIABMAAGwAAYAANgAAyAATAABsAAGAADYAAMYKiVzDABUPASA1QA2DmQpBIVgKTgJYYJgISXGDIAfC8xhQZAUPAS09/2xgIgKWSA/sJ7hQIgc2bsyACkcXXBAJA4SxXkKdAWgRodgHAFoLDN1CrjJZYYBOMBEO63ZtguEtpDRrkyUKMBEC79BQUjpcoh0IWwcB4SQwLIXPJb+Rn+JKicl5hvSZeDAlDg266gYqSTVFXwEsvNn7aAL4MAyFzq50F+RsFcW3tJtb3ErPHRslcAKhgzxV5iJKy1dQ6oYKTUQJDGQ+L61QDsvssN8Sb96fjLq8hLbNnarQRO4KIG8VwAmbPOiLMqNlQQ1G4YUO4EaHuJ5ZEl1rGzUNgFwNoniMiCK+/wEsuoybfngT0BGh+hm2CeYW8ZyltGWd0hwwVMXvimkYaietWKvWTlcsNISbuIeIH+PqkyuIeVLR+x6K6pLb4xxO8cstfsLLccgtZNLIV3nbt/Bqc7ncQU9Wt2IgiVtVLqy0jJngSTuGipXQ62/78GQDgLqkneQucvWzuB96b77w+gOQsO59a5ypsp6R7gQwM4C3EaTJQO5Lq9ztJ4ixcu8uLFixcvXjTXf7zXdmlL0Nv/AAAAAElFTkSuQmCC"
+}

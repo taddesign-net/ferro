@@ -870,3 +870,36 @@ fn bundled_seating_names_a_material_parameter_per_form_and_refuses_sizes_out_of_
         &["ferro.family.width", "ferro.family.height"],
     );
 }
+
+#[test]
+fn bundled_utility_objects_name_a_material_parameter_per_form_and_refuse_sizes_out_of_range() {
+    assert_materials_and_size_bounds(
+        &[
+            "trash_can_rect_pedal",
+            "bath_mat",
+            "towel_stand",
+            "clothes_rack",
+            "drying_rack",
+            "floor_mirror",
+            "plant_stand_tiered",
+            "display_pedestal",
+            "valet_stand",
+            "storage_box",
+        ],
+        &[
+            "ferro.family.width",
+            "ferro.family.depth",
+            "ferro.family.height",
+        ],
+    );
+    assert_materials_and_size_bounds(
+        &[
+            "trash_can_round_pedal",
+            "trash_can_round_swing",
+            "soap_dispenser",
+            "tumbler",
+            "patio_umbrella",
+        ],
+        &["ferro.family.width", "ferro.family.height"],
+    );
+}

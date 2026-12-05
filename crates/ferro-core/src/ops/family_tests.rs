@@ -1193,6 +1193,56 @@ fn bundled_furniture_places_on_a_floor_at_its_level() {
 }
 
 #[test]
+fn bundled_tabletop_objects_stand_on_a_table_top_by_their_offset() {
+    use crate::model::family::{builtin, BUILTIN_FURNITURE};
+    let mut s = kernel_session();
+    let text = |name: &str| {
+        BUILTIN_FURNITURE
+            .iter()
+            .find(|(n, _)| *n == name)
+            .expect("compiled in")
+            .1
+    };
+    let l = id(&run(
+        &mut s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    ));
+    let table = builtin(text("coffee_table")).expect("table parses");
+    let (_, tt) = load(&mut s, serde_json::to_value(&table).unwrap());
+    let t = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": tt[3], "point": p(0.0, 0.0, 0.0), "level": l}),
+    ));
+    let top_z = geometry(&s, t).bounding_box().expect("table").max.z;
+    for (k, name) in ["soap_dispenser", "tumbler", "storage_box"]
+        .into_iter()
+        .enumerate()
+    {
+        let pkg = builtin(text(name)).expect("family parses");
+        let (_, types) = load(&mut s, serde_json::to_value(&pkg).unwrap());
+        for (j, ty) in types.iter().enumerate() {
+            let what = format!("{} {}", pkg.family.name, pkg.types[j].name);
+            let y = 20.0 + 5.0 * j as f64;
+            let at = p(-450.0 + 300.0 * k as f64, y, top_z);
+            let e = id(&run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": ty, "point": at, "level": l}),
+            ));
+            let b = geometry(&s, e).bounding_box().expect("body");
+            assert!(
+                tol::eq_len(b.min.z, top_z),
+                "{what}: on the top, not {}",
+                b.min.z
+            );
+            assert!(tol::eq_len(b.min.y, y), "{what}: back on the point");
+        }
+    }
+}
+
+#[test]
 fn bundled_base_cabinets_run_along_a_wall_with_backs_on_its_face() {
     use crate::model::family::{builtin, BUILTIN_CASEWORK};
     let mut s = kernel_session();

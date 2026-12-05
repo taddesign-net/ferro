@@ -1,0 +1,265 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "be3d3757-79ef-8527-8fac-b94be655e21d",
+    "name": "Bath Mat",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 800.0,
+        "min": 300.0,
+        "max": 1500.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 500.0,
+        "min": 200.0,
+        "max": 1000.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 15.0,
+        "min": 8.0,
+        "max": 30.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Fabric material",
+        "key": "family.fabric_material",
+        "uid": "f38a6b1a-a6e5-8411-9a2c-6c572b9f7bb0",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "mat",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 20mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 20mm",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "20mm"
+          ],
+          [
+            "Width / 2",
+            "Depth - 20mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 20mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth - 20mm"
+          ],
+          [
+            "-Width / 2",
+            "20mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "backing",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 20mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 20mm",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "20mm"
+          ],
+          [
+            "Width / 2",
+            "Depth - 20mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 20mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth - 20mm"
+          ],
+          [
+            "-Width / 2",
+            "20mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "3mm",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "pile",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 20mm",
+            "10mm"
+          ],
+          [
+            "Width / 2 - 10mm - 20mm",
+            "10mm"
+          ],
+          [
+            "Width / 2 - 10mm",
+            "10mm + 20mm"
+          ],
+          [
+            "Width / 2 - 10mm",
+            "Depth - 10mm - 20mm"
+          ],
+          [
+            "Width / 2 - 10mm - 20mm",
+            "Depth - 10mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 20mm",
+            "Depth - 10mm"
+          ],
+          [
+            "-Width / 2 + 10mm",
+            "Depth - 10mm - 20mm"
+          ],
+          [
+            "-Width / 2 + 10mm",
+            "10mm + 20mm"
+          ]
+        ],
+        "start": "4mm",
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "600 × 400 × 12",
+      "values": {
+        "Depth": 400.0,
+        "Height": 12.0,
+        "Width": 600.0
+      }
+    },
+    {
+      "name": "800 × 500 × 15",
+      "values": {
+        "Depth": 500.0,
+        "Height": 15.0,
+        "Width": 800.0
+      }
+    },
+    {
+      "name": "900 × 600 × 15",
+      "values": {
+        "Depth": 600.0,
+        "Height": 15.0,
+        "Width": 900.0
+      }
+    },
+    {
+      "name": "1200 × 700 × 20",
+      "values": {
+        "Depth": 700.0,
+        "Height": 20.0,
+        "Width": 1200.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAABqklEQVR42u2au5WDMBAA6cyZ2nBED5c5UinUQeS6dMdxxmAb3gH67GpnNvfzzBOIX9MAAAAAAAAAAAAAAAAAAAAAAMA53G02F3vyoQ1+GhdcbybCKN+F+2KMRPgsbyTCtnzlEf4nX2UEd9kn/xLhpl2+PyK/iBCURjgrrzpCLHmVEWLLq4qQSl5FhNTyoiPkkhcZYZT3mdTnEdryEUrJP6YrGSH3shcVQYp8kQjS5LNGkCqfJYJ0+dcIkW+mB/mS5/tDEWI+UXA/PzrsvHc1EzmCm66/vM0Ig3o7XoDajDCeAudDhKBhT4i+RdYRIcFKMHw4tJwT2B3YHYigencYLvGHCJHuF7VF8H8rNkKA56tQLRH8dMj6WAGeL8OlR/Bh+R9dn+CLAKkR3uUTfYsgMUI2eYkRsstLilBMXkKE4vIlI4iRLxFBnHzOCGLlc0QQL58yghr5tQjHb6a72aMZJfLxIiiWPx+hAvnjESqS3/+A7YO87k+r90SoWH4rwmOql1+L8PU7Vxvy6yvBkPxmBCvyi+fN0zQAAAAAAAAAAAAAAAAAAAAAAHCOb3bMz3d3XAZWAAAAAElFTkSuQmCC"
+}
