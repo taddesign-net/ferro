@@ -69,6 +69,7 @@ python3 scripts/gen_mep_accessories.py --check    # bundled valves and dampers a
 python3 scripts/gen_doors_windows.py --check      # bundled doors and windows are current
 python3 scripts/gen_furniture.py --check          # bundled furniture is current
 python3 scripts/gen_casework.py --check           # bundled casework is current
+python3 scripts/gen_vn_pack.py --check            # the Vietnam pack (library/vn/) is current
 cargo test -p ferro-cli --test corpus             # after any bundled family geometry change
 scripts/ferro-check                               # FULL, not --quick, before handing off any bundled-content change
 python3 -I scripts/library_index.py --check   # after any change under library/

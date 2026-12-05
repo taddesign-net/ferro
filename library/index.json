@@ -1136,6 +1136,168 @@
       ],
       "uid": "6ec2dc73-1bef-8ec8-a745-d54622efe59b",
       "version": 2
+    },
+    {
+      "category": "doors",
+      "host": "wall",
+      "id": "vn/doors/double_swing_door",
+      "name": "VN Double Swing Door",
+      "pack": "vn",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAB9ElEQVR42u3dO47CMBSFYXZGdxcx/VSRZguRkFiAG3bAGlJSsQzW4omJLSeTF4+hiM9/LFCKNP6Uh21uwm5HCCGEkP+O1eatVu68P/rwLYgQuv/tz/7aNkkEqytfeWEEq51vvBsgnNstGYQA4NruVqoICcBUERJAOBGqiOCUEDLArW0JodFBGAIIIowBVhEuti8eQAhhHkAEYRlgjBBmDUUhrAMUjvAYQGguDpYKQ3gOoInD5oIQngPIW2OE4zYRXgGYQ7huEeFVgGIQ3gGYR9jQosq7APn+kOaT3ZrSlxLAEMH8wZ/8jxpA2iN8TqoAt7iYAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADANgBCyVOo/5IF6D9K5WLX5I4A6zXJa0BGqOJeTu8i2Nyr//IpIX0XSE8MSAPYwt4C4wCnDtBdExgJAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALBBAIuvyhMFaAn2drm31eKHQgEGEIs/fBYOkBGmSyAkAJYQZADmEKQAphDkAP4iSAL0ESpVgIxgCwVyhQOs3SIlAB5BKB4gItTzgyUBgP4kqtEFmEYQAxgjCAJkBKcLkBDSYxWSAAmhAzhs583SnzgORP+4r0eg2nlCCCHkk/kFSwCjglUnNeIAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 2200.0,
+          "name": "1200 × 2200",
+          "width": 1200.0
+        },
+        {
+          "height": 2200.0,
+          "name": "1400 × 2200",
+          "width": 1400.0
+        },
+        {
+          "height": 2400.0,
+          "name": "1600 × 2400",
+          "width": 1600.0
+        }
+      ],
+      "uid": "ccd42844-7192-8e20-99bd-072383542891",
+      "version": 1
+    },
+    {
+      "category": "doors",
+      "host": "wall",
+      "id": "vn/doors/single_door",
+      "name": "VN Single Door",
+      "pack": "vn",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAABrUlEQVR42u3dsW3DMBCFYW/mjkOod0UgKxAwoAHYZAPPoNJVxvAsDBlGoAg5sWTAhe/973oB9+kkERAkHg6EEEIIeU1ccMkF4eZPaUwuSSLU9r9+ShLBBZ98bntURXAhpinXEuGSZ0IGoQCUcx5VESrAoItQAT5y86KT0ABuuQQReoB7CBfbCGuANcKpR7i6o3kAIYS/AUQQ/gcoVZs3i/AYwDjCNgDDCNsBjCLsA+gR4hohCAAsEW6/CGNtXwdgPQlDOuejSAEsEVz6zCUIUBdLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACYA5i/JpAFK1T8PeD2A+pVAK8l7wIzgFSegIUw8BQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAN4IYH7ROWkCZIJjRgju+izC2wN0EE8gmAFol8Q+BGMA+xEMAuxDMAqwHcEwwDYE4wCPEQQAGkLUBWirxqgLcB9BDGCNIAjQI4gCNASvCzAjVIBz2a5Jccu+OgdDEt+xULZ5Qggh5PX5BphLommgZPQEAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 2200.0,
+          "name": "1000 × 2200",
+          "width": 1000.0
+        },
+        {
+          "height": 2200.0,
+          "name": "1100 × 2200",
+          "width": 1100.0
+        },
+        {
+          "height": 2400.0,
+          "name": "1000 × 2400",
+          "width": 1000.0
+        }
+      ],
+      "uid": "60ae0779-ab36-8386-97bd-5dbce6e8faa3",
+      "version": 1
+    },
+    {
+      "category": "doors",
+      "host": "wall",
+      "id": "vn/doors/sliding_door",
+      "name": "VN Aluminium Sliding Door",
+      "pack": "vn",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACAUlEQVR42u3dPY7CMBCGYW5G50NsT4W0V4i0EgdIszfYM6Sk4hicxWSZIBPyQwKJhOd7PytlinkUyx5HSjYbQgghhLybsA0xFKrFF3Xx8RB3URTByj/V408TIcQq7jsIYSsGUHYRjiIIoS7+fxrIIhiATYMbwq4GkEEwgHM9RBESgChCG0AQoQsghtAPYAhlD8LBG8IwgI0uwskXwjMA9whTAO4RSm8IUwESQuULYQ6AS4S5ADeE0D8dCgmAUYTcThReBThbsfkjvAfw+CQc8kN4F+BxOoTcEJYAyBphKYBsEZYEMIR9XghLA6RmOhOENQCGED7yzcNaANkgrAnQRrBD9wYgygDcrw6G8RV/1ADuEUL8rYcggN1xBgAAAAAAAAAAAAAAAAA+CqC69mrCAHYBAAAAAAAAAAAAAAAAAHrdYEk7DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPgG2IsDFKH5LowowBVhG47zERwBvIbgDGA+gkOAeQhOAaYjOAZoEIpxBOcAaZEcQpAAGEOQARhCkALoQ5ADeESQBEgI9k2QShEgtVBz2yhHAIaQtkySAO19Y6kLMB3BMcC0DsI5wHMEAYBxBBGAYQQhgH4EMYAugiBAG0EUICEIAzQIDcC3JsDtNVyIsn83tINWoT/ZEUIIIevlAs2GobDdrd3qAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 2200.0,
+          "name": "1800 × 2200",
+          "width": 1800.0
+        },
+        {
+          "height": 2200.0,
+          "name": "2000 × 2200",
+          "width": 2000.0
+        },
+        {
+          "height": 2400.0,
+          "name": "2000 × 2400",
+          "width": 2000.0
+        }
+      ],
+      "uid": "6f3338a2-879b-8a30-8254-0b29ff6216bb",
+      "version": 1
+    },
+    {
+      "category": "windows",
+      "host": "wall",
+      "id": "vn/windows/casement_window",
+      "name": "VN Aluminium Casement Window",
+      "pack": "vn",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACfUlEQVR42u3dTa6CMBQFYHfmrItgzojELZC8xAUweTtwDQzfyGWwlr5qi22xoAVM7D3nNtE4MKZfyq30j8OBwWAwGAzGtlBH9WfKEbXyWumzrs0rJIKt/tWUCyaC0p2GRlB6MCVEuJp3IAQLAIygXNU7VAQLUN0rbhF63SAhWICTqWaDieABusclsHA5tMIBhtcIWhjCM4CteIOCkAbweUA8wjwACMIywBQh0TuUjvAaQDjCewAhQi8L4X0Aj9AkENx9ZCscQCBCPoDvEWKES5kIawFuuWCKUJeIsB5gMN85lY+wHeA5JxSFsB0gnRhHhK/vIvcB8KmxuJawJ0CRCHsDFIfwCYBb8TnBgnwtwqcA4sT4xQifA5hHcAAaAGCaE8Y/0ZX+QQLwCJ37tV9TwACGxwwUMMCgFXYLIAABCEAAAhCAAAQgAAEIQAACEIAABCAAAYoBsIshelwAO5pvR/f9WmJAAF8Ac0CDDhDO9MVLZHrsXkBltAJxAIoAYU4ABKgyCUTmgA4dwH/mvQABCEAAAhCAAAQgAAEIQAACEIAABCAAAYoByBnZFQpQu51cHR5Afz82qclCkATQjlXuMxAEAbgzZSd7fV8hiAJYgyAOIBdBJMAcgj1zuMMAcAjtdMPzFEE0gO8dYoQ6ODEGAGAZocEAWEKAAUgjgAGkEOzCiCpaPyoawCN00dLJOjgdQjxAfO8wItQZCAIAtiEIAViPIAhgHYIwgHwEgQB5CEIB3kcQDPCM0CQQhAP4EYXwDOoQAQBgDuHsnmEBAZBGON8RYADSCGAAzwh2GgYKIEYAbAExgm8BJzSAEMFttIF9viHuwx0ZDAaDwdgz/gGFLflPUyxdsAAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 1400.0,
+          "name": "1200 × 1400",
+          "width": 1200.0
+        },
+        {
+          "height": 1600.0,
+          "name": "1400 × 1600",
+          "width": 1400.0
+        },
+        {
+          "height": 1800.0,
+          "name": "1600 × 1800",
+          "width": 1600.0
+        }
+      ],
+      "uid": "1b80226b-ec91-8e9f-b492-0d4a57e77bf1",
+      "version": 1
+    },
+    {
+      "category": "windows",
+      "host": "wall",
+      "id": "vn/windows/fixed_window",
+      "name": "VN Aluminium Fixed Window",
+      "pack": "vn",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACtUlEQVR42u3dPdKCMBAGYG9ml0PQWzHjFZxxhgOk8QacgdLqO4ZnycdPgKD8BAi62X03jaPVPgZIdpJwOiEQCAQCgdgT6qyeZTvLTd5cTGaUEYfQJp+bv7qJQmiSz2zqfasRjLrxBzBj6QtCUEYb0QjKvMomGKEBEIzQA1StMOkSArenwxDAG+HGGMATgcvlMA4gCGEaQAjC8CmgZxByngguQFInM41w4YjgAlzLlkpDeAeoLgRRPWEMoOoHW3tCXv4SFcI4gO4SZY8wDfCSgTAPIABhGWAJoRlBRIvgB+AipOWnbQgk55H+AEEQ6E2m1wEwRFgPwAxhG4BbRJtDyOgj7AHwQyDeE/YCRI8QAmAfwo9LraEA9iD8tN4cEiAEQvQAWxFsLcGwAPBBcEutTfJX8+AE4IuQ1RWoKvkHPwAfhMTcbfJMAeYRdPffswZwEbRUgB7BLasIA+gRCrkAVVOSewAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoAEyv7BMAkFqAIxHIAiRd4vpQBLIAzTruzK7lOw6BLEDabYQ9FoEsgB7sBj4OgRhAMQB4fQGBFsCzSrAYALwjXAIjkAJoTxRMP1ZyuzfGPCgCMQAXYW6XT4tQdGOFrQgEAeYR+sshDAJRgO8hEAb4DgJxgOMRIgCwDDffG6NehRANwBqE1EFQC/WEqADawVJIhOgA1owTfBAiBAiLECmAH0LmgRAxgM+NUS0iRA+wF4EFwB4ENgB+CM0BCUMERgDrEAr7DTOAFmH8uf+JwBJgCSF1ENgCzCP0p1SzBvBBYA+whEDqAIVfIIjoAXMIogAswpPdXGDbPFLLBXARpgAS7gDvPcEFuMp7v5m2APdmZYrMN9zZ+aHodxxKTR6BQCAQiHDxD1ZkRblxEPdbAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 600.0,
+          "name": "600 × 600",
+          "width": 600.0
+        },
+        {
+          "height": 1200.0,
+          "name": "1200 × 1200",
+          "width": 1200.0
+        },
+        {
+          "height": 1800.0,
+          "name": "1600 × 1800",
+          "width": 1600.0
+        }
+      ],
+      "uid": "885a89c7-994b-8c8d-87fd-03c2ce1ca35b",
+      "version": 1
+    },
+    {
+      "category": "windows",
+      "host": "wall",
+      "id": "vn/windows/sliding_window",
+      "name": "VN Aluminium Sliding Window",
+      "pack": "vn",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACiklEQVR42u3dva2DMBQF4GxG5yFen8pSVkB6EgPQvA0yAyVVxmAWP/4cwPwEHEjwPeekSaSkuJ+A+BowlwvDMAzDML5RkTIqRi0+Los3ibkaSISq/Kt51K87IoKKtakIkiFCriIYgNQUJjXNbgCI0AAUuAh2C8hQERqAqmxQBAtwq8vWeAgdQLUFaDyEPkBVNhyCCzBGaD5ZhEf5ThTCFAAUwhwADMISAATCKwDxCGsAuqGyi3AfIsSiAaYRrkOE8JrpbQACEbYDCEPwAxCE4A8gBOE9AAEI7wPYlkkN2qlgEPYCsAwWIR0gnHi+eT+AwkEowkDYFyBAhP0BAkM4BiAghOMA1iJ8uY88FmAa4VSzjMcDNN/QZ0X4DEA3QJpG+OIR4XMAcwhV8T/lCwJgGuHX/FVnplAAXARVlg8H0CCouoeEBSjaX50IQD/7elCA/oCFAAQgAAEIQAACEIAABAACyDwbIjEA8N0gAQhAAAIQgAAEIAABCEAAAhwNkNXNNzBASgACEIAABCAAAQhAAAIgXyfIbvBMABobQHmfGxYCoN9ACBxAt4ejzBshbIBI5aq9btsXIWiAliF3b4DegiAAoNkZfBGEAPgjCALwQxAGsIQwfUOFQIBtCEIB1iMIBrAIw+UxXAThAGOE1EEAAHARigGCfo4kRQMsIcz/QwgDmENI2uVy9KY2KlCAaYRqZYh2JYDVCAED7IMQOECLkLsIyWoEAQDdjIJ7TFiDIATAH0EQwDyCXUwtlQ+wHUEgwDYEoQB9hGwRQTBAh6AXEIQDjBG6NanbVSblA7xCgACYRwACmEPIkADGCGBbwBgBFKDfTNtd4Ib7pLvnLDP00w6jC8MwDMMwvvkHsVxKAa1QI+cAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 1200.0,
+          "name": "1200 × 1200",
+          "width": 1200.0
+        },
+        {
+          "height": 1400.0,
+          "name": "1400 × 1400",
+          "width": 1400.0
+        },
+        {
+          "height": 1600.0,
+          "name": "1600 × 1600",
+          "width": 1600.0
+        }
+      ],
+      "uid": "ec4dca4d-ad54-8d58-9c1a-8725903eddbf",
+      "version": 1
     }
   ],
   "packs": [
@@ -1144,6 +1306,17 @@
       "licence": "CC0-1.0",
       "name": "Ferro Standard",
       "standards": [],
+      "version": 1
+    },
+    {
+      "id": "vn",
+      "licence": "CC0-1.0",
+      "name": "Ferro Vietnam",
+      "standards": [
+        "QCVN 06:2022/BXD",
+        "QCVN 10:2024/BXD",
+        "TCVN 9366-2:2012"
+      ],
       "version": 1
     }
   ]

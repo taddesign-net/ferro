@@ -1252,3 +1252,96 @@ fn bundled_sliding_door_draws_an_arrow_along_the_moving_leafs_track() {
         }
     }
 }
+
+#[test]
+fn vn_pack_types_meet_the_standards_their_family_names() {
+    let standard = |name: &str| {
+        BUILTIN_DOORS_WINDOWS
+            .iter()
+            .find(|f| f.1 == name)
+            .map(|f| builtin(f.2).expect("standard family").family)
+            .expect(name)
+    };
+    for (_, file, text) in BUILTIN_VN_PACK {
+        let name = if file == "single_door" {
+            "basic_door"
+        } else {
+            file
+        };
+        let pkg = builtin(text).unwrap_or_else(|| panic!("{name} parses"));
+        let def = &pkg.family;
+        def.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        assert!(!def.standards.is_empty(), "{name} names a standard");
+        let base = standard(name);
+        assert_ne!(def.uid, base.uid, "{name}: its own uid");
+        assert_eq!(
+            (&def.forms, &def.symbolic_lines, &def.host_cut, def.category),
+            (
+                &base.forms,
+                &base.symbolic_lines,
+                &base.host_cut,
+                base.category
+            ),
+            "{name}: the standard family's geometry"
+        );
+        let door = def.category == Category::Doors;
+        for t in &pkg.types {
+            let what = format!("{} {}", def.name, t.name);
+            let inputs = catalog_inputs(def, t);
+            let mm = |n: &str| {
+                let p = def.parameter(n).expect(n);
+                let v = t.values.get(n).or(p.default.as_ref()).expect("a value");
+                value_of(p, v).ok().and_then(|e| e.mm()).expect("a length")
+            };
+            let (w, h) = (mm("Width"), mm("Height"));
+            let frame = 50.0_f64.min(w / 4.0).min(h / 4.0);
+            let clear_height = h - frame;
+            // Clear width with the leaves open (QCVN 06 §3.2.9): a swing leaf at 90°
+            // takes its thickness, a sliding leaf covers the other half less the lap.
+            let clear_width = match name {
+                "basic_door" => w - 2.0 * frame - mm("Leaf thickness"),
+                "double_swing_door" => w - 2.0 * frame - 2.0 * mm("Leaf thickness"),
+                "sliding_door" => (w - 2.0 * frame) / 2.0 - 25.0_f64.min(w / 20.0),
+                _ => 0.0,
+            };
+            for s in &def.standards {
+                let ok = match (s.as_str(), door) {
+                    ("QCVN 06:2022/BXD", true) => clear_width >= 800.0 && clear_height >= 1900.0,
+                    ("QCVN 10:2024/BXD", true) => clear_width >= 800.0,
+                    ("TCVN 9366-2:2012", true) => w <= 2000.0 && h <= 2400.0,
+                    ("TCVN 9366-2:2012", false) => {
+                        w <= 1600.0 && h <= 1800.0 && 2.0 * (w + h) <= 8800.0
+                    }
+                    other => panic!("{what}: no check for {other:?}"),
+                };
+                assert!(ok, "{what}: {s} (clear {clear_width} × {clear_height})");
+            }
+            for detail in [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine] {
+                let r = regenerate_family(def, &inputs, detail, None)
+                    .unwrap_or_else(|e| panic!("{what} {detail:?}: {e:?}"));
+                assert!(r.body.is_closed(), "{what} {detail:?}");
+                r.body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{what} {detail:?}: {e:?}"));
+                let c = r.cut.expect("host cut");
+                assert!(
+                    tol::eq_len(c.x1 - c.x0, w) && tol::eq_len(c.z1 - c.z0, h),
+                    "{what}: the opening is Width × Height"
+                );
+            }
+        }
+        if name == "basic_door" {
+            let entrance = pkg.types.iter().any(|t| {
+                let w = value_of(def.parameter("Width").unwrap(), &t.values["Width"])
+                    .ok()
+                    .and_then(|e| e.mm())
+                    .unwrap();
+                w - 100.0 - 40.0 >= 900.0
+            });
+            assert!(
+                entrance,
+                "a type for an accessible entrance (QCVN 10 §2.3.1)"
+            );
+        }
+    }
+}
