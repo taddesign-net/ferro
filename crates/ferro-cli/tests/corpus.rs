@@ -419,6 +419,31 @@ fn edge_cleanup_oracles() {
         (2.into(), 2.into()),
         "{s}"
     );
+    // The fingerprint keeps counts; the saved body names the edges.
+    let saved = dir.join("edge-cleanup.fro.json");
+    let o = cli(&[
+        "run",
+        corpus().join("edge-cleanup.json").to_str().unwrap(),
+        "--out",
+        saved.to_str().unwrap(),
+    ]);
+    assert!(o.status.success(), "{}", out(&o));
+    let model: Value = serde_json::from_slice(&std::fs::read(&saved).unwrap()).unwrap();
+    let body = model["elements"]
+        .as_array()
+        .and_then(|v| v.iter().find(|e| e["name"] == "Split box"))
+        .map(|e| e["body"]["body"].clone())
+        .unwrap_or(Value::Null);
+    let ids = |key: &str| -> Vec<u64> {
+        let mut v: Vec<u64> = body[key]
+            .as_array()
+            .map(|a| a.iter().filter_map(Value::as_u64).collect())
+            .unwrap_or_default();
+        v.sort_unstable();
+        v
+    };
+    assert_eq!(ids("soft_edges"), [49, 54], "{body}");
+    assert_eq!(ids("hidden_edges"), [50, 99], "{body}");
     // The same box without its bottom, given a face again: closed, 2 m³,
     // the new face 2 m² facing down.
     let o = el("2");
