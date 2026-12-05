@@ -57,6 +57,24 @@ def circle(cx, cy, r):
     ]
 
 
+def cup_wall(name, cy, ri, ro, z0, z1, levels, material):
+    """The wall of a round cup about (0, `cy`), from radius `ri` to `ro`:
+    an annulus with a 1 mm slit at the back (-y) so it is one profile loop."""
+    ko, ki = times(K45, ro), times(K45, ri)
+    return form(name, [
+        {"at": ["0.5mm", minus(cy, ro)], "through": [ko, minus(cy, ko)]},
+        {"at": [ro, cy], "through": [ko, plus(cy, ko)]},
+        {"at": ["0mm", plus(cy, ro)], "through": [minus(0.0, ko), plus(cy, ko)]},
+        {"at": [minus(0.0, ro), cy], "through": [minus(0.0, ko), minus(cy, ko)]},
+        ["-0.5mm", minus(cy, ro)],
+        {"at": ["-0.5mm", minus(cy, ri)], "through": [minus(0.0, ki), minus(cy, ki)]},
+        {"at": [minus(0.0, ri), cy], "through": [minus(0.0, ki), plus(cy, ki)]},
+        {"at": ["0mm", plus(cy, ri)], "through": [ki, plus(cy, ki)]},
+        {"at": [ri, cy], "through": [ki, minus(cy, ki)]},
+        ["0.5mm", minus(cy, ri)],
+    ], z0, z1, levels, material)
+
+
 def cone(name, cy, r0, r1, z0, z1, levels, material):
     """A frustum about (0, `cy`): radius `r0` at `z0`, `r1` at `z1`."""
     return {"name": name, "kind": "blend", "normal": "z", "profile": circle(0.0, cy, r0),
@@ -154,8 +172,7 @@ def tumbler():
         disc("body", 0.0, CY, RAD, 0.0, H, COARSE, MAT),
         disc("base", 0.0, CY, RAD, 0.0, "6mm", MEDIUM_FINE, MAT),
         disc("cup", 0.0, CY, RAD, "7mm", H, MEDIUM, MAT),
-        disc("wall", 0.0, CY, f"{RAD} - 2mm", "7mm", f"{H} - 11mm", FINE, MAT),
-        disc("rim", 0.0, CY, RAD, f"{H} - 10mm", H, FINE, MAT),
+        cup_wall("wall", CY, f"{RAD} - 3mm", RAD, "7mm", H, FINE, MAT),
     ]
     return package("tumbler", "Toothbrush Tumbler", ((55, 100), (80, 140)), (75, 110), forms,
                    [(70, 100), (75, 110), (80, 120)])
@@ -299,6 +316,10 @@ def valet_stand():
               MAT),
         box("tray", "-0.3 * Width", "0.3 * Width", f"{cy} + 21mm", f"{cy} + 141mm", "0.75 * Height",
             "0.75 * Height + 20mm", FINE, MAT),
+        box("tray_bracket", "-10mm", "10mm", f"{cy} + 21mm", f"{cy} + 121mm", "0.75 * Height - 40mm",
+            "0.75 * Height - 1mm", FINE, MAT),
+        box("trouser_bar_bracket", "-10mm", "10mm", f"{cy} + 21mm", f"{cy} + 45mm", "0.55 * Height - 50mm",
+            "0.55 * Height - 13mm", FINE, MAT),
     ]
     return package("valet_stand", "Valet Stand", ((350, 600), (300, 500), (1000, 1300)), (480, 400, 1150),
                    forms, [(450, 350, 1100), (480, 400, 1150), (520, 400, 1200)])
@@ -316,10 +337,6 @@ def patio_umbrella():
     ]
     for k in range(8):
         forms.append(radial_bar(f"rib_{k + 1}", 0.0, CY, "30mm", f"{RAD} - 20mm", "6mm", 45 * k + 22.5,
-        box("tray_bracket", "-10mm", "10mm", f"{cy} + 21mm", f"{cy} + 121mm", "0.75 * Height - 40mm",
-            "0.75 * Height - 1mm", FINE, MAT),
-        box("trouser_bar_bracket", "-10mm", "10mm", f"{cy} + 21mm", f"{cy} + 45mm", "0.55 * Height - 50mm",
-            "0.55 * Height - 13mm", FINE, MAT),
                                 f"{c0} - 14mm", f"{c0} - 4mm", FINE, FRAME))
     return package("patio_umbrella", "Patio Umbrella", ((1500, 3500), (2000, 3000)), (2700, 2450), forms,
                    [(2000, 2300), (2500, 2400), (2700, 2450), (3000, 2500)])
