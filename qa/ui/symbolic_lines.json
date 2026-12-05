@@ -27,6 +27,14 @@
    "n": 3
   },
   {
+   "do": "click_label",
+   "label": "Navigate"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
    "do": "click_registry",
    "id": "zoom_extents"
   },
@@ -66,6 +74,14 @@
    "n": 3
   },
   {
+   "do": "click_label",
+   "label": "Navigate"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
    "do": "click_registry",
    "id": "zoom_extents"
   },
@@ -99,6 +115,14 @@
   {
    "do": "click_registry",
    "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_label",
+   "label": "Navigate"
   },
   {
    "do": "wait_frames",
@@ -190,6 +214,14 @@
    "n": 3
   },
   {
+   "do": "click_label",
+   "label": "Navigate"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
    "do": "click_registry",
    "id": "zoom_extents"
   },
@@ -239,6 +271,14 @@
   {
    "do": "click_registry",
    "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_label",
+   "label": "Navigate"
   },
   {
    "do": "wait_frames",

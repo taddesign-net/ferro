@@ -8,6 +8,7 @@ import json, sys
 PICK = [float(sys.argv[2]), float(sys.argv[3])] if len(sys.argv) > 3 else None
 def W(n=6): return {"do": "wait_frames", "n": n}
 def fit(): return [{"do": "click_registry", "id": "tab:view"}, W(3),
+                  {"do": "click_label", "label": "Navigate"}, W(3),
                   {"do": "click_registry", "id": "zoom_extents"}, W(10),
                   {"do": "key", "name": "Escape"}, W(3)]
 S = [{"do": "resize", "size": [1440, 900]}, {"do": "open", "path": "fixtures/symbolic_lines.fro"},
