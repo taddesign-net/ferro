@@ -3577,6 +3577,7 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("relinquish_elements", WORKSHARING_GAP),
     ("request_elements", WORKSHARING_GAP),
     ("set_editing_request", WORKSHARING_GAP),
+    ("compact_central", WORKSHARING_GAP),
 ];
 
 #[cfg(test)]
