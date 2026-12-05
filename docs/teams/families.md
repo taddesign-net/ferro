@@ -58,6 +58,8 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 
 - M7-7.12.35: ADR 0039 §6 puts small objects on a `face` host so they sit on a table top. Placing one on a table's top face works, but `generate.rs` regenerates family instances in document order against the host's stored body, so a face-hosted instance on another family instance follows a move of the table one regeneration late (the next transaction catches up). A placement-only test passes; only a test that moves the host shows it. The tabletop objects are level families with an Offset until bim-model regenerates hosts first; test a host kind by moving its host, not only by placing on it.
 
+- M7-7.12.39: the benches' stretcher ran 1 mm clear of the side frames in x, but the frames are open at y = Depth / 2 below the seat rail, so it joined nothing and floated. `validate_solid` and the flex test only catch parts that touch; a part that touches nothing passes. When a part is meant to join another, check the neighbour is there over the part's whole end face (y and z as well as x), and look at the fine preview.
+
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.
 - [interop](interop.md): `.ffa`, the Revit family operation, IFC type objects.
