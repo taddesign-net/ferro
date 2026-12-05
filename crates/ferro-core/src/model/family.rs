@@ -62,7 +62,7 @@ pub mod codes {
     pub const INVALID_DEFINITION: &str = "ferro.family.invalid_definition";
     /// A hosted family placed without its host.
     pub const HOST_REQUIRED: &str = "ferro.family.host_required";
-    /// A host of a category the family does not accept.
+    /// A host the family does not accept: wrong category, no planar face, or a hosting cycle.
     pub const WRONG_HOST: &str = "ferro.family.wrong_host";
     /// A host that is gone: the instance falls back or is orphaned.
     pub const HOST_LOST: &str = "ferro.family.host_lost";

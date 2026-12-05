@@ -2366,6 +2366,8 @@ The `FamilyInstance` body (ADR 0013 §4): one placement of a family type (Revit 
 - fn `instance_body_at` — The body of instance `e` at `detail`, placed in the model, with hosts
 - fn `varies_by_detail` — Whether instance `e`'s family shows different forms at different
 - fn `hosts_any` — `true` when one of `ids` hosts a family instance by reference (face and
+- fn `host_order` — The regeneration order of `instances`: indices into it, every host
+- fn `would_host_cycle` — `true` when hosting `instance` on `host` would make a hosting cycle:
 - fn `is_wall_hosted` — `true` for an instance of a wall-hosted family.
 
 ### `ferro_core::model::family_type`
