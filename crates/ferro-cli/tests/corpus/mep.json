@@ -1,0 +1,49 @@
+[
+  {"id": "l1", "tool": "create_level", "args": {"name": "Ground", "elevation": 0}},
+  {"id": "ff", "tool": "load_family", "args": {"family": {
+    "family": {
+      "uid": "01934d2c-0000-7000-8000-0000000c0f01",
+      "name": "Corpus fixture", "category": "generic_models", "host": "level", "version": 1,
+      "parameters": [{"name": "Outlet", "key": "ferro.mep.diameter", "scope": "type", "data_type": {"quantity": "length"}, "default": 50}],
+      "forms": [{"name": "bowl", "kind": "extrusion", "normal": "z", "profile": [[-200, -200], [200, -200], [200, 200], [-200, 200]], "start": 100, "end": 500}],
+      "mep": {"connectors": [{"name": "outlet", "domain": "piping", "shape": "round", "origin": [0, 0, 0], "direction": "-z", "size": {"diameter": "Outlet"}, "flow": "out", "classification": "sanitary"}]}
+    },
+    "types": [{"name": "Standard"}]}}},
+  {"id": "fa", "tool": "load_family", "args": {"family": {
+    "family": {
+      "uid": "01934d2c-0000-7000-8000-0000000c0f02",
+      "name": "Corpus air terminal", "category": "generic_models", "host": "level", "version": 1,
+      "parameters": [{"name": "Neck", "key": "ferro.mep.diameter", "scope": "type", "data_type": {"quantity": "length"}, "default": 200}],
+      "forms": [{"name": "face", "kind": "extrusion", "normal": "z", "profile": [[-300, -300], [300, -300], [300, 300], [-300, 300]], "start": -50, "end": 0}],
+      "mep": {"connectors": [{"name": "neck", "domain": "duct", "shape": "round", "origin": [0, 0, 0], "direction": "z", "size": {"diameter": "Neck"}, "flow": "in", "classification": "supply_air"}]}
+    },
+    "types": [{"name": "Standard"}]}}},
+  {"id": "sink", "tool": "place_family_instance", "args": {"type": {"$ref": "ff.result.types.0"}, "point": [0, 0, 0], "level": {"$ref": "l1.result.element"}, "name": "Sink"}},
+  {"id": "wc", "tool": "place_family_instance", "args": {"type": {"$ref": "ff.result.types.0"}, "point": [3000, 0, 0], "level": {"$ref": "l1.result.element"}, "name": "WC"}},
+  {"id": "at1", "tool": "place_family_instance", "args": {"type": {"$ref": "fa.result.types.0"}, "point": [0, 8000, 2800], "level": {"$ref": "l1.result.element"}, "name": "Terminal 1"}},
+  {"id": "at2", "tool": "place_family_instance", "args": {"type": {"$ref": "fa.result.types.0"}, "point": [4000, 8000, 2800], "level": {"$ref": "l1.result.element"}, "name": "Terminal 2"}},
+
+  {"id": "san", "tool": "create_mep_system_type", "args": {"name": "Sanitary", "classification": "sanitary"}},
+  {"id": "sa", "tool": "create_mep_system_type", "args": {"name": "Supply Air", "classification": "supply_air"}},
+
+  {"id": "p1", "tool": "create_pipe", "args": {"level": {"$ref": "l1.result.element"}, "points": [[0, 0, 0], [0, 0, -1000], [3000, 0, -1000], [3000, 0, 0]], "size": {"diameter": 50}, "start": {"element": {"$ref": "sink.result.element"}}, "end": {"element": {"$ref": "wc.result.element"}}, "system_type": {"$ref": "san.result.element"}}},
+  {"id": "p2", "tool": "create_pipe", "args": {"level": {"$ref": "l1.result.element"}, "points": [[1500, 2000, -1000], [1500, 0, -1000]], "size": {"diameter": 50}, "end": {"element": {"$ref": "p1.result.curves.1"}}, "name": "Branch"}},
+  {"id": "p3", "tool": "create_pipe", "args": {"level": {"$ref": "l1.result.element"}, "points": [[1500, 2000, -1000], [1500, 4000, -1000]], "size": {"diameter": 32}, "start": {"element": {"$ref": "p2.result.curves.0"}, "connector": 0}, "name": "Reduced"}},
+  {"id": "p4", "tool": "create_pipe", "args": {"level": {"$ref": "l1.result.element"}, "points": [[0, 12000, -500], [2000, 12000, -500], [2866.025403784439, 12500, -500], [3124.8444488869595, 13465.925826289069, -500]], "size": {"diameter": 50}, "name": "Turns 30 and 45"}},
+  {"id": "p5", "tool": "create_pipe", "args": {"level": {"$ref": "l1.result.element"}, "points": [[0, 16000, -300], [4000, 16000, -300]], "size": {"diameter": 47}, "slope": "1%", "name": "Sloped"}},
+
+  {"id": "d1", "tool": "create_duct", "args": {"level": {"$ref": "l1.result.element"}, "points": [[0, 8000, 2800], [0, 8000, 3200], [4000, 8000, 3200], [4000, 8000, 2800]], "size": {"diameter": 200}, "start": {"element": {"$ref": "at1.result.element"}}, "end": {"element": {"$ref": "at2.result.element"}}, "system_type": {"$ref": "sa.result.element"}}},
+  {"id": "d2", "tool": "create_duct", "args": {"level": {"$ref": "l1.result.element"}, "points": [[2000, 10000, 3200], [2000, 8000, 3200]], "size": {"diameter": 200}, "end": {"element": {"$ref": "d1.result.curves.1"}}, "name": "Main"}},
+  {"id": "d3", "tool": "create_duct", "args": {"level": {"$ref": "l1.result.element"}, "points": [[2000, 10000, 3200], [2000, 12000, 3200]], "size": {"diameter": 315}, "start": {"element": {"$ref": "d2.result.curves.0"}, "connector": 0}, "name": "Main upsized"}},
+
+  {"id": "t1", "tool": "create_cable_tray", "args": {"level": {"$ref": "l1.result.element"}, "points": [[0, 20000, 3000], [6000, 20000, 3000], [6000, 24000, 3000]], "size": {"width": 300, "height": 100}, "name": "Tray"}},
+  {"id": "t2", "tool": "create_cable_tray", "args": {"level": {"$ref": "l1.result.element"}, "points": [[3000, 22000, 3000], [3000, 20000, 3000]], "size": {"width": 300, "height": 100}, "end": {"element": {"$ref": "t1.result.curves.0"}}, "name": "Tray branch"}},
+
+  {"id": "far", "tool": "create_duct", "args": {"level": {"$ref": "l1.result.element"}, "points": [[5000000, 5000000, 3000], [5003000, 5000000, 3000], [5003000, 5004000, 3000]], "size": {"diameter": 250}, "name": "5 km duct"}},
+
+  {"id": "sys1", "tool": "create_mep_system", "args": {"system_type": {"$ref": "san.result.element"}, "elements": [{"$ref": "sink.result.element"}, {"$ref": "wc.result.element"}]}},
+  {"id": "sys2", "tool": "create_mep_system", "args": {"system_type": {"$ref": "sa.result.element"}, "elements": [{"$ref": "at1.result.element"}, {"$ref": "at2.result.element"}], "name": "Supply 1"}},
+
+  {"tool": "create_mep_caps", "args": {"elements": [{"$ref": "p3.result.curves.0"}, {"$ref": "t1.result.curves.1"}]}},
+  {"tool": "regenerate_mep_fittings", "args": {"elements": [{"$ref": "p4.result.curves.0"}, {"$ref": "p4.result.curves.1"}, {"$ref": "p4.result.curves.2"}]}}
+]
