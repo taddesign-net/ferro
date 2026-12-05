@@ -76,7 +76,21 @@ nhiên, M7-15.2.18).
 
 **Khuyến nghị:** **A**: giữ nguyên tắc "không trộn âm thầm" của ADR 0020.
 **Độ khó đổi:** 🟠 (đổi sau được, nhưng thay đổi hành vi người dùng đã quen)
-**TaD trả lời:** ☐ A ☐ B ☐ C · ghi chú:
+**TaD trả lời:** ☑ A ☐ B ☐ C · ghi chú: chọn A (2026-12-05, qua Brain); ghi vào ADR 0020 §4.4, giao interop M7-15.2.18
+
+### Q-I7. Central xóa dữ liệu cũ để tiết kiệm dung lượng 🟠
+
+**Bối cảnh:** TaD muốn central xóa được dữ liệu cũ, đặt số lượng giữ lại cho từng dự án khi tạo. Bản nháp: ADR 0020 §13 (đề xuất).
+
+| Câu hỏi | Khuyến nghị | Phương án khác |
+|---|---|---|
+| Đơn vị đếm | Số lần nén (compaction) giữ lại | Số change set giữ lại (có thể cắt đôi một lần nén) |
+| Mặc định | 10 lần nén (khoảng 1.000 lần đồng bộ) | Giữ tất cả |
+| Máy chưa đồng bộ từ lâu (dữ liệu nó cần đã bị xóa) | Vẫn đồng bộ được, so với ảnh chụp của chính nó; không mất việc | Từ chối, phải tạo local copy mới |
+| Đặt ở hộp thoại nào | Save as Central (lúc tạo central) | Hộp thoại New Project (lưu trong file cho tới khi tạo central) |
+| Lịch sử / blame của phần đã xóa | Hiện "Đã lưu trữ và xóa (tới change set n)" | |
+
+**TaD trả lời:** ☐ theo khuyến nghị · ghi chú:
 
 ---
 

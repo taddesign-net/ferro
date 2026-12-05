@@ -263,6 +263,13 @@ a central from a folder to a server without losing history.
    6. relinquish as asked (Revit's checkboxes: borrowed elements, user
       worksets, standards, view, family worksets; all on by default);
    7. release `sync.lock`; the new state becomes the sync base.
+   *Note (director, 2026-12-05, decision book Q-I6 rule A; TREE M7-15.2.18):*
+   a delete on one side and, on the other, a new element or relationship row
+   that references the deleted element (hosted, joined, tagged) is a conflict
+   of step 3, like an edit on what they deleted. The sync stops with
+   `ferro.worksharing.sync_conflict` and lists the new reference's path;
+   *mine* keeps the deleted element, *theirs* drops the new reference. Never
+   a silent cascade delete or a silent restore.
    Steps 2–5 are all or nothing: a failure leaves the central and the
    local copy as they were. The local undo stack is cleared after a sync
    (Revit does the same); the journal keeps everything.
@@ -444,6 +451,85 @@ Two points bim-model raised while building the §3.4 seam (M7-15.2.1):
    a stable string (05 §5.6), its own key beside the element, row and
    workset keys of §3.1. Delivered as a bim-model
    follow-up of M7-15.2.1.
+
+### 13. Amendment 2 (PROPOSED 2026-12-05, coordinator for the director): central retention
+
+Status: **proposed**, waiting for the director. The choices marked
+*recommended* are the coordinator's. Until it is accepted, §4.8's
+option B note stands: `compact_central` never deletes.
+
+The director wants a central to be able to delete old data to save space,
+with a count chosen per project when the central is created.
+
+1. **Setting.** `retain_compactions` in `central.json`, a stable string
+   (05 §5.6): the number of past compactions whose archived data is kept.
+   - One compaction's archive is one *generation*: the base it archived and
+     the change sets between that base and the next one.
+   - Values:
+     - `null`: keep everything (today's behaviour);
+     - `0`: keep no archive (only the live base and the change sets after it);
+     - `n`: keep the newest `n` generations.
+   - Unit: *recommended*, compactions (generations). The other option,
+     a count of change sets, would cut a generation in two and leave an
+     archived base with half its sets.
+   - Default for a new central: *recommended* `10`. With the auto-compaction
+     every 100 change sets (`COMPACT_AFTER`), that keeps about the last
+     1,000 syncs of history.
+   - A central created before this amendment reads as `null`.
+2. **Where it is stored.** `create_central {path, central,
+   retain_compactions?}` writes it to `central.json`.
+   - `central.json` also gains `removed_through` (a seq, or `null`): the
+     newest change set seq whose file was deleted.
+   - `CENTRAL_FORMAT_VERSION` goes from 1 to 2. A version 1 central opens,
+     and the next write of `central.json` adds both keys as `null`. A
+     reader that only knows version 1 refuses a version 2 central with
+     `ferro.worksharing.invalid_central`, so an old app can never drop the
+     setting when it rewrites `base_seq`.
+   - Changing the setting after creation is not part of this amendment.
+3. **When data is deleted.** Only in an explicit `compact_central`, never
+   in a sync's auto-compaction.
+   - It runs under `sync.lock`, after archiving. It deletes the oldest
+     generations of `archive/` beyond `retain_compactions`.
+   - Order: write `removed_through` to `central.json` first (atomic
+     rename), then delete the files. A crash then leaves files that are
+     already marked removed and nothing that is still referenced; the next
+     `compact_central` finishes the deletion.
+   - `compact_central` reports `removed: {change_sets, bases}` beside what
+     it archived.
+4. **A local copy last synced before `removed_through`.** Its change sets
+   to pull are gone.
+   - *Recommended:* the sync builds *theirs* from the copy's own sync base:
+     `diff(sync base, current central state)`, where the central state is
+     the live base plus its change sets. It then runs step 3 as usual; the
+     conflict list shows the author as "archived and removed". No local
+     work is lost, and no new failure code is needed.
+   - Other option: refuse with a new code
+     `ferro.worksharing.archive_removed`, so the user makes a new local
+     copy and loses unsynced edits unless they export them first.
+5. **History and blame (§6).** When an element's history reaches back past
+   `removed_through`:
+   - `get_element_history` ends with one row
+     `{"archived_and_removed": {"through_seq": n}}` in place of the
+     deleted change sets;
+   - `get_blame` gives a path whose last setter was deleted as
+     `{"path": …, "archived_and_removed": {"through_seq": n}}`.
+   - The app shows both as "Archived and removed (through change set n)".
+   - `archived_and_removed` and `through_seq` are stable strings.
+6. **App.** The dialog that creates the central (*Save as Central*,
+   M7-15.2.8) asks for the count. It offers "Keep all" or a number,
+   with 10 preset.
+   - If the director means the File > New Project dialog, the value has to
+     live in the document until a central exists. That would be a new
+     project-settings key in `.fro`, which can join the unreleased format
+     13, and `create_central` would copy it. That is the other option for
+     this point.
+7. **Owners.**
+   - interop: `ferro-worksharing` (central.json v2, the deletion, the
+     old-copy sync, the history and blame rows).
+   - ai-agents: the `create_central` parameter, the `compact_central`
+     result and description, `gen_python`.
+   - app-ui: the dialog field and the history panel row.
+   - TREE M7-15.2.20–.22.
 
 ## Alternatives considered
 
