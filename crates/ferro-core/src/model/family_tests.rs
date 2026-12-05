@@ -716,6 +716,66 @@ fn bundled_cabinets_take_one_door_below_600_wide_and_two_from_600() {
     }
 }
 
+/// Counts the forms of `def` shown at `detail` for `inputs`: those of the
+/// level whose `visible` parameter (if any) regenerates to yes.
+fn visible_forms(def: &FamilyDefinition, inputs: &FamilyInputs, detail: DetailLevel) -> usize {
+    let r = regenerate_family(def, inputs, detail, None)
+        .unwrap_or_else(|e| panic!("{}: {e:?}", def.name));
+    r.body
+        .validate_solid()
+        .unwrap_or_else(|e| panic!("{}: {e:?}", def.name));
+    def.forms
+        .iter()
+        .filter(|f| f.detail.is_empty() || f.detail.contains(&detail))
+        .filter(|f| match &f.visible {
+            Some(v) => matches!(r.values.get(v), Some(Evaluated::Bool(true))),
+            None => true,
+        })
+        .count()
+}
+
+/// Asserts that `key` of the compiled-in furniture family `name`, with the
+/// other sizes at their defaults, shows `step` more fine forms from each of
+/// `thresholds` (mm) on, within `tol::VERTEX_TOL`, and the same count between.
+fn assert_count_thresholds(name: &str, key: &str, thresholds: [f64; 2], step: usize) {
+    let text = BUILTIN_FURNITURE
+        .iter()
+        .find(|(n, _)| *n == name)
+        .unwrap_or_else(|| panic!("{name} is compiled in"))
+        .1;
+    let def = builtin(text).expect("family parses").family;
+    let count = |mm: f64| visible_forms(&def, &with_type(key, mm), DetailLevel::Fine);
+    let p = def.parameter_by_key(key).expect("size parameter");
+    let bound = |v: &Option<FamilyValue>| match v {
+        Some(FamilyValue::Number(n)) => *n,
+        _ => panic!("{name}: {key} bounds"),
+    };
+    let lo_count = count(bound(&p.min));
+    for (k, t) in thresholds.into_iter().enumerate() {
+        let below = lo_count + k * step;
+        let from = below + step;
+        for mm in [t - 1.0, t - 2.0 * tol::VERTEX_TOL] {
+            assert_eq!(count(mm), below, "{name} {key} {mm}: below {t}");
+        }
+        for mm in [t - tol::VERTEX_TOL / 2.0, t, t + tol::VERTEX_TOL / 2.0, t + 1.0] {
+            assert_eq!(count(mm), from, "{name} {key} {mm}: from {t}");
+        }
+    }
+    assert_eq!(count(bound(&p.max)), lo_count + 2 * step, "{name} {key} max");
+}
+
+#[test]
+fn bundled_cube_storage_and_file_cabinets_add_columns_rows_and_drawers_at_their_thresholds() {
+    // A column: a divider, two shelves (three rows at the default Height) and a bin.
+    assert_count_thresholds("cube_storage", "ferro.family.width", [950.0, 1330.0], 4);
+    // A row: one shelf in each of the three columns at the default Width.
+    assert_count_thresholds("cube_storage", "ferro.family.height", [950.0, 1330.0], 3);
+    // A drawer: its front, handle and label holder.
+    for name in ["file_cabinet", "lateral_file_cabinet"] {
+        assert_count_thresholds(name, "ferro.family.height", [870.0, 1180.0], 3);
+    }
+}
+
 /// Asserts that each form of each named compiled-in furniture family names an
 /// `element_ref` parameter, and that each size in `keys` regenerates at its
 /// bounds (within tolerance) and is refused 1 mm outside them.
