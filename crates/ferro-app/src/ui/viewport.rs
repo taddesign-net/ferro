@@ -230,7 +230,77 @@ pub fn overlay_pick(hits: &[OverlayHit], p: Pos2) -> Option<ElementId> {
         .map(|(_, e)| e)
 }
 
+/// Work plane frame axes: the scene's red and green axis colours.
+const WORK_PLANE_AXES: [Color32; 2] = [
+    Color32::from_rgb(217, 38, 38),
+    Color32::from_rgb(38, 166, 51),
+];
+
 impl FerroApp {
+    /// Paint the frame (outline, axes, name) of each selected work plane
+    /// over the 3D image in `rect` (ADR 0037 §1); returns their screen
+    /// shapes for picking, so hovering one highlights it.
+    pub(crate) fn work_plane_overlay(&self, ui: &egui::Ui, rect: Rect) -> Vec<OverlayHit> {
+        let fc = self.frame_camera(rect);
+        let half = (self.camera.distance * 0.12).clamp(500.0, 20_000.0);
+        let frames = ferro_scene::work_plane::work_plane_frames(
+            self.doc(),
+            self.interaction.selection().iter().copied(),
+            half,
+        );
+        if frames.is_empty() {
+            return Vec::new();
+        }
+        let painter = ui.painter_at(rect);
+        let theme = crate::theme::of_painter(&painter);
+        let screen = |p: Point3| fc.project(p).map(|q| Pos2::new(q[0], q[1]));
+        let seg = |a: Point3, b: Point3| Some([screen(a)?, screen(b)?]);
+        let mut hits = Vec::new();
+        for f in &frames {
+            let o = &f.outline;
+            let outline: Vec<[Pos2; 2]> =
+                (0..4).filter_map(|i| seg(o[i], o[(i + 1) % 4])).collect();
+            let mut hit = OverlayHit::new(f.element, outline.len() < 4);
+            hit.segments.clone_from(&outline);
+            hits.push(hit);
+        }
+        let hovered = ui
+            .ctx()
+            .pointer_hover_pos()
+            .filter(|p| rect.contains(*p))
+            .and_then(|p| overlay_pick(&hits, p));
+        for (f, hit) in frames.iter().zip(&hits) {
+            let width = if hovered == Some(f.element) { 2.6 } else { 1.6 };
+            let stroke = egui::Stroke::new(width, theme.accent);
+            for s in &hit.segments {
+                painter.line_segment(*s, stroke);
+            }
+            for (axis, color) in [f.x_axis, f.y_axis].iter().zip(WORK_PLANE_AXES) {
+                if let Some(s) = seg(axis[0], axis[1]) {
+                    painter.line_segment(s, egui::Stroke::new(1.6, color));
+                }
+            }
+            let name = f
+                .name
+                .clone()
+                .unwrap_or_else(|| format!("Work plane {}", f.element.0));
+            if let Some(at) = screen(f.outline[3]).filter(|p| rect.contains(*p)) {
+                painter.text(
+                    at + Vec2::new(4.0, -4.0),
+                    egui::Align2::LEFT_BOTTOM,
+                    &name,
+                    egui::FontId::proportional(12.0),
+                    theme.accent,
+                );
+            }
+            if let Some(s) = hit.segments.first() {
+                let at = Rect::from_center_size(s[0].lerp(s[1], 0.5), Vec2::splat(6.0));
+                super::drawn::note(ui, &format!("work_plane:frame:{name}"), "", at);
+            }
+        }
+        hits
+    }
+
     /// Toggle *Show Work Plane* in the active open view (app state).
     pub(crate) fn toggle_show_work_plane(&mut self) {
         let v = self.active_view();
@@ -304,6 +374,7 @@ impl FerroApp {
         let scene_text = self.scene_text(ui, rect);
         overlay_hits.extend(scene_text.hits);
         overlay_hits.extend(self.symbolic_hits(&fc));
+        overlay_hits.extend(self.work_plane_overlay(ui, rect));
         // A double-click while no command runs edits the element under the
         // cursor. Read from the raw pointer before the edit handles and
         // section grips, which may sit under the cursor after the first

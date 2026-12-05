@@ -4781,13 +4781,16 @@ Symbolic lines of family instances in plan and section views (ADR 0013 amendment
 
 ### `ferro_scene::work_plane`
 
-The *Show Work Plane* grid (ADR 0037 §1): the active view's work plane drawn as a light grid over the part of it the view can see. View geometry only: never a draw record, so never picked or snapped.
+The *Show Work Plane* grid (ADR 0037 §1): the active view's work plane drawn as a light grid over the part of it the view can see; and the frame (outline, axes, name) of a selected work plane element. View geometry only: never a draw record, so never snapped.
 
 - const `GRID_STEP` — Grid spacing in the work plane's frame (mm).
 - const `MAX_LINES` — Most grid lines per direction: a plane seen edge-on is cut to this.
 - fn `view_work_plane` — The plane of the work plane set on `view` (`None` = the default 3D view,
 - fn `visible_region` — Where rays from the view (origin, unit direction) meet `plane`, in its
 - fn `plane_grid` — Grid segments (model mm) on `plane`: lines every [`GRID_STEP`] of its
+- struct `WorkPlaneFrame` — What a selected work plane element draws: a square outline in its plane
+- fn `work_plane_frame` — The frame of work plane element `id`, its outline `half` mm from the
+- fn `work_plane_frames` — Frames of the work planes among `ids` (others are skipped), in order.
 
 ### `ferro_scene::workset`
 
