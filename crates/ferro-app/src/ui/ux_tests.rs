@@ -3717,3 +3717,48 @@ fn ux_orient_to_a_plane_says_what_it_turned_to() {
     assert!(last(&h).is_some_and(|m| !m.starts_with("Oriented")));
     assert!(super::view_cube::orient_pending(&ctx));
 }
+
+/// Upgrade / Downgrade fitting (Revit `+` / `−`, M7-14.19): on a selected
+/// elbow only Upgrade is enabled and makes it a tee with the same id; the
+/// tee's open run end then enables Downgrade, which makes it an elbow again.
+#[test]
+#[ignore]
+fn ux_upgrade_then_downgrade_a_fitting() {
+    use super::registry::AppCommand as C;
+    let mut h = Harness::new("fitchange");
+    assert!(h.run(
+        "create_pipe",
+        json!({"points": [[0.0, 0.0, 2700.0], [4000.0, 0.0, 2700.0], [4000.0, 3000.0, 2700.0]],
+            "size": {"diameter": 100.0}}),
+    ));
+    let fitting = h
+        .app
+        .doc()
+        .elements()
+        .find(|e| {
+            e.as_family_instance().is_some()
+                && ferro_core::model::mep::fitting::is_fitting_category(e.category)
+        })
+        .map(|e| e.id)
+        .expect("the elbow");
+    assert!(
+        C::UpgradeFitting.available(&h.app).is_err(),
+        "nothing selected"
+    );
+    *h.app.interaction.selection_mut() = std::iter::once(fitting).collect();
+    assert!(C::UpgradeFitting.available(&h.app).is_ok());
+    assert!(C::DowngradeFitting.available(&h.app).is_err(), "an elbow");
+    h.app.run_app_command(C::UpgradeFitting);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("upgrade_fitting"));
+    assert!(h.app.doc().get(fitting).is_some(), "the same id");
+    assert!(C::UpgradeFitting.available(&h.app).is_err(), "a tee");
+    assert!(C::DowngradeFitting.available(&h.app).is_ok());
+    h.app.run_app_command(C::DowngradeFitting);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("downgrade_fitting"));
+    assert!(
+        C::UpgradeFitting.available(&h.app).is_ok(),
+        "an elbow again"
+    );
+}
