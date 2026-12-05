@@ -19,7 +19,7 @@
 //! | 10 | M7 | wave 5 (ADR 0013 §8): no `opening` bodies; doors and windows are `family_instance`s of the built-in Basic Door / Basic Window, with the family and one type per size (`W × H`) in the file |
 //! | 11 | M7 | curve edges (ADR 0030 amendment 2): `curve_edges` on Form bodies (omitted when empty), runs of facet edges kept with their exact curve |
 //! | 12 | M7 | work planes (ADR 0037): category `work_planes` with `{"kind":"work_plane"}` bodies (host as a level / reference plane uid, a face reference or a free plane; offset; resolved plane), `work_plane` (a uid) on views (omitted when none) |
-//! | 13 | M7 | shared unreleased step (ADR 0030 amendment 4 §3): the `worksharing` table of a local copy (ADR 0020 §4.3: central, local copy uid, user, last synced seq, closed worksets, sync base as `.fro.json` text); `.fro.json` never carries it |
+//! | 13 | M7 | shared unreleased step (ADR 0030 amendment 4 §3): the `worksharing` table of a local copy (ADR 0020 §4.3: central, local copy uid, user, last synced seq, closed worksets, sync base as `.fro.json` text); `.fro.json` never carries it; `soft_edges` and `hidden_edges` on bodies (omitted when empty), `soft_edges` written from the edges between two faces of one smooth group |
 //!
 //! Versions 2 to 7 only add data, so older files need no rewriting; the
 //! steps are still listed so every version has one and the chain is tested.
@@ -48,7 +48,10 @@
 //! Version 13 is additive: a format 12 reader would open a local copy as a
 //! plain file and drop its `worksharing` table on the next full save,
 //! silently detaching it from its central. Later keys of the same
-//! unreleased step join this version.
+//! unreleased step join this version: `soft_edges` / `hidden_edges` too
+//! (a format 12 reader would drop them on save). A file saved at 13 before
+//! those keys has the same gap as a format 12 file, so the soft edge step
+//! also runs on a version 13 file whose bodies have no `soft_edges`.
 
 use crate::IoError;
 use ferro_core::model::Document;
@@ -137,10 +140,70 @@ fn v11_to_v12(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), Io
     Ok(())
 }
 
-/// 12 → 13: additive (the `worksharing` table of a local copy, ADR 0020
-/// §4.3); a format 12 file has none. Nothing to rewrite.
-fn v12_to_v13(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
+/// 12 → 13: the `worksharing` table of a local copy (ADR 0020 §4.3) is
+/// additive; bodies get `soft_edges` from their smooth groups (ADR 0030
+/// amendment 4 §3), see [`soften_same_group_edges`].
+#[expect(clippy::ptr_arg, reason = "the signature is `Step`")]
+fn v12_to_v13(_project: &mut Value, elements: &mut Vec<Value>) -> Result<(), IoError> {
+    soften_bodies(elements);
     Ok(())
+}
+
+/// [`soften_same_group_edges`] on each element.
+fn soften_bodies(elements: &mut [Value]) {
+    elements.iter_mut().for_each(soften_same_group_edges);
+}
+
+/// Write `soft_edges` on every body in `v` that has none: the edges between
+/// two different faces of one smooth group, so a body saved before soft
+/// edges were stored draws as it did. Edges with a dangling id are skipped.
+fn soften_same_group_edges(v: &mut Value) {
+    match v {
+        Value::Object(map) => {
+            if map.contains_key("half_edges") && map.contains_key("edges") {
+                if !map.contains_key("soft_edges") {
+                    let soft = same_group_edges(map);
+                    if !soft.is_empty() {
+                        map.insert("soft_edges".into(), soft.into_iter().collect());
+                    }
+                }
+            } else {
+                map.values_mut().for_each(soften_same_group_edges);
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(soften_same_group_edges),
+        _ => {}
+    }
+}
+
+/// The edge ids of a raw body whose two half-edges lie on different faces
+/// of one smooth group, in id order.
+fn same_group_edges(body: &serde_json::Map<String, Value>) -> std::collections::BTreeSet<u64> {
+    let get = |table: &str, id: &Value| -> Option<Value> {
+        let key = id.as_u64()?.to_string();
+        body.get(table)?.get(&key).cloned()
+    };
+    let face_of = |h: &Value| -> Option<(u64, u64)> {
+        let lp = get("loops", get("half_edges", h)?.get("loop_id")?)?;
+        let face = lp.get("face")?.as_u64()?;
+        let group = get("faces", &Value::from(face))?
+            .get("smooth_group")?
+            .as_u64()?;
+        Some((face, group))
+    };
+    let Some(Value::Object(edges)) = body.get("edges") else {
+        return Default::default();
+    };
+    edges
+        .iter()
+        .filter_map(|(id, halves)| {
+            let [a, b] = halves.as_array()?.as_slice() else {
+                return None;
+            };
+            let ((fa, ga), (fb, gb)) = (face_of(a)?, face_of(b)?);
+            (fa != fb && ga == gb).then(|| id.parse::<u64>().ok())?
+        })
+        .collect()
 }
 
 /// Check a file's version and bring its data up to [`FORMAT_VERSION`].
@@ -168,6 +231,9 @@ pub fn migrate(
     }
     for step in &STEPS[(version - 1) as usize..] {
         step(project, elements)?;
+    }
+    if version == 13 {
+        soften_bodies(elements);
     }
     Ok(())
 }
@@ -203,6 +269,73 @@ mod tests {
         migrate(9, &mut p, &mut e).unwrap();
         migrate(10, &mut p, &mut e).unwrap();
         assert_eq!(p, json!({"name": "x"}));
+    }
+
+    /// A raw body: edges 1–5 between faces 10 and 11 (group 7), face 12
+    /// (group 8), face 13 (no group); half-edge ids are the edge id × 10 and
+    /// × 10 + 1.
+    fn raw_body() -> Value {
+        let he = |l: u64| json!({"loop_id": l});
+        json!({
+            "vertices": {}, "next_id": 99,
+            "half_edges": {
+                "10": he(100), "11": he(110),
+                "20": he(100), "21": he(100),
+                "30": he(100),
+                "40": he(100), "41": he(120),
+                "50": he(130), "51": he(110),
+                "60": he(100),
+            },
+            "edges": {
+                "1": [10, 11], "2": [20, 21], "3": [30, null],
+                "4": [40, 41], "5": [50, 51], "6": [60, 61],
+            },
+            "loops": {"100": {"face": 10}, "110": {"face": 11}, "120": {"face": 12}, "130": {"face": 13}},
+            "faces": {
+                "10": {"smooth_group": 7}, "11": {"smooth_group": 7},
+                "12": {"smooth_group": 8}, "13": {"smooth_group": null},
+            },
+        })
+    }
+
+    /// Only edge 1 joins two faces of one group: one face on both sides
+    /// (2), one side open (3), two groups (4), an ungrouped face (5) and a
+    /// dangling half-edge id (6) stay hard, without a failure.
+    #[test]
+    fn soft_edges_come_from_two_faces_of_one_group_only() {
+        let mut v = json!({"kind": "form", "body": raw_body()});
+        soften_same_group_edges(&mut v);
+        assert_eq!(v["body"]["soft_edges"], json!([1]));
+    }
+
+    /// Bodies are found at any depth; a body that already has the key (even
+    /// empty), a body with no groups and roof `edges` are left as they are.
+    #[test]
+    fn soft_edges_step_finds_nested_bodies_and_keeps_present_keys() {
+        let mut kept = raw_body();
+        kept["soft_edges"] = json!([]);
+        let mut plain = raw_body();
+        for f in ["10", "11", "12"] {
+            plain["faces"][f]["smooth_group"] = Value::Null;
+        }
+        let roof = json!({"kind": "roof", "edges": [{"slope": 0.5}]});
+        let mut v = json!({"family": {"forms": [{"body": raw_body()}, {"body": kept.clone()}, {"body": plain.clone()}]}, "roof": roof.clone()});
+        soften_same_group_edges(&mut v);
+        assert_eq!(v["family"]["forms"][0]["body"]["soft_edges"], json!([1]));
+        assert_eq!(v["family"]["forms"][1]["body"], kept);
+        assert_eq!(v["family"]["forms"][2]["body"], plain);
+        assert_eq!(v["roof"], roof);
+    }
+
+    /// The step runs from format 12 and on a format 13 file saved before the
+    /// key, never on a file that has it.
+    #[test]
+    fn format_12_and_early_13_files_get_soft_edges() {
+        for version in [11, 12, 13] {
+            let (mut p, mut e) = (json!({}), vec![json!({"body": raw_body()})]);
+            migrate(version, &mut p, &mut e).unwrap();
+            assert_eq!(e[0]["body"]["soft_edges"], json!([1]), "format {version}");
+        }
     }
 
     #[test]
@@ -260,6 +393,130 @@ mod file_tests {
             .unwrap();
         assert_eq!(v, super::FORMAT_VERSION.to_string());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A box at `x` mm with one top edge softened and, when `hide`, another
+    /// top edge hidden; returns the document and the two edges.
+    fn flagged_box(
+        x: f64,
+        hide: bool,
+    ) -> (
+        ferro_core::model::Document,
+        ferro_core::ElementId,
+        ferro_core::topo::EdgeId,
+        ferro_core::topo::EdgeId,
+    ) {
+        use ferro_core::model::Document;
+        use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds, Session};
+        let mut s = Session::new(Document::new("s"), Box::new(SequentialIds::new(1)));
+        let user = ExecContext::user();
+        let run = |s: &mut Session, name: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"))
+                .output
+        };
+        let o = run(
+            &mut s,
+            "create_box",
+            serde_json::json!({"origin": {"x": x, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 1000}),
+        );
+        let e: ferro_core::ElementId = serde_json::from_value(o["element"].clone()).unwrap();
+        let tops: Vec<_> = s
+            .doc()
+            .get(e)
+            .unwrap()
+            .as_form()
+            .unwrap()
+            .body
+            .edges()
+            .filter(|(_, a, b)| a.z > 999.0 && b.z > 999.0)
+            .map(|(id, _, _)| id)
+            .collect();
+        run(
+            &mut s,
+            "soften_edges",
+            serde_json::json!({"element": e, "edges": [tops[0]]}),
+        );
+        if hide {
+            run(
+                &mut s,
+                "hide_edges",
+                serde_json::json!({"element": e, "edges": [tops[1]]}),
+            );
+        }
+        (s.doc().clone(), e, tops[0], tops[1])
+    }
+
+    /// Drop every `soft_edges` / `hidden_edges` key, as a file written
+    /// before them has none.
+    fn strip_edge_sets(v: &mut serde_json::Value) {
+        match v {
+            serde_json::Value::Object(m) => {
+                m.remove("soft_edges");
+                m.remove("hidden_edges");
+                m.values_mut().for_each(strip_edge_sets);
+            }
+            serde_json::Value::Array(a) => a.iter_mut().for_each(strip_edge_sets),
+            _ => {}
+        }
+    }
+
+    /// Format 13: soft and hidden edges survive a save and load, byte for
+    /// byte, in `.fro.json` and `.fro`, near the origin and 5 km out.
+    #[test]
+    fn soft_and_hidden_edges_round_trip() {
+        for x in [0.0, 5_000_000.0] {
+            let (doc, e, soft, hidden) = flagged_box(x, true);
+            let text = document_to_json(&doc).unwrap();
+            assert!(text.contains("\"soft_edges\"") && text.contains("\"hidden_edges\""));
+            let back = document_from_json(&text).unwrap();
+            assert_eq!(document_to_json(&back).unwrap(), text, "x = {x}");
+            let body = &back.get(e).unwrap().as_form().unwrap().body;
+            assert!(body.is_soft(soft) && !body.is_hidden(soft));
+            assert!(body.is_hidden(hidden) && !body.is_soft(hidden));
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("edges.fro");
+            save_fro(&path, &doc, &[]).unwrap();
+            let loaded = load_fro(&path).unwrap().0;
+            assert_eq!(document_to_json(&loaded).unwrap(), text, ".fro, x = {x}");
+        }
+    }
+
+    /// A format 12 file, and a format 13 file saved before the keys, have
+    /// smooth groups but no `soft_edges`: the migration writes the same set
+    /// as the soft edges they were drawn with, so they open and save byte
+    /// for byte as the file they came from.
+    #[test]
+    fn format_12_file_migrates_and_draws_unchanged() {
+        for x in [0.0, 5_000_000.0] {
+            let (doc, e, soft, _) = flagged_box(x, false);
+            let text = document_to_json(&doc).unwrap();
+            let full: serde_json::Value = serde_json::from_str(&text).unwrap();
+            for version in [12, 13] {
+                let mut old = full.clone();
+                strip_edge_sets(&mut old);
+                old["format_version"] = version.into();
+                assert!(!old.to_string().contains("soft_edges"));
+                let (mut p, mut els) = (
+                    old["project"].clone(),
+                    old["elements"].as_array().cloned().unwrap(),
+                );
+                super::migrate(version, &mut p, &mut els).unwrap();
+                assert_eq!(
+                    els,
+                    full["elements"].as_array().cloned().unwrap(),
+                    "format {version}, x = {x}"
+                );
+                let opened = document_from_json(&old.to_string()).unwrap();
+                assert_eq!(
+                    document_to_json(&opened).unwrap(),
+                    text,
+                    "format {version}, x = {x}"
+                );
+                let body = &opened.get(e).unwrap().as_form().unwrap().body;
+                assert_eq!(body.soft_edges().collect::<Vec<_>>(), vec![soft]);
+            }
+        }
     }
 
     /// Format 11: a Form with an imprinted circle keeps its curve edge
