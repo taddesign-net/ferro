@@ -4,6 +4,10 @@
   {"tool": "imprint_face", "args": {"element": {"$ref": "split.result.element"}, "face": 29,
     "points": [[500, 0, 200], [1500, 0, 200], [1500, 0, 700], [500, 0, 700]], "closed": true}},
   {"tool": "merge_coplanar_faces", "args": {"element": {"$ref": "split.result.element"}}},
+  {"tool": "soften_edges", "args": {"element": {"$ref": "split.result.element"}, "edges": [49, 50]}},
+  {"tool": "hide_edges", "args": {"element": {"$ref": "split.result.element"}, "edges": [99, 54]}},
+  {"tool": "hide_edges", "args": {"element": {"$ref": "split.result.element"}, "edges": [50]}},
+  {"tool": "soften_edges", "args": {"element": {"$ref": "split.result.element"}, "edges": [54]}},
   {"id": "open", "tool": "create_box", "args": {"origin": ["10m", 0, 0], "width": "2m", "depth": "1m", "height": "1m", "name": "Open box"}},
   {"tool": "erase_faces", "args": {"element": {"$ref": "open.result.element"}, "faces": [23]}},
   {"tool": "create_faces", "args": {"element": {"$ref": "open.result.element"}}}
