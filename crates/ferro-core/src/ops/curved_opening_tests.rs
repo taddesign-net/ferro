@@ -401,3 +401,94 @@ fn arc_walls_cut_openings_with_radial_jambs() {
         );
     }
 }
+
+fn instance_points(s: &Session, e: ElementId) -> Vec<Point3> {
+    geometry(s, e).vertices().map(|(_, v)| v).collect()
+}
+
+/// Every point of `after` is `before`'s mirror image in the vertical plane
+/// through `o` with plan normal `n`.
+fn mirrored(before: &[Point3], after: &[Point3], o: Point3, n: Vec3) -> bool {
+    after.iter().all(|q| {
+        let k = (q.x - o.x) * n.x + (q.y - o.y) * n.y;
+        let m = Point3::new(q.x - 2.0 * k * n.x, q.y - 2.0 * k * n.y, q.z);
+        before.iter().any(|b| b.distance_to(m) <= tol::VERTEX_TOL)
+    })
+}
+
+#[test]
+fn flips_and_host_offset_work_as_on_straight_walls() {
+    for (deg, x0) in PLACEMENTS {
+        let at = format!("{deg}° / {x0}");
+        let tr = placed(deg, x0);
+        let mut s = session();
+        let (_, w) = nurbs_wall(&mut s, &tr, &ARCH);
+        let c = wall_curve(&s, w);
+        // Host offset: a 1200 sill puts the instance and the cut 1200 up.
+        let win = opening_with(
+            &mut s,
+            json!({"wall": w, "kind": "window", "position": 3000, "sill": 1200}),
+        );
+        let (q, d, n) = frame(&c, 3000.0);
+        let fi = s
+            .doc()
+            .get(win)
+            .and_then(|e| e.as_family_instance())
+            .expect("instance");
+        assert!(
+            fi.point.distance_to(Point3::new(q.x, q.y, 1200.0)) <= tol::VERTEX_TOL,
+            "{at}"
+        );
+        let mut corners = Vec::new();
+        corners.extend(jamb(&c, 2400.0, 1200.0, 2400.0));
+        corners.extend(jamb(&c, 3600.0, 1200.0, 2400.0));
+        assert_vertices(&s, w, &corners, &at);
+        // Flips mirror the rigid instance in its tangent frame; the cut stays.
+        let wall_before = geometry(&s, w);
+        let o = Point3::new(q.x, q.y, 0.0);
+        for (flip, normal) in [("flip_facing", n), ("flip_hand", d)] {
+            let before = instance_points(&s, win);
+            one_step(
+                &mut s,
+                "set_family_instance",
+                json!({"element": win, flip: true}),
+            );
+            let after = instance_points(&s, win);
+            assert!(mirrored(&before, &after, o, normal), "{at}: {flip}");
+            assert_eq!(geometry(&s, w), wall_before, "{at}: {flip} keeps the cut");
+        }
+    }
+}
+
+#[test]
+fn too_tall_refuses_on_create_and_warns_after_a_wall_edit() {
+    for (deg, x0) in PLACEMENTS {
+        let at = format!("{deg}° / {x0}");
+        let tr = placed(deg, x0);
+        let mut s = session();
+        let (_, w) = nurbs_wall(&mut s, &tr, &ARCH);
+        refused(
+            &mut s,
+            "create_opening",
+            json!({"wall": w, "kind": "window", "position": 3000, "sill": 900, "height": 2100}),
+            "ferro.opening.too_tall",
+        );
+        opening(&mut s, w, "window", 3000.0);
+        let v_cut = solid_volume(&s, w);
+        let o = one_step(
+            &mut s,
+            "set_wall_height",
+            json!({"wall": w, "height": 2000}),
+        );
+        assert!(
+            o.warnings
+                .iter()
+                .any(|f| f.code == "ferro.opening.too_tall"),
+            "{at}: {:?}",
+            o.warnings
+        );
+        let len = wall_curve(&s, w).length();
+        let v = solid_volume(&s, w);
+        assert!(v > len * T * 2000.0 * 0.995 && v < v_cut, "{at}: not cut");
+    }
+}
