@@ -115,9 +115,10 @@ pub fn default_pipe_segment() -> MepSegment {
     }
 }
 
-/// Drainage pipe segment (PVC-U): TCVN 4474 nominal diameters 50 to 150
-/// as PVC-U pipes per TCVN 8491-2 PN6 (outer diameter and wall, mm);
-/// mapping provisional, see docs/families/tcvn-sources.md.
+/// Drainage pipe segment (PVC-U): nominal diameters 50 to 150 (50, 75
+/// and 100 from TCVN 4474) as PVC-U pipes per TCVN 8491-2 PN6 (outer
+/// diameter and wall, mm); mapping provisional, see
+/// docs/families/tcvn-sources.md.
 pub fn drainage_pipe_segment() -> MepSegment {
     let rows = [
         (50.0, 50.0, 1.6),
