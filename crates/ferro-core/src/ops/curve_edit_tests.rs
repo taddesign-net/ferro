@@ -165,7 +165,7 @@ fn a_horizontal_nurbs_curve_drives_a_wall_with_its_exact_length() {
 }
 
 #[test]
-fn a_tilted_or_closed_nurbs_curve_cannot_drive_a_wall() {
+fn a_tilted_nurbs_curve_cannot_drive_a_wall() {
     let mut s = session();
     let w = id(&run(
         &mut s,

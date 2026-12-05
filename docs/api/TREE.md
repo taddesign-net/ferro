@@ -2445,6 +2445,7 @@ Regeneration of derived BIM geometry (Foundation Spec §4.4, D-41).
 - fn `WallLayout::frame` — Straight walls only: start, unit direction and left normal in plan.
 - fn `WallLayout::length` — Plan length of the location curve, mm.
 - fn `wall_layout` — Placement of a wall element. Fails with `ferro.wall.*` codes.
+- fn `wall_curve_issue` — Why the location curve of wall `e` (with body `w`) gives no wall body,
 - fn `floor_body` — Build a floor body: the sketch at level + offset, extruded down by the
 - fn `affects_bim` — `true` if a change to this element can affect derived BIM geometry.
 - fn `straight_walls` — Every straight wall of `doc` whose layout resolves, as end joins see it

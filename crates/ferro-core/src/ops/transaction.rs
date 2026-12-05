@@ -1070,13 +1070,25 @@ impl<'a> Transaction<'a> {
             ));
         }
         for (driven, curve) in u.walls {
-            if let Some(e) = self.work.get(driven) {
-                let mut e = e.clone();
-                if let ElementBody::Wall(w) = &mut e.body {
-                    w.curve = curve;
-                }
-                self.work.put(e);
+            let Some(mut e) = self.work.get(driven).cloned() else {
+                continue;
+            };
+            if let ElementBody::Wall(w) = &mut e.body {
+                w.curve = curve;
             }
+            // A curve the wall cannot be built on leaves it as it is.
+            if let Some(i) = e
+                .as_wall()
+                .and_then(|w| generate::wall_curve_issue(&self.work, &e, w))
+            {
+                self.warnings.push(Failure::warning(
+                    "ferro.model.drive_unsupported",
+                    format!("{driven} keeps its last curve: {}", i.message),
+                    vec![driven],
+                ));
+                continue;
+            }
+            self.work.put(e);
         }
         for (driven, why) in u.unsupported {
             self.warnings.push(Failure::warning(
