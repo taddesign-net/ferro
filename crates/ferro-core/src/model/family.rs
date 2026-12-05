@@ -114,9 +114,9 @@ impl std::error::Error for FamilyError {}
 
 /// `true` for categories that can hold a loadable family placed with
 /// `place_family_instance` (ADR 0013 §1): doors, windows, furniture,
-/// casework, plumbing fixtures, site, parking, planting, generic models
-/// and the MEP fittings, accessories, terminals and
-/// sprinklers of ADR 0019 §2.
+/// casework, plumbing fixtures, site, parking, planting, mechanical
+/// equipment, lighting fixtures, electrical equipment, generic models and
+/// the MEP fittings, accessories, terminals and sprinklers of ADR 0019 §2.
 pub fn is_loadable(category: Category) -> bool {
     matches!(
         category,
@@ -128,6 +128,9 @@ pub fn is_loadable(category: Category) -> bool {
             | Category::Site
             | Category::Parking
             | Category::Planting
+            | Category::MechanicalEquipment
+            | Category::LightingFixtures
+            | Category::ElectricalEquipment
             | Category::GenericModels
     ) || super::mep::fitting::is_mep_loadable(category)
 }
