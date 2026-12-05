@@ -2330,7 +2330,7 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - const `BASIC_DOOR_FFA` — The built-in *Basic Door* (ADR 0013 §8), the same file as
 - const `BASIC_WINDOW_FFA` — The built-in *Basic Window*, the same file as
 - const `BUILTIN_DOORS_WINDOWS` — The bundled doors and windows compiled in, as `(folder, name, .ffa text)`
-- const `BUILTIN_FURNITURE` — The bundled furniture, tables, desks, beds and storage compiled in, as `(name, .ffa text)` of
+- const `BUILTIN_FURNITURE` — The bundled furniture, tables, desks, beds, storage and seating compiled in, as `(name, .ffa text)` of
 - const `BUILTIN_CASEWORK` — The bundled casework compiled in, as `(name, .ffa text)` of
 - const `BUILTIN_ACCESSORIES` — The bundled MEP accessories compiled in, as `(folder, name, .ffa text)`
 - fn `builtin` — A built-in family package parsed from its `.ffa` text; `None` only if

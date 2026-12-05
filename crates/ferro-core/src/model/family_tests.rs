@@ -832,3 +832,41 @@ fn bundled_storage_names_a_material_parameter_per_form_and_refuses_sizes_out_of_
         &["ferro.family.width", "ferro.family.height"],
     );
 }
+
+#[test]
+fn bundled_seating_names_a_material_parameter_per_form_and_refuses_sizes_out_of_range() {
+    let seating = [
+        "loveseat",
+        "armchair",
+        "club_chair",
+        "recliner",
+        "modular_sofa_armless",
+        "modular_sofa_one_arm",
+        "modular_sofa_corner",
+        "sectional_sofa",
+        "chaise_longue",
+        "dining_chair",
+        "dining_armchair",
+        "office_task_chair",
+        "rocking_chair",
+        "outdoor_lounge_chair",
+        "counter_stool",
+        "bench",
+        "bench_with_back",
+        "outdoor_bench",
+        "ottoman",
+    ];
+    assert_materials_and_size_bounds(
+        &seating,
+        &[
+            "ferro.family.width",
+            "ferro.family.depth",
+            "ferro.family.height",
+        ],
+    );
+    // The stools and the pouf are round: a Diameter on the width key and no Depth.
+    assert_materials_and_size_bounds(
+        &["bar_stool", "low_stool", "round_pouf"],
+        &["ferro.family.width", "ferro.family.height"],
+    );
+}

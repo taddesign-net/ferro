@@ -1,0 +1,599 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "941885de-6df3-8f5c-b29f-e2d3e4d0e27d",
+    "name": "Low Stool",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Diameter",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 350.0,
+        "min": 280.0,
+        "max": 450.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 450.0,
+        "min": 300.0,
+        "max": 480.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Fabric material",
+        "key": "family.fabric_material",
+        "uid": "814ce5d9-a3b9-8c39-998a-822d1a027150",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "seat",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": "Height - 30mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "seat_board",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": "Height - 30mm",
+        "end": "Height - 16mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "seat_cushion",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (Diameter / 2 - 10mm)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2 - 10mm)",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2 - 10mm))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2 - 10mm",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2 - 10mm)",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2 - 10mm))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (Diameter / 2 - 10mm)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2 - 10mm))",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2 - 10mm))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2 - 10mm)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2 - 10mm))",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2 - 10mm))"
+            ]
+          }
+        ],
+        "start": "Height - 15mm",
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "hub",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - 30mm"
+            ],
+            "through": [
+              "0.70710678 * 30mm",
+              "Diameter / 2 - (0.70710678 * 30mm)"
+            ]
+          },
+          {
+            "at": [
+              "30mm",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * 30mm",
+              "Diameter / 2 + (0.70710678 * 30mm)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + 30mm"
+            ],
+            "through": [
+              "-(0.70710678 * 30mm)",
+              "Diameter / 2 + (0.70710678 * 30mm)"
+            ]
+          },
+          {
+            "at": [
+              "-30mm",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * 30mm)",
+              "Diameter / 2 - (0.70710678 * 30mm)"
+            ]
+          }
+        ],
+        "start": "120mm",
+        "end": "150mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "0mm",
+              "Diameter / 2 + (0.32 * Diameter) - 18mm"
+            ],
+            "through": [
+              "0.70710678 * 18mm",
+              "Diameter / 2 + (0.32 * Diameter) - (0.70710678 * 18mm)"
+            ]
+          },
+          {
+            "at": [
+              "18mm",
+              "Diameter / 2 + (0.32 * Diameter)"
+            ],
+            "through": [
+              "0.70710678 * 18mm",
+              "Diameter / 2 + (0.32 * Diameter) + (0.70710678 * 18mm)"
+            ]
+          },
+          {
+            "at": [
+              "0mm",
+              "Diameter / 2 + (0.32 * Diameter) + 18mm"
+            ],
+            "through": [
+              "-(0.70710678 * 18mm)",
+              "Diameter / 2 + (0.32 * Diameter) + (0.70710678 * 18mm)"
+            ]
+          },
+          {
+            "at": [
+              "-18mm",
+              "Diameter / 2 + (0.32 * Diameter)"
+            ],
+            "through": [
+              "-(0.70710678 * 18mm)",
+              "Diameter / 2 + (0.32 * Diameter) - (0.70710678 * 18mm)"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height - 31mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "brace_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "10mm",
+            "Diameter / 2 + 31mm"
+          ],
+          [
+            "10mm",
+            "Diameter / 2 + (0.32 * Diameter - 19mm)"
+          ],
+          [
+            "-10mm",
+            "Diameter / 2 + (0.32 * Diameter - 19mm)"
+          ],
+          [
+            "-10mm",
+            "Diameter / 2 + 31mm"
+          ]
+        ],
+        "start": "120mm",
+        "end": "150mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "-(0.8660254 * (0.32 * Diameter))",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter)) - 18mm"
+            ],
+            "through": [
+              "-(0.8660254 * (0.32 * Diameter)) + (0.70710678 * 18mm)",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter)) - (0.70710678 * 18mm)"
+            ]
+          },
+          {
+            "at": [
+              "-(0.8660254 * (0.32 * Diameter)) + 18mm",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter))"
+            ],
+            "through": [
+              "-(0.8660254 * (0.32 * Diameter)) + (0.70710678 * 18mm)",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter)) + (0.70710678 * 18mm)"
+            ]
+          },
+          {
+            "at": [
+              "-(0.8660254 * (0.32 * Diameter))",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter)) + 18mm"
+            ],
+            "through": [
+              "-(0.8660254 * (0.32 * Diameter)) - (0.70710678 * 18mm)",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter)) + (0.70710678 * 18mm)"
+            ]
+          },
+          {
+            "at": [
+              "-(0.8660254 * (0.32 * Diameter)) - 18mm",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter))"
+            ],
+            "through": [
+              "-(0.8660254 * (0.32 * Diameter)) - (0.70710678 * 18mm)",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter)) - (0.70710678 * 18mm)"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height - 31mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "brace_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(0.8660254 * 31mm) - (0.5 * 10mm)",
+            "Diameter / 2 - (0.5 * 31mm) + (0.8660254 * 10mm)"
+          ],
+          [
+            "-(0.8660254 * (0.32 * Diameter - 19mm)) - (0.5 * 10mm)",
+            "Diameter / 2 - (0.5 * (0.32 * Diameter - 19mm)) + (0.8660254 * 10mm)"
+          ],
+          [
+            "-(0.8660254 * (0.32 * Diameter - 19mm)) + (0.5 * 10mm)",
+            "Diameter / 2 - (0.5 * (0.32 * Diameter - 19mm)) - (0.8660254 * 10mm)"
+          ],
+          [
+            "-(0.8660254 * 31mm) + (0.5 * 10mm)",
+            "Diameter / 2 - (0.5 * 31mm) - (0.8660254 * 10mm)"
+          ]
+        ],
+        "start": "120mm",
+        "end": "150mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "0.8660254 * (0.32 * Diameter)",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter)) - 18mm"
+            ],
+            "through": [
+              "0.8660254 * (0.32 * Diameter) + (0.70710678 * 18mm)",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter)) - (0.70710678 * 18mm)"
+            ]
+          },
+          {
+            "at": [
+              "0.8660254 * (0.32 * Diameter) + 18mm",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter))"
+            ],
+            "through": [
+              "0.8660254 * (0.32 * Diameter) + (0.70710678 * 18mm)",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter)) + (0.70710678 * 18mm)"
+            ]
+          },
+          {
+            "at": [
+              "0.8660254 * (0.32 * Diameter)",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter)) + 18mm"
+            ],
+            "through": [
+              "0.8660254 * (0.32 * Diameter) - (0.70710678 * 18mm)",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter)) + (0.70710678 * 18mm)"
+            ]
+          },
+          {
+            "at": [
+              "0.8660254 * (0.32 * Diameter) - 18mm",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter))"
+            ],
+            "through": [
+              "0.8660254 * (0.32 * Diameter) - (0.70710678 * 18mm)",
+              "Diameter / 2 - (0.5 * (0.32 * Diameter)) - (0.70710678 * 18mm)"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height - 31mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "brace_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "0.8660254 * 31mm - (0.5 * 10mm)",
+            "Diameter / 2 - (0.5 * 31mm) - (0.8660254 * 10mm)"
+          ],
+          [
+            "0.8660254 * (0.32 * Diameter - 19mm) - (0.5 * 10mm)",
+            "Diameter / 2 - (0.5 * (0.32 * Diameter - 19mm)) - (0.8660254 * 10mm)"
+          ],
+          [
+            "0.8660254 * (0.32 * Diameter - 19mm) + (0.5 * 10mm)",
+            "Diameter / 2 - (0.5 * (0.32 * Diameter - 19mm)) + (0.8660254 * 10mm)"
+          ],
+          [
+            "0.8660254 * 31mm + (0.5 * 10mm)",
+            "Diameter / 2 - (0.5 * 31mm) + (0.8660254 * 10mm)"
+          ]
+        ],
+        "start": "120mm",
+        "end": "150mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "Ø300 × 350",
+      "values": {
+        "Diameter": 300.0,
+        "Height": 350.0
+      }
+    },
+    {
+      "name": "Ø350 × 450",
+      "values": {
+        "Diameter": 350.0,
+        "Height": 450.0
+      }
+    },
+    {
+      "name": "Ø400 × 460",
+      "values": {
+        "Diameter": 400.0,
+        "Height": 460.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFWklEQVR42u2dz2sUMRTH+5/tLX9EbkKHQlkCQg8ehIGREQsLPSjbiwctDoiCBz1ZwfFSb148efAiQu1/EfOSTH7Mztbd4mQyycu71O3Szfvkve9k8p6zBwc4cODAgQMHjjCDlJ61hAtr/VdTc3nhuMoLXnt2Jcx/peDqnRrLYt6r3Vqnr/Y0B0Y7s6iQa64db/Z2vG+NBTGHeFCu/w/Hh0AoDPGue6tW/WpE09HQRhcLyvlmVOdtLCgIUYV9KOd7EMpIAr8O6rxNhwiSgbTFJM53VkyZCmL1+bTuawR8kiiIw/0JEcTifocguPLH475GUAYO/yYqAE3INIgn+ydSAtiRN9EBkDHAg2Q/fNBVhBbkVkmFf6wAAqQBqH890dZ3xyOUcmQAtdyDxxkBcm4jA9AHE7ECaMYWQqLvwuK8CtQSQxAAce4DggCAtT/nJDIhhEVhOg5GBgCOM4kgrvxnnGoQAQAUvBUfGNPdIOWVnE8AAJAEEGg3EkETgfiB+2szr7EBtGrlC5EE1wLB1NcDcBnc72ZFxz4iI+WNYf15cgSd+5WZ03r8naASQIvgGSeTpII6GGee+yCE498OSQG0CH7zS74Mflms5dpXnvtU/hzkOOSPg+AT/yXskpNgEFSNEJz33V+HOhIBIbwWa9999FK4DxDO+PHI6aDCnsrAB+epmQPgoOFqBJBt15J4oSe1FAB+CPsgMIxRH+5qw0yvvHTXfDrT/w5aEQIEXfaraZxJBGBn/JT/nw4B2x3A9Lqv5UVPOW+VgIavEAECm/3dCp2JGAAE36SdahDEaYjZ9WhDdwN4jkPYMxNhVgnoNAUyKIuq7H9qJgWrdSwwfHPsK38k7bDr/jFAfLO/pdJt13G17tRZeWKUYMJSORyQKgn86eS+mt6RWP23GsAXxz7y9/yhYyeOXfDnPae7Vae9v+7K4MRFcoiDpQCgJPDYZH5tQDzmL3sAXLvw7PkWx2ujBtSTwSjaJFSPgJXAlSOBfnBDIpRi1bcBOOH3Zej3E2VYBmlM/UIKwrGUwO9GAo8GewMLJ9t9G34n7ckgNXEQWcNU1x630rk/LIHFoAD24QzJYHcFODFJEGXHGJG3R1YEfQn84glgXwTBbhPBldATSJp13AB+izR4LXL9npz0Y7n+FsD7W0XwwrvsGT1oSbsWQvtd4JwJgK9C7d8ITa+kE1QH9qFAYdfeBWAjwL7b7RYm5UwBdGt5cHAu9gsQwiV/4Cm9MbdjfLG540gAwC/pALy+vwMIAAEgAASAABAAAkgJQAVnOfkBgHsEd/eXHYBTp5a4T69/UgDqO/T3JgSAOb0lu8dAQgDOnd6S3WMgKQCtowP1jjGQFICbLacB2QA436gamgpgmcE+YHsBvblFFJO6DP6j579MHEC9Q/eHd0q4yCwCCq9EbqtISQBY6drQLRqw5XkT9fwBMK+HYPgqwGTLQ7VRK4Q948wB+D1khSydufuArg4IjXfWKmmHKaRA3evwo0INVK+A3xPgA7A2ewD99kaWG4Cm192RHQDX+SwBbHZ8bQJQvR8ge1kAOPIA6KJ46z52i+irwIv0AAzcDrebRXH9FLIyiZ0g6zlf5VYXYMb5e/xBjoUR1RNyxF/lWhmCze5lzqUxssDaIAJAAAgAASCAjAGwDQCZdYiQdsnfOQBYbh0i6v+UENksTfd+6lMCADpHtvWDZwLgzn8VASAABIAAEAACQAAIAAEgAASQJ4AF2wBAcwKgHtWxMgB0NXmREQD7xU0k7m8dGg/ATAYCyB5Au+wBqMJ/AcakABbqySGlAPAkZrUeFYLp7EnwCxRx4MCBAweOdMZf6Ak/liT9pvQAAAAASUVORK5CYII="
+}

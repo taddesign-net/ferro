@@ -54,6 +54,8 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 
 - M7-7.12.33: two lessons above had been written through a shell string, which turned `\b` into a backspace (`.cargo\bin` read `.cargoin`) and `\n` into a line break. Write text with backslashes through a file or the editor, never an interpreted shell string.
 
+- M7-7.12.34: `validate_solid` finds real triangle crossings between forms, after the arcs are cut into 8 chords each. A spoke that stopped 1 mm short of a foot ring's true inner circle still crossed the ring's chord near the cut, and a half ring drawn about a centre moved 1 mm off the cut stood 1 mm behind y = 0, which `bundled_furniture_places_on_a_floor_at_its_level` caught (the back must be on the point at every level, not only at medium). Keep curved neighbours 5 mm apart (a chord dips up to 2 % of the radius inside its arc), and keep an arc's `through` point on the circle you mean, cutting the end points instead of moving the centre.
+
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.
 - [interop](interop.md): `.ffa`, the Revit family operation, IFC type objects.
@@ -82,6 +84,7 @@ python3 scripts/gen_casework.py --check           # bundled casework is current
 python3 -I scripts/gen_tables.py --check          # bundled tables and desks are current
 python3 -I scripts/gen_beds.py --check            # bundled beds and sleepers are current
 python3 -I scripts/gen_storage.py --check         # bundled storage furniture is current
+python3 -I scripts/gen_seating.py --check         # bundled chairs and seating are current
 cargo test -p ferro-cli --test corpus             # after any bundled family geometry change
 scripts/ferro-check                               # FULL, not --quick, before handing off any bundled-content change
 python3 -I scripts/library_index.py --check   # after any change under library/

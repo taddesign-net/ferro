@@ -2093,9 +2093,9 @@ pub const BUILTIN_DOORS_WINDOWS: [(&str, &str, &str); 7] = [
     ),
 ];
 
-/// The bundled furniture, tables, desks, beds and storage compiled in, as `(name, .ffa text)` of
+/// The bundled furniture, tables, desks, beds, storage and seating compiled in, as `(name, .ffa text)` of
 /// `library/standard/furniture/<name>.ffa`.
-pub const BUILTIN_FURNITURE: [(&str, &str); 57] = [
+pub const BUILTIN_FURNITURE: [(&str, &str); 79] = [
     (
         "bed",
         include_str!("../../../../library/standard/furniture/bed.ffa"),
@@ -2323,6 +2323,94 @@ pub const BUILTIN_FURNITURE: [(&str, &str); 57] = [
     (
         "planter_box",
         include_str!("../../../../library/standard/furniture/planter_box.ffa"),
+    ),
+    (
+        "loveseat",
+        include_str!("../../../../library/standard/furniture/loveseat.ffa"),
+    ),
+    (
+        "armchair",
+        include_str!("../../../../library/standard/furniture/armchair.ffa"),
+    ),
+    (
+        "club_chair",
+        include_str!("../../../../library/standard/furniture/club_chair.ffa"),
+    ),
+    (
+        "recliner",
+        include_str!("../../../../library/standard/furniture/recliner.ffa"),
+    ),
+    (
+        "modular_sofa_armless",
+        include_str!("../../../../library/standard/furniture/modular_sofa_armless.ffa"),
+    ),
+    (
+        "modular_sofa_one_arm",
+        include_str!("../../../../library/standard/furniture/modular_sofa_one_arm.ffa"),
+    ),
+    (
+        "modular_sofa_corner",
+        include_str!("../../../../library/standard/furniture/modular_sofa_corner.ffa"),
+    ),
+    (
+        "sectional_sofa",
+        include_str!("../../../../library/standard/furniture/sectional_sofa.ffa"),
+    ),
+    (
+        "chaise_longue",
+        include_str!("../../../../library/standard/furniture/chaise_longue.ffa"),
+    ),
+    (
+        "dining_chair",
+        include_str!("../../../../library/standard/furniture/dining_chair.ffa"),
+    ),
+    (
+        "dining_armchair",
+        include_str!("../../../../library/standard/furniture/dining_armchair.ffa"),
+    ),
+    (
+        "office_task_chair",
+        include_str!("../../../../library/standard/furniture/office_task_chair.ffa"),
+    ),
+    (
+        "rocking_chair",
+        include_str!("../../../../library/standard/furniture/rocking_chair.ffa"),
+    ),
+    (
+        "outdoor_lounge_chair",
+        include_str!("../../../../library/standard/furniture/outdoor_lounge_chair.ffa"),
+    ),
+    (
+        "bar_stool",
+        include_str!("../../../../library/standard/furniture/bar_stool.ffa"),
+    ),
+    (
+        "counter_stool",
+        include_str!("../../../../library/standard/furniture/counter_stool.ffa"),
+    ),
+    (
+        "low_stool",
+        include_str!("../../../../library/standard/furniture/low_stool.ffa"),
+    ),
+    (
+        "bench",
+        include_str!("../../../../library/standard/furniture/bench.ffa"),
+    ),
+    (
+        "bench_with_back",
+        include_str!("../../../../library/standard/furniture/bench_with_back.ffa"),
+    ),
+    (
+        "outdoor_bench",
+        include_str!("../../../../library/standard/furniture/outdoor_bench.ffa"),
+    ),
+    (
+        "ottoman",
+        include_str!("../../../../library/standard/furniture/ottoman.ffa"),
+    ),
+    (
+        "round_pouf",
+        include_str!("../../../../library/standard/furniture/round_pouf.ffa"),
     ),
 ];
 
