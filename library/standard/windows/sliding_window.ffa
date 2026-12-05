@@ -8,7 +8,7 @@
     "category": "windows",
     "kind": "model",
     "host": "wall",
-    "version": 1,
+    "version": 2,
     "parameters": [
       {
         "name": "Width",
@@ -299,6 +299,72 @@
         "end": "5mm",
         "detail": [
           "fine"
+        ]
+      }
+    ],
+    "symbolic_lines": [
+      {
+        "name": "arrow_inner",
+        "plane": "front",
+        "points": [
+          [
+            "-Width / 4 - min(200mm, Width / 10)",
+            "Height / 2"
+          ],
+          [
+            "-Width / 4 + min(200mm, Width / 10)",
+            "Height / 2"
+          ]
+        ]
+      },
+      {
+        "name": "arrow_inner_head",
+        "plane": "front",
+        "points": [
+          [
+            "(-Width / 4 + min(200mm, Width / 10)) - (min(60mm, Width / 30))",
+            "Height / 2 + min(60mm, Width / 30)"
+          ],
+          [
+            "-Width / 4 + min(200mm, Width / 10)",
+            "Height / 2"
+          ],
+          [
+            "(-Width / 4 + min(200mm, Width / 10)) - (min(60mm, Width / 30))",
+            "Height / 2 - min(60mm, Width / 30)"
+          ]
+        ]
+      },
+      {
+        "name": "arrow_outer",
+        "plane": "front",
+        "points": [
+          [
+            "Width / 4 + min(200mm, Width / 10)",
+            "Height / 2"
+          ],
+          [
+            "Width / 4 - min(200mm, Width / 10)",
+            "Height / 2"
+          ]
+        ]
+      },
+      {
+        "name": "arrow_outer_head",
+        "plane": "front",
+        "points": [
+          [
+            "(Width / 4 - min(200mm, Width / 10)) + (min(60mm, Width / 30))",
+            "Height / 2 + min(60mm, Width / 30)"
+          ],
+          [
+            "Width / 4 - min(200mm, Width / 10)",
+            "Height / 2"
+          ],
+          [
+            "(Width / 4 - min(200mm, Width / 10)) + (min(60mm, Width / 30))",
+            "Height / 2 - min(60mm, Width / 30)"
+          ]
         ]
       }
     ],

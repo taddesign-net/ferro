@@ -337,7 +337,7 @@ fn built_in_door_and_window_add_a_frame_at_medium_and_a_handle_at_fine() {
         i
     };
     for (pkg, version, framed_faces, pull_faces, handle_faces) in [
-        (basic_door().expect("door"), 5, 10 + 6, 2 * 6, 2 * 8),
+        (basic_door().expect("door"), 6, 10 + 6, 2 * 6, 2 * 8),
         (basic_window().expect("window"), 4, 10 + 6 + 6, 0, 8),
     ] {
         assert_eq!(pkg.family.version, version);
@@ -876,10 +876,10 @@ fn a_collapsed_arc_becomes_a_line() {
     assert!(straight(&arc(json!([900, -450])).unwrap()));
     assert!(straight(&arc(json!(["leaf_right", 0])).unwrap()));
     assert!(straight(&arc(json!([-450, 899.995])).unwrap()));
-    let off = 0.009 * std::f64::consts::FRAC_1_SQRT_2;
+    let off = 0.5 * tol::VERTEX_TOL * std::f64::consts::FRAC_1_SQRT_2;
     assert!(straight(&arc(json!([off, 450.0 + off])).unwrap()));
-    // Just outside VERTEX_TOL it stays an arc.
-    let off = 0.011 * std::f64::consts::FRAC_1_SQRT_2;
+    // At twice VERTEX_TOL off the line it stays an arc.
+    let off = 2.0 * tol::VERTEX_TOL * std::f64::consts::FRAC_1_SQRT_2;
     assert!(matches!(
         arc(json!([off, 450.0 + off])).unwrap()[..],
         [SymbolicEdge::Arc { .. }]
@@ -1023,4 +1023,166 @@ fn symbolic_lines_round_trip_in_key_order_and_skip_defaults() {
         .unwrap()
         .get("symbolic_lines")
         .is_none());
+}
+
+fn bundled(name: &str) -> FamilyPackage {
+    let (_, _, text) = BUILTIN_DOORS_WINDOWS
+        .iter()
+        .find(|(_, n, _)| *n == name)
+        .expect("bundled door or window");
+    builtin(text).expect("parses")
+}
+
+fn levels() -> [DetailLevel; 3] {
+    [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine]
+}
+
+#[test]
+fn bundled_basic_door_draws_its_90_degree_swing_in_plan_at_every_level() {
+    let pkg = bundled("basic_door");
+    for w in [900.0, 600.0, 1200.0, 50.0] {
+        for d in levels() {
+            let r = regenerate_family(&pkg.family, &with_type(keys::WIDTH, w), d, None)
+                .unwrap_or_else(|e| panic!("{w} {d:?}: {e:?}"));
+            assert_eq!(r.symbolic_lines.len(), 2, "{w} {d:?}");
+            assert!(r
+                .symbolic_lines
+                .iter()
+                .all(|l| l.plane == SymbolicPlane::Plan && !l.dashed));
+            let (hinge_x, latch_x) = (r.planes["leaf_left"].1, r.planes["leaf_right"].1);
+            let len = latch_x - hinge_x;
+            assert!(len > 0.0);
+            let hinge = Point3::new(hinge_x, 0.0, 0.0);
+            // The open leaf stands at 90° from the hinge, towards +Y (facing).
+            let leaf = &line(&r, "swing_leaf").edges;
+            assert!(matches!(leaf[..], [SymbolicEdge::Line { .. }]));
+            assert!(near(leaf[0].start(), hinge));
+            assert!(near(
+                line(&r, "swing_leaf").edges[0].end(),
+                Point3::new(hinge_x, len, 0.0)
+            ));
+            // The arc: from the leaf's end, through 45°, to the latch jamb,
+            // every point at the leaf's length from the hinge.
+            let SymbolicEdge::Arc {
+                start,
+                through,
+                end,
+            } = line(&r, "swing_arc").edges[0]
+            else {
+                panic!("{w} {d:?}: the swing is an arc");
+            };
+            assert!(near(start, Point3::new(hinge_x, len, 0.0)));
+            assert!(near(end, Point3::new(latch_x, 0.0, 0.0)));
+            for p in [start, through, end] {
+                assert!(tol::eq_len(p.distance_to(hinge), len), "{w} {d:?}");
+            }
+            assert!(tol::eq_len(through.x - hinge_x, through.y));
+        }
+    }
+}
+
+#[test]
+fn the_basic_door_swing_follows_the_flips_at_any_angle_far_away() {
+    use crate::model::FamilyInstance;
+    let pkg = bundled("basic_door");
+    let r = regen(&pkg.family).unwrap();
+    let leaf = line(&r, "swing_leaf");
+    let arc = line(&r, "swing_arc");
+    let hinge_x = r.planes["leaf_left"].1;
+    for deg in [0.0, 30.0, 45.0] {
+        for (flip_hand, flip_facing) in [(false, false), (true, false), (false, true), (true, true)]
+        {
+            let fi = FamilyInstance {
+                point: Point3::new(5.0e6, 5.0e6, 0.0),
+                rotation: Angle::from_deg(deg),
+                up: None,
+                flip_facing,
+                flip_hand,
+                host: None,
+                geometry: Default::default(),
+            };
+            let unflipped = FamilyInstance {
+                flip_hand: false,
+                flip_facing: false,
+                ..fi.clone()
+            };
+            let t = fi.family_to_model();
+            let back = |p: Point3| unflipped.to_family_point(p);
+            let placed = leaf.transformed(&t);
+            let (sx, sy) = (
+                if flip_hand { -1.0 } else { 1.0 },
+                if flip_facing { -1.0 } else { 1.0 },
+            );
+            // A hand flip moves the hinge to the other jamb, a facing flip
+            // opens the leaf to the other side.
+            assert!(tol::eq_len(back(placed.edges[0].start()).x, hinge_x * sx));
+            assert!(
+                back(placed.edges[0].end()).y * sy > 0.0,
+                "{deg} {flip_hand} {flip_facing}"
+            );
+            let a = arc.transformed(&t);
+            assert!(matches!(a.edges[..], [SymbolicEdge::Arc { .. }]));
+            assert!(tol::eq_len(back(a.edges[0].end()).x, -hinge_x * sx));
+            assert!(tol::eq_len(back(a.edges[0].end()).z, 0.0));
+        }
+    }
+}
+
+#[test]
+fn bundled_casement_and_sliding_windows_mark_their_sashes_in_front() {
+    let casement = bundled("casement_window");
+    for d in levels() {
+        let r = regenerate_family(&casement.family, &FamilyInputs::default(), d, None).unwrap();
+        assert_eq!(r.symbolic_lines.len(), 2);
+        for (name, outer) in [("sash_left", -1.0), ("sash_right", 1.0)] {
+            let l = line(&r, name);
+            assert!(l.plane == SymbolicPlane::Front && l.closed && l.dashed);
+            assert_eq!(l.edges.len(), 3, "a triangle");
+            // The apex (second point) is on the hinge side: the outer jamb,
+            // at mid-height of the glass.
+            let apex = l.edges[0].end();
+            let base = l.edges[0].start();
+            assert!(
+                apex.x * outer > base.x * outer,
+                "{name}: apex on the hinge side"
+            );
+            assert!(tol::eq_len(apex.y, 0.0));
+            assert!(tol::eq_len(apex.z, (base.z + l.edges[1].end().z) / 2.0));
+        }
+    }
+    let sliding = bundled("sliding_window");
+    for d in levels() {
+        let r = regenerate_family(&sliding.family, &FamilyInputs::default(), d, None).unwrap();
+        assert_eq!(r.symbolic_lines.len(), 4);
+        for (name, k) in [("arrow_inner", 1.0), ("arrow_outer", -1.0)] {
+            let shaft = line(&r, name);
+            assert!(shaft.plane == SymbolicPlane::Front && !shaft.dashed);
+            let (tail, tip) = (shaft.edges[0].start(), shaft.edges[0].end());
+            // Each pane's arrow points towards the other pane.
+            assert!((tip.x - tail.x) * k > 0.0, "{name}");
+            assert!(tail.x * k < 0.0);
+            let head = line(&r, &format!("{name}_head"));
+            assert_eq!(head.edges.len(), 2);
+            assert!(near(head.edges[0].end(), tip));
+        }
+    }
+}
+
+#[test]
+fn only_the_families_that_gained_lines_carry_them_and_bumped_their_version() {
+    for (_, name, text) in BUILTIN_DOORS_WINDOWS {
+        let def = builtin(text).expect("parses").family;
+        let expected = match name {
+            "basic_door" => Some(6),
+            "casement_window" | "sliding_window" => Some(2),
+            _ => None,
+        };
+        match expected {
+            Some(v) => {
+                assert!(!def.symbolic_lines.is_empty(), "{name}");
+                assert_eq!(def.version, v, "{name}");
+            }
+            None => assert!(def.symbolic_lines.is_empty(), "{name}"),
+        }
+    }
 }

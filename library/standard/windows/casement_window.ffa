@@ -8,7 +8,7 @@
     "category": "windows",
     "kind": "model",
     "host": "wall",
-    "version": 1,
+    "version": 2,
     "parameters": [
       {
         "name": "Width",
@@ -345,6 +345,48 @@
         "detail": [
           "fine"
         ]
+      }
+    ],
+    "symbolic_lines": [
+      {
+        "name": "sash_left",
+        "plane": "front",
+        "points": [
+          [
+            "-min(50mm, Width / 4, Height / 4) / 2 - min(3mm, Width / 20, Height / 20)",
+            "min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)"
+          ],
+          [
+            "-Width / 2 + min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)",
+            "(min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20) + Height - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)) / 2"
+          ],
+          [
+            "-min(50mm, Width / 4, Height / 4) / 2 - min(3mm, Width / 20, Height / 20)",
+            "Height - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)"
+          ]
+        ],
+        "closed": true,
+        "dashed": true
+      },
+      {
+        "name": "sash_right",
+        "plane": "front",
+        "points": [
+          [
+            "min(50mm, Width / 4, Height / 4) / 2 + min(3mm, Width / 20, Height / 20)",
+            "min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)"
+          ],
+          [
+            "Width / 2 - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)",
+            "(min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20) + Height - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)) / 2"
+          ],
+          [
+            "min(50mm, Width / 4, Height / 4) / 2 + min(3mm, Width / 20, Height / 20)",
+            "Height - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)"
+          ]
+        ],
+        "closed": true,
+        "dashed": true
       }
     ],
     "host_cut": {
