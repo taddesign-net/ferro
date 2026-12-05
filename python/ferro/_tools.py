@@ -6973,6 +6973,7 @@ def place_family_instance(
     rotation: Optional[Length] = None,
     type: Optional[ElementId] = None,
     type_name: Optional[str] = None,
+    up: Optional[Sequence[float]] = None,
     values: Optional[Dict[str, Any]] = None,
     workset: Optional[int] = None,
 ) -> Dict[str, Any]:
@@ -7011,6 +7012,9 @@ def place_family_instance(
             Optional.
         type: Family type id. Optional.
         type_name: Text. Optional.
+        up: Up direction [x, y, z] of a work-plane family placed without a host (model
+            coordinates, any non-zero length); tilts the instance, e.g. a valve on a
+            sloped pipe. minItems=3. maxItems=3. Optional.
         values: Values by parameter name: lengths as numbers (mm) or strings with units
             ("0.9m"), angles in degrees, yes / no as booleans, text as strings; null
             resets one. Optional.
@@ -7046,6 +7050,8 @@ def place_family_instance(
         args["type"] = type
     if type_name is not None:
         args["type_name"] = type_name
+    if up is not None:
+        args["up"] = up
     if values is not None:
         args["values"] = values
     if workset is not None:

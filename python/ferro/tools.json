@@ -11627,6 +11627,15 @@
           "type_name": {
             "type": "string"
           },
+          "up": {
+            "description": "Up direction [x, y, z] of a work-plane family placed without a host (model coordinates, any non-zero length); tilts the instance, e.g. a valve on a sloped pipe",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
           "values": {
             "description": "Values by parameter name: lengths as numbers (mm) or strings with units (\"0.9m\"), angles in degrees, yes / no as booleans, text as strings; null resets one.",
             "type": "object"

@@ -424,7 +424,7 @@ pub fn list() -> Vec<Value> {
         tool("set_family_type", "Edit a family type in place (Revit Edit Type): rename it and / or set type parameter values by name (null resets to the default). Every instance regenerates in the same step; a value that makes any instance fail rolls back (e.g. ferro.family.value_out_of_range). Returns {element, instances}.",
             json!({"type": id("Family type id"), "name": {"type":"string"}, "values": family_values_schema()}), &["type"]),
         tool("place_family_instance", "Place one instance of a family type at `point`. Give `type`, or `family` + `type_name` (a catalog type not loaded yet is created). Hosts follow the family: level-based (z = level + offset; offset defaults to point z above the level), work_plane / face (`host` {element, face}), wall (`host` {element}: position along the wall from point, offset above the wall base, e.g. a window sill; a door or window cuts the wall), floor / ceiling / roof (`host` {element}). rotation in degrees about Z; flip_hand / flip_facing mirror the family. Fails with ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall / overlap / curved_host. `connect` joins the new instance's connectors to other MEP elements in the same undo step, by the connect_mep rules (each {connector: index in the family's definition order, target}); if any pair fails with its ferro.mep.* code (e.g. cannot_connect, connector_in_use), nothing is placed. Returns {element, type}.",
-            json!({"type": id("Family type id"), "family": id("Family id (with type_name)"), "type_name": {"type":"string"}, "point": point("Insertion point"), "rotation": {"type":["number","string"],"description":"Degrees about Z"}, "host": {"type":"object","description":"{element, face?}"}, "level": id("Level id"), "offset": length(), "values": family_values_schema(), "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "name": {"type":"string"}, "connect": {"type":"array","description":"Connections made with the placement (ADR 0019 §12.3)","items":{"type":"object","properties":{"connector":{"type":"integer","minimum":0,"description":"Connector of the new instance (family definition order)"},"target": mep::connector_ref("What it connects to")},"required":["connector","target"]}}}), &["point"]),
+            json!({"type": id("Family type id"), "family": id("Family id (with type_name)"), "type_name": {"type":"string"}, "point": point("Insertion point"), "rotation": {"type":["number","string"],"description":"Degrees about Z"}, "up": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"Up direction [x, y, z] of a work-plane family placed without a host (model coordinates, any non-zero length); tilts the instance, e.g. a valve on a sloped pipe"}, "host": {"type":"object","description":"{element, face?}"}, "level": id("Level id"), "offset": length(), "values": family_values_schema(), "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "name": {"type":"string"}, "connect": {"type":"array","description":"Connections made with the placement (ADR 0019 §12.3)","items":{"type":"object","properties":{"connector":{"type":"integer","minimum":0,"description":"Connector of the new instance (family definition order)"},"target": mep::connector_ref("What it connects to")},"required":["connector","target"]}}}), &["point"]),
         tool("set_family_instance", "Change a family instance: re-host it where it is (`host` {element, face?}), flip it (flip_hand, flip_facing) or set instance values by parameter name (null resets). Move it with move_elements; change its type with set_element_type. Returns {element}.",
             json!({"element": id("Family instance id"), "host": {"type":"object","description":"{element, face?}"}, "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "values": family_values_schema()}), &["element"]),
         tool("get_family", "A loaded family as .ffa JSON: {format, format_version (2), family, types} with the project's type values (loaded types first, then catalog types not loaded). `family` carries its forms and its symbolic_lines: 2D lines drawn only in plan (u = local X, v = local Y) or front (u = local X, v = local Z) views, never in the body; each {name, plane: plan | front, points: [[u, v] or {at: [u, v], through: [u, v]} for a 3-point arc], closed?, dashed?, visible? (a yes/no parameter name), detail? (coarse | medium | fine)}, coordinates as plane names or formulas in mm; the key is left out when there are none. Edit it and pass it back to load_family.",
@@ -1989,6 +1989,57 @@ mod tests {
     /// `place_family_instance` `connect` (ADR 0019 §12.3): the AHU placed at
     /// a duct's start joins it in the same step; joining the same duct end
     /// again fails and places nothing.
+    /// `up` tilts a hostless work-plane instance and is stored normalised;
+    /// a zero `up` or `up` on a level-based family is refused.
+    #[test]
+    fn place_family_instance_takes_up() {
+        let mut s = session();
+        let l = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        )["result"]["element"]
+            .clone();
+        let load = |s: &mut Session, uid: &str, host: &str| {
+            let mut fam = duct_family(host, uid, "generic_models", "+x", "out");
+            fam["family"]["host"] = json!(host);
+            ok(s, "load_family", json!({ "family": fam }))["result"]["types"][0].clone()
+        };
+        let wp = load(&mut s, "01934d2c-0000-7000-8000-0000000a4101", "work_plane");
+        let lv = load(&mut s, "01934d2c-0000-7000-8000-0000000a4102", "level");
+        let v = ok(
+            &mut s,
+            "place_family_instance",
+            json!({"type": wp, "point": [0, 0, 0], "level": l, "up": [0, 3, 3]}),
+        )["result"]["element"]
+            .clone();
+        let up = match &s
+            .doc()
+            .get(serde_json::from_value(v).unwrap())
+            .unwrap()
+            .body
+        {
+            ferro_core::model::ElementBody::FamilyInstance(fi) => fi.up.unwrap(),
+            b => panic!("{b:?}"),
+        };
+        let h = std::f64::consts::FRAC_1_SQRT_2;
+        assert!((up.y - h).abs() < 1e-9 && (up.z - h).abs() < 1e-9, "{up:?}");
+        for (t, up) in [(&wp, json!([0, 0, 0])), (&lv, json!([0, 0, 1]))] {
+            let e = call(
+                &mut s,
+                &ExecContext::user(),
+                "place_family_instance",
+                &json!({"type": t, "point": [0, 0, 0], "level": l, "up": up}),
+            )
+            .expect("handled")
+            .unwrap_err();
+            assert_eq!(
+                e["failures"][0]["code"], "ferro.model.invalid_parameter_value",
+                "{e}"
+            );
+        }
+    }
+
     #[test]
     fn place_family_instance_connects_in_one_step() {
         let mut s = session();
