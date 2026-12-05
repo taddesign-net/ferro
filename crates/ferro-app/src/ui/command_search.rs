@@ -19,6 +19,7 @@ pub use super::registry::AppCommand;
 use super::registry::{self, Run};
 use crate::app::FerroApp;
 use crate::keymap::{Target, SEQUENCE_WINDOW_S};
+use crate::tools::ToolKind;
 use eframe::egui::{self, Key, Modifiers, Pos2, RichText, Vec2};
 use ferro_core::ElementId;
 
@@ -64,6 +65,8 @@ pub enum SearchAction {
     Level(ElementId),
     /// Select this element.
     Element(ElementId),
+    /// Start this tool on the drawing method with this stable key.
+    ToolMethod(ToolKind, &'static str),
 }
 
 /// One searchable entry.
@@ -380,9 +383,10 @@ impl FerroApp {
             }
             SearchAction::Element(id) => {
                 self.end_command();
-                self.selection = std::iter::once(id).collect();
+                self.select_by_id(vec![id]);
             }
             SearchAction::Command(c) => self.run_app_command(c),
+            SearchAction::ToolMethod(tool, key) => self.set_tool_method(tool, key),
         }
     }
 }

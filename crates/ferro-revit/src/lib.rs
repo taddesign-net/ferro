@@ -20,6 +20,7 @@
 //! radians; everything crossing to the add-in is in feet.
 
 mod annotation;
+mod direct_family;
 mod envelope;
 mod import;
 mod mep;
@@ -32,6 +33,7 @@ pub use annotation::{
     OpAnnotationTag, OpDimension, OpDimensionReference, OpDimensionType, OpLeader, OpTextNote,
     OpTextNoteType, ANNOTATION_NOT_SENT, DIMENSION_NOT_SENT, MODEL_TEXT_NOT_SENT,
 };
+pub use direct_family::{OpDirectFamily, OpFamilyInstance, OpMesh};
 pub use envelope::{OpRoofEdge, OpSlope};
 pub use import::{
     import, ImportReport, RevitCurve, RevitFloor, RevitLayer, RevitLevel, RevitOpening,

@@ -94,6 +94,132 @@ fn apply_params(
     })
 }
 
+/// The in-plane axes `[u, v]` of a profile drawn on a plane of `normal`.
+fn profile_axes(normal: family::Axis) -> [family::Axis; 2] {
+    use family::Axis;
+    match normal {
+        Axis::X => [Axis::Y, Axis::Z],
+        Axis::Y => [Axis::X, Axis::Z],
+        Axis::Z => [Axis::X, Axis::Y],
+    }
+}
+
+/// Refuse a form or symbolic line whose coordinates name something that is
+/// neither a reference plane nor a parameter, or a plane of the wrong
+/// normal, with `ferro.family.unknown_reference` (as regeneration would).
+fn check_plane_references(def: &FamilyDefinition) -> Result<(), CommandError> {
+    use crate::model::family::{Axis, Expr, ProfileVertex, SymbolicPlane, SymbolicPoint};
+    use crate::model::formula::Formula;
+    let planes: BTreeMap<&str, Axis> = family::ORIGIN_PLANES
+        .iter()
+        .map(|(n, a)| (*n, *a))
+        .chain(
+            def.reference_planes
+                .iter()
+                .map(|p| (p.name.as_str(), p.normal)),
+        )
+        .collect();
+    let params: BTreeSet<&str> = def.parameters.iter().map(|p| p.name.as_str()).collect();
+    let unknown = |item: &str, m: String| err(codes::UNKNOWN_REFERENCE, format!("{item} {m}"));
+    // A value: every name its formula reads is a parameter.
+    let value = |item: &str, e: &Expr| -> Result<(), CommandError> {
+        let Expr::Text(t) = e else { return Ok(()) };
+        // A formula that does not parse fails with its own code at regeneration.
+        let Ok(f) = Formula::parse(t) else {
+            return Ok(());
+        };
+        match f.names().into_iter().find(|n| !params.contains(n.as_str())) {
+            Some(n) => Err(unknown(
+                item,
+                format!("names {n:?}, which is neither a reference plane nor a parameter"),
+            )),
+            None => Ok(()),
+        }
+    };
+    // A coordinate along `axis`: a plane of that normal, or a value.
+    let coord = |item: &str, e: &Expr, axis: Axis| -> Result<(), CommandError> {
+        if let Expr::Text(t) = e {
+            if let Some(a) = planes.get(t.as_str()) {
+                if *a != axis {
+                    return Err(unknown(
+                        item,
+                        format!("binds {t} along {axis:?}, but it is a plane of normal {a:?}"),
+                    ));
+                }
+                return Ok(());
+            }
+        }
+        value(item, e)
+    };
+    let plane = |item: &str, n: &str| -> Result<(), CommandError> {
+        if planes.contains_key(n) {
+            Ok(())
+        } else {
+            Err(unknown(
+                item,
+                format!("names {n:?}, which is not a reference plane"),
+            ))
+        }
+    };
+    let pair = |item: &str, e: &[Expr; 2], [u, v]: [Axis; 2]| -> Result<(), CommandError> {
+        coord(item, &e[0], u)?;
+        coord(item, &e[1], v)
+    };
+    for f in &def.forms {
+        let item = format!("form {}", f.name);
+        let normal = f.normal.unwrap_or(Axis::Z);
+        let uv = profile_axes(normal);
+        for vtx in f.profile.iter().chain(&f.top_profile) {
+            match vtx {
+                ProfileVertex::Point(at) => pair(&item, at, uv)?,
+                ProfileVertex::Arc { at, through } => {
+                    pair(&item, at, uv)?;
+                    pair(&item, through, uv)?;
+                }
+            }
+        }
+        for e in [&f.start, &f.end].into_iter().flatten() {
+            coord(&item, e, normal)?;
+        }
+        for e in [&f.start_angle, &f.end_angle].into_iter().flatten() {
+            value(&item, e)?;
+        }
+        for p in &f.path {
+            coord(&item, &p[0], Axis::X)?;
+            coord(&item, &p[1], Axis::Y)?;
+            coord(&item, &p[2], Axis::Z)?;
+        }
+        for n in f
+            .axis
+            .iter()
+            .chain(f.rotate.as_ref().map(|r| &r.axis))
+            .flatten()
+        {
+            plane(&item, n)?;
+        }
+        if let Some(r) = &f.rotate {
+            value(&item, &r.angle)?;
+        }
+    }
+    for l in &def.symbolic_lines {
+        let item = format!("symbolic line {}", l.name);
+        let uv = match l.plane {
+            SymbolicPlane::Plan => [Axis::X, Axis::Y],
+            SymbolicPlane::Front => [Axis::X, Axis::Z],
+        };
+        for p in &l.points {
+            match p {
+                SymbolicPoint::Point(at) => pair(&item, at, uv)?,
+                SymbolicPoint::Arc { at, through } => {
+                    pair(&item, at, uv)?;
+                    pair(&item, through, uv)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn check_loadable(def: &FamilyDefinition) -> Result<(), CommandError> {
     if def.kind == family::FamilyKind::Annotation {
         return Err(err(
@@ -178,6 +304,7 @@ impl Command for LoadFamily {
             def.name = n.clone();
         }
         def.validate().map_err(fam_err)?;
+        check_plane_references(&def)?;
         check_loadable(&def)?;
         let mut seen = BTreeSet::new();
         for t in &self.family.types {

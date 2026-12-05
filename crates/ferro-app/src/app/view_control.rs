@@ -375,7 +375,8 @@ impl FerroApp {
     fn selected_hideable(&self) -> Vec<ElementId> {
         let doc = self.doc();
         let mut v: Vec<ElementId> = self
-            .selection
+            .interaction
+            .selection()
             .iter()
             .copied()
             .filter(|id| doc.get(*id).is_some_and(is_hideable))
@@ -386,7 +387,8 @@ impl FerroApp {
 
     fn selected_categories(&self) -> BTreeSet<Category> {
         let doc = self.doc();
-        self.selection
+        self.interaction
+            .selection()
             .iter()
             .filter_map(|id| doc.get(*id))
             .filter(|e| is_hideable(e))
@@ -411,7 +413,7 @@ impl FerroApp {
             (false, false) => t.hide_elements(ids),
         });
         if !isolate {
-            self.selection.clear();
+            self.interaction.selection_mut().clear();
         }
         self.say(
             "Temporary Hide/Isolate: not saved; Reset or Apply to view from the sunglasses",
@@ -431,7 +433,7 @@ impl FerroApp {
             return;
         }
         if self.edit_view(|c| c.settings.hide_categories = cats) {
-            self.selection.clear();
+            self.interaction.selection_mut().clear();
         }
     }
 
@@ -463,7 +465,9 @@ impl FerroApp {
         self.edit_temporary(|t| t.reveal = on);
         if !on {
             let hidden: HashSet<ElementId> = self.hidden_elements();
-            self.selection.retain(|id| !hidden.contains(id));
+            self.interaction
+                .selection_mut()
+                .retain(|id| !hidden.contains(id));
         }
     }
 
@@ -479,7 +483,8 @@ impl FerroApp {
     pub(crate) fn unhide_selected(&mut self, category: bool) {
         let doc = self.session.doc().clone();
         let picked: Vec<&Element> = self
-            .selection
+            .interaction
+            .selection()
             .iter()
             .filter_map(|id| doc.get(*id))
             .collect();
@@ -676,7 +681,9 @@ impl FerroApp {
         self.sync_closed_worksets();
         if closed {
             let gone = self.closed_workset_elements();
-            self.selection.retain(|id| !gone.contains(id));
+            self.interaction
+                .selection_mut()
+                .retain(|id| !gone.contains(id));
         }
         closed
     }

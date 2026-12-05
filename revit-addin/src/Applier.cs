@@ -39,6 +39,7 @@ namespace Ferro.Revit
         /// <summary>Apply all operations inside one transaction.</summary>
         public ApplyReport Apply(JsonArray ops)
         {
+            LoadDirectFamilies(ops);
             using var tx = new Transaction(_doc, "Ferro: pull changes");
             tx.Start();
             var options = tx.GetFailureHandlingOptions();
@@ -61,6 +62,8 @@ namespace Ferro.Revit
                         case "floor": Floor(op); break;
                         case "opening": Opening(op); break;
                         case "direct_shape": DirectShape(op); break;
+                        case "direct_family": TagDirectFamily(op); break;
+                        case "family_instance": FamilyInstanceOp(op); break;
                         case "grid": GridOp(op); break;
                         case "reference_plane": ReferencePlaneOp(op); break;
                         case "sketch_plane": SketchPlaneOp(op); break;
@@ -648,7 +651,9 @@ namespace Ferro.Revit
         {
             var host = Need<Wall>(Str(op, "host_uid"), "wall");
             var level = Need<Level>(Str(op, "level_uid"), "level");
-            var sym = Symbol(Str(op, "category"), Num(op, "width"), Num(op, "height"));
+            var sym = OptStr(op, "family_uid") is { } fam
+                ? DirectSymbol(fam, Str(op, "type_name"))
+                : Symbol(Str(op, "category"), Num(op, "width"), Num(op, "height"));
             var point = Xyz(op["point"]);
             var fi = Existing(op) as FamilyInstance;
             var created = fi == null;

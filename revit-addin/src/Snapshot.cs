@@ -145,6 +145,8 @@ namespace Ferro.Revit
                     ["width"] = door ? Size(BuiltInParameter.DOOR_WIDTH, BuiltInParameter.FAMILY_WIDTH_PARAM, "Width") : Size(BuiltInParameter.WINDOW_WIDTH, BuiltInParameter.FAMILY_WIDTH_PARAM, "Width"),
                     ["height"] = door ? Size(BuiltInParameter.DOOR_HEIGHT, BuiltInParameter.FAMILY_HEIGHT_PARAM, "Height") : Size(BuiltInParameter.WINDOW_HEIGHT, BuiltInParameter.FAMILY_HEIGHT_PARAM, "Height"),
                     ["sill"] = Num(fi, BuiltInParameter.INSTANCE_SILL_HEIGHT_PARAM),
+                    ["family_name"] = sym.FamilyName,
+                    ["type_name"] = sym.Name,
                     ["pinned"] = fi.Pinned,
                     ["workset"] = WorksetOf(fi),
                 });

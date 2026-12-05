@@ -99,7 +99,9 @@ hit). Compare the `set_wall_height` / `move_elements` lines with a
 every element by local id (deterministic for a script) with its category,
 body kind, references, and for geometry each face by persistent id with
 vertex count, area (mm²) and normal, plus counts, volume (mm³), bounding box
-and relationships. `--expect F` compares with a saved fingerprint (numbers
+and relationships; for annotation its scope, placement and what it shows (a
+text note's shown text, a dimension's references, values and labels, a tag's
+tagged element and label). `--expect F` compares with a saved fingerprint (numbers
 within 1e-6 relative) and exits 1 listing the differing paths.
 
 `tests/corpus/*.json` are sample models; `cargo test -p ferro-cli --test
@@ -109,6 +111,17 @@ change that renames faces, loses lineage or changes a quantity fails there.
 After an intended change: `FERRO_BLESS=1 cargo test -p ferro-cli --test
 corpus`, then review the fingerprint diff in the PR. Add a script to the
 corpus for every new modelling feature.
+
+## Worksharing harness (M7-15.2.9)
+
+`cargo test -p ferro-cli --test worksharing` runs two local copies of one
+central on a temporary folder (ADR 0020 §4, §5): random edit / sync / reload
+sessions with concurrent syncs from two threads, a sync process killed at a
+random moment, a broken change set, and the ownership rules of §3.5. Every
+session ends with the central's state equal to both copies, in memory and
+reopened from disk. `FERRO_WS_SESSIONS` (default 12; CI 100) sets the number
+of random sessions, `FERRO_WS_SEED` the first seed, `FERRO_WS_TRACE=1` prints
+each step to replay a failing seed.
 
 ## Exit codes
 

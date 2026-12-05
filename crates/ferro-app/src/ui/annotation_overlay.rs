@@ -294,7 +294,7 @@ impl FerroApp {
             if hidden.contains(&r.element) || r.view.is_some_and(|v| Some(v) != view) {
                 continue;
             }
-            let color = if self.selection.contains(&r.element) {
+            let color = if self.interaction.selection().contains(&r.element) {
                 theme.primary
             } else {
                 theme.text

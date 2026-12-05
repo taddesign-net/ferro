@@ -11,8 +11,10 @@ base/<seq>.fro          base snapshot; never replaced
 changes/<seq>.claim     exclusive create: this seq is taken (kept)
 changes/<seq>.json      the change set (format "ferro-change-set", version 1)
 locks/<key>.json        one ownership record {key, owner {user, local_copy}, since}
-requests/               editing requests (M7-15.2.5)
+requests/<uid>.json     editing request {uid, from, to, elements, message, since, expires, status}
 sync.lock               {owner, token, since} while a sync runs
+archive/base/<seq>.fro  bases before base_seq, moved by compact_central
+archive/changes/<seq>.* change sets and claims up to base_seq, moved by compact_central
 ```
 
 - Writes: a `.tmp-<uuid>` temp file in the same folder, `fsync`, rename.
@@ -24,6 +26,16 @@ sync.lock               {owner, token, since} while a sync runs
   a claim with no change set, so they never skip a sync still writing.
   A claim older than `SYNC_LOCK_STALE` (600 s) with no change set came
   from a killed sync and is skipped.
+  A sync with changes whose pull stops at a fresh claim writes nothing and
+  fails with `central_busy` (writing past sets it has not read would skip
+  merging them); a sync with nothing to write pulls up to the claim.
+- `compact_central` (under `sync.lock`) moves bases before `base_seq` and
+  change sets and claims up to it into `archive/`; it never deletes and
+  refuses with `central_busy` while a fresh claim has no change set. Every
+  reader (pull, `read_base`, history, blame) falls back to `archive/`, so a
+  copy synced before the base still pulls. A second call moves nothing.
+- An edit both copies made (the same element deleted twice) is not a
+  conflict and is not applied a second time.
 - `sync.lock` older than 600 s (by its `since`, or by file time when
   unreadable) is broken: renamed aside under a unique name, then removed.
   `since` is the writer's clock while claims are aged by the share's file
@@ -69,8 +81,62 @@ sync.lock               {owner, token, since} while a sync runs
 - The caller replaces its session with the returned model: undo is
   cleared, the journal is kept.
 
+## Ownership (ADR 0020 §3, §4.6, §4.7)
+
+- `CentralOwnership` is the local copy's `OwnershipCheck`, made from its
+  `LocalCopy` and made again after every sync or reload (the sync base and
+  seq change). Attach it with `Session::with_ownership`.
+- Per touched uid, at commit: added, or not in the sync base (new in this
+  copy) → granted, no record. Otherwise the key is the uid (element or
+  relationship row) or `project_settings`. Changed in the central by
+  another copy after my seq → `out_of_date`; my own record → granted;
+  another's → `owned_by_other` naming the owner; no record but my workset
+  → granted; another's workset → `owned_by_other` "through workset/…";
+  else borrowed (exclusive create). A refused commit releases what it
+  borrowed.
+- Up to date is asked of my own records too: they can only be stale after
+  a granted request or a workset claim, and then the user reloads.
+- `claim_workset` (Revit *Editable*) needs no other owner on the workset or
+  on an element in it, and no element in it changed in the central since
+  my seq.
+- `relinquish_elements` (given uids, or all mine) refuses the whole call
+  with `unsynced_changes` when a key has changes since the sync base: the
+  uid, the workset of a changed element, `project_settings` for `/project`
+  or a phase or workset element. Asked-for elements I hold only through a
+  workset are kept and listed in `through_workset` (relinquish the workset
+  for them).
+- `request_elements` writes one pending request per owner (element record,
+  else its workset's); free or own elements are skipped. Default expiry
+  `REQUEST_EXPIRES_AFTER` (24 h). `set_editing_request` is answered only by
+  the owner asked; granting needs those elements synchronised and moves
+  them to the requester (my element record is rewritten, an element I hold
+  through a workset gets its own record). All or nothing: a failed write
+  moves the keys already moved back and leaves the request pending.
+  Answered or expired requests are `request_expired`.
+- `claim_workset` on a key that is not a workset is
+  `ferro.model.invalid_workset`.
+- Sync relinquish: `project_settings` goes with the standards checkbox.
+- Offline mode (§3.6, unconfirmed edits) is not here yet: an unreachable
+  central refuses the commit with `central_unreachable`.
+
+## History and blame (ADR 0020 §6)
+
+- `get_element_history` lists the change sets whose changes touch
+  `/elements/<uid>` or a path under it, newest first, with author, time,
+  comment and those paths. Relationship rows linking the element (join,
+  cut, host) are not in its history.
+- `get_blame` replays the sets in order: a set at a path replaces every
+  line at or under it, and a former leaf line above it; a whole value (an element added or brought back,
+  an object field) gives one line per leaf (objects walked, arrays and
+  scalars are leaves, as the change format replaces arrays whole); a
+  removal leaves one `removed` line. Paths only base 0 holds have none.
+- Both read the central's `changes/`. Compaction keeps old sets in place,
+  so they hold the whole history; `archive/` is read once
+  `compact_central` moves sets there. The local copy keeps no pulled sets
+  (that would be a `.fro` format step), so history needs the central.
+
 ## Failure codes
 
 `ferro.worksharing.central_unreachable`, `central_busy`,
-`unsupported_share`, `invalid_central`, `owned_by_other`, `sync_conflict`
-(ADR 0020 §9).
+`unsupported_share`, `invalid_central`, `owned_by_other`, `out_of_date`,
+`unsynced_changes`, `request_expired`, `sync_conflict` (ADR 0020 §9).

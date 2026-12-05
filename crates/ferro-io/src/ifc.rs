@@ -793,8 +793,15 @@ fn export_resolved(
             {
                 use ferro_core::model::family::keys as fk;
                 use ferro_core::model::family_type::length_by_key;
-                let height = length_by_key(doc, e, fk::HEIGHT).unwrap_or(0.0);
-                let width = length_by_key(doc, e, fk::WIDTH).unwrap_or(0.0);
+                // A Direct family has no width / height parameters; its
+                // opening size comes from its geometry (ADR 0030 §1).
+                let (width, height) = match opening_size(doc, e) {
+                    Some(o) => (o.width, o.height),
+                    None => (
+                        length_by_key(doc, e, fk::WIDTH).unwrap_or(0.0),
+                        length_by_key(doc, e, fk::HEIGHT).unwrap_or(0.0),
+                    ),
+                };
                 let (class, kind) = if e.category == Category::Doors {
                     ("IFCDOOR", ".DOOR.")
                 } else {
@@ -1823,6 +1830,81 @@ pub(crate) mod tests {
             .trim_end_matches("))");
         let v: Vec<f64> = inner.split(',').map(|t| t.parse().unwrap()).collect();
         [v[0], v[1], v[2]]
+    }
+
+    /// M7-24.17: a door whose family was made Direct and pushed exports its
+    /// edited shape and its size from the family geometry.
+    #[test]
+    fn ifc_door_of_an_edited_direct_family_keeps_its_shape_and_size() {
+        use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds};
+        use ferro_core::Session;
+        use serde_json::{json, Value};
+        let run = |s: &mut Session, name: &str, args: Value| -> Value {
+            s.execute(
+                AnyCommand::from_tool(name, &args).unwrap(),
+                &ExecContext::user(),
+            )
+            .unwrap_or_else(|f| panic!("{name}: {f:?}"))
+            .output
+        };
+        let mut s = Session::new(Document::new("Door"), Box::new(SequentialIds::new(1)));
+        let level = run(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        )["element"]
+            .clone();
+        let wall = run(
+            &mut s,
+            "create_wall",
+            json!({"start": {"x":0,"y":0,"z":0}, "end": {"x":5000,"y":0,"z":0}, "level": level, "height": 3000}),
+        )["element"]
+            .clone();
+        run(
+            &mut s,
+            "create_opening",
+            json!({"wall": wall, "kind": "door", "position": 2000}),
+        );
+        let door = s
+            .doc()
+            .elements()
+            .find(|e| e.category == Category::Doors && e.as_family_instance().is_some())
+            .unwrap()
+            .id;
+        let size = opening_size(s.doc(), s.doc().get(door).unwrap()).unwrap();
+        run(
+            &mut s,
+            "set_geometry_source",
+            json!({"element": door, "source": "direct"}),
+        );
+        let body = |s: &Session| s.doc().get(door).unwrap().geometry().unwrap().clone();
+        let before = body(&s);
+        let up = before
+            .face_ids()
+            .filter(|f| before.face_normal(*f).is_ok_and(|n| n.as_vec().z > 0.5))
+            .collect::<Vec<_>>();
+        run(
+            &mut s,
+            "push_pull_face",
+            json!({"element": door, "face": up[0], "distance": 100}),
+        );
+        let after = body(&s);
+        assert!(
+            after.volume() > before.volume() + 1.0,
+            "the push changed the family"
+        );
+        let ifc = export_ifc(s.doc(), None).unwrap();
+        let line = ifc.lines().find(|l| l.contains("=IFCDOOR(")).unwrap();
+        let tail = format!(",{},{},.DOOR.,$,$);", f(size.height), f(size.width));
+        assert!(line.ends_with(&tail), "{line} (want {tail})");
+        let mesh = body_mesh(&after).unwrap();
+        let pts: Vec<String> = mesh
+            .positions
+            .iter()
+            .map(|p| format!("({},{},{})", f(p.x), f(p.y), f(p.z)))
+            .collect();
+        let list = format!("IFCCARTESIANPOINTLIST3D(({}))", pts.join(","));
+        assert!(ifc.contains(&list), "the door's edited mesh is written");
     }
 
     /// M7-20.11: a format 9 file (doors and windows were `Opening` bodies,

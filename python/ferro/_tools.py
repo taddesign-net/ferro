@@ -2045,6 +2045,140 @@ def erase_faces(
     return _call("erase_faces", args)
 
 
+def soften_edges(
+    *,
+    element: ElementId,
+    edges: Sequence[int],
+    in_design_option: Optional[Any] = None,
+    soft: bool = True,
+) -> Dict[str, Any]:
+    """Soften edges of a Form (SketchUp soften and smooth; `soft: false` makes them hard
+    again). Faces joined through soft edges shade as one smooth group; softening a
+    hidden edge shows it. Get edge ids from get_element. Returns element, edges, and
+    with soft false still_soft (edges made hard whose faces stay one group through other
+    soft edges). Fails with ferro.model.invalid_parameter_value (no edges, or an edge
+    without a different face on each side) or ferro.topo.not_found (an unknown edge).
+
+    Args:
+        element: Form id.
+        edges: Edge ids, each with a face on both sides.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        soft: true softens, false makes hard. Default True.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element, "edges": edges, "soft": soft}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("soften_edges", args)
+
+
+def hide_edges(
+    *,
+    element: ElementId,
+    edges: Sequence[int],
+    hidden: bool = True,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Hide edges of a Form (SketchUp Hide on an edge; `hidden: false` shows them
+    again). A hidden edge stays in the body and its booleans and is drawn only while
+    editing; hiding a soft edge makes it hard. Not view hiding. Returns element, edges.
+    Fails with ferro.model.invalid_parameter_value (no edges) or ferro.topo.not_found
+    (an unknown edge).
+
+    Args:
+        element: Form id.
+        edges: Edge ids.
+        hidden: true hides, false shows. Default True.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element, "edges": edges, "hidden": hidden}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("hide_edges", args)
+
+
+def merge_coplanar_faces(
+    *,
+    element: ElementId,
+    faces: Optional[Sequence[int]] = None,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Clean up a Form (SketchUp CleanUp): erase every edge between two adjacent faces
+    in one plane, only among `faces` when given, and drop vertices left between two
+    collinear edges. The merged face keeps the id of its largest piece; edges with a
+    face on one side only stay. Nothing to merge changes nothing. Returns element, faces
+    (merged-into ids) and lineage. Fails with ferro.topo.not_found (an unknown face) or
+    a ferro.topo.* code when the result would not be a valid body.
+
+    Args:
+        element: Form id.
+        faces: Optional: only merge among these face ids. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element}
+    if faces is not None:
+        args["faces"] = faces
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("merge_coplanar_faces", args)
+
+
+def create_faces(
+    *,
+    element: ElementId,
+    edges: Optional[Sequence[int]] = None,
+    in_design_option: Optional[Any] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Make Faces on a Form (SketchUp Make Faces): each closed planar loop of open edges
+    (a face on one side only), only of `edges` when given, gets a face; a loop inside a
+    new face in the same plane becomes its hole. Non-planar loops are skipped and
+    listed. Returns element, faces (new ids) and skipped (the edges of each skipped
+    loop). Fails with ferro.kernel.empty_result (no closed loop),
+    ferro.model.invalid_parameter_value (a given edge has faces on both sides) or
+    ferro.topo.not_found (an unknown edge).
+
+    Args:
+        element: Form id.
+        edges: Optional: only loops of these open edge ids. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element}
+    if edges is not None:
+        args["edges"] = edges
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_faces", args)
+
+
 def subtract_forms(
     *,
     target: int,
@@ -6708,8 +6842,8 @@ def load_family(
     Args:
         as_name: Load under another name. Optional.
         family: The .ffa content: {family: {uid, name, category, host, version,
-            parameters, reference_planes, forms, host_cut}, types: [{name, values}]}.
-            Optional.
+            parameters, reference_planes, forms, symbolic_lines, host_cut}, types:
+            [{name, values}]}; symbolic_lines as get_family returns them. Optional.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
@@ -6954,9 +7088,14 @@ def set_family_instance(
 
 
 def get_family(*, family: ElementId) -> Dict[str, Any]:
-    """A loaded family as .ffa JSON: {format, format_version, family, types} with the
-    project's type values (loaded types first, then catalog types not loaded). Edit it
-    and pass it back to load_family.
+    """A loaded family as .ffa JSON: {format, format_version (2), family, types} with
+    the project's type values (loaded types first, then catalog types not loaded).
+    `family` carries its forms and its symbolic_lines: 2D lines drawn only in plan (u =
+    local X, v = local Y) or front (u = local X, v = local Z) views, never in the body;
+    each {name, plane: plan | front, points: [[u, v] or {at: [u, v], through: [u, v]}
+    for a 3-point arc], closed?, dashed?, visible? (a yes/no parameter name), detail?
+    (coarse | medium | fine)}, coordinates as plane names or formulas in mm; the key is
+    left out when there are none. Edit it and pass it back to load_family.
 
     Args:
         family: Family, family type or family instance id.
@@ -9754,17 +9893,242 @@ def export_glb(*, path: str) -> Dict[str, Any]:
     return _call("export_glb", {"path": path})
 
 
-def export_ifc(*, path: str) -> Dict[str, Any]:
+def export_ifc(*, path: str, view_annotation: bool = False) -> Dict[str, Any]:
     """Export to IFC4 (walls, slabs, doors, windows with openings, types with material
-    layers, storeys, base quantities; millimetres).
+    layers, storeys, base quantities, model text notes and dimensions as IfcAnnotation;
+    millimetres).
 
     Args:
         path: Text.
+        view_annotation: Also export view-scope text notes, dimensions and annotation
+            tags (IFC has no views). Default False.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
     """
-    return _call("export_ifc", {"path": path})
+    return _call("export_ifc", {"path": path, "view_annotation": view_annotation})
+
+
+def create_central(*, central: str, path: str, user: Optional[str] = None) -> Dict[str, Any]:
+    """Save the open model as a central (Revit Save as Central, ADR 0020): `central`
+    becomes the central folder and `path` the first local copy, which stays open. The
+    open model is then workshared: edits borrow elements, and other users work in their
+    own local copies (create_local). Refused while a proposal is open or when the model
+    already is a local copy.
+
+    Args:
+        central: Central folder to create on a shared drive.
+        path: Local copy .fro file to write.
+        user: User name owning edits (default: FERRO_USER, else the OS user). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"central": central, "path": path}
+    if user is not None:
+        args["user"] = user
+    return _call("create_central", args)
+
+
+def create_local(*, central: str, path: str, user: Optional[str] = None) -> Dict[str, Any]:
+    """Make a local copy of a central and open it (Revit Create Local): the central's
+    latest state, a fresh local copy, empty undo. Unsaved changes of the open model are
+    dropped.
+
+    Args:
+        central: Central folder.
+        path: Local copy .fro file to write.
+        user: User name owning edits (default: FERRO_USER, else the OS user). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"central": central, "path": path}
+    if user is not None:
+        args["user"] = user
+    return _call("create_local", args)
+
+
+def synchronize_central(
+    *,
+    comment: Optional[str] = None,
+    relinquish: Optional[Dict[str, Any]] = None,
+    resolutions: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Synchronize with Central (ADR 0020 §4.4): pull the others' changes, merge, write
+    this copy's changes as one change set, give back ownership as `relinquish` says (all
+    by default), and save the local copy. Undo is cleared. A path both sides changed
+    stops it with ferro.worksharing.sync_conflict and `conflicts`; call again with
+    `resolutions`. Returns pulled (seqs), written (seq or null), compacted, synced_seq,
+    warnings.
+
+    Args:
+        comment: Text. Optional.
+        relinquish: What to give back (each default true). Optional.
+        resolutions: How each conflicting path is resolved, from a previous
+            sync_conflict's conflicts: {"/elements/<uid>/name": "mine"}. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if comment is not None:
+        args["comment"] = comment
+    if relinquish is not None:
+        args["relinquish"] = relinquish
+    if resolutions is not None:
+        args["resolutions"] = resolutions
+    return _call("synchronize_central", args)
+
+
+def reload_central(*, resolutions: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Reload Latest (ADR 0020 §4.5): pull and merge the others' changes as a sync does,
+    write nothing to the central, and save the local copy; this copy's changes stay
+    unsynchronised. Undo is cleared. Conflicts as synchronize_central.
+
+    Args:
+        resolutions: How each conflicting path is resolved, from a previous
+            sync_conflict's conflicts: {"/elements/<uid>/name": "mine"}. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if resolutions is not None:
+        args["resolutions"] = resolutions
+    return _call("reload_central", args)
+
+
+def compact_central(*, wait_s: Optional[float] = None) -> Dict[str, Any]:
+    """Compact Central (ADR 0020 §4.8): under the central's sync lock, move the change
+    sets and bases older than the central's current base into its archive/ folder. It
+    archives, never deletes: copies synced before the base still pull from archive/, and
+    get_element_history and get_blame still read archived sets. The open model and its
+    undo are unchanged. Calling it again with nothing new before the base moves nothing.
+    Refused with ferro.worksharing.central_busy, moving nothing, while another sync
+    holds the lock past `wait_s` or is still writing a change set. Returns base_seq,
+    change_sets (archived seqs), bases (archived seqs).
+
+    Args:
+        wait_s: Seconds to wait for another sync to finish (default 30). minimum=0.
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if wait_s is not None:
+        args["wait_s"] = wait_s
+    return _call("compact_central", args)
+
+
+def relinquish_elements(*, elements: Optional[Sequence[ElementId]] = None) -> Dict[str, Any]:
+    """Give back ownership of `elements`, or of everything this copy holds when omitted.
+    Refused with ferro.worksharing.unsynced_changes, releasing nothing, when one has
+    changes not yet synchronised. Returns released (ownership keys) and through_workset
+    (elements held only through an editable workset, kept).
+
+    Args:
+        elements: Element ids. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if elements is not None:
+        args["elements"] = elements
+    return _call("relinquish_elements", args)
+
+
+def request_elements(
+    *,
+    elements: Sequence[ElementId],
+    expires_after_s: Optional[int] = None,
+    message: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Ask the owners of `elements` for them (Revit editing request): one pending
+    request per owner. Elements that are free or already this copy's need none. Returns
+    the requests made.
+
+    Args:
+        elements: Element ids.
+        expires_after_s: Seconds until the request expires (default 86400). minimum=1.
+            Optional.
+        message: Text. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"elements": elements}
+    if expires_after_s is not None:
+        args["expires_after_s"] = expires_after_s
+    if message is not None:
+        args["message"] = message
+    return _call("request_elements", args)
+
+
+def set_editing_request(*, request: str, granted: bool) -> Dict[str, Any]:
+    """Grant or deny an editing request made to this copy. Granting needs the elements
+    synchronised (ferro.worksharing.unsynced_changes otherwise) and moves their
+    ownership to the requester; an answered or expired request is
+    ferro.worksharing.request_expired. Returns the request.
+
+    Args:
+        request: Request uid (from list_editing_requests).
+        granted: True or False.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    return _call("set_editing_request", {"request": request, "granted": granted})
+
+
+def get_element_ownership(*, element: Any) -> Dict[str, Any]:
+    """Who owns an element in the central: its own record, else its workset's. Returns
+    owner {user, local_copy} or null, key, since (Unix s) and mine.
+
+    Args:
+        element: Element id, or its uid (a deleted element has only its uid).
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    return _call("get_element_ownership", {"element": element})
+
+
+def list_editing_requests() -> Dict[str, Any]:
+    """Every editing request in the central, oldest first, with to_me / from_me flags.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    return _call("list_editing_requests", {})
+
+
+def get_element_history(*, element: Any) -> Dict[str, Any]:
+    """The change sets that touched an element, newest first: seq, author {user,
+    local_copy, agent}, time, comment, paths.
+
+    Args:
+        element: Element id, or its uid (a deleted element has only its uid).
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    return _call("get_element_history", {"element": element})
+
+
+def get_blame(*, element: Any) -> Dict[str, Any]:
+    """For each property path of an element, the change set that last set it: path, seq,
+    author, time, comment, removed. Paths no change set touched have no line.
+
+    Args:
+        element: Element id, or its uid (a deleted element has only its uid).
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    return _call("get_blame", {"element": element})
 
 
 def run_python(
@@ -9883,6 +10247,10 @@ TOOL_NAMES = (
     "scale_elements",
     "erase_edges",
     "erase_faces",
+    "soften_edges",
+    "hide_edges",
+    "merge_coplanar_faces",
+    "create_faces",
     "subtract_forms",
     "unite_forms",
     "intersect_forms",
@@ -10039,6 +10407,18 @@ TOOL_NAMES = (
     "export_obj",
     "export_glb",
     "export_ifc",
+    "create_central",
+    "create_local",
+    "synchronize_central",
+    "reload_central",
+    "compact_central",
+    "relinquish_elements",
+    "request_elements",
+    "set_editing_request",
+    "get_element_ownership",
+    "list_editing_requests",
+    "get_element_history",
+    "get_blame",
     "run_python",
     "cancel_python",
     "link_status",

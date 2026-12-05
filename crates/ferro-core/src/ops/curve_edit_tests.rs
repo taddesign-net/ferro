@@ -165,7 +165,7 @@ fn a_horizontal_nurbs_curve_drives_a_wall_with_its_exact_length() {
 }
 
 #[test]
-fn a_tilted_or_closed_nurbs_curve_cannot_drive_a_wall() {
+fn a_tilted_nurbs_curve_cannot_drive_a_wall() {
     let mut s = session();
     let w = id(&run(
         &mut s,
@@ -747,7 +747,10 @@ fn divide_by_count_and_length_and_split() {
         let t = placed(deg, x0);
         let mut s = session();
         let a = line(&mut s, t.apply(pt(0.0, 0.0)), t.apply(pt(1000.0, 0.0)));
-        let o = undoable(&mut s, "divide_curves", json!({"curves": [a], "count": 4}));
+        // Without `split` nothing changes: no undo step (04 §4.3 rule 4).
+        let (before, depth) = (snapshot(&s), s.undo_depth());
+        let o = expect_ok(&mut s, "divide_curves", json!({"curves": [a], "count": 4}));
+        assert_eq!((snapshot(&s), s.undo_depth()), (before, depth));
         let pts: Vec<Vec<Point3>> = serde_json::from_value(o.output["points"].clone()).unwrap();
         assert_eq!(pts[0].len(), 5);
         assert!(

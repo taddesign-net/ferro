@@ -382,6 +382,8 @@ pub struct InstanceRegen {
     pub placement: InstanceLocation,
     /// The family body placed in the model.
     pub body: Body,
+    /// The symbolic lines placed in the model, flips included.
+    pub symbolic_lines: Vec<family::EvaluatedSymbolicLine>,
     /// The rectangle host cut in the host wall's frame: along the curve
     /// (`a` to `b`) and above the wall base (`zb` to `zt`).
     pub wall_cut: Option<(f64, f64, f64, f64)>,
@@ -440,6 +442,11 @@ pub fn regenerate_instance_at(
     };
     let mut body = local.body.clone();
     body.transform(&placement.transform);
+    let symbolic_lines = local
+        .symbolic_lines
+        .iter()
+        .map(|l| l.transformed(&placement.transform))
+        .collect();
     let wall_cut = match (def.host, &local.cut, &placement.host) {
         (FamilyHost::Wall, Some(c), Some(h)) => {
             let offset = offset_of(Some(def), e);
@@ -466,6 +473,7 @@ pub fn regenerate_instance_at(
         Some(InstanceRegen {
             placement,
             body,
+            symbolic_lines,
             wall_cut,
             cut_body,
         }),
@@ -492,6 +500,27 @@ pub fn instance_body_at(
     };
     let (r, issues) = regenerate_instance_at(doc, e, &host_body, kernel, cache, detail);
     (r.map(|r| r.body), issues)
+}
+
+/// The symbolic lines of instance `e` at `detail`, placed in the model,
+/// with hosts read from the document's current geometry; `None` when it
+/// does not regenerate (the issues say why).
+pub fn instance_symbolic_lines_at(
+    doc: &Document,
+    e: &Element,
+    detail: family::DetailLevel,
+    kernel: Option<&dyn crate::algo::Kernel>,
+    cache: &family::FamilyCache,
+) -> (Option<Vec<family::EvaluatedSymbolicLine>>, Vec<GenIssue>) {
+    let host_body = |id: ElementId| {
+        let h = doc.get(id)?;
+        match &h.body {
+            ElementBody::Form(f) => Some(f.body.clone()),
+            _ => h.geometry().cloned(),
+        }
+    };
+    let (r, issues) = regenerate_instance_at(doc, e, &host_body, kernel, cache, detail);
+    (r.map(|r| r.symbolic_lines), issues)
 }
 
 /// Whether instance `e`'s family shows different forms at different

@@ -449,6 +449,177 @@ pub enum HostCut {
     Forms { forms: Vec<String> },
 }
 
+/// The frame a symbolic line is drawn in (ADR 0013 amendment *symbolic
+/// lines*); `left` and `right` are reserved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SymbolicPlane {
+    /// u = local X, v = local Y, at z = `ref_level`, seen from +Z.
+    Plan,
+    /// u = local X, v = local Z, on `center_fb`, seen from +Y (facing).
+    Front,
+}
+
+impl SymbolicPlane {
+    fn axes(self) -> [Axis; 2] {
+        match self {
+            SymbolicPlane::Plan => [Axis::X, Axis::Y],
+            SymbolicPlane::Front => [Axis::X, Axis::Z],
+        }
+    }
+
+    /// The local axis normal to the frame: Z for `plan`, Y for `front`.
+    pub fn normal(self) -> Vec3 {
+        match self {
+            SymbolicPlane::Plan => Vec3::Z,
+            SymbolicPlane::Front => Vec3::Y,
+        }
+    }
+
+    /// The family-frame point at `[u, v]` of this frame (mm).
+    pub fn point(self, uv: Point2) -> Point3 {
+        match self {
+            SymbolicPlane::Plan => Point3::new(uv.x, uv.y, 0.0),
+            SymbolicPlane::Front => Point3::new(uv.x, 0.0, uv.y),
+        }
+    }
+}
+
+/// A point `[u, v]` of a symbolic line; with `through`, the edge arriving
+/// at it is a 3-point arc through that point.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum SymbolicPoint {
+    /// A point `[u, v]`; the edge arriving at it is straight.
+    Point([Expr; 2]),
+    /// A point `at` whose arriving edge is an arc through `through`.
+    Arc { at: [Expr; 2], through: [Expr; 2] },
+}
+
+impl SymbolicPoint {
+    fn at(&self) -> &[Expr; 2] {
+        match self {
+            SymbolicPoint::Point(p) => p,
+            SymbolicPoint::Arc { at, .. } => at,
+        }
+    }
+
+    fn through(&self) -> Option<&[Expr; 2]> {
+        match self {
+            SymbolicPoint::Point(_) => None,
+            SymbolicPoint::Arc { through, .. } => Some(through),
+        }
+    }
+}
+
+/// A symbolic line of a model family (ADR 0013 amendment *symbolic lines*):
+/// a 2D line drawn only in views parallel to its plane, never in the body.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SymbolicLine {
+    /// Unique among the family's forms and symbolic lines.
+    pub name: String,
+    /// The frame the points are drawn in.
+    pub plane: SymbolicPlane,
+    /// Bound like profile vertices: plane names or formulas (mm).
+    pub points: Vec<SymbolicPoint>,
+    /// The last point joins the first; the closing edge's `through` is on
+    /// the first point.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub closed: bool,
+    /// Drawn dashed (an opening direction) instead of solid.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub dashed: bool,
+    /// A yes / no parameter name: the line is skipped when it is false.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visible: Option<String>,
+    /// Detail levels the line shows at; empty = all.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub detail: Vec<DetailLevel>,
+}
+
+/// One edge of an evaluated symbolic line (mm).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SymbolicEdge {
+    /// A straight edge from `start` to `end`.
+    Line {
+        /// Where the edge starts (mm).
+        start: Point3,
+        /// Where the edge ends (mm).
+        end: Point3,
+    },
+    /// A 3-point arc from `start` through `through` to `end`.
+    Arc {
+        /// Where the arc starts (mm).
+        start: Point3,
+        /// A point on the arc between its ends (mm).
+        through: Point3,
+        /// Where the arc ends (mm).
+        end: Point3,
+    },
+}
+
+impl SymbolicEdge {
+    /// The edge mapped by `t`; an arc stays the arc through the mapped
+    /// points, since `t` is rigid or a mirror.
+    pub fn transformed(&self, t: &Transform) -> SymbolicEdge {
+        match *self {
+            SymbolicEdge::Line { start, end } => SymbolicEdge::Line {
+                start: t.apply(start),
+                end: t.apply(end),
+            },
+            SymbolicEdge::Arc {
+                start,
+                through,
+                end,
+            } => SymbolicEdge::Arc {
+                start: t.apply(start),
+                through: t.apply(through),
+                end: t.apply(end),
+            },
+        }
+    }
+
+    /// Where the edge starts (mm).
+    pub fn start(&self) -> Point3 {
+        match *self {
+            SymbolicEdge::Line { start, .. } | SymbolicEdge::Arc { start, .. } => start,
+        }
+    }
+
+    /// Where the edge ends (mm).
+    pub fn end(&self) -> Point3 {
+        match *self {
+            SymbolicEdge::Line { end, .. } | SymbolicEdge::Arc { end, .. } => end,
+        }
+    }
+}
+
+/// A symbolic line evaluated for one set of values: its edges in the
+/// family frame, or placed in the model by [`EvaluatedSymbolicLine::transformed`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct EvaluatedSymbolicLine {
+    /// The definition's line name.
+    pub name: String,
+    /// The frame it was drawn in.
+    pub plane: SymbolicPlane,
+    /// The last point joins the first.
+    pub closed: bool,
+    /// Drawn dashed instead of solid.
+    pub dashed: bool,
+    /// Edges in point order; zero-length edges are dropped.
+    pub edges: Vec<SymbolicEdge>,
+}
+
+impl EvaluatedSymbolicLine {
+    /// The line mapped by `t` (a placement, flips included).
+    pub fn transformed(&self, t: &Transform) -> EvaluatedSymbolicLine {
+        EvaluatedSymbolicLine {
+            edges: self.edges.iter().map(|e| e.transformed(t)).collect(),
+            ..self.clone()
+        }
+    }
+}
+
 /// Revit mapping overrides (ADR 0013 §10).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct RevitFamilyMapping {
@@ -487,6 +658,9 @@ pub struct FamilyDefinition {
     pub reference_planes: Vec<ReferencePlane>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub forms: Vec<FamilyForm>,
+    /// 2D lines drawn in plan or front views, never part of the body.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub symbolic_lines: Vec<SymbolicLine>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_cut: Option<HostCut>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -536,12 +710,12 @@ pub struct FamilyPackage {
 }
 
 impl FamilyDefinition {
-    /// Whether some form shows at only some detail levels.
+    /// Whether some form or symbolic line shows at only some detail levels.
     pub fn varies_by_detail(&self) -> bool {
         let levels = [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine];
-        self.forms
-            .iter()
-            .any(|f| !f.detail.is_empty() && levels.iter().any(|d| !f.detail.contains(d)))
+        let partial = |d: &[DetailLevel]| !d.is_empty() && levels.iter().any(|l| !d.contains(l));
+        self.forms.iter().any(|f| partial(&f.detail))
+            || self.symbolic_lines.iter().any(|l| partial(&l.detail))
     }
 
     /// The parameter with this name.
@@ -623,6 +797,20 @@ impl FamilyDefinition {
             }
             if f.kind == FormKind::Sweep && f.path.len() < 2 {
                 return bad(format!("sweep {} needs a path of 2 points or more", f.name));
+            }
+        }
+        for l in &self.symbolic_lines {
+            if l.name.trim().is_empty() || !forms.insert(l.name.as_str()) {
+                return bad(format!(
+                    "symbolic line name {:?} is empty or repeated",
+                    l.name
+                ));
+            }
+            if !l.closed && l.points.first().is_some_and(|p| p.through().is_some()) {
+                return bad(format!(
+                    "symbolic line {} is open, so its first point has no arriving edge",
+                    l.name
+                ));
             }
         }
         if let Some(HostCut::Forms { forms: cut }) = &self.host_cut {
@@ -1267,6 +1455,67 @@ impl Ctx<'_> {
         Ok(pts)
     }
 
+    /// A symbolic line in the family frame. Zero-length edges are dropped
+    /// and a degenerate arc becomes a line.
+    fn symbolic_line(&self, l: &SymbolicLine) -> Result<EvaluatedSymbolicLine, FamilyError> {
+        let [ua, va] = l.plane.axes();
+        let at = |e: &[Expr; 2]| -> Result<Point2, FamilyError> {
+            Ok(Point2::new(
+                coord(&e[0], ua, self.planes, self.values)?,
+                coord(&e[1], va, self.planes, self.values)?,
+            ))
+        };
+        let mut pts = Vec::with_capacity(l.points.len());
+        for p in &l.points {
+            pts.push((at(p.at())?, p.through().map(at).transpose()?));
+        }
+        let mut distinct: Vec<Point2> = Vec::new();
+        for (p, _) in &pts {
+            if distinct
+                .iter()
+                .all(|q| q.distance_to(*p) >= tol::VERTEX_TOL)
+            {
+                distinct.push(*p);
+            }
+        }
+        let need = if l.closed { 3 } else { 2 };
+        if distinct.len() < need {
+            return Err(FamilyError::new(
+                codes::EMPTY_FORM,
+                format!(
+                    "symbolic line {} has fewer than {need} distinct points",
+                    l.name
+                ),
+            ));
+        }
+        let n = pts.len();
+        let count = if l.closed { n } else { n - 1 };
+        let mut edges = Vec::with_capacity(count);
+        for i in 0..count {
+            let a = pts[i].0;
+            let (b, through) = pts[(i + 1) % n];
+            if a.distance_to(b) < tol::VERTEX_TOL {
+                continue;
+            }
+            let (start, end) = (l.plane.point(a), l.plane.point(b));
+            edges.push(match through {
+                Some(m) if !arc_is_degenerate(a, m, b) => SymbolicEdge::Arc {
+                    start,
+                    through: l.plane.point(m),
+                    end,
+                },
+                _ => SymbolicEdge::Line { start, end },
+            });
+        }
+        Ok(EvaluatedSymbolicLine {
+            name: l.name.clone(),
+            plane: l.plane,
+            closed: l.closed,
+            dashed: l.dashed,
+            edges,
+        })
+    }
+
     fn number(&self, e: &Expr, dim: Dim) -> Result<f64, FamilyError> {
         expr_value(e, dim, self.values)
     }
@@ -1540,6 +1789,8 @@ pub struct FamilyBody {
     /// end cap, then one face per profile edge and segment), so they stay
     /// stable while the family flexes.
     pub body: Body,
+    /// Symbolic lines shown at the detail level, in the family frame.
+    pub symbolic_lines: Vec<EvaluatedSymbolicLine>,
     /// Evaluated parameters by name.
     pub values: BTreeMap<String, Evaluated>,
     /// Reference plane positions by name (mm along the normal).
@@ -1550,6 +1801,37 @@ pub struct FamilyBody {
     pub cut_body: Option<Body>,
     /// Warnings (voids skipped without a kernel).
     pub warnings: Vec<FamilyError>,
+}
+
+/// Whether a form or symbolic line shows at `detail` and by its `visible`
+/// parameter.
+fn shown(
+    name: &str,
+    levels: &[DetailLevel],
+    visible: Option<&str>,
+    detail: DetailLevel,
+    values: &BTreeMap<String, Evaluated>,
+) -> Result<bool, FamilyError> {
+    if !levels.is_empty() && !levels.contains(&detail) {
+        return Ok(false);
+    }
+    match visible.map(|v| (v, values.get(v))) {
+        None | Some((_, Some(Evaluated::Bool(true)))) => Ok(true),
+        Some((_, Some(Evaluated::Bool(false)))) => Ok(false),
+        Some((v, _)) => Err(FamilyError::new(
+            codes::UNKNOWN_REFERENCE,
+            format!("{name} is shown by {v:?}, which is not a yes / no parameter"),
+        )),
+    }
+}
+
+/// Whether the arc from `a` through `m` to `b` is a straight line: `m` on
+/// an end or on the line through them, within `VERTEX_TOL`.
+fn arc_is_degenerate(a: Point2, m: Point2, b: Point2) -> bool {
+    let ab = b - a;
+    m.distance_to(a) < tol::VERTEX_TOL
+        || m.distance_to(b) < tol::VERTEX_TOL
+        || (ab.perp_dot(m - a) / ab.length()).abs() < tol::VERTEX_TOL
 }
 
 /// Regenerate a family for one set of values (ADR 0013 §3), pure and
@@ -1577,29 +1859,20 @@ pub fn regenerate_family(
     let mut solids = Vec::new();
     let mut voids: Vec<(&str, Mesh)> = Vec::new();
     for f in &def.forms {
-        if !f.detail.is_empty() && !f.detail.contains(&detail) {
+        if !shown(&f.name, &f.detail, f.visible.as_deref(), detail, &values)? {
             continue;
-        }
-        if let Some(v) = &f.visible {
-            match values.get(v) {
-                Some(Evaluated::Bool(false)) => continue,
-                Some(Evaluated::Bool(true)) => {}
-                _ => {
-                    return Err(FamilyError::new(
-                        codes::UNKNOWN_REFERENCE,
-                        format!(
-                            "form {} is shown by {v:?}, which is not a yes / no parameter",
-                            f.name
-                        ),
-                    ))
-                }
-            }
         }
         let m = ctx.build(f)?;
         if f.void {
             voids.push((f.name.as_str(), m));
         } else {
             solids.push(m);
+        }
+    }
+    let mut symbolic_lines = Vec::new();
+    for l in &def.symbolic_lines {
+        if shown(&l.name, &l.detail, l.visible.as_deref(), detail, &values)? {
+            symbolic_lines.push(ctx.symbolic_line(l)?);
         }
     }
     // A Direct family's form is used as is, so its instances share its face and edge ids.
@@ -1664,6 +1937,7 @@ pub fn regenerate_family(
     };
     Ok(FamilyBody {
         body,
+        symbolic_lines,
         values,
         planes,
         cut,
@@ -1783,6 +2057,58 @@ fn form_names(f: &FamilyForm, out: &mut BTreeSet<String>) {
     if let Some(v) = &f.visible {
         out.insert(v.clone());
     }
+}
+
+fn symbolic_line_names(l: &SymbolicLine, out: &mut BTreeSet<String>) {
+    for p in &l.points {
+        for e in p.at().iter().chain(p.through().into_iter().flatten()) {
+            expr_names(e, out);
+        }
+    }
+    if let Some(v) = &l.visible {
+        out.insert(v.clone());
+    }
+}
+
+/// Symbolic lines with every point a constant (mm) at `values`, as a
+/// Direct family keeps them; lines hidden by their `visible` parameter
+/// there are left out.
+fn frozen_symbolic_lines(
+    def: &FamilyDefinition,
+    values: &BTreeMap<String, Evaluated>,
+    planes: &BTreeMap<String, (Axis, f64)>,
+) -> Result<Vec<SymbolicLine>, FamilyError> {
+    let mut out = Vec::new();
+    for l in &def.symbolic_lines {
+        if let Some(v) = &l.visible {
+            if matches!(values.get(v), Some(Evaluated::Bool(false))) {
+                continue;
+            }
+        }
+        let [ua, va] = l.plane.axes();
+        let num = |e: &[Expr; 2]| -> Result<[Expr; 2], FamilyError> {
+            Ok([
+                Expr::Number(coord(&e[0], ua, planes, values)?),
+                Expr::Number(coord(&e[1], va, planes, values)?),
+            ])
+        };
+        let mut points = Vec::with_capacity(l.points.len());
+        for p in &l.points {
+            points.push(match p {
+                SymbolicPoint::Point(at) => SymbolicPoint::Point(num(at)?),
+                SymbolicPoint::Arc { at, through } => SymbolicPoint::Arc {
+                    at: num(at)?,
+                    through: num(through)?,
+                },
+            });
+        }
+        out.push(SymbolicLine {
+            points,
+            visible: None,
+            ..l.clone()
+        });
+    }
+    Ok(out)
 }
 
 fn mep_names(def: &FamilyDefinition, out: &mut BTreeSet<String>) {
@@ -1991,6 +2317,9 @@ pub fn make_direct(
     for f in &def.forms {
         form_names(f, &mut geometry);
     }
+    for l in &def.symbolic_lines {
+        symbolic_line_names(l, &mut geometry);
+    }
     with_formula_inputs(def, &mut geometry);
     let mut kept: BTreeSet<String> = def
         .parameters
@@ -2027,6 +2356,7 @@ pub fn make_direct(
         });
     }
     out.forms = forms;
+    out.symbolic_lines = frozen_symbolic_lines(def, &regen.values, &regen.planes)?;
     out.version = out.version.saturating_add(1);
     out.validate()?;
     let catalog = family

@@ -846,6 +846,23 @@ fn nurbs_wall(lay: &WallLayout, id: ElementId) -> Result<Body, GenIssue> {
     Ok(body)
 }
 
+/// Why the location curve of wall `e` (with body `w`) gives no wall body,
+/// before joins and openings: the layout's issue, or the arc / NURBS
+/// side's (`ferro.geom.offset_too_large`, `ferro.algo.unsupported`).
+/// `None` when it gives one.
+pub fn wall_curve_issue(doc: &Document, e: &Element, w: &Wall) -> Option<GenIssue> {
+    let lay = match wall_layout(doc, e, w) {
+        Ok(l) => l,
+        Err(i) => return Some(i),
+    };
+    let r = match lay.curve {
+        Curve::Line(_) => Ok(()),
+        Curve::Arc(_) => arc_wall(&lay, e.id).map(|_| ()),
+        Curve::Nurbs(_) => nurbs_wall(&lay, e.id).map(|_| ()),
+    };
+    r.err()
+}
+
 /// Display geometry of an opening: a door leaf or a glass pane.
 fn opening_body(lay: &WallLayout, c: &Cut) -> Option<Body> {
     let (s, d, n) = lay.frame()?;

@@ -86,6 +86,27 @@ Rules:
 3. Interactive gestures (dragging push-pull) use a `TransactionGroup` so the
    whole drag is **one undo step**, with live preview via repeated
    start / rollback of inner transactions.
+4. A command that commits and leaves the document exactly as it was (for
+   example `merge_coplanar_faces` with nothing to merge) pushes no undo step
+   and writes no journal entry; inside a group it is part of the group.
+5. **Ownership** (ADR 0020 §3.4–§3.6). A session may carry an injected
+   `OwnershipCheck`, like the kernel. When the commit has no other
+   failure, the check is asked about the uids the commands stored. Those
+   are the changed elements, each with its workset; the changed
+   relationship rows, with every element they link; and for a delete, the
+   elements it hosted. A change to the document-level settings asks one
+   more fixed key, `project_settings` (ADR 0020 §12). Those settings are
+   the project's units and information, and the phases and worksets
+   tables. Data that regeneration derives is never asked for,
+   but MEP *follow* and fitting edits are, since commands store them.
+   A refusal (`ferro.worksharing.*`) rolls the transaction back. Pins are
+   judged first and on their own, so owning an element never unpins it.
+   With no check, everything is granted. The uids that the check reports
+   as committed offline come back in the outcome as `unconfirmed`. None of
+   this is document data. Previews and design-option resolution do not
+   ask: an edit in an option is asked through its `set_design_option`.
+   Undo and redo do not ask either: their uids were granted when they
+   first committed, and a sync clears the undo stack.
 
 ## 4.4 Regeneration (D-18)
 
@@ -328,6 +349,32 @@ Kernel failure codes:
 | `ferro.kernel.invalid_result` | The result fails `Body::validate_solid` |
 | `ferro.kernel.failed` | The kernel refused or failed (its message says why) |
 | `ferro.ops.same_element` | `subtract_forms`, `unite_forms`, `intersect_forms`, `outer_shell`, `split_forms` or `intersect_faces` was given the same Form twice |
+
+### Soft and hidden edges, Clean up, Make Faces (ADR 0030 amendment 4)
+
+A Form body keeps two sets of edge ids, `soft_edges` and `hidden_edges` (an
+edge is in at most one). A soft edge is drawn only in editing and wireframe;
+the faces joined through soft edges form one smooth group, derived after every
+change (numbered by the group's lowest face id). A hidden edge is drawn only in
+editing and stays pickable there. A command that keeps an edge id keeps its
+flag; an edge a rebuild makes anew (a new vertex pair) is neither, except a new
+edge between two faces given one smooth group (fold, extrude, curved faces),
+which is soft. None of these commands needs a kernel.
+
+| Command | What |
+|---|---|
+| `soften_edges {element, edges, soft?: true}` | Eraser + Ctrl (SketchUp soften and smooth). Adds the edges to `soft_edges` (`soft: false` removes them); softening a hidden edge shows it. Output: `element`, `edges`, and with `soft: false` `still_soft`: the edges made hard whose two faces stay one smooth group through other soft edges (drawn; shading stays smooth) |
+| `hide_edges {element, edges, hidden?: true}` | Eraser + Shift (SketchUp Hide on an edge; not the view hiding of ADR 0021). Adds the edges to `hidden_edges` (`hidden: false` shows them); hiding a soft edge makes it hard. The edges stay in every count and boolean. Output: `element`, `edges` |
+| `merge_coplanar_faces {element, faces?}` | *Clean up* (SketchUp CleanUp). Every edge between two faces in one plane (normals within `ANGLE_TOL`, vertices within `VERTEX_TOL`) is erased, only among `faces` when given; vertices left with exactly two collinear edges are dropped (those edge pieces become one new edge). The merged face keeps the id of its largest piece; the others go to `lineage.deleted`. Edges with a face on one side only stay. A region whose boundary touches itself at a vertex is left as it is. Nothing to merge changes nothing (no undo step, §4.3 rule 4). Output: `element`, `faces` (the merged-into ids), `lineage` |
+| `create_faces {element, edges?}` | *Make Faces* (SketchUp Make Faces). Each closed planar loop (within `VERTEX_TOL`) of open edges (a face on one side only), only of `edges` when given, gets a planar face facing as its neighbours do; a loop inside a new face in the same plane becomes its hole. A loop whose face would lie back on the face across its edges (a lone sheet's boundary) is no loop. Loops that are not planar are skipped and listed (nothing changes when every loop is skipped). Output: `element`, `faces` (new ids), `skipped` (the edges of each skipped loop) |
+
+| Code | Meaning |
+|---|---|
+| `ferro.topo.not_found` | An edge (or with `faces`, a face) that the Form does not have |
+| `ferro.model.invalid_parameter_value` | No edges; `soften_edges` on an edge without a different face on each side; `create_faces` given an edge with a face on each side |
+| `ferro.kernel.empty_result` | `create_faces` found no closed loop (an open chain, or no open edge at all) |
+| `ferro.topo.*` | `merge_coplanar_faces` or `create_faces` would leave an invalid body (a solid that is no longer a valid solid); nothing changes |
+| `ferro.model.not_a_form` | The element is not a Form |
 
 ## 4.10 Mirror and align (ADR 0017)
 

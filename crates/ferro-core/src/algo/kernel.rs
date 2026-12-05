@@ -137,7 +137,10 @@ pub trait Kernel: Send + Sync {
 
     /// `a` `op` `b`, both closed solids. The result keeps `a`'s ids where
     /// `a`'s faces survive (see [`KernelResult`]). A union of disjoint
-    /// solids is one body of several shells.
+    /// solids is one body of several shells. An edge on all or part of a
+    /// soft edge of either operand, between faces from that edge's two
+    /// faces, is soft; every other edge, a cut line included, is hard
+    /// ([`KernelResult::keep_operand_soft_edges`]).
     ///
     /// # Errors
     /// `ferro.kernel.not_solid` for an operand that is not a closed valid

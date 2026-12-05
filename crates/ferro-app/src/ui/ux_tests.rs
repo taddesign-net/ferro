@@ -10,6 +10,8 @@ use crate::tools::ToolKind;
 use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2};
 use eframe::App as _;
 use ferro_core::{AnyCommand, ElementId, Point3};
+use ferro_interaction::interaction::{SelectFrom, SelectionOp};
+use ferro_interaction::Input;
 use ferro_snap::Projector;
 use serde_json::json;
 
@@ -157,7 +159,7 @@ fn ux_options_bar_is_fixed_and_dims_the_rest() {
     );
     h.key(Key::Escape);
     h.frames(1);
-    assert_eq!(h.app.tool.kind, ToolKind::Select);
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::Select);
     assert_eq!(h.app.dimmed, super::options_bar::Dimmed::default());
     assert_eq!(h.app.viewport_rect, before);
 }
@@ -170,46 +172,53 @@ fn ux_commands_end_after_one_use_and_esc() {
     let mut h = Harness::new("once");
     let rect = h.app.viewport_rect.expect("viewport");
     let draw_wall = |h: &mut Harness| {
-        h.app.selection.clear();
+        h.app.interaction.selection_mut().clear();
         h.app.set_tool(ToolKind::Wall);
         h.frames(1);
         let a = rect.center() + Vec2::new(-120.0, 40.0);
         let b = rect.center() + Vec2::new(120.0, 40.0);
         h.click(a);
         h.click(b);
-        assert!(h.app.tool.is_active(), "two points picked");
+        assert!(h.app.interaction.tool().is_active(), "two points picked");
         h.key(Key::Enter);
         h.frames(1);
     };
     draw_wall(&mut h);
     assert_eq!(h.app.session.undo_name(), Some("create_walls"));
     assert_eq!(
-        h.app.tool.kind,
+        h.app.interaction.tool().kind,
         ToolKind::Select,
         "Wall ended after one use"
     );
-    assert!(!h.app.selection.is_empty(), "the new wall is selected");
+    assert!(
+        !h.app.interaction.selection().is_empty(),
+        "the new wall is selected"
+    );
     // With Chain ticked the command stays.
     h.app.tool_options.chain = true;
     draw_wall(&mut h);
-    assert_eq!(h.app.tool.kind, ToolKind::Wall, "Chain keeps Wall");
+    assert_eq!(
+        h.app.interaction.tool().kind,
+        ToolKind::Wall,
+        "Chain keeps Wall"
+    );
     h.app.tool_options.chain = false;
     // Esc ends the command and keeps the selection; Esc again clears it.
     h.key(Key::Escape);
-    assert_eq!(h.app.tool.kind, ToolKind::Select);
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::Select);
     let picked: Vec<ElementId> = h.app.doc().elements().map(|e| e.id).take(1).collect();
-    h.app.selection = picked.into_iter().collect();
+    *h.app.interaction.selection_mut() = picked.into_iter().collect();
     h.app.set_tool(ToolKind::Move);
     h.frames(1);
     h.key(Key::Escape);
-    assert_eq!(h.app.tool.kind, ToolKind::Select);
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::Select);
     assert!(
-        !h.app.selection.is_empty(),
+        !h.app.interaction.selection().is_empty(),
         "first Esc ends the command only"
     );
     h.key(Key::Escape);
     assert!(
-        h.app.selection.is_empty(),
+        h.app.interaction.selection().is_empty(),
         "second Esc clears the selection"
     );
 }
@@ -227,7 +236,11 @@ fn ux_type_to_search() {
     assert_eq!(h.app.search.query, "wa");
     let r = h.app.search_results();
     assert_eq!(r[0].label, "Wall", "{r:?}");
-    assert_eq!(h.app.tool.kind, ToolKind::Select, "slow typing only lists");
+    assert_eq!(
+        h.app.interaction.tool().kind,
+        ToolKind::Select,
+        "slow typing only lists"
+    );
     // "w" lists more: ↓ / ↑ move the highlight, Backspace edits.
     h.key(Key::Backspace);
     assert_eq!(h.app.search.query, "w");
@@ -244,9 +257,13 @@ fn ux_type_to_search() {
     assert_eq!(h.app.search_results()[0].label, "Wall");
     h.key(Key::Enter);
     assert!(!h.app.search.is_open());
-    assert_eq!(h.app.tool.kind, ToolKind::Wall, "Enter ran Wall");
+    assert_eq!(
+        h.app.interaction.tool().kind,
+        ToolKind::Wall,
+        "Enter ran Wall"
+    );
     h.key(Key::Escape);
-    assert_eq!(h.app.tool.kind, ToolKind::Select);
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::Select);
 
     // AutoCAD alias.
     h.type_text("MI", slow);
@@ -255,12 +272,12 @@ fn ux_type_to_search() {
     assert_eq!(h.app.search.query, "M");
     h.key(Key::Escape);
     assert!(!h.app.search.is_open());
-    assert_eq!(h.app.tool.kind, ToolKind::Select);
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::Select);
 
     // A Revit code typed fast runs at once.
     h.type_text("wa", 0.1);
     assert!(!h.app.search.is_open());
-    assert_eq!(h.app.tool.kind, ToolKind::Wall);
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::Wall);
     // "re" could be Rectangle: it waits.
     h.key(Key::Escape);
     h.type_text("re", 0.1);
@@ -273,7 +290,7 @@ fn ux_type_to_search() {
     h.type_text("rectangle", slow);
     assert!(h.app.search.is_open(), "Space did not run the top match");
     assert_eq!(h.app.search.query, "rotated rectangle");
-    assert_eq!(h.app.tool.kind, ToolKind::Select);
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::Select);
     h.key(Key::Escape);
 
     // During a command, digits go to the value box, letters after a digit too.
@@ -296,7 +313,7 @@ fn ux_section_box_grip_drag_and_undo() {
         "create_box",
         json!({"origin": {"x": 0, "y": 0, "z": 0}, "width": 4000, "depth": 4000, "height": 3000}),
     ));
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     h.app.toggle_section_box();
     h.frames(2);
     assert_eq!(h.app.session.undo_name(), Some("set_view"));
@@ -361,7 +378,8 @@ fn ux_double_click_edits_any_element() {
     ));
     let wall = *h
         .app
-        .selection
+        .interaction
+        .selection()
         .iter()
         .find(|id| h.app.doc().get(**id).is_some_and(|e| e.as_wall().is_some()))
         .expect("the wall");
@@ -371,11 +389,12 @@ fn ux_double_click_edits_any_element() {
     ));
     let form = *h
         .app
-        .selection
+        .interaction
+        .selection()
         .iter()
         .find(|id| h.app.doc().get(**id).is_some_and(|e| e.as_form().is_some()))
         .expect("the box");
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     let bounds = crate::scene::doc_bounds(h.app.doc());
     h.app.camera.zoom_extents(bounds);
     h.frames(2);
@@ -395,18 +414,18 @@ fn ux_double_click_edits_any_element() {
     let p = h.screen(at);
     h.double_click(p);
     assert!(
-        h.app.editing.is_some(),
+        h.app.interaction.editing().is_some(),
         "double-click on the wall enters editing"
     );
     assert!(matches!(
-        h.app.editing,
+        h.app.interaction.editing(),
         Some(EditState::Type { .. }) | Some(EditState::Element(_))
     ));
     assert!(!h.app.scene.ghost.is_empty(), "the rest is ghosted");
     assert!(h.app.scene.ghost.contains_key(&form));
     assert!(!h.app.scene.ghost.contains_key(&wall));
     assert!(
-        h.app.selection.contains(&wall),
+        h.app.interaction.selection().contains(&wall),
         "grips and Properties on it"
     );
     // Only the edited element can be picked: a click on the Form does nothing.
@@ -417,23 +436,23 @@ fn ux_double_click_edits_any_element() {
         .and_then(|e| e.bounding_box())
         .unwrap();
     h.click(h.screen(fb.center()));
-    assert!(!h.app.selection.contains(&form));
+    assert!(!h.app.interaction.selection().contains(&form));
     h.key(Key::Escape);
     h.frames(1);
-    assert!(h.app.editing.is_none(), "Esc leaves");
+    assert!(h.app.interaction.editing().is_none(), "Esc leaves");
     assert!(h.app.scene.ghost.is_empty());
 
     // The Form.
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     h.frames(1);
     let top = Point3::new(fb.center().x, fb.center().y, fb.max.z);
     h.double_click(h.screen(top));
-    assert_eq!(h.app.editing, Some(EditState::Form(form)));
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Form(form)));
     assert!(h.app.scene.ghost.contains_key(&wall));
     // Finish (as the banner's button) leaves.
     super::type_edit::finish(&mut h.app);
     h.frames(1);
-    assert!(h.app.editing.is_none());
+    assert!(h.app.interaction.editing().is_none());
 }
 
 /// Two 2 m boxes 5 m apart; returns their ids.
@@ -446,7 +465,7 @@ fn two_boxes(h: &mut Harness) -> (ElementId, ElementId) {
         ));
         ids.push(h.app.session.doc().elements().map(|e| e.id).max().unwrap());
     }
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     h.frames(1);
     (ids[0], ids[1])
 }
@@ -460,7 +479,7 @@ fn ux_view_control_bar_keeps_the_viewport_rect() {
     let (a, _) = two_boxes(&mut h);
     let before = h.app.viewport_rect.expect("viewport drawn");
     assert!(before.height() > 400.0);
-    h.app.selection.insert(a);
+    h.app.interaction.selection_mut().insert(a);
     h.app.temporary_hide(true, false);
     h.app.toggle_reveal_hidden();
     h.app.set_view_scale(50);
@@ -482,7 +501,7 @@ fn ux_temporary_hide_isolate_and_apply() {
     let mut h = Harness::new("thi");
     let (a, b) = two_boxes(&mut h);
     let steps = h.app.session.undo_name().map(str::to_string);
-    h.app.selection.insert(a);
+    h.app.interaction.selection_mut().insert(a);
     h.app.temporary_hide(true, false);
     h.frames(1);
     assert!(h.app.scene.hidden.contains(&b), "isolate hides the rest");
@@ -503,11 +522,14 @@ fn ux_temporary_hide_isolate_and_apply() {
     h.frames(1);
     assert!(h.app.scene.hidden.is_empty());
     // Hide element, then apply to the view.
-    h.app.selection.insert(b);
+    h.app.interaction.selection_mut().insert(b);
     h.app.temporary_hide(false, false);
     h.frames(1);
     assert!(h.app.scene.hidden.contains(&b));
-    assert!(!h.app.selection.contains(&b), "hidden leaves the selection");
+    assert!(
+        !h.app.interaction.selection().contains(&b),
+        "hidden leaves the selection"
+    );
     h.app.apply_temporary_hide();
     h.frames(1);
     assert_eq!(h.app.session.undo_name(), Some("set_view"));
@@ -530,7 +552,7 @@ fn ux_reveal_hidden_and_unhide() {
     assert!(h.app.scene.revealed.contains(&b));
     assert!(!h.app.scene.hidden.contains(&b), "drawn and pickable");
     assert!(h.app.scene.ghost.contains_key(&a), "the rest is ghosted");
-    h.app.selection.insert(b);
+    h.app.interaction.selection_mut().insert(b);
     h.app.unhide_selected(false);
     h.frames(1);
     assert!(!h.app.hidden.contains(&b));
@@ -719,7 +741,8 @@ fn ux_worksets_swatches_match_the_scene_and_closed_worksets_reach_it() {
 /// The id of the first element of the selection matching `f`.
 fn selected(h: &Harness, f: impl Fn(&ferro_core::Element) -> bool) -> ElementId {
     *h.app
-        .selection
+        .interaction
+        .selection()
         .iter()
         .find(|id| h.app.doc().get(**id).is_some_and(&f))
         .expect("a matching element in the selection")
@@ -737,7 +760,7 @@ fn ux_mirror_shows_a_ghost_until_confirmed() {
         json!({"origin": {"x": 0, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 2000}),
     ));
     let bx = selected(&h, |e| e.as_form().is_some());
-    h.app.selection = std::iter::once(bx).collect();
+    *h.app.interaction.selection_mut() = std::iter::once(bx).collect();
     h.app.camera.zoom_extents(Some(ferro_core::BoundingBox3 {
         min: Point3::new(-2000.0, -3000.0, 0.0),
         max: Point3::new(9000.0, 5000.0, 2000.0),
@@ -753,7 +776,7 @@ fn ux_mirror_shows_a_ghost_until_confirmed() {
     h.click(b);
     h.frames(1);
     assert!(
-        h.app.tool.awaiting_confirm(),
+        h.app.interaction.tool().awaiting_confirm(),
         "the axis is set, not committed"
     );
     assert!(
@@ -773,12 +796,12 @@ fn ux_mirror_shows_a_ghost_until_confirmed() {
     // Esc: back to picking the axis, the command still runs.
     h.key(Key::Escape);
     h.frames(1);
-    assert!(!h.app.tool.awaiting_confirm());
-    assert_eq!(h.app.tool.kind, ToolKind::Mirror);
+    assert!(!h.app.interaction.tool().awaiting_confirm());
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::Mirror);
     h.click(a);
     h.click(b);
     h.frames(1);
-    assert!(h.app.tool.awaiting_confirm());
+    assert!(h.app.interaction.tool().awaiting_confirm());
     h.key(Key::Enter);
     h.frames(1);
     assert_eq!(h.app.session.undo_name(), Some("mirror_elements"));
@@ -805,7 +828,7 @@ fn ux_align_highlights_references_and_ghosts_the_result() {
         json!({"origin": {"x": 3000, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 1000}),
     ));
     let low = selected(&h, |e| e.as_form().is_some());
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     let bounds = crate::scene::doc_bounds(h.app.doc());
     h.app.camera.zoom_extents(bounds);
     h.app.set_tool(ToolKind::Align);
@@ -835,7 +858,7 @@ fn ux_align_highlights_references_and_ghosts_the_result() {
     let before = h.app.doc().clone();
     h.click(target_at);
     h.frames(1);
-    assert!(h.app.tool.awaiting_confirm());
+    assert!(h.app.interaction.tool().awaiting_confirm());
     assert!(ferro_scene::same_doc(&before, h.app.doc()), "not moved yet");
     assert_eq!(h.app.ghost.elements, [low]);
     h.click(target_at);
@@ -870,7 +893,7 @@ fn ux_edited_element_is_emphasised_and_edits_freely() {
         json!({"origin": {"x": 1000, "y": 7000, "z": 0}, "width": 2000, "depth": 2000, "height": 2000}),
     ));
     let other = selected(&h, |e| e.as_form().is_some());
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     let bounds = crate::scene::doc_bounds(h.app.doc());
     h.app.camera.zoom_extents(bounds);
     h.frames(2);
@@ -878,7 +901,7 @@ fn ux_edited_element_is_emphasised_and_edits_freely() {
     let at = Point3::new(wb.min.x + 1800.0, wb.min.y, (wb.min.z + wb.max.z) * 0.5);
     // Edit Type: Type editing tints every instance of the type.
     h.double_click(h.screen(at));
-    assert_eq!(h.app.editing, Some(EditState::Element(w1)));
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Element(w1)));
     let Some(EditState::Type { category, type_id }) =
         super::type_edit::type_target(h.app.doc(), w1)
     else {
@@ -892,7 +915,7 @@ fn ux_edited_element_is_emphasised_and_edits_freely() {
     h.frames(1);
     // Double-click: Element editing of the wall alone.
     h.double_click(h.screen(at));
-    assert_eq!(h.app.editing, Some(EditState::Element(w1)));
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Element(w1)));
     assert_eq!(emphasized(&h.app), std::iter::once(w1).collect());
     assert_eq!(h.app.scene.emphasis, std::iter::once(w1).collect());
     assert!(!h.app.scene.emphasis.contains(&w2));
@@ -915,7 +938,7 @@ fn ux_edited_element_is_emphasised_and_edits_freely() {
     assert_eq!(free_target(&h.app), Some(w1));
     super::type_edit::edit_freely(&mut h.app, w1);
     h.frames(1);
-    assert_eq!(h.app.editing, Some(EditState::Form(w1)));
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Form(w1)));
     assert!(h.app.doc().get(w1).is_some_and(|e| e.as_form().is_some()));
     assert!(tool_drawable(&h.app, ToolKind::Rectangle));
     assert_eq!(h.app.scene.emphasis, std::iter::once(w1).collect());
@@ -938,29 +961,45 @@ fn ux_free3d_tab_finish_button_and_double_click() {
     // Floor: point to point, then the ✓ button.
     h.app.set_tool(ToolKind::Floor);
     h.frames(1);
-    assert_eq!(h.app.tool.method().map(|m| m.key), Some("floor.points"));
+    assert_eq!(
+        h.app.interaction.tool().method().map(|m| m.key),
+        Some("floor.points")
+    );
     for p in [at(-100.0, -60.0), at(100.0, -60.0), at(-100.0, 60.0)] {
         h.click(p);
     }
-    assert!(h.app.tool.can_finish());
-    let last = h.app.tool.picks().last().map(|p| p.point).expect("a pick");
+    assert!(h.app.interaction.tool().can_finish());
+    let last = h
+        .app
+        .interaction
+        .tool()
+        .picks()
+        .last()
+        .map(|p| p.point)
+        .expect("a pick");
     let tick = h.screen(last) + Vec2::new(-24.0, -24.0);
     h.click(tick);
     h.frames(1);
     assert_eq!(h.app.session.undo_name(), Some("create_floor"));
     // Wall: Tab to the rectangle, two corners, and the tool remembers it.
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     h.app.set_tool(ToolKind::Wall);
     h.frames(1);
     h.key(Key::Tab);
-    assert_eq!(h.app.tool.method().map(|m| m.key), Some("wall.rectangle"));
+    assert_eq!(
+        h.app.interaction.tool().method().map(|m| m.key),
+        Some("wall.rectangle")
+    );
     h.click(at(-150.0, 80.0));
     h.click(at(-20.0, 160.0));
     h.frames(1);
     assert_eq!(h.app.session.undo_name(), Some("create_walls"));
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     h.app.set_tool(ToolKind::Wall);
-    assert_eq!(h.app.tool.method().map(|m| m.key), Some("wall.rectangle"));
+    assert_eq!(
+        h.app.interaction.tool().method().map(|m| m.key),
+        Some("wall.rectangle")
+    );
     // Shift+Tab back to the chain; a double-click finishes it.
     h.step(vec![Event::Key {
         key: Key::Tab,
@@ -969,12 +1008,15 @@ fn ux_free3d_tab_finish_button_and_double_click() {
         repeat: false,
         modifiers: Modifiers::SHIFT,
     }]);
-    assert_eq!(h.app.tool.method().map(|m| m.key), Some("wall.chain"));
+    assert_eq!(
+        h.app.interaction.tool().method().map(|m| m.key),
+        Some("wall.chain")
+    );
     h.click(at(40.0, 100.0));
     h.click(at(160.0, 100.0));
     h.double_click(at(160.0, 180.0));
     assert_eq!(h.app.session.undo_name(), Some("create_walls"));
-    assert!(!h.app.tool.is_active());
+    assert!(!h.app.interaction.tool().is_active());
     // In Modify with nothing focused, Tab focuses no button: a following
     // Enter (a typed value) used to press the first one and open the
     // Start page.
@@ -1074,7 +1116,7 @@ fn one_box(h: &mut Harness) -> ElementId {
         json!({"origin": {"x": 0, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 2000}),
     ));
     let bx = selected(h, |e| e.as_form().is_some());
-    h.app.selection = std::iter::once(bx).collect();
+    *h.app.interaction.selection_mut() = std::iter::once(bx).collect();
     h.app.camera.zoom_extents(Some(ferro_core::BoundingBox3 {
         min: Point3::new(-4000.0, -4000.0, 0.0),
         max: Point3::new(9000.0, 6000.0, 2000.0),
@@ -1099,17 +1141,24 @@ fn ux_move_rotate_scale_show_a_ghost_until_confirmed() {
     h.click(h.screen(ground(1000.0, -3000.0)));
     h.click(h.screen(ground(5000.0, -3000.0)));
     h.frames(1);
-    assert!(h.app.tool.awaiting_confirm(), "Move waits for confirmation");
+    assert!(
+        h.app.interaction.tool().awaiting_confirm(),
+        "Move waits for confirmation"
+    );
     assert!(ferro_scene::same_doc(&before, h.app.doc()), "unchanged");
     assert_eq!(h.app.ghost.elements, [bx], "the moved box is a ghost");
     h.key(Key::Escape);
     h.frames(1);
-    assert!(!h.app.tool.awaiting_confirm());
-    assert_eq!(h.app.tool.kind, ToolKind::Move, "still moving");
+    assert!(!h.app.interaction.tool().awaiting_confirm());
+    assert_eq!(
+        h.app.interaction.tool().kind,
+        ToolKind::Move,
+        "still moving"
+    );
     assert!(ferro_scene::same_doc(&before, h.app.doc()));
     h.click(h.screen(ground(5000.0, -3000.0)));
     h.frames(1);
-    assert!(h.app.tool.awaiting_confirm());
+    assert!(h.app.interaction.tool().awaiting_confirm());
     h.type_text("fe", 0.1);
     h.frames(1);
     assert_eq!(h.app.session.undo_name(), Some("move_elements"));
@@ -1117,7 +1166,7 @@ fn ux_move_rotate_scale_show_a_ghost_until_confirmed() {
     assert!(moved.min.x > 3000.0, "{moved:?}");
     assert!(h.app.ghost.elements.is_empty());
     // Rotate about the selection's centre: reference, angle → ghost; Enter.
-    h.app.selection = std::iter::once(bx).collect();
+    *h.app.interaction.selection_mut() = std::iter::once(bx).collect();
     h.app.set_tool(ToolKind::Rotate);
     h.frames(1);
     let c = moved.center();
@@ -1125,14 +1174,14 @@ fn ux_move_rotate_scale_show_a_ghost_until_confirmed() {
     h.click(h.screen(ground(c.x + 3000.0, c.y)));
     h.click(h.screen(ground(c.x, c.y - 3000.0)));
     h.frames(1);
-    assert!(h.app.tool.awaiting_confirm(), "Rotate waits");
+    assert!(h.app.interaction.tool().awaiting_confirm(), "Rotate waits");
     assert!(ferro_scene::same_doc(&before, h.app.doc()));
     assert_eq!(h.app.ghost.elements, [bx]);
     h.key(Key::Enter);
     h.frames(1);
     assert_eq!(h.app.session.undo_name(), Some("rotate_elements"));
     // Scale: pivot, reference, size → ghost; a click confirms.
-    h.app.selection = std::iter::once(bx).collect();
+    *h.app.interaction.selection_mut() = std::iter::once(bx).collect();
     h.app.set_tool(ToolKind::Scale);
     h.frames(1);
     let before = h.app.doc().clone();
@@ -1141,7 +1190,7 @@ fn ux_move_rotate_scale_show_a_ghost_until_confirmed() {
     h.click(h.screen(ground(b.min.x + 1000.0, b.min.y)));
     h.click(h.screen(ground(b.min.x + 2000.0, b.min.y)));
     h.frames(1);
-    assert!(h.app.tool.awaiting_confirm(), "Scale waits");
+    assert!(h.app.interaction.tool().awaiting_confirm(), "Scale waits");
     assert!(ferro_scene::same_doc(&before, h.app.doc()));
     h.click(h.screen(ground(-3000.0, 5000.0)));
     h.frames(1);
@@ -1167,22 +1216,22 @@ fn ux_esc_cancels_while_fe_and_enter_finish() {
     };
     // Edit mode: Esc undoes what was done inside it.
     let start = h.app.doc().clone();
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     h.double_click(top);
-    assert_eq!(h.app.editing, Some(EditState::Form(bx)));
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Form(bx)));
     grow(&mut h);
     h.key(Key::Escape);
     h.frames(1);
-    assert!(h.app.editing.is_none(), "Esc leaves");
+    assert!(h.app.interaction.editing().is_none(), "Esc leaves");
     assert!(ferro_scene::same_doc(&start, h.app.doc()), "and cancels");
     // Enter keeps the changes.
     h.double_click(top);
-    assert_eq!(h.app.editing, Some(EditState::Form(bx)));
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Form(bx)));
     grow(&mut h);
     let kept = h.app.doc().clone();
     h.key(Key::Enter);
     h.frames(1);
-    assert!(h.app.editing.is_none(), "Enter finishes");
+    assert!(h.app.interaction.editing().is_none(), "Enter finishes");
     assert!(ferro_scene::same_doc(&kept, h.app.doc()));
     // FE keeps them too.
     let top = h.screen(
@@ -1194,16 +1243,16 @@ fn ux_esc_cancels_while_fe_and_enter_finish() {
             .unwrap(),
     );
     h.double_click(top);
-    assert!(h.app.editing.is_some());
+    assert!(h.app.interaction.editing().is_some());
     grow(&mut h);
     let kept = h.app.doc().clone();
     h.type_text("fe", 0.1);
     h.frames(1);
-    assert!(h.app.editing.is_none(), "FE finishes");
+    assert!(h.app.interaction.editing().is_none(), "FE finishes");
     assert!(ferro_scene::same_doc(&kept, h.app.doc()));
 
     // A wall chain: Esc drops it, FE draws it.
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     let walls = |h: &Harness| {
         h.app
             .doc()
@@ -1226,11 +1275,11 @@ fn ux_esc_cancels_while_fe_and_enter_finish() {
     h.type_text("fe", 0.1);
     h.frames(1);
     assert!(walls(&h) >= 2, "FE finishes the chain");
-    assert!(!h.app.tool.is_active());
+    assert!(!h.app.interaction.tool().is_active());
 
     // A text note: typed letters are text (FE included); Esc drops it,
     // Ctrl / Cmd + Enter places it (Enter is a new line, ADR 0016 §9).
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     h.app.set_tool(ToolKind::TextNote);
     h.frames(1);
     h.click(at(200.0, -200.0));
@@ -1287,7 +1336,7 @@ fn ux_text_note_in_place_editor() {
         h.click(p);
         h.frames(2);
         assert!(
-            h.app.tool.awaits_text(),
+            h.app.interaction.tool().awaits_text(),
             "the click at {p:?} waits for text"
         );
     };
@@ -1309,7 +1358,10 @@ fn ux_text_note_in_place_editor() {
     h.click(c);
     h.frames(2);
     assert_eq!(notes(&h).len(), 2);
-    assert!(!h.app.tool.awaits_text(), "the click outside is no pick");
+    assert!(
+        !h.app.interaction.tool().awaits_text(),
+        "the click outside is no pick"
+    );
     // Esc: the note is dropped, nothing in the journal; the tool stays.
     // (Not at `c` again: two clicks there read as a double-click.)
     let d = h.screen(Point3::new(-1500.0, -1500.0, 0.0));
@@ -1321,14 +1373,14 @@ fn ux_text_note_in_place_editor() {
     assert_eq!(h.app.session.undo_depth(), depth);
     assert_eq!(notes(&h).len(), 2);
     assert_eq!(
-        h.app.tool.kind,
+        h.app.interaction.tool().kind,
         ToolKind::TextNote,
         "the first Esc keeps the tool"
     );
     h.key(Key::Escape);
     h.frames(1);
     assert_eq!(
-        h.app.tool.kind,
+        h.app.interaction.tool().kind,
         ToolKind::Select,
         "the second Esc leaves it"
     );
@@ -1368,7 +1420,7 @@ fn ux_undo_redo_with_ctrl_or_cmd_per_transaction() {
     h.key_with(ctrl, Key::Y);
     assert!(ferro_scene::same_doc(&two, h.app.doc()), "Ctrl+Y");
     // Two commands of one tool use while editing: one undo step.
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     let top = h.screen(
         h.app
             .doc()
@@ -1378,7 +1430,7 @@ fn ux_undo_redo_with_ctrl_or_cmd_per_transaction() {
             .unwrap(),
     );
     h.double_click(top);
-    assert_eq!(h.app.editing, Some(EditState::Form(bx)));
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Form(bx)));
     let cmds = ["create_box", "create_box"]
         .iter()
         .enumerate()
@@ -1394,7 +1446,7 @@ fn ux_undo_redo_with_ctrl_or_cmd_per_transaction() {
     assert_eq!(h.app.edit_steps(), 1);
     h.key(Key::Escape);
     h.frames(1);
-    assert!(h.app.editing.is_none());
+    assert!(h.app.interaction.editing().is_none());
     assert!(
         ferro_scene::same_doc(&two, h.app.doc()),
         "Esc undid the one step, nothing before it"
@@ -1412,24 +1464,31 @@ fn ux_editing_a_wall_converts_it_on_the_first_push() {
         json!({"start": [0, 0, 0], "end": [6000, 0, 0]}),
     ));
     let w = selected(&h, |e| e.as_wall().is_some());
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     let bounds = crate::scene::doc_bounds(h.app.doc());
     h.app.camera.zoom_extents(bounds);
     h.frames(2);
     let wb = h.app.doc().get(w).and_then(|e| e.bounding_box()).unwrap();
     let face = Point3::new(wb.min.x + 1800.0, wb.min.y, (wb.min.z + wb.max.z) * 0.5);
     h.double_click(h.screen(face));
-    assert!(h.app.editing.is_some());
+    assert!(h.app.interaction.editing().is_some());
     assert!(super::tool_strip::tool_drawable(&h.app, ToolKind::Line));
     h.app.set_tool(ToolKind::PushPull);
     h.frames(1);
     h.click(h.screen(face));
     h.frames(1);
-    assert_eq!(h.app.editing, Some(EditState::Form(w)), "converted");
-    assert_eq!(h.app.converted_direct, Some(w), "banner note");
+    assert_eq!(
+        h.app.interaction.editing(),
+        Some(EditState::Form(w)),
+        "converted"
+    );
+    assert_eq!(h.app.interaction.converted_direct(), Some(w), "banner note");
     assert!(h.app.doc().get(w).is_some_and(|e| e.as_form().is_some()));
     assert_eq!(h.app.session.undo_name(), Some("set_geometry_source"));
-    assert!(h.app.tool.is_active(), "the same click picked the face");
+    assert!(
+        h.app.interaction.tool().is_active(),
+        "the same click picked the face"
+    );
     h.type_text("300", 0.1);
     h.key(Key::Enter);
     h.frames(1);
@@ -1459,7 +1518,10 @@ fn ux_pipe_tool_riser_finish_and_connector() {
     };
     h.app.set_tool(ToolKind::Pipe);
     h.frames(1);
-    assert_eq!(h.app.tool.method().map(|m| m.key), Some("pipe.chain"));
+    assert_eq!(
+        h.app.interaction.tool().method().map(|m| m.key),
+        Some("pipe.chain")
+    );
     let journal = h.app.session.journal().len();
     h.click(at(-150.0, -40.0));
     h.click(at(0.0, -40.0));
@@ -1467,7 +1529,7 @@ fn ux_pipe_tool_riser_finish_and_connector() {
     assert!(!h.app.search.is_open(), "a field is a value, not a search");
     assert_eq!(h.app.vcb, "o=3500");
     h.key(Key::Enter);
-    assert_eq!(h.app.tool.picks().len(), 3, "the riser");
+    assert_eq!(h.app.interaction.tool().picks().len(), 3, "the riser");
     h.click(at(0.0, 60.0));
     // Past egui's double-click time, so the next press is a new click.
     h.frames(10);
@@ -1475,7 +1537,11 @@ fn ux_pipe_tool_riser_finish_and_connector() {
     assert_eq!(h.app.session.undo_name(), Some("create_pipe"));
     assert_eq!(h.app.session.journal().len(), journal + 1, "one undo step");
     assert_eq!(elbows(&h.app), 3);
-    assert_eq!(h.app.tool.kind, ToolKind::Pipe, "the tool stays (Revit)");
+    assert_eq!(
+        h.app.interaction.tool().kind,
+        ToolKind::Pipe,
+        "the tool stays (Revit)"
+    );
     // The first pipe's open start: its + snaps and starts the next run.
     let start = ferro_snap::connector::ConnectorScene::from_document(h.app.doc(), &[])
         .connectors
@@ -1484,7 +1550,7 @@ fn ux_pipe_tool_riser_finish_and_connector() {
         .expect("an open end");
     h.click(h.screen(start));
     assert!(
-        h.app.tool.picks()[0].connector.is_some(),
+        h.app.interaction.tool().picks()[0].connector.is_some(),
         "picked the + connector"
     );
     h.click(at(-150.0, 120.0));
@@ -1503,7 +1569,13 @@ fn ux_failed_group_keeps_no_stale_selection() {
     let mut h = Harness::new("group");
     let pts = json!([{"x": 0, "y": 0, "z": 0}, {"x": 6000, "y": 0, "z": 0}]);
     assert!(h.run("create_walls", json!({"points": pts})));
-    let wall = *h.app.selection.iter().next().expect("the new wall");
+    let wall = *h
+        .app
+        .interaction
+        .selection()
+        .iter()
+        .next()
+        .expect("the new wall");
     let window = |x: f64| {
         AnyCommand::from_tool(
             "create_opening",
@@ -1514,12 +1586,16 @@ fn ux_failed_group_keeps_no_stale_selection() {
     assert!(!h.app.run_all(vec![window(2000.0), window(2000.0)]));
     assert!(
         h.app
-            .selection
+            .interaction
+            .selection()
             .iter()
             .all(|id| h.app.doc().get(*id).is_some()),
         "only elements that exist stay selected"
     );
-    assert!(h.app.selection.contains(&wall), "the selection before");
+    assert!(
+        h.app.interaction.selection().contains(&wall),
+        "the selection before"
+    );
 }
 
 // ------------------------------------------------ drags (ADR 0030 §4)
@@ -1556,7 +1632,7 @@ impl Harness {
 /// A 2 m box, nothing selected, Push/Pull running; the box top's centre.
 fn push_pull_box(h: &mut Harness) -> (ElementId, Point3) {
     let bx = one_box(h);
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     h.app.set_tool(ToolKind::PushPull);
     h.frames(2);
     (bx, Point3::new(1000.0, 1000.0, 2000.0))
@@ -1574,8 +1650,12 @@ fn ux_push_pull_by_drag() {
     assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
     let z = h.top_z(bx);
     assert!((z - 2500.0).abs() < 25.0, "dragged about 500 mm: {z}");
-    assert_eq!(h.app.tool.kind, ToolKind::PushPull, "the tool stays");
-    assert!(!h.app.tool.is_active() && !h.app.tool.held());
+    assert_eq!(
+        h.app.interaction.tool().kind,
+        ToolKind::PushPull,
+        "the tool stays"
+    );
+    assert!(!h.app.interaction.tool().is_active() && !h.app.interaction.tool().held());
     // A 2-pixel drag stays a click: the push starts and waits.
     let top = Point3::new(1000.0, 1000.0, z);
     let a = h.screen(top);
@@ -1583,7 +1663,10 @@ fn ux_push_pull_by_drag() {
     h.press(a);
     h.drag_to(a, a + Vec2::new(0.0, -2.0), 2);
     h.release(a + Vec2::new(0.0, -2.0));
-    assert!(h.app.tool.is_active(), "click mode: the face is picked");
+    assert!(
+        h.app.interaction.tool().is_active(),
+        "click mode: the face is picked"
+    );
     assert_eq!(h.app.session.undo_name().map(str::to_string), steps);
 }
 
@@ -1598,7 +1681,7 @@ fn ux_editing_a_wall_converts_on_drag() {
         json!({"start": [0, 0, 0], "end": [6000, 0, 0]}),
     ));
     let w = selected(&h, |e| e.as_wall().is_some());
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     let bounds = crate::scene::doc_bounds(h.app.doc());
     h.app.camera.zoom_extents(bounds);
     h.frames(2);
@@ -1610,7 +1693,7 @@ fn ux_editing_a_wall_converts_on_drag() {
     let thick = depth(&h);
     let face = Point3::new(wb.min.x + 1800.0, wb.min.y, (wb.min.z + wb.max.z) * 0.5);
     h.double_click(h.screen(face));
-    assert!(h.app.editing.is_some());
+    assert!(h.app.interaction.editing().is_some());
     h.app.set_tool(ToolKind::PushPull);
     h.frames(1);
 
@@ -1619,14 +1702,18 @@ fn ux_editing_a_wall_converts_on_drag() {
     h.drag_to(a, b, 8);
     h.release(b);
     assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
-    assert_eq!(h.app.editing, Some(EditState::Form(w)), "converted");
+    assert_eq!(
+        h.app.interaction.editing(),
+        Some(EditState::Form(w)),
+        "converted"
+    );
     assert!(h.app.doc().get(w).is_some_and(|e| e.as_form().is_some()));
     let grown = depth(&h) - thick;
     assert!(
         (grown - 300.0).abs() < 25.0,
         "thickened about 300 mm: {grown}"
     );
-    assert!(!h.app.tool.is_active() && !h.app.tool.held());
+    assert!(!h.app.interaction.tool().is_active() && !h.app.interaction.tool().held());
 
     h.app.undo();
     assert_eq!(h.app.session.undo_name(), Some("set_geometry_source"));
@@ -1637,18 +1724,21 @@ fn ux_editing_a_wall_converts_on_drag() {
 
     // A 2-pixel press on the parametric wall is a click: it converts and
     // picks the face, and nothing is pushed.
-    h.app.editing = None;
+    h.app.interaction.set_editing(None);
     h.app.set_tool(ToolKind::Select);
     h.frames(1);
     h.double_click(h.screen(face));
-    assert!(h.app.editing.is_some());
+    assert!(h.app.interaction.editing().is_some());
     h.app.set_tool(ToolKind::PushPull);
     h.frames(1);
     let a = h.screen(face);
     h.press(a);
     h.drag_to(a, a + Vec2::new(0.0, -2.0), 2);
     h.release(a + Vec2::new(0.0, -2.0));
-    assert!(h.app.tool.is_active(), "click mode: the face is picked");
+    assert!(
+        h.app.interaction.tool().is_active(),
+        "click mode: the face is picked"
+    );
     assert_eq!(h.app.session.undo_name(), Some("set_geometry_source"));
     assert!((depth(&h) - thick).abs() < 1e-3, "nothing pushed");
 }
@@ -1723,10 +1813,23 @@ fn ux_ctrl_toggles_a_new_starting_face_for_push_pull() {
     let mut h = Harness::new("ppnewstart");
     let (bx, top) = push_pull_box(&mut h);
     let faces = h.face_count(bx);
-    assert!(h.app.tool.prompt().contains("new starting face (off)"));
+    assert!(h
+        .app
+        .interaction
+        .tool()
+        .prompt()
+        .contains("new starting face (off)"));
     h.tap_ctrl();
-    assert!(h.app.tool.new_start, "a Ctrl press turns it on");
-    assert!(h.app.tool.prompt().contains("new starting face (on)"));
+    assert!(
+        h.app.interaction.tool().new_start,
+        "a Ctrl press turns it on"
+    );
+    assert!(h
+        .app
+        .interaction
+        .tool()
+        .prompt()
+        .contains("new starting face (on)"));
     let (a, b) = (h.screen(top), h.screen(top + ferro_core::Vec3::Z * 500.0));
     h.press(a);
     h.drag_to(a, b, 8);
@@ -1735,21 +1838,24 @@ fn ux_ctrl_toggles_a_new_starting_face_for_push_pull() {
     assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
     assert!((h.top_z(bx) - 2500.0).abs() < 1e-6, "{}", h.top_z(bx));
     assert_eq!(h.face_count(bx), faces + 4, "a ring of four new sides");
-    assert!(h.app.tool.new_start, "stays on for the next push");
+    assert!(
+        h.app.interaction.tool().new_start,
+        "stays on for the next push"
+    );
     // Ctrl+Z / Cmd+Z undoes and redo keeps the toggle where it was.
     for mods in [Modifiers::CTRL, Modifiers::COMMAND] {
         h.key_with(mods, Key::Z);
         assert!(
-            h.app.tool.new_start,
+            h.app.interaction.tool().new_start,
             "a shortcut is not a toggle ({mods:?})"
         );
         h.key_with(mods | Modifiers::SHIFT, Key::Z);
-        assert!(h.app.tool.new_start);
+        assert!(h.app.interaction.tool().new_start);
     }
     assert!((h.top_z(bx) - 2500.0).abs() < 1e-6, "undone and redone");
     // Off again: a plain pull stretches the sides (no new faces).
     h.tap_ctrl();
-    assert!(!h.app.tool.new_start);
+    assert!(!h.app.interaction.tool().new_start);
     let top = Point3::new(1000.0, 1000.0, 2500.0);
     let (a, b) = (h.screen(top), h.screen(top + ferro_core::Vec3::Z * 300.0));
     h.press(a);
@@ -1762,7 +1868,7 @@ fn ux_ctrl_toggles_a_new_starting_face_for_push_pull() {
     h.hold_mods(Modifiers::CTRL);
     h.hold_mods(Modifiers::CTRL);
     h.hold_mods(Modifiers::NONE);
-    assert!(h.app.tool.new_start);
+    assert!(h.app.interaction.tool().new_start);
 }
 
 #[test]
@@ -1794,7 +1900,7 @@ fn ux_typed_value_while_held_commits_exactly_on_release() {
         connector: None,
         frame: None,
     };
-    match h.app.tool.typed_preview(&h.app.vcb, &ctx) {
+    match h.app.interaction.tool().typed_preview(&h.app.vcb, &ctx) {
         Some(ferro_core::AnyCommand::PushPullFace(c)) => {
             assert!(
                 (c.distance.mm() - 500.0).abs() < 1e-9,
@@ -1804,7 +1910,10 @@ fn ux_typed_value_while_held_commits_exactly_on_release() {
         }
         other => panic!("{other:?}"),
     }
-    assert!(h.app.tool.held(), "the preview leaves the drag held");
+    assert!(
+        h.app.interaction.tool().held(),
+        "the preview leaves the drag held"
+    );
     h.release(b);
     assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
     assert!((h.top_z(bx) - 2500.0).abs() < 1e-6, "{}", h.top_z(bx));
@@ -1820,14 +1929,14 @@ fn ux_document_unchanged_during_drag() {
     let (a, b) = (h.screen(top), h.screen(top + ferro_core::Vec3::Z * 600.0));
     h.press(a);
     h.drag_to(a, b, 8);
-    assert!(h.app.tool.held() && h.app.tool.is_active());
+    assert!(h.app.interaction.tool().held() && h.app.interaction.tool().is_active());
     assert!(ferro_scene::same_doc(&before, h.app.doc()), "ghost only");
     let snapped = h.app.last_snap.map(|s| s.kind);
     h.release(b);
     assert!(
         !ferro_scene::same_doc(&before, h.app.doc()),
         "release commits; snap {snapped:?}, active {}, message {:?}",
-        h.app.tool.is_active(),
+        h.app.interaction.tool().is_active(),
         h.app.messages.last().map(|m| m.text.clone())
     );
 }
@@ -1848,11 +1957,11 @@ fn ux_esc_while_held_commits_nothing() {
     assert!(ferro_scene::same_doc(&before, h.app.doc()));
     assert_eq!(h.app.session.undo_name().map(str::to_string), steps);
     assert_eq!(
-        h.app.tool.kind,
+        h.app.interaction.tool().kind,
         ToolKind::PushPull,
         "Esc cancels the push, not the tool"
     );
-    assert!(!h.app.tool.is_active() && h.app.vcb.is_empty());
+    assert!(!h.app.interaction.tool().is_active() && h.app.vcb.is_empty());
 }
 
 #[test]
@@ -1864,7 +1973,7 @@ fn ux_drag_snaps_to_endpoint_of_another_element() {
         "create_box",
         json!({"origin": {"x": 4000, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 3000}),
     ));
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     h.app.set_tool(ToolKind::PushPull);
     h.frames(2);
     let corner = Point3::new(4000.0, 0.0, 3000.0);
@@ -1891,13 +2000,17 @@ fn ux_push_pull_stays_active_and_double_click_repeats() {
     h.key(Key::Enter);
     h.frames(1);
     assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
-    assert_eq!(h.app.tool.kind, ToolKind::PushPull, "still Push/Pull");
+    assert_eq!(
+        h.app.interaction.tool().kind,
+        ToolKind::PushPull,
+        "still Push/Pull"
+    );
     // Past egui's double-click time, then a double-click on the -Y face.
     h.step_dt(1.0, vec![]);
     h.double_click(h.screen(Point3::new(1000.0, 0.0, 1000.0)));
     let b = h.app.doc().get(bx).and_then(|e| e.bounding_box()).unwrap();
     assert!((b.min.y + 500.0).abs() < 1e-6, "repeated 500 mm: {b:?}");
-    assert_eq!(h.app.tool.kind, ToolKind::PushPull);
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::PushPull);
 }
 
 #[test]
@@ -1919,7 +2032,10 @@ fn ux_move_by_drag_commits_on_release() {
     );
     h.release(b);
     assert_eq!(h.app.session.undo_name(), Some("move_elements"));
-    assert!(!h.app.tool.awaiting_confirm(), "the release commits");
+    assert!(
+        !h.app.interaction.tool().awaiting_confirm(),
+        "the release commits"
+    );
     let m = h.app.doc().get(bx).and_then(|e| e.bounding_box()).unwrap();
     assert!((m.min.x - 3000.0).abs() < 1.0, "moved 3 m along X: {m:?}");
 }
@@ -1962,8 +2078,8 @@ fn editing_box(h: &mut Harness) -> ElementId {
         Some("create_box"),
         "a double-click on the selected Form's grip changes nothing"
     );
-    assert_eq!(h.app.editing, Some(EditState::Form(bx)));
-    h.app.sub_sel.clear();
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Form(bx)));
+    h.app.interaction.sub_selection_mut().clear();
     h.step_dt(1.0, vec![]);
     bx
 }
@@ -1982,25 +2098,25 @@ fn ux_tab_cycles_face_edge_vertex() {
         h.app.last_snap,
         h.app.sub_under(h.app.last_snap)
     );
-    assert!(h.app.tool.prompt().starts_with("Face"));
+    assert!(h.app.interaction.tool().prompt().starts_with("Face"));
     h.key(Key::Tab);
     assert!(matches!(
         h.app.sub_under(h.app.last_snap),
         Some(SubPick::Edge(_))
     ));
     assert!(
-        h.app.tool.prompt().starts_with("Edge"),
+        h.app.interaction.tool().prompt().starts_with("Edge"),
         "{}",
-        h.app.tool.prompt()
+        h.app.interaction.tool().prompt()
     );
     h.key(Key::Tab);
-    assert!(h.app.tool.prompt().starts_with("Corner"));
+    assert!(h.app.interaction.tool().prompt().starts_with("Corner"));
     let Some(SubPick::Vertex(v)) = h.app.sub_under(h.app.last_snap) else {
         panic!("a corner")
     };
     h.click(p);
     assert_eq!(
-        h.app.sub_sel,
+        h.app.interaction.sub_selection(),
         [SubPick::Vertex(v)],
         "the click picks the Tab candidate"
     );
@@ -2019,20 +2135,35 @@ fn ux_ctrl_click_adds_sub_element() {
     let top = h.screen(Point3::new(1000.0, 1000.0, 2000.0));
     let front = h.screen(Point3::new(1000.0, 0.0, 1000.0));
     h.click_with(Modifiers::NONE, top);
-    assert_eq!(h.app.sub_sel.len(), 1);
+    assert_eq!(h.app.interaction.sub_selection().len(), 1);
     h.click_with(Modifiers::CTRL, front);
     h.click_with(Modifiers::CTRL, front);
-    assert_eq!(h.app.sub_sel.len(), 2, "Ctrl adds, once");
+    assert_eq!(
+        h.app.interaction.sub_selection().len(),
+        2,
+        "Ctrl adds, once"
+    );
     h.click_with(Modifiers::SHIFT, top);
-    assert_eq!(h.app.sub_sel.len(), 1, "Shift toggles the top off");
+    assert_eq!(
+        h.app.interaction.sub_selection().len(),
+        1,
+        "Shift toggles the top off"
+    );
     h.click_with(Modifiers::CTRL | Modifiers::SHIFT, front);
-    assert!(h.app.sub_sel.is_empty(), "Ctrl+Shift removes");
+    assert!(
+        h.app.interaction.sub_selection().is_empty(),
+        "Ctrl+Shift removes"
+    );
     // Ctrl+A: every face and edge; a double-click: a face and its edges.
     h.key_with(Modifiers::COMMAND, Key::A);
-    assert_eq!(h.app.sub_sel.len(), 18);
+    assert_eq!(h.app.interaction.sub_selection().len(), 18);
     h.click_with(Modifiers::NONE, top);
     h.double_click(top);
-    assert_eq!(h.app.sub_sel.len(), 5, "the top and its four edges");
+    assert_eq!(
+        h.app.interaction.sub_selection().len(),
+        5,
+        "the top and its four edges"
+    );
 }
 
 #[test]
@@ -2048,7 +2179,8 @@ fn ux_select_by_type_in_editing() {
     let mut h = Harness::new("subkind");
     let corners = |h: &Harness| {
         h.app
-            .sub_sel
+            .interaction
+            .sub_selection()
             .iter()
             .filter(|p| matches!(p, SubPick::Vertex(_)))
             .count()
@@ -2062,19 +2194,33 @@ fn ux_select_by_type_in_editing() {
     editing_box(&mut h);
     assert!(e.state(&h.app).enabled.is_ok());
     run(&mut h, "select_edges");
-    assert_eq!(h.app.sub_sel.len(), 12, "every edge of the box");
+    assert_eq!(
+        h.app.interaction.sub_selection().len(),
+        12,
+        "every edge of the box"
+    );
     run(&mut h, "select_faces");
-    assert_eq!(h.app.sub_sel.len(), 6, "the faces touching them: all six");
+    assert_eq!(
+        h.app.interaction.sub_selection().len(),
+        6,
+        "the faces touching them: all six"
+    );
     // The top picked: its four corners.
     let top = h.screen(Point3::new(1000.0, 1000.0, 2000.0));
     h.click(top);
-    assert_eq!(h.app.sub_sel.len(), 1);
+    assert_eq!(h.app.interaction.sub_selection().len(), 1);
     run(&mut h, "select_corners");
-    assert_eq!((h.app.sub_sel.len(), corners(&h)), (4, 4));
+    assert_eq!(
+        (h.app.interaction.sub_selection().len(), corners(&h)),
+        (4, 4)
+    );
     // Its double-click pick (face + edges): Faces keeps only the face.
     h.double_click(top);
     run(&mut h, "select_faces");
-    assert!(matches!(h.app.sub_sel[..], [SubPick::Face(_)]));
+    assert!(matches!(
+        h.app.interaction.sub_selection()[..],
+        [SubPick::Face(_)]
+    ));
 }
 
 #[test]
@@ -2088,8 +2234,8 @@ fn ux_arrow_locks_xyz() {
     h.app.set_tool(ToolKind::Move);
     h.step_dt(1.0, vec![]);
     h.click(h.screen(top));
-    assert!(h.app.tool.is_active(), "base picked");
-    let base = h.app.tool.anchor().expect("the base");
+    assert!(h.app.interaction.tool().is_active(), "base picked");
+    let base = h.app.interaction.tool().anchor().expect("the base");
     for (k, a) in [
         (Key::ArrowRight, Axis::X),
         (Key::ArrowLeft, Axis::Y),
@@ -2097,7 +2243,7 @@ fn ux_arrow_locks_xyz() {
     ] {
         h.key(k);
         h.hover(h.screen(Point3::new(1600.0, 400.0, 2300.0)));
-        assert_eq!(h.app.axis_lock, Some(a));
+        assert_eq!(h.app.interaction.locks().axis, Some(a));
         let s = h.app.last_snap.expect("a snap");
         assert_eq!(s.kind, SnapKind::OnAxis(a));
         let d = s.point - base;
@@ -2118,7 +2264,7 @@ fn ux_arrow_locks_xyz() {
         Some("move_geometry"),
         "{:?} active {} vcb {:?}",
         h.app.messages.last().map(|m| m.text.clone()),
-        h.app.tool.is_active(),
+        h.app.interaction.tool().is_active(),
         h.app.vcb
     );
     let b = h.app.doc().get(bx).and_then(|e| e.bounding_box()).unwrap();
@@ -2141,7 +2287,7 @@ fn ux_move_edge_along_its_own_axis() {
     h.app.set_tool(ToolKind::Move);
     h.step_dt(1.0, vec![]);
     h.click(h.screen(mid));
-    let base = h.app.tool.anchor().expect("the base");
+    let base = h.app.interaction.tool().anchor().expect("the base");
     h.key(Key::ArrowDown);
     h.hover(h.screen(Point3::new(1700.0, -400.0, 2300.0)));
     let s = h.app.last_snap.expect("a snap");
@@ -2158,17 +2304,17 @@ fn ux_move_edge_along_its_own_axis() {
             origin: Point3::new(0.0, 0.0, 10_000.0),
             dir: -ferro_core::UnitVec3::Z,
         },
-        selection: &h.app.selection,
+        selection: h.app.interaction.selection(),
         level: None,
         copy: false,
         near_first_px: None,
         material: None,
         editing: h.app.editing_form(),
-        sub: &h.app.sub_sel,
+        sub: h.app.interaction.sub_selection(),
         connector: None,
         frame: None,
     };
-    let Some(AnyCommand::MoveGeometry(m)) = h.app.tool.preview(&tctx) else {
+    let Some(AnyCommand::MoveGeometry(m)) = h.app.interaction.tool().preview(&tctx) else {
         panic!("a move_geometry ghost")
     };
     assert!(
@@ -2188,7 +2334,7 @@ fn ux_double_click_wall_enters_element_editing() {
         json!({"start": [0, 0, 0], "end": [6000, 0, 0]}),
     ));
     let w = selected(&h, |e| e.as_wall().is_some());
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     let bounds = crate::scene::doc_bounds(h.app.doc());
     h.app.camera.zoom_extents(bounds);
     h.frames(2);
@@ -2196,27 +2342,27 @@ fn ux_double_click_wall_enters_element_editing() {
     let face = Point3::new(wb.min.x + 1800.0, wb.min.y, (wb.min.z + wb.max.z) * 0.5);
     h.double_click(h.screen(face));
     assert_eq!(
-        h.app.editing,
+        h.app.interaction.editing(),
         Some(EditState::Element(w)),
         "not Type editing"
     );
     h.step_dt(1.0, vec![]);
     h.click(h.screen(face));
     assert!(
-        matches!(h.app.sub_sel.as_slice(), [SubPick::Face(_)]),
+        matches!(h.app.interaction.sub_selection(), [SubPick::Face(_)]),
         "{:?}",
-        h.app.sub_sel
+        h.app.interaction.sub_selection()
     );
     // Move the face 100 mm out: the first Move click converts the wall.
     h.app.set_tool(ToolKind::Move);
     h.step_dt(1.0, vec![]);
     h.click(h.screen(face));
     assert_eq!(
-        h.app.editing,
+        h.app.interaction.editing(),
         Some(EditState::Form(w)),
         "converted by the Move"
     );
-    assert!(h.app.tool.is_active());
+    assert!(h.app.interaction.tool().is_active());
     h.key(Key::ArrowLeft);
     h.hover(h.screen(face - ferro_core::Vec3::Y * 800.0));
     h.type_text("100", 0.1);
@@ -2237,23 +2383,23 @@ fn ux_edit_type_button_enters_type_editing() {
         json!({"start": [0, 0, 0], "end": [6000, 0, 0]}),
     ));
     let w = selected(&h, |e| e.as_wall().is_some());
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     let bounds = crate::scene::doc_bounds(h.app.doc());
     h.app.camera.zoom_extents(bounds);
     h.frames(2);
     let wb = h.app.doc().get(w).and_then(|e| e.bounding_box()).unwrap();
     let face = Point3::new(wb.min.x + 1800.0, wb.min.y, (wb.min.z + wb.max.z) * 0.5);
     h.double_click(h.screen(face));
-    assert_eq!(h.app.editing, Some(EditState::Element(w)));
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Element(w)));
     h.frames(2);
     let r = super::drawn::rect_of(&h.ctx, "edit:type").expect("Edit Type on the banner");
     h.step_dt(1.0, vec![]);
     h.click(r.center());
     h.frames(1);
     assert!(
-        matches!(h.app.editing, Some(EditState::Type { .. })),
+        matches!(h.app.interaction.editing(), Some(EditState::Type { .. })),
         "{:?}",
-        h.app.editing
+        h.app.interaction.editing()
     );
 }
 
@@ -2269,14 +2415,14 @@ fn ux_wall_corner_by_tab_then_move() {
         json!({"start": [0, 0, 0], "end": [5000, 0, 0]}),
     ));
     let w = selected(&h, |e| e.as_wall().is_some());
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     let bounds = crate::scene::doc_bounds(h.app.doc());
     h.app.camera.zoom_extents(bounds);
     h.frames(2);
     let wb = h.app.doc().get(w).and_then(|e| e.bounding_box()).unwrap();
     let face = Point3::new(2500.0, wb.min.y, wb.max.z * 0.5);
     h.double_click(h.screen(face));
-    assert_eq!(h.app.editing, Some(EditState::Element(w)));
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Element(w)));
     h.step_dt(1.0, vec![]);
     let near = h.screen(Point3::new(4850.0, wb.min.y, wb.max.z - 150.0));
     h.hover(near);
@@ -2291,16 +2437,20 @@ fn ux_wall_corner_by_tab_then_move() {
     );
     h.click(near);
     assert_eq!(
-        h.app.sub_sel.as_slice(),
+        h.app.interaction.sub_selection(),
         [c2.unwrap()],
         "the click picks the corner"
     );
     h.app.set_tool(ToolKind::Move);
     h.step_dt(1.0, vec![]);
     h.click(near);
-    assert_eq!(h.app.editing, Some(EditState::Form(w)));
-    assert_eq!(h.app.sub_sel.len(), 1, "kept through the conversion");
-    let tctx_sub = h.app.sub_sel.clone();
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Form(w)));
+    assert_eq!(
+        h.app.interaction.sub_selection().len(),
+        1,
+        "kept through the conversion"
+    );
+    let tctx_sub = h.app.interaction.sub_selection().to_vec();
     assert!(matches!(tctx_sub[0], SubPick::Vertex(_)));
 }
 
@@ -2315,19 +2465,23 @@ fn ux_element_editing_move_without_sub_selection_keeps_the_wall() {
         json!({"start": [0, 0, 0], "end": [5000, 0, 0]}),
     ));
     let w = selected(&h, |e| e.as_wall().is_some());
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     let bounds = crate::scene::doc_bounds(h.app.doc());
     h.app.camera.zoom_extents(bounds);
     h.frames(2);
     let wb = h.app.doc().get(w).and_then(|e| e.bounding_box()).unwrap();
     let face = Point3::new(2500.0, wb.min.y, wb.max.z * 0.5);
     h.double_click(h.screen(face));
-    assert_eq!(h.app.editing, Some(EditState::Element(w)));
-    assert!(h.app.sub_sel.is_empty());
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Element(w)));
+    assert!(h.app.interaction.sub_selection().is_empty());
     h.app.set_tool(ToolKind::Move);
     h.step_dt(1.0, vec![]);
     h.click(h.screen(face));
-    assert_eq!(h.app.editing, Some(EditState::Element(w)), "not converted");
+    assert_eq!(
+        h.app.interaction.editing(),
+        Some(EditState::Element(w)),
+        "not converted"
+    );
     h.key(Key::ArrowRight);
     h.hover(h.screen(face + ferro_core::Vec3::X * 2000.0));
     h.type_text("1000", 0.1);
@@ -2365,7 +2519,11 @@ fn ux_freehand_follows_the_cursor_and_closes_a_face() {
         "{:?}",
         h.app.messages.last().map(|m| m.text.clone())
     );
-    assert_eq!(h.app.tool.kind, ToolKind::Freehand, "stays active");
+    assert_eq!(
+        h.app.interaction.tool().kind,
+        ToolKind::Freehand,
+        "stays active"
+    );
 }
 
 impl Harness {
@@ -2401,7 +2559,7 @@ impl Harness {
 fn ux_shift_on_a_face_freezes_its_plane_for_rectangle() {
     let mut h = Harness::new("shiftface");
     let bx = one_box(&mut h);
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     h.app.set_tool(ToolKind::Rectangle);
     h.frames(2);
     let face = h.screen(Point3::new(1000.0, 0.0, 1000.0));
@@ -2409,7 +2567,8 @@ fn ux_shift_on_a_face_freezes_its_plane_for_rectangle() {
     h.step_mods(Modifiers::SHIFT, vec![]);
     let frozen = h
         .app
-        .tool
+        .interaction
+        .tool()
         .shift_face()
         .copied()
         .expect("the front face plane");
@@ -2421,7 +2580,10 @@ fn ux_shift_on_a_face_freezes_its_plane_for_rectangle() {
     h.click_mods(Modifiers::SHIFT, a);
     h.click_mods(Modifiers::SHIFT, b);
     h.step_mods(Modifiers::NONE, vec![]);
-    assert!(h.app.tool.shift_face().is_none(), "released with Shift");
+    assert!(
+        h.app.interaction.tool().shift_face().is_none(),
+        "released with Shift"
+    );
     assert_eq!(h.app.session.undo_name(), Some("Rectangle"));
     let rect = h
         .app
@@ -2451,7 +2613,7 @@ fn ux_value_typed_after_a_commit_amends_it() {
     h.click(b);
     assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
     let depth = h.app.session.undo_depth();
-    assert!(!h.app.tool.is_active());
+    assert!(!h.app.interaction.tool().is_active());
     h.type_text("500", 0.1);
     h.key(Key::Enter);
     h.frames(1);
@@ -2523,9 +2685,16 @@ fn ux_outer_shell_unites_two_forms_by_clicks() {
             "create_box",
             json!({"origin": {"x": x, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 1000}),
         ));
-        forms.push(*h.app.selection.iter().next().expect("the box"));
+        forms.push(
+            *h.app
+                .interaction
+                .selection()
+                .iter()
+                .next()
+                .expect("the box"),
+        );
     }
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     let bounds = crate::scene::doc_bounds(h.app.doc());
     h.app.camera.zoom_extents(bounds);
     h.frames(2);
@@ -2535,7 +2704,7 @@ fn ux_outer_shell_unites_two_forms_by_clicks() {
     h.app.set_tool(ToolKind::OuterShell);
     h.frames(1);
     h.click(h.screen(Point3::new(300.0, 1000.0, 1000.0)));
-    assert!(h.app.tool.is_active(), "the target is picked");
+    assert!(h.app.interaction.tool().is_active(), "the target is picked");
     h.click(h.screen(Point3::new(3200.0, 1000.0, 1000.0)));
     h.frames(1);
     let doc = h.app.doc();
@@ -2561,9 +2730,16 @@ fn ux_trim_keeps_the_cutter_and_split_makes_three_forms() {
                 "create_box",
                 json!({"origin": {"x": x, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 1000}),
             ));
-            forms.push(*h.app.selection.iter().next().expect("the box"));
+            forms.push(
+                *h.app
+                    .interaction
+                    .selection()
+                    .iter()
+                    .next()
+                    .expect("the box"),
+            );
         }
-        h.app.selection.clear();
+        h.app.interaction.selection_mut().clear();
         let bounds = crate::scene::doc_bounds(h.app.doc());
         h.app.camera.zoom_extents(bounds);
         h.frames(2);
@@ -2654,30 +2830,48 @@ fn ux_one_esc_after_a_commit_ends_the_tool_and_its_button_restarts_it() {
             r.center() + Vec2::new(dx + 40.0, 130.0),
         );
         invoke(&mut h.app, entry(id));
-        assert_eq!(h.app.tool.kind, kind, "{id}: the button starts it");
+        assert_eq!(
+            h.app.interaction.tool().kind,
+            kind,
+            "{id}: the button starts it"
+        );
         let n = h.app.doc().elements().count();
         h.click(a);
         h.step(vec![Event::PointerMoved(b)]);
         h.click(b);
         h.frames(2);
         assert_eq!(h.app.doc().elements().count(), n + 1, "{id}: committed");
-        assert_eq!(h.app.tool.kind, kind, "{id}: stays active");
+        assert_eq!(h.app.interaction.tool().kind, kind, "{id}: stays active");
 
         // A click on its own button while it runs restarts it, never ends it.
         h.click(a);
-        assert!(h.app.tool.is_active(), "{id}: first pick down");
+        assert!(
+            h.app.interaction.tool().is_active(),
+            "{id}: first pick down"
+        );
         invoke(&mut h.app, entry(id));
-        assert_eq!(h.app.tool.kind, kind, "{id}: not toggled off");
-        assert!(!h.app.tool.is_active(), "{id}: back at the first pick");
+        assert_eq!(h.app.interaction.tool().kind, kind, "{id}: not toggled off");
+        assert!(
+            !h.app.interaction.tool().is_active(),
+            "{id}: back at the first pick"
+        );
 
         // One Esc returns to Select with nothing selected, so the button
         // starts the tool again at once.
         h.key(Key::Escape);
-        assert_eq!(h.app.tool.kind, ToolKind::Select, "{id}: one Esc ends it");
-        assert!(h.app.selection.is_empty(), "{id}");
+        assert_eq!(
+            h.app.interaction.tool().kind,
+            ToolKind::Select,
+            "{id}: one Esc ends it"
+        );
+        assert!(h.app.interaction.selection().is_empty(), "{id}");
         assert!(entry(id).state(&h.app).enabled.is_ok(), "{id}: enabled");
         invoke(&mut h.app, entry(id));
-        assert_eq!(h.app.tool.kind, kind, "{id}: starts after one Esc");
+        assert_eq!(
+            h.app.interaction.tool().kind,
+            kind,
+            "{id}: starts after one Esc"
+        );
         h.key(Key::Escape);
     }
 }
@@ -2688,7 +2882,13 @@ fn two_doors(h: &mut Harness) -> (ElementId, ElementId, ElementId) {
         "create_wall",
         json!({"start": [0, 0, 0], "end": [8000, 0, 0], "height": 3000}),
     ));
-    let wall = *h.app.selection.iter().next().expect("the wall");
+    let wall = *h
+        .app
+        .interaction
+        .selection()
+        .iter()
+        .next()
+        .expect("the wall");
     let pkg =
         serde_json::to_value(ferro_core::model::family::basic_door().expect("door")).expect("json");
     assert!(h.run("load_family", json!({ "family": pkg })));
@@ -2713,7 +2913,7 @@ fn two_doors(h: &mut Harness) -> (ElementId, ElementId, ElementId) {
     assert_eq!(ids.len(), 2);
     let family = ferro_core::model::family_type::family_of(doc, doc.get(ids[0]).expect("a"))
         .expect("its family");
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     h.frames(2);
     (family, ids[0], ids[1])
 }
@@ -2736,38 +2936,38 @@ fn ux_family_edit_warns_once_then_edits() {
     // A parametric family warns first, with the count; nothing changes yet.
     let depth = h.app.session.undo_depth();
     on_double_click(&mut h.app, a);
-    let w = h.app.family_warning.clone().expect("the warning");
+    let w = h.app.family_warning().cloned().expect("the warning");
     assert_eq!((w.instance, w.family, w.count), (a, family, 2));
     assert_eq!(w.count_text(), "2 instances of Basic Door will change");
-    assert_eq!(h.app.editing, None);
+    assert_eq!(h.app.interaction.editing(), None);
     assert_eq!(h.app.session.undo_depth(), depth);
     // While it is up, another double-click does not replace it.
     on_double_click(&mut h.app, b);
-    assert_eq!(h.app.family_warning.as_ref().map(|w| w.instance), Some(a));
+    assert_eq!(h.app.family_warning().map(|w| w.instance), Some(a));
 
     // Continue: the family is Direct and the instance is edited; Esc
     // cancels the edit and the conversion with it.
-    h.app.family_edit_continue();
+    h.app.answer_family_warning(true);
     h.frames(1);
-    assert!(h.app.family_warning.is_none() && direct(&h, family));
-    assert_eq!(h.app.editing, Some(EditState::Element(a)));
+    assert!(h.app.family_warning().is_none() && direct(&h, family));
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Element(a)));
     assert_eq!(h.app.edit_steps(), 1, "the conversion is part of the edit");
     h.key(Key::Escape);
-    assert_eq!(h.app.editing, None);
+    assert_eq!(h.app.interaction.editing(), None);
     assert!(!direct(&h, family), "Esc undid the conversion");
 
     // Warned again (nothing was converted), Enter continues, Finish keeps it.
     on_double_click(&mut h.app, a);
-    assert!(h.app.family_warning.is_some());
+    assert!(h.app.family_warning().is_some());
     h.key(Key::Enter);
-    assert_eq!(h.app.editing, Some(EditState::Element(a)));
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Element(a)));
     finish(&mut h.app);
-    assert!(h.app.editing.is_none() && direct(&h, family));
+    assert!(h.app.interaction.editing().is_none() && direct(&h, family));
 
     // Once per family: a Direct family's other instance edits without asking.
     on_double_click(&mut h.app, b);
-    assert!(h.app.family_warning.is_none());
-    assert_eq!(h.app.editing, Some(EditState::Element(b)));
+    assert!(h.app.family_warning().is_none());
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Element(b)));
     assert!(h.app.sub_editing() == Some(b), "faces and edges pick");
 }
 
@@ -2780,14 +2980,17 @@ fn ux_edit_freely_on_a_family_instance_edits_the_element() {
     let mut h = Harness::new("family-edit-freely");
     let (family, a, b) = two_doors(&mut h);
     edit_freely(&mut h.app, a);
-    assert!(h.app.family_warning.is_some(), "a parametric family warns");
-    assert_eq!(h.app.editing, None);
-    h.app.family_edit_continue();
+    assert!(
+        h.app.family_warning().is_some(),
+        "a parametric family warns"
+    );
+    assert_eq!(h.app.interaction.editing(), None);
+    h.app.answer_family_warning(true);
     finish(&mut h.app);
     assert!(direct(&h, family));
     edit_freely(&mut h.app, b);
-    assert!(h.app.family_warning.is_none());
-    assert_eq!(h.app.editing, Some(EditState::Element(b)));
+    assert!(h.app.family_warning().is_none());
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Element(b)));
 }
 
 #[test]
@@ -2796,25 +2999,28 @@ fn ux_cancel_on_warning_changes_nothing() {
     use super::type_edit::on_double_click;
     let mut h = Harness::new("family-cancel");
     let (family, a, _) = two_doors(&mut h);
-    h.app.selection = std::iter::once(a).collect();
+    *h.app.interaction.selection_mut() = std::iter::once(a).collect();
     let before = h.app.doc().clone();
     let depth = h.app.session.undo_depth();
 
     on_double_click(&mut h.app, a);
-    assert!(h.app.family_warning.is_some());
+    assert!(h.app.family_warning().is_some());
     // Esc cancels the warning only: the selection stays.
     h.key(Key::Escape);
-    assert!(h.app.family_warning.is_none());
-    assert_eq!(h.app.editing, None);
-    assert!(h.app.selection.contains(&a), "one Esc, not two");
+    assert!(h.app.family_warning().is_none());
+    assert_eq!(h.app.interaction.editing(), None);
+    assert!(
+        h.app.interaction.selection().contains(&a),
+        "one Esc, not two"
+    );
     assert_eq!(h.app.doc(), &before);
     assert_eq!(h.app.session.undo_depth(), depth);
     assert!(!direct(&h, family));
 
     // The Cancel button does the same.
     on_double_click(&mut h.app, a);
-    h.app.family_edit_cancel();
-    assert!(h.app.family_warning.is_none() && h.app.editing.is_none());
+    h.app.answer_family_warning(false);
+    assert!(h.app.family_warning().is_none() && h.app.interaction.editing().is_none());
     assert_eq!(h.app.doc(), &before);
 }
 
@@ -2827,7 +3033,13 @@ fn ux_rotate_and_scale_a_picked_face_in_editing() {
         "create_box",
         json!({"origin": {"x": 0, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 2000}),
     ));
-    let e = *h.app.selection.iter().next().expect("the box");
+    let e = *h
+        .app
+        .interaction
+        .selection()
+        .iter()
+        .next()
+        .expect("the box");
     let bounds = crate::scene::doc_bounds(h.app.doc());
     h.app.camera.zoom_extents(bounds);
     h.frames(2);
@@ -2852,7 +3064,7 @@ fn ux_rotate_and_scale_a_picked_face_in_editing() {
             .volume()
     };
     let pick_top = |h: &mut Harness| {
-        h.app.sub_sel = vec![SubPick::Face(top)];
+        *h.app.interaction.sub_selection_mut() = vec![SubPick::Face(top)];
     };
     let centre = Point3::new(1000.0, 1000.0, 2000.0);
     let edge = Point3::new(1900.0, 1000.0, 2000.0);
@@ -2885,7 +3097,11 @@ fn ux_rotate_and_scale_a_picked_face_in_editing() {
         (volume(&h) - 8.0e9).abs() > 1.0,
         "the twisted top changed the solid"
     );
-    assert_eq!(h.app.editing, Some(EditState::Form(e)), "still editing");
+    assert_eq!(
+        h.app.interaction.editing(),
+        Some(EditState::Form(e)),
+        "still editing"
+    );
 
     // A fold that would cross itself fails, says why, and changes nothing.
     h.app.session.undo();
@@ -2898,7 +3114,7 @@ fn ux_rotate_and_scale_a_picked_face_in_editing() {
         .find(|(_, p)| p.z > 1999.0 && p.x < 1.0 && p.y < 1.0)
         .map(|(v, _)| v)
         .expect("a top corner");
-    h.app.sub_sel = vec![SubPick::Vertex(corner)];
+    *h.app.interaction.sub_selection_mut() = vec![SubPick::Vertex(corner)];
     h.app.set_tool(ToolKind::Rotate);
     h.click(h.screen(centre));
     h.click(h.screen(edge));
@@ -2954,7 +3170,7 @@ fn ux_parallel_pipes_and_connect_into() {
         "create_pipe",
         json!({"points": [[-2000.0, -2000.0, 0.0], [-2000.0, -2000.0, 1000.0]], "size": {"diameter": 100.0}}),
     ));
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     h.app.camera.zoom_extents(Some(ferro_core::BoundingBox3 {
         min: Point3::new(-3000.0, -3000.0, 0.0),
         max: Point3::new(5000.0, 4000.0, 2700.0),
@@ -2968,7 +3184,7 @@ fn ux_parallel_pipes_and_connect_into() {
         h.key(Key::Tab);
     }
     assert_eq!(
-        h.app.tool.method().map(|m| m.key),
+        h.app.interaction.tool().method().map(|m| m.key),
         Some("pipe.parallel"),
         "Tab order"
     );
@@ -2976,7 +3192,11 @@ fn ux_parallel_pipes_and_connect_into() {
     h.key(Key::Enter);
     let journal = h.app.session.journal().len();
     h.click(h.screen(Point3::new(1500.0, 0.0, 2750.0)));
-    assert_eq!(h.app.tool.picks().len(), 1, "the run is picked");
+    assert_eq!(
+        h.app.interaction.tool().picks().len(),
+        1,
+        "the run is picked"
+    );
     h.hover(h.screen(Point3::new(1500.0, 1500.0, 2700.0)));
     h.type_text("300", 0.0);
     h.key(Key::Enter);
@@ -2988,19 +3208,19 @@ fn ux_parallel_pipes_and_connect_into() {
     h.frames(1);
     // The tool keeps its last method; Tab cycles on to Connect into.
     for _ in 0..7 {
-        if h.app.tool.method().map(|m| m.key) == Some("pipe.to_connector") {
+        if h.app.interaction.tool().method().map(|m| m.key) == Some("pipe.to_connector") {
             break;
         }
         h.key(Key::Tab);
     }
     assert_eq!(
-        h.app.tool.method().map(|m| m.key),
+        h.app.interaction.tool().method().map(|m| m.key),
         Some("pipe.to_connector")
     );
     let journal = h.app.session.journal().len();
     h.click(h.screen(Point3::new(0.0, 0.0, 2700.0)));
     assert!(
-        h.app.tool.picks()[0].connector.is_some(),
+        h.app.interaction.tool().picks()[0].connector.is_some(),
         "the run's open start"
     );
     h.click(h.screen(Point3::new(-2000.0, -2000.0, 1000.0)));
@@ -3047,7 +3267,7 @@ fn ux_pipe_end_grip_and_plus_glyph() {
         })
         .map(|e| e.id)
         .expect("the first pipe");
-    h.app.selection = std::iter::once(first).collect();
+    *h.app.interaction.selection_mut() = std::iter::once(first).collect();
     h.app.camera.zoom_extents(Some(ferro_core::BoundingBox3 {
         min: Point3::new(-3000.0, -2000.0, 0.0),
         max: Point3::new(5000.0, 4000.0, 2700.0),
@@ -3075,13 +3295,13 @@ fn ux_pipe_end_grip_and_plus_glyph() {
     h.frames(2);
     let (s0, s1) = (h.screen(start), h.screen(Point3::new(4000.0, 0.0, 2700.0)));
     h.click(s0 + (s0 - s1).normalized() * 24.0);
-    assert_eq!(h.app.tool.kind, ToolKind::Pipe);
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::Pipe);
     assert_eq!(
-        h.app.tool.method().map(|m| m.key),
+        h.app.interaction.tool().method().map(|m| m.key),
         Some("pipe.from_connector")
     );
-    assert_eq!(h.app.tool.picks().len(), 1);
-    assert_eq!(h.app.tool.picks()[0].connector, Some(0));
+    assert_eq!(h.app.interaction.tool().picks().len(), 1);
+    assert_eq!(h.app.interaction.tool().picks()[0].connector, Some(0));
     h.click(h.screen(Point3::new(-1000.0, -1500.0, 2700.0)));
     h.key(Key::Enter);
     h.frames(1);
@@ -3104,7 +3324,13 @@ fn ux_riser_end_grip_moves_along_the_riser() {
         "create_pipe",
         json!({"points": [[0.0, 0.0, 0.0], [0.0, 0.0, 2000.0]], "size": {"diameter": 100.0}}),
     ));
-    let riser = *h.app.selection.iter().next().expect("the riser");
+    let riser = *h
+        .app
+        .interaction
+        .selection()
+        .iter()
+        .next()
+        .expect("the riser");
     h.app.camera.zoom_extents(Some(ferro_core::BoundingBox3 {
         min: Point3::new(-2000.0, -2000.0, 0.0),
         max: Point3::new(2000.0, 2000.0, 4000.0),
@@ -3155,8 +3381,14 @@ fn ux_library_click_loads_then_places() {
     h.app.place_from_library(id, None);
     h.frames(1);
     assert_eq!(h.app.session.undo_name(), Some("load_family"));
-    assert_eq!(h.app.tool.kind, ToolKind::FamilyPlace);
-    let t = h.app.tool.opts.family_type.expect("armed with a type");
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::FamilyPlace);
+    let t = h
+        .app
+        .interaction
+        .tool()
+        .opts
+        .family_type
+        .expect("armed with a type");
     assert!(h
         .app
         .doc()
@@ -3173,8 +3405,8 @@ fn ux_library_click_loads_then_places() {
         Some("load_family"),
         "no new step"
     );
-    assert_eq!(h.app.tool.kind, ToolKind::FamilyPlace);
-    assert_eq!(h.app.tool.opts.family_type, Some(t));
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::FamilyPlace);
+    assert_eq!(h.app.interaction.tool().opts.family_type, Some(t));
 }
 
 /// Library *Update available* (ADR 0013 §12): a user-library Basic Door
@@ -3251,5 +3483,133 @@ fn ux_library_update_available_reloads_only_on_click() {
     assert!(
         super::drawn::rect_of(&h.ctx, &badge).is_none(),
         "badge gone"
+    );
+}
+
+/// A tool starts through `Interaction` (`Input::StartTool`) on the method
+/// it remembers; a remembered method the tool no longer has falls back to
+/// its default instead of refusing the tool; Esc ends it again.
+#[test]
+#[ignore]
+fn ux_interaction_start_tool_falls_back_on_a_stale_method() {
+    let mut h = Harness::new("stale-method");
+    let wall = ToolKind::Wall;
+    let default = crate::tools::ToolState::new(wall).method().map(|m| m.key);
+    let other = wall
+        .methods()
+        .iter()
+        .map(|m| m.key)
+        .find(|k| Some(*k) != default)
+        .expect("a second wall method");
+    h.app
+        .settings
+        .tool_methods
+        .insert(wall.label().to_string(), other.to_string());
+    h.app.set_tool(wall);
+    assert_eq!(h.app.interaction.tool().kind, wall);
+    assert_eq!(
+        h.app.interaction.tool().method().map(|m| m.key),
+        Some(other)
+    );
+    h.app
+        .settings
+        .tool_methods
+        .insert(wall.label().to_string(), "wall.no_such_method".to_string());
+    h.app.set_tool(wall);
+    assert_eq!(h.app.interaction.tool().kind, wall);
+    assert_eq!(h.app.interaction.tool().method().map(|m| m.key), default);
+    h.frames(1);
+    h.key(Key::Escape);
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::Select);
+}
+
+/// Editing whose element is gone ends through `Interaction` without
+/// merging or undoing any undo step (only Finish and Cancel do).
+#[test]
+#[ignore]
+fn ux_interaction_edit_of_a_gone_element_keeps_the_steps() {
+    let mut h = Harness::new("edit-gone");
+    for x in [0, 6000] {
+        assert!(h.run(
+            "create_box",
+            json!({"origin": {"x": x, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 2000}),
+        ));
+    }
+    let names = h.app.session.undo_names().len();
+    h.app
+        .interaction
+        .set_editing(Some(EditState::Form(ElementId(999_999))));
+    h.app.set_tool(ToolKind::Line);
+    assert_eq!(h.app.interaction.editing(), None);
+    assert_eq!(h.app.session.undo_names().len(), names);
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::Line);
+}
+
+#[test]
+#[ignore]
+fn ux_interaction_a_list_select_keeps_its_ids_while_editing() {
+    let mut h = Harness::new("list-select");
+    let (a, b) = two_boxes(&mut h);
+    super::type_edit::on_double_click(&mut h.app, a);
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Form(a)));
+    // The Project Browser, search, the System Browser and agents pick by id.
+    h.app.select_by_id(vec![b]);
+    assert_eq!(
+        h.app
+            .interaction
+            .selection()
+            .iter()
+            .copied()
+            .collect::<Vec<_>>(),
+        vec![b]
+    );
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Form(a)));
+    // A pick in the view while editing takes only what is edited.
+    h.app.interact(Input::Select {
+        ids: vec![a, b],
+        op: SelectionOp::Set,
+        from: SelectFrom::Viewport,
+    });
+    assert_eq!(
+        h.app
+            .interaction
+            .selection()
+            .iter()
+            .copied()
+            .collect::<Vec<_>>(),
+        vec![a]
+    );
+}
+
+#[test]
+#[ignore]
+fn ux_interaction_an_edit_after_undo_keeps_the_older_redo_out_of_it() {
+    let mut h = Harness::new("edit-redo-base");
+    let (a, _) = two_boxes(&mut h);
+    // No frame runs between the undo and the double-click: the edit base
+    // still sees the redo step the undo made.
+    h.app.undo();
+    assert_eq!(h.app.session.redo_depth(), 1);
+    let depth = h.app.session.undo_depth();
+    super::type_edit::on_double_click(&mut h.app, a);
+    assert_eq!(
+        h.app.interaction.edit_base(),
+        Some(ferro_interaction::interaction::EditBase {
+            undo: depth,
+            redo: 1
+        })
+    );
+    assert!(h.app.redo_list().is_empty(), "redo is from before the edit");
+    assert_eq!(h.app.edit_steps(), 0);
+    assert!(h.run(
+        "move_elements",
+        json!({"elements": [a], "vector": {"x": 0, "y": 500, "z": 0}})
+    ));
+    assert_eq!(h.app.edit_steps(), 1);
+    super::type_edit::finish(&mut h.app);
+    assert_eq!(
+        h.app.session.undo_depth(),
+        depth + 1,
+        "one step for the edit"
     );
 }

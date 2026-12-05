@@ -119,6 +119,7 @@ Rules:
 | `Ceiling` | `Ceiling.Create` with curve loops (and slope arrow); `CEILING_HEIGHTABOVELEVEL_PARAM` |
 | `Opening` (door / window) | `FamilyInstance` of the first loaded door / window family, type duplicated per size, hosted by the wall |
 | `Family` / `FamilyType` / `FamilyInstance` | Mapped Revit family (`revit.family_name`) or a family built by the add-in; `FamilySymbol`; `FamilyInstance` on its host (ADR 0013 §10) |
+| Direct `Family` (ADR 0030 §1) and its instances | A loadable family built from the Door / Window / Generic Model template: its solids as `FreeFormElement`s in the family frame, one `FamilySymbol` per Ferro type (doors and windows: the template width / height set to the Direct size), loaded under the Ferro family name (`direct_family`). Its doors and windows place that symbol on the wall; its upright free-standing instances are placed at point, offset and rotation (`family_instance`; flips not sent). Import: the snapshot names each opening's `family_name` and `type_name`; a Direct door comes back by position and sill only, a swapped family or type is reported and kept |
 | `Parameter` (built-in) | `BuiltInParameter` where one exists, otherwise shared parameter |
 | `Level`, `Grid`, `ReferencePlane` | same |
 | `WorkPlane` (ADR 0037) | `SketchPlane.Create` from its resolved plane; each view whose `work_plane` it is gets `View.SketchPlane` on the Revit view of the same name and type (`sketch_plane`). Revit cannot move a sketch plane, so a changed plane makes a new one; one with elements drawn on it is kept. IFC: not exported |
@@ -147,6 +148,10 @@ Rules (ADR 0002):
 3. Re-syncing updates elements matched by uid instead of duplicating them;
    unchanged elements (same signature) are not touched.
 4. Changes coming from Revit enter Ferro as commands, as one proposal.
+
+Stable strings of the add-in wire protocol (never renamed once released): the
+operation kinds, including `direct_family` and `family_instance` (M7-24.17),
+and the snapshot keys, including `family_name` and `type_name` on openings.
 
 ## 6.4 IFC mapping (export since milestone 3; import milestone 4)
 

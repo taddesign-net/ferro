@@ -45,7 +45,7 @@ fn wall_ends(doc: &ferro_core::Document, e: &Element) -> Option<[(Point3, WallJo
 impl FerroApp {
     /// The single selected wall, if the selection is exactly one wall.
     pub(crate) fn selected_wall(&self) -> Option<ElementId> {
-        let mut it = self.selection.iter();
+        let mut it = self.interaction.selection().iter();
         let (Some(id), None) = (it.next(), it.next()) else {
             return None;
         };
@@ -83,7 +83,7 @@ impl FerroApp {
     /// ends themselves are drawn as edit-handle grips).
     pub(crate) fn wall_end_handles(&self, painter: &egui::Painter, fc: &dyn Projector) {
         let doc = self.doc();
-        let mut ids: Vec<ElementId> = self.selection.iter().copied().collect();
+        let mut ids: Vec<ElementId> = self.interaction.selection().iter().copied().collect();
         ids.sort();
         for e in ids.iter().filter_map(|id| doc.get(*id)) {
             let Some(ends) = wall_ends(doc, e) else {

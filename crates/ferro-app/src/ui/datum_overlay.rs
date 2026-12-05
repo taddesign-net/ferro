@@ -101,7 +101,7 @@ impl FerroApp {
             let Some(shape) = datum_shape(&fc, &r, rect) else {
                 continue;
             };
-            let color = if self.selection.contains(&r.element) {
+            let color = if self.interaction.selection().contains(&r.element) {
                 theme.accent
             } else {
                 theme.text_weak

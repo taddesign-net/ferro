@@ -32,13 +32,14 @@ impl FerroApp {
                     .on_hover_text("Select the elements with this tag")
                     .clicked()
                 {
-                    self.selection = self
+                    let ids = self
                         .session
                         .doc()
                         .elements()
                         .filter(|e| Self::tags_of(e).contains(t))
                         .map(|e| e.id)
                         .collect();
+                    self.select_by_id(ids);
                 }
             });
         }
@@ -49,7 +50,7 @@ impl FerroApp {
                     .desired_width(90.0),
             );
             let tag = self.new_tag.trim().to_string();
-            let ok = !tag.is_empty() && !self.selection.is_empty();
+            let ok = !tag.is_empty() && !self.interaction.selection().is_empty();
             if ui
                 .add_enabled(ok, egui::Button::new("Tag selection"))
                 .clicked()
@@ -160,7 +161,7 @@ impl FerroApp {
                 };
                 if self.run(cmd.into()) {
                     self.suggest_level_name();
-                    self.selection.clear();
+                    self.interaction.selection_mut().clear();
                 }
             }
         });

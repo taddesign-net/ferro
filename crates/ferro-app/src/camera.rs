@@ -2,6 +2,7 @@
 //! `f32` offsets from `origin`, picking and snapping stay in `f64`.
 
 use ferro_core::{BoundingBox3, Point3, UnitVec3, Vec3};
+use ferro_interaction::Projection;
 use ferro_snap::{Projector, Ray};
 use glam::{DVec4, Mat4, Vec3 as G3, Vec4};
 
@@ -117,6 +118,24 @@ impl OrbitCamera {
     pub fn orbit(&mut self, dx: f64, dy: f64) {
         self.yaw -= dx * 0.008;
         self.pitch = (self.pitch + dy * 0.008).clamp(-1.55, 1.55);
+    }
+
+    /// Turn freely by screen pixels about the screen up (`dx`) and screen
+    /// right (`dy`): unlike [`OrbitCamera::orbit`] the view may pass over
+    /// the top and end upside down (View Cube drag, *Keep scene upright* off).
+    pub fn tumble(&mut self, dx: f64, dy: f64) {
+        let rot = |v: Vec3, axis: Vec3, a: f64| {
+            let (s, c) = a.sin_cos();
+            v * c + axis.cross(v) * s + axis * (axis.dot(v) * (1.0 - c))
+        };
+        let (right, up, eye) = self.axes();
+        let (a, b) = (-dx * 0.008, -dy * 0.008);
+        let (eye, right) = (rot(eye, up, a), rot(right, up, a));
+        let (eye, up) = (rot(eye, right, b), rot(up, right, b));
+        self.yaw = eye.y.atan2(eye.x);
+        self.pitch = eye.z.clamp(-1.0, 1.0).asin();
+        self.roll = 0.0;
+        self.roll = self.roll_for_up(up);
     }
 
     /// Pan by screen pixels.
@@ -428,6 +447,8 @@ pub struct FrameCamera {
     /// How far behind the eye parallel rays start (mm): the far distance,
     /// so a parallel view has no near clip in front of the model.
     behind: f64,
+    /// The same view in `f64` for the interaction layer (ADR 0038 §3.1).
+    projection: Option<Projection>,
 }
 
 impl FrameCamera {
@@ -436,6 +457,7 @@ impl FrameCamera {
         let eye = cam.eye();
         let tan_half_fov = (cam.fov_y * 0.5).tan();
         let (right, up, _) = cam.axes();
+        let projection = Projection::looking(eye, cam.target, up, cam.fov_y, cam.parallel, rect);
         FrameCamera {
             view_proj: vp,
             origin,
@@ -450,14 +472,29 @@ impl FrameCamera {
             right,
             up,
             behind: cam.far(),
+            projection,
         }
+    }
+
+    /// This frame's view as a [`Projection`] (ADR 0038 §3.1); `None` for a
+    /// camera with no view direction.
+    pub fn projection(&self) -> Option<Projection> {
+        self.projection
     }
 
     /// Picking ray through a screen position (egui points), in `f64` from
     /// the camera: from the eye in perspective; in parallel projection
     /// along the view from the far distance behind the eye. The one ray
-    /// function of picking, snapping and the edit handles.
+    /// function of picking, snapping and the edit handles; it is
+    /// [`Projection::ray`], so headless and app rays match.
     pub fn ray(&self, pos: [f32; 2]) -> Ray {
+        self.projection
+            .and_then(|p| p.ray(pos))
+            .unwrap_or_else(|| self.camera_ray(pos))
+    }
+
+    /// The same ray from the camera's own axes.
+    fn camera_ray(&self, pos: [f32; 2]) -> Ray {
         let (w, h) = (
             f64::from(self.rect[2]).max(1.0),
             f64::from(self.rect[3]).max(1.0),
@@ -588,6 +625,28 @@ impl Projector for FrameCamera {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tumble_passes_over_the_top_and_keeps_the_view_turning_rigidly() {
+        let mut cam = OrbitCamera::default();
+        let (_, _, e0) = cam.axes();
+        // 120° up from a 30° view: over the top, upside down.
+        cam.tumble(0.0, 120f64.to_radians() / 0.008);
+        let (r, u, e) = cam.axes();
+        assert!(u.z < 0.0, "upside down: {u:?}");
+        assert!((e.dot(e0) - 120f64.to_radians().cos()).abs() < 1e-9);
+        assert!(r.dot(u).abs() < 1e-9 && e.dot(u).abs() < 1e-9);
+        // A sideways tumble turns about the screen up, which it keeps.
+        let mut cam = OrbitCamera::default();
+        let (_, u0, _) = cam.axes();
+        cam.tumble(50.0, 0.0);
+        let (_, u, _) = cam.axes();
+        assert!((u - u0).length() < 1e-9, "{u:?} {u0:?}");
+        // orbit still clamps short of the pole.
+        let mut cam = OrbitCamera::default();
+        cam.orbit(0.0, 1e4);
+        assert!(cam.axes().1.z > 0.0);
+    }
 
     #[test]
     fn ray_through_projected_point_hits_it() {
@@ -835,6 +894,69 @@ mod tests {
             fo.mm_per_point(persp.target).expect("o"),
         );
         assert!((a / b - 1.0).abs() < 1e-9);
+    }
+
+    /// `FrameCamera::ray` is `Projection::ray`: it matches the camera's own
+    /// `f64` ray over the screen, in perspective and parallel, rolled, from
+    /// the top and 5 km out (ADR 0038 §3.1).
+    #[test]
+    fn projection_rays_match_the_camera_rays() {
+        let rect = [20.0, 40.0, 1000.0, 640.0];
+        let far = Point3::new(5_000_000.0, -5_000_000.0, 3000.0);
+        let cams = [
+            OrbitCamera::default(),
+            OrbitCamera {
+                parallel: true,
+                ..Default::default()
+            },
+            OrbitCamera {
+                roll: 0.4,
+                pitch: 0.0,
+                ..Default::default()
+            },
+            OrbitCamera {
+                pitch: TOP_PITCH_DEG.to_radians(),
+                parallel: true,
+                ..Default::default()
+            },
+            OrbitCamera {
+                target: far,
+                distance: 8000.0,
+                ..Default::default()
+            },
+            OrbitCamera {
+                target: far,
+                distance: 8000.0,
+                parallel: true,
+                pitch: 45f64.to_radians(),
+                ..Default::default()
+            },
+        ];
+        for (i, cam) in cams.iter().enumerate() {
+            let origin = Point3::new(cam.target.x.round(), cam.target.y.round(), 0.0);
+            let fc = FrameCamera::new(cam, origin, rect);
+            let pr = fc.projection().expect("a view");
+            assert_eq!(pr.is_parallel(), cam.parallel, "cam {i}");
+            for pos in [
+                [20.0, 40.0],
+                [520.0, 360.0],
+                [1020.0, 680.0],
+                [137.5, 611.25],
+            ] {
+                let (a, b) = (fc.ray(pos), fc.camera_ray(pos));
+                assert!(a.origin.distance_to(b.origin) < 1e-3, "cam {i} {pos:?}");
+                assert!(a.dir.dot(b.dir) > 1.0 - 1e-12, "cam {i} {pos:?}");
+            }
+            let at = cam.target + Vec3::new(300.0, -400.0, 0.0);
+            let expect = fc.mm_per_point(at).expect("in front");
+            let got = pr.mm_per_point(at).expect("in front");
+            assert!((got / expect - 1.0).abs() < 1e-9, "cam {i}: {got} {expect}");
+            let (s, t) = (fc.project(at).expect("fc"), pr.project(at).expect("pr"));
+            assert!(
+                (s[0] - t[0]).abs() < 0.01 && (s[1] - t[1]).abs() < 0.01,
+                "cam {i}"
+            );
+        }
     }
 
     #[test]

@@ -19,15 +19,14 @@
 //!   the camera into the view.
 //! * Undo brings back the selection from before the step, redo the one
 //!   after it (Revit keeps what was being worked on selected), minus
-//!   elements that no longer exist ([`SelectionSteps`]).
+//!   elements that no longer exist (`ferro_interaction::selection::SelectionSteps`).
 
-use super::{design_options, python, FerroApp};
+use super::{python, FerroApp};
 use crate::tools::ToolKind;
 use crate::ui::registry;
 use eframe::egui::{self, Event, Key};
 use ferro_core::ops::view_commands::ViewTypeName;
-use ferro_core::ElementId;
-use std::collections::HashSet;
+use ferro_interaction::Input;
 
 /// What an undo / redo key press asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -191,7 +190,9 @@ fn method_entry_label(name: &str, tool: ToolKind, method: &str) -> Option<&'stat
             && !matches!(e.run, registry::Run::Pending(_))
     });
     registry::ENTRIES.iter().find_map(|e| {
-        let (k, key) = crate::tools::entry_method(e.id)?;
+        let registry::Run::ToolMethod(k, key) = e.run else {
+            return None;
+        };
         let owns = method == key
             || method
                 .strip_prefix(key)
@@ -201,100 +202,18 @@ fn method_entry_label(name: &str, tool: ToolKind, method: &str) -> Option<&'stat
     })
 }
 
-/// Undo and redo depths when editing started: undo stops there.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct EditBase {
-    /// Undo steps that existed when editing started.
-    pub undo: usize,
-    /// Redo steps that existed then (they belong to the time before the
-    /// edit; the first command of the edit clears them).
-    pub redo: usize,
-}
-
-/// The selection around one undo step, kept by the app beside the session.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct SelectionStep {
-    /// The step's name in the session, to notice a stack changed elsewhere.
-    name: String,
-    before: Vec<ElementId>,
-    after: Vec<ElementId>,
-}
-
-/// The selection before and after each undo step, by undo depth, so undo
-/// and redo restore it. Steps are noticed by watching the undo depth once
-/// per frame, which covers every path that runs a command.
-#[derive(Debug, Clone, Default)]
-pub struct SelectionSteps {
-    /// Entry `i` belongs to the step that made the undo depth `i + 1`.
-    steps: Vec<Option<SelectionStep>>,
-    seen_depth: usize,
-    seen: Vec<ElementId>,
-}
-
-fn sorted(sel: &HashSet<ElementId>) -> Vec<ElementId> {
-    let mut v: Vec<ElementId> = sel.iter().copied().collect();
-    v.sort();
-    v
-}
-
-impl SelectionSteps {
-    /// Record the steps added since the last call (`names` most recent
-    /// first, as [`Session::undo_names`]), with the selection then and now.
-    ///
-    /// [`Session::undo_names`]: ferro_core::Session::undo_names
-    pub fn observe(&mut self, names: &[&str], sel: &HashSet<ElementId>) {
-        let depth = names.len();
-        let now = sorted(sel);
-        if depth > self.seen_depth {
-            self.steps.truncate(self.seen_depth);
-            for d in self.seen_depth..depth {
-                self.steps.push(Some(SelectionStep {
-                    name: names[depth - 1 - d].to_string(),
-                    before: self.seen.clone(),
-                    after: now.clone(),
-                }));
-            }
-        } else if depth < self.seen_depth {
-            self.steps.truncate(depth);
-        }
-        self.seen_depth = depth;
-        self.seen = now;
-    }
-
-    /// Accept the undo depth and selection after an undo or redo without
-    /// recording a step (the entries stay for redo).
-    pub fn moved(&mut self, depth: usize, sel: &HashSet<ElementId>) {
-        self.seen_depth = depth;
-        self.seen = sorted(sel);
-    }
-
-    /// The selection to show after undoing back to `depth`: the one before
-    /// the step that made `depth + 1`, when that step is `name`.
-    pub fn before(&self, depth: usize, name: &str) -> Option<&[ElementId]> {
-        match self.steps.get(depth) {
-            Some(Some(s)) if s.name == name => Some(&s.before),
-            _ => None,
-        }
-    }
-
-    /// The selection to show after redoing up to `depth` (≥ 1): the one
-    /// after the step that made it, when that step is `name`.
-    pub fn after(&self, depth: usize, name: &str) -> Option<&[ElementId]> {
-        match self.steps.get(depth.checked_sub(1)?) {
-            Some(Some(s)) if s.name == name => Some(&s.after),
-            _ => None,
-        }
-    }
-}
-
 impl FerroApp {
-    /// Notice undo steps added since the last frame (see [`SelectionSteps`]).
+    /// Notice undo steps added since the last frame, so undo and redo
+    /// restore the selection around them (`Interaction::observe`); editing
+    /// whose element is gone ends.
     pub(crate) fn observe_selection_steps(&mut self) {
-        let names = self.session.undo_names();
-        if self.session.in_group() {
-            return;
+        let left = self.interaction.observe(&self.session);
+        if left
+            .iter()
+            .any(|c| matches!(c, ferro_interaction::interaction::Change::EditingLeft(_)))
+        {
+            crate::ui::type_edit::leave(self);
         }
-        self.sel_steps.observe(&names, &self.selection);
     }
 
     /// Undo one step (Ctrl+Z, Quick Access Undo, the `undo` tool).
@@ -307,32 +226,19 @@ impl FerroApp {
         self.redo_steps(1);
     }
 
-    /// Start counting the steps of an edit (Form, Type or element editing)
-    /// unless one is already being counted.
-    pub(crate) fn begin_edit_history(&mut self) {
-        if self.editing.is_none() {
-            self.edit_base = EditBase {
-                undo: self.session.undo_depth(),
-                redo: self.session.redo_depth(),
-            };
-        }
-    }
-
-    /// Undo steps made since editing started (0 when not editing).
+    /// Undo steps made since editing started (0 when not editing), from
+    /// `Interaction::edit_base`.
     pub(crate) fn edit_steps(&self) -> usize {
-        if self.editing.is_none() {
-            return 0;
-        }
-        self.session
-            .undo_depth()
-            .saturating_sub(self.edit_base.undo)
+        self.interaction
+            .edit_base()
+            .map_or(0, |b| self.session.undo_depth().saturating_sub(b.undo))
     }
 
     /// Steps undo can take back now, most recent first (the Quick Access
     /// undo list); while editing only the edit's own steps.
     pub(crate) fn undo_list(&self) -> Vec<String> {
         let names = self.session.undo_names();
-        let n = if self.editing.is_some() {
+        let n = if self.interaction.editing().is_some() {
             self.edit_steps()
         } else {
             names.len()
@@ -344,8 +250,9 @@ impl FerroApp {
     /// list); while editing not the ones from before the edit.
     pub(crate) fn redo_list(&self) -> Vec<String> {
         let names = self.session.redo_names();
-        let n = if self.editing.is_some() {
-            names.len().saturating_sub(self.edit_base.redo)
+        let n = if self.interaction.editing().is_some() {
+            let before = self.interaction.edit_base().map_or(0, |b| b.redo);
+            names.len().saturating_sub(before)
         } else {
             names.len()
         };
@@ -367,7 +274,7 @@ impl FerroApp {
         self.handles.dragging()
             || self.section_grip.drag.is_some()
             || self.section_grip.box_drag.is_some()
-            || self.tool.is_active()
+            || self.interaction.tool().is_active()
     }
 
     /// Take back what is not committed yet (see the module rules); `true`
@@ -383,14 +290,14 @@ impl FerroApp {
             self.say("Undo: drag cancelled", false);
             return true;
         }
-        if !self.tool.is_active() {
+        if !self.interaction.tool().is_active() {
             return false;
         }
-        if self.tool.kind.is_chain() || self.tool.kind.has_methods() {
-            self.tool.backspace();
+        if self.interaction.tool().kind.is_chain() || self.interaction.tool().kind.has_methods() {
+            self.interaction.tool_mut().backspace();
             self.say("Undo: last point removed", false);
         } else {
-            self.tool.cancel();
+            self.interaction.tool_mut().cancel();
             self.say("Undo: unfinished input dropped", false);
         }
         self.vcb.clear();
@@ -410,10 +317,10 @@ impl FerroApp {
         if self.undo_uncommitted() {
             return;
         }
-        self.tool.cancel();
+        self.interaction.tool_mut().cancel();
         let allowed = self.undo_list().len();
         if allowed == 0 {
-            let msg = if self.editing.is_some() && self.session.can_undo() {
+            let msg = if self.interaction.editing().is_some() && self.session.can_undo() {
                 "Nothing more to undo in this edit: Finish or Cancel it first"
             } else {
                 "Nothing to undo"
@@ -423,7 +330,7 @@ impl FerroApp {
         }
         self.observe_selection_steps();
         let mut names = Vec::new();
-        let mut restore = None;
+        let mut last = String::new();
         for _ in 0..n.min(allowed) {
             let Some(raw) = self.session.undo_name().map(str::to_string) else {
                 break;
@@ -431,11 +338,12 @@ impl FerroApp {
             if self.session.undo().is_none() {
                 break;
             }
-            let depth = self.session.undo_depth();
-            restore = self.sel_steps.before(depth, &raw).map(<[_]>::to_vec);
             names.push(step_label(&raw));
+            last = raw;
         }
-        self.after_history_move("Undo", &names, restore);
+        let depth = self.session.undo_depth();
+        let moved = Input::Undone { step: last, depth };
+        self.after_history_move("Undo", &names, moved);
     }
 
     /// Redo `n` steps (the Quick Access redo list).
@@ -446,7 +354,7 @@ impl FerroApp {
         if self.proposal.is_some() {
             return;
         }
-        self.tool.cancel();
+        self.interaction.tool_mut().cancel();
         let allowed = self.redo_list().len();
         if allowed == 0 {
             self.say("Nothing to redo", false);
@@ -454,7 +362,7 @@ impl FerroApp {
         }
         self.observe_selection_steps();
         let mut names = Vec::new();
-        let mut restore = None;
+        let mut last = String::new();
         for _ in 0..n.min(allowed) {
             let Some(raw) = self.session.redo_name().map(str::to_string) else {
                 break;
@@ -462,32 +370,25 @@ impl FerroApp {
             if self.session.redo().is_none() {
                 break;
             }
-            let depth = self.session.undo_depth();
-            restore = self.sel_steps.after(depth, &raw).map(<[_]>::to_vec);
             names.push(step_label(&raw));
+            last = raw;
         }
-        self.after_history_move("Redo", &names, restore);
+        let depth = self.session.undo_depth();
+        let moved = Input::Redone { step: last, depth };
+        self.after_history_move("Redo", &names, moved);
     }
 
-    /// Redraw, forget a Move-copy that can no longer be amended, restore
-    /// the step's selection (`restore`, else keep what still exists), say
-    /// what moved and autosave.
-    fn after_history_move(
-        &mut self,
-        verb: &str,
-        names: &[String],
-        restore: Option<Vec<ElementId>>,
-    ) {
+    /// Redraw, forget a Move-copy that can no longer be amended, tell
+    /// `Interaction` (`moved`: [`Input::Undone`] or [`Input::Redone`] for
+    /// the last step), which restores that step's selection or keeps what
+    /// still exists and ends an edit whose element is gone, say what moved
+    /// and autosave.
+    fn after_history_move(&mut self, verb: &str, names: &[String], moved: Input) {
         self.refresh_view();
         self.last_copy = None;
-        if let Some(sel) = restore {
-            self.selection = sel.into_iter().collect();
-            self.sub_sel.clear();
-        }
-        let doc = design_options::view_doc(&self.session, &self.options);
-        self.selection.retain(|id| doc.contains(*id));
-        self.sel_steps
-            .moved(self.session.undo_depth(), &self.selection);
+        self.interact(moved);
+        // The redo depth the next edit starts from is the one after the move.
+        self.observe_selection_steps();
         match names {
             [] => return,
             [one] => self.say(format!("{verb} {one}"), false),
@@ -531,7 +432,7 @@ mod tests {
         let c = create_view_of(ViewTypeName::SectionView);
         assert_eq!(command_step_label(&c), Some("New Section"));
         let other: ferro_core::AnyCommand =
-            ferro_core::ops::view_commands::SetView::new(ElementId(1)).into();
+            ferro_core::ops::view_commands::SetView::new(ferro_core::ElementId(1)).into();
         assert_eq!(command_step_label(&other), None);
     }
 
@@ -605,43 +506,6 @@ mod tests {
         );
         assert_eq!(registry::platform_shortcut("Ctrl+Z", false), "Ctrl+Z");
         assert_eq!(registry::platform_shortcut("", true), "");
-    }
-
-    fn sel(ids: &[u64]) -> HashSet<ElementId> {
-        ids.iter().map(|i| ElementId(*i)).collect()
-    }
-
-    #[test]
-    fn selection_steps_restore_before_on_undo_and_after_on_redo() {
-        let mut s = SelectionSteps::default();
-        s.observe(&[], &sel(&[1]));
-        // Delete of 1: the selection empties in the same frame.
-        s.observe(&["delete_elements"], &sel(&[]));
-        assert_eq!(s.before(0, "delete_elements"), Some(&[ElementId(1)][..]));
-        assert_eq!(s.after(1, "delete_elements"), Some(&[][..]));
-        // A step from elsewhere with the same depth is not trusted.
-        assert_eq!(s.before(0, "move_elements"), None);
-        // Undo then redo keep the entries; a new step replaces them.
-        s.moved(0, &sel(&[1]));
-        s.moved(1, &sel(&[]));
-        s.moved(0, &sel(&[1]));
-        s.observe(&["move_elements"], &sel(&[1]));
-        assert_eq!(s.before(0, "delete_elements"), None);
-        assert_eq!(s.before(0, "move_elements"), Some(&[ElementId(1)][..]));
-    }
-
-    #[test]
-    fn selection_steps_degenerate_depths() {
-        let mut s = SelectionSteps::default();
-        assert_eq!(s.after(0, "x"), None);
-        assert_eq!(s.before(5, "x"), None);
-        // Two steps in one frame share the frame's selections.
-        s.observe(&["b", "a"], &sel(&[2]));
-        assert_eq!(s.before(0, "a"), Some(&[][..]));
-        assert_eq!(s.after(2, "b"), Some(&[ElementId(2)][..]));
-        // Steps merged away (depth drops without undo) are forgotten.
-        s.observe(&["merged"], &sel(&[2]));
-        assert_eq!(s.after(2, "b"), None);
     }
 
     #[test]

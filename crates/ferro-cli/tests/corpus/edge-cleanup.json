@@ -1,0 +1,10 @@
+[
+  {"id": "split", "tool": "create_box", "args": {"origin": [0, 0, 0], "width": "2m", "depth": "1m", "height": "1m", "name": "Split box"}},
+  {"tool": "imprint_face", "args": {"element": {"$ref": "split.result.element"}, "face": 5, "points": [[600, 0, 1000], [600, 1000, 1000]]}},
+  {"tool": "imprint_face", "args": {"element": {"$ref": "split.result.element"}, "face": 29,
+    "points": [[500, 0, 200], [1500, 0, 200], [1500, 0, 700], [500, 0, 700]], "closed": true}},
+  {"tool": "merge_coplanar_faces", "args": {"element": {"$ref": "split.result.element"}}},
+  {"id": "open", "tool": "create_box", "args": {"origin": ["10m", 0, 0], "width": "2m", "depth": "1m", "height": "1m", "name": "Open box"}},
+  {"tool": "erase_faces", "args": {"element": {"$ref": "open.result.element"}, "faces": [23]}},
+  {"tool": "create_faces", "args": {"element": {"$ref": "open.result.element"}}}
+]

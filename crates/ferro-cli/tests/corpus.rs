@@ -381,5 +381,144 @@ fn oracle_worksets() {
     // Each view keeps its own work plane.
     assert_eq!(named("WP plan")["work_plane"].as_u64(), id("On level"));
     assert_eq!(named("WP free")["work_plane"].as_u64(), id("Free tilted"));
+    let f = fingerprint("edge-cleanup.json", &dir);
+    let el = |id: &str| f["elements"][id].clone();
+    // A 2 × 1 × 1 m box, its top split by a line and a rectangle drawn on
+    // its front, cleaned up: a box again, top (5) and front (29) kept.
+    let s = el("1");
+    assert_eq!(
+        s["counts"],
+        serde_json::json!({"faces": 6, "edges": 12, "vertices": 8})
+    );
+    assert!(
+        close(s["volume"].as_f64().unwrap_or(f64::NAN), 2.0e9),
+        "{s}"
+    );
+    for face in [5, 29] {
+        assert!(
+            s["faces"]
+                .as_array()
+                .is_some_and(|v| v.iter().any(|x| x["face"] == face
+                    && close(x["area"].as_f64().unwrap_or(0.0), 2.0e6)
+                    && x["vertices"] == 4)),
+            "{face}: {s}"
+        );
+    }
+    // The same box without its bottom, given a face again: closed, 2 m³,
+    // the new face 2 m² facing down.
+    let o = el("2");
+    assert_eq!(o["closed"], true);
+    assert!(
+        close(o["volume"].as_f64().unwrap_or(f64::NAN), 2.0e9),
+        "{o}"
+    );
+    assert!(
+        o["faces"]
+            .as_array()
+            .is_some_and(|v| v.iter().any(|x| x["face"] != 23
+                && x["normal"] == serde_json::json!([0.0, 0.0, -1.0])
+                && close(x["area"].as_f64().unwrap_or(0.0), 2.0e6))),
+        "{o}"
+    );
+    assert_eq!(f["elements"].as_object().map(|m| m.len()), Some(2));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Annotation (M7-7.13.11): what text notes, dimensions and tags show
+/// after edits, a moved wall, deleted references and a deleted view.
+#[test]
+fn annotation_oracles() {
+    let dir = tmp("annotation");
+    let f = fingerprint("annotation.json", &dir);
+    let els = f["elements"].as_object().expect("elements");
+    // In id order (the map's keys sort as strings).
+    let annotations = |cat: &str| -> Vec<&Value> {
+        let mut v: Vec<(u64, &Value)> = els
+            .iter()
+            .filter(|(_, e)| e["category"] == cat && e.get("annotation").is_some())
+            .filter_map(|(k, e)| Some((k.parse().ok()?, &e["annotation"])))
+            .collect();
+        v.sort_by_key(|(k, _)| *k);
+        v.into_iter().map(|(_, a)| a).collect()
+    };
+    let id = |name: &str| {
+        els.iter()
+            .find(|(_, e)| e["name"] == name)
+            .and_then(|(k, _)| k.parse::<u64>().ok())
+            .unwrap_or_else(|| panic!("no element named {name}"))
+    };
+    let view = id("Annotation plan");
+
+    let notes = annotations("text_notes");
+    let shown: Vec<&str> = notes.iter().filter_map(|n| n["shown"].as_str()).collect();
+    // The view note's type shows upper case (Vietnamese too); the edit added
+    // a line; the 5 km note shows title case; the Scratch view's note went
+    // with its view.
+    assert_eq!(
+        shown,
+        [
+            "LOBBY\nMAIN ENTRY\nLEVEL 0",
+            "NORTH",
+            "Site Corner 5 Km Out",
+            "ĐƯỜNG VÀO"
+        ]
+    );
+    assert_eq!(notes[0]["content"], "Lobby\nmain entry\nlevel 0");
+    assert_eq!(notes[0]["scope"]["view"].as_u64(), Some(view));
+    assert_eq!(notes[0]["leaders"], 1);
+    assert_eq!(notes[1]["facing"]["kind"], "plane");
+    assert!(els.values().all(|e| e["name"] != "Scratch plan"));
+
+    let dims = annotations("dimensions");
+    let values = |d: &Value| -> Vec<f64> {
+        d["values"]
+            .as_array()
+            .map(|v| v.iter().filter_map(Value::as_f64).collect())
+            .unwrap_or_default()
+    };
+    // North wall moved 500 north: the associative depth reads 4500.
+    let depth = &els[&id("Room depth").to_string()]["annotation"];
+    assert_eq!(depth["labels"], serde_json::json!(["Depth 4500 mm"]));
+    assert_eq!(
+        depth["references"][1]["element"].as_u64(),
+        Some(id("North"))
+    );
+    // Chain 2500 + 3500 along x; 30° and 45°; 3-4-5 at 5 km out.
+    assert!(dims.iter().any(|d| values(d) == [2500.0, 3500.0]));
+    let angles: Vec<f64> = dims
+        .iter()
+        .filter(|d| d["kind"] == "angular")
+        .flat_map(|d| values(d))
+        .collect();
+    assert_eq!(angles.len(), 2);
+    assert!(close(angles[0], std::f64::consts::FRAC_PI_6), "{angles:?}");
+    assert!(close(angles[1], std::f64::consts::FRAC_PI_4), "{angles:?}");
+    assert!(dims
+        .iter()
+        .any(|d| d["labels"] == serde_json::json!(["5000 mm (5 km)"])));
+    // The wall the 3000 dimension measured is gone: both ends stay as points.
+    let lost = dims
+        .iter()
+        .find(|d| values(d) == [3000.0])
+        .expect("3000 dimension");
+    assert!(lost["references"]
+        .as_array()
+        .is_some_and(|r| r.iter().all(|x| x.get("point").is_some())));
+    assert!(dims
+        .iter()
+        .any(|d| d["labels"] == serde_json::json!(["EQ"])));
+
+    let tags = annotations("annotation_tags");
+    let door = els
+        .iter()
+        .find(|(_, e)| e["category"] == "doors" && e["body"] == "family_instance")
+        .and_then(|(k, _)| k.parse::<u64>().ok());
+    // The second door and its Tag All tag were deleted; the first door keeps
+    // its leader tag and the custom tag; the wall has no Type Mark ("?").
+    let labels: Vec<&str> = tags.iter().filter_map(|t| t["label"].as_str()).collect();
+    assert_eq!(labels, ["D01", "?", "#D01 (900 × 2100)"]);
+    assert_eq!(tags[0]["tagged"].as_u64(), door);
+    assert_eq!(tags[0]["leader"], true);
+    assert_eq!(tags[1]["tagged"].as_u64(), Some(id("South")));
     let _ = std::fs::remove_dir_all(&dir);
 }

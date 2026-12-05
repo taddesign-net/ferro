@@ -885,7 +885,7 @@ fn run_action(app: &mut FerroApp, ctx: &egui::Context, a: Request) {
         }
         Request::ShowElement(id) => {
             if let Some(bb) = app.doc().get(id).map(|e| e.bounding_box()) {
-                app.selection = std::iter::once(id).collect();
+                *app.interaction.selection_mut() = std::iter::once(id).collect();
                 if bb.is_some() {
                     app.camera.zoom_extents(bb);
                 }
