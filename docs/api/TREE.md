@@ -3292,6 +3292,7 @@ MEP commands (ADR 0019 §9): pipes, ducts, cable trays, conduits and flex curves
 - fn `default_type_name` — Default name of the type created on demand for a curve category and
 - fn `default_size` — Default size of a new curve of this category and shape (mm).
 - fn `default_pipe_segment` — Steel pipe segment (ISO 65 medium): DN 15 to DN 300 with outer and
+- fn `drainage_pipe_segment` — Drainage pipe segment (PVC-U): nominal diameters 50 to 150 (50, 75
 - fn `default_conduit_segment` — Conduit sizes 16 to 50 mm.
 - fn `builtin_routing` — Routing preferences that use the built-in fittings of the category and
 - fn `noun` — The command noun of a curve category (`pipe`, `duct`, …).
