@@ -853,7 +853,10 @@
               "plumbing_fixtures",
               "site",
               "parking",
-              "planting"
+              "planting",
+              "mechanical_equipment",
+              "lighting_fixtures",
+              "electrical_equipment"
             ],
             "type": "string"
           },

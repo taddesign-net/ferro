@@ -65,7 +65,15 @@ pub mod keys {
 /// §4): the MEP loadable categories, the wave C equipment categories and
 /// generic models.
 pub fn is_connector_category(c: Category) -> bool {
-    fitting::is_mep_loadable(c) || matches!(c, Category::GenericModels | Category::PlumbingFixtures)
+    fitting::is_mep_loadable(c)
+        || matches!(
+            c,
+            Category::GenericModels
+                | Category::PlumbingFixtures
+                | Category::MechanicalEquipment
+                | Category::LightingFixtures
+                | Category::ElectricalEquipment
+        )
 }
 
 /// `true` for the three MEP system categories.

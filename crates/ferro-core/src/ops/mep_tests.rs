@@ -1309,3 +1309,17 @@ fn equipment_connects(category: &str, k: u32) {
 fn plumbing_fixture_families_carry_connectors_and_connect_to_a_pipe() {
     equipment_connects("plumbing_fixtures", 1);
 }
+
+#[test]
+fn equipment_families_carry_connectors_and_connect_to_a_pipe() {
+    for (k, c) in [
+        "mechanical_equipment",
+        "lighting_fixtures",
+        "electrical_equipment",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        equipment_connects(c, 2 + k as u32);
+    }
+}
