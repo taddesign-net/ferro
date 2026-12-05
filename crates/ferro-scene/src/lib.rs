@@ -41,8 +41,15 @@
 //! ([`TessellationSpec::DISPLAY`], never saved) as `positions` (so window
 //! selection and bounds see them) and the segments between them as
 //! `edges`, so the renderer draws, selects and ghosts it like any edge.
+//!
+//! # Detail levels
+//!
+//! Records hold stored geometry (family instances at `Fine`). A view at
+//! `Coarse` or `Medium` calls [`DisplayScene::prepare_detail`] and draws
+//! [`DisplayScene::records_at`]; see the `detail` module.
 
 mod color;
+mod detail;
 mod edges;
 mod layers;
 mod section;
@@ -147,6 +154,8 @@ pub struct DisplayScene {
     by_hash: HashMap<u64, Vec<MeshId>>,
     next_mesh: u64,
     revision: u64,
+    /// Family instance meshes at other detail levels.
+    detail: detail::DetailStore,
 }
 
 impl DisplayScene {
@@ -183,6 +192,7 @@ impl DisplayScene {
             .filter(|id| doc.get(*id).is_none_or(|e| !drawable(e)))
             .collect();
         for id in gone {
+            self.forget_detail(id);
             if let Some(r) = self.records.remove(&id) {
                 self.release(r.mesh);
                 stats.removed += 1;
@@ -210,6 +220,7 @@ impl DisplayScene {
             }
             stats.meshed += 1;
             changed = true;
+            self.forget_detail(e.id);
             let (mesh, edges) = match (&e.body, e.geometry()) {
                 (ElementBody::ModelCurve(m), _) => curve_mesh(m),
                 (_, Some(body)) => {
@@ -220,16 +231,7 @@ impl DisplayScene {
                             Mesh::default()
                         }
                     };
-                    let mut sets: [Vec<[Point3; 2]>; 3] = Default::default();
-                    for (a, b, k) in body_edges(body) {
-                        let i = match k {
-                            EdgeKind::Hard => 0,
-                            EdgeKind::Soft => 1,
-                            EdgeKind::Hidden => 2,
-                        };
-                        sets[i].push([a, b]);
-                    }
-                    (mesh, sets)
+                    (mesh, edge_sets(body))
                 }
                 (_, None) => continue,
             };
@@ -337,23 +339,31 @@ impl DisplayScene {
     ) -> Vec<(Point3, Point3)> {
         let mut out = Vec::new();
         for r in self.records.values() {
-            if skip(r.element) {
-                continue;
-            }
-            let Some(m) = self.meshes.get(&r.mesh) else {
-                continue;
-            };
-            if let Some(b) = r.bounds {
-                if !plane_crosses(b, point, normal) {
-                    continue;
-                }
-            }
-            // Cut the local mesh with the plane moved into local coordinates.
-            for (a, b) in section_segments(&m.mesh, point - r.offset, normal) {
-                out.push((a + r.offset, b + r.offset));
+            if !skip(r.element) {
+                out.extend(self.record_section(r, point, normal));
             }
         }
         out
+    }
+
+    /// Where the plane crosses one record's triangles (model coordinates).
+    fn record_section(
+        &self,
+        r: &DrawRecord,
+        point: Point3,
+        normal: UnitVec3,
+    ) -> Vec<(Point3, Point3)> {
+        let Some(m) = self.meshes.get(&r.mesh) else {
+            return Vec::new();
+        };
+        if r.bounds.is_some_and(|b| !plane_crosses(b, point, normal)) {
+            return Vec::new();
+        }
+        // Cut the local mesh with the plane moved into local coordinates.
+        section_segments(&m.mesh, point - r.offset, normal)
+            .into_iter()
+            .map(|(a, b)| (a + r.offset, b + r.offset))
+            .collect()
     }
 
     /// Store `m`, or reuse an equal mesh already stored; returns its id with
@@ -452,6 +462,20 @@ fn plane_crosses(b: BoundingBox3, p: Point3, n: UnitVec3) -> bool {
         }
     }
     lo <= tol && hi >= -tol
+}
+
+/// The edges of `body` split into hard, soft and hidden sets (model mm).
+fn edge_sets(body: &ferro_core::topo::Body) -> [Vec<[Point3; 2]>; 3] {
+    let mut sets: [Vec<[Point3; 2]>; 3] = Default::default();
+    for (a, b, k) in body_edges(body) {
+        let i = match k {
+            EdgeKind::Hard => 0,
+            EdgeKind::Soft => 1,
+            EdgeKind::Hidden => 2,
+        };
+        sets[i].push([a, b]);
+    }
+    sets
 }
 
 /// Move a mesh and its hard, soft and hidden edges into local coordinates

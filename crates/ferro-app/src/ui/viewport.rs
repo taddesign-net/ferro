@@ -968,10 +968,14 @@ impl FerroApp {
             self.scene.emphasis = emphasis;
         }
         let tinted = super::type_edit::highlighted(self);
+        let detail = self.view_detail_level();
+        self.scene.detail = detail;
+        if self.scene.kernel.is_none() {
+            self.scene.kernel = self.session.kernel().cloned();
+        }
         self.scene.symbolic_view = self.symbolic_view();
         if self.scene.symbolic_view.is_some() {
             let kernel = self.session.kernel().cloned();
-            let detail = self.view_detail_level();
             self.scene
                 .symbolic
                 .sync(&display, detail, kernel.as_deref());
@@ -1140,7 +1144,7 @@ impl FerroApp {
         }
         // The edited element's outline, depth-tested like the model.
         for id in &self.scene.emphasis {
-            let Some((r, m)) = self.scene.scene.local_mesh(*id) else {
+            let Some((r, m)) = self.scene.drawn_mesh(*id) else {
                 continue;
             };
             let off = r.offset;

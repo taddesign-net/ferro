@@ -464,6 +464,7 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - struct `SceneCache`
 - fn `SceneCache::update` — Bring the vertex lists up to date with `doc`, the selection and the
 - fn `SceneCache::mesh` — The element's mesh in model coordinates (a copy; instanced meshes
+- fn `SceneCache::drawn_mesh` — The element's draw record at the view's detail level and its local mesh.
 - fn `wide_lines` — Segments (model mm) as screen-width bands of `width` points: two
 - fn `cut_planes` — The cuts of a view: its section plane, then the six faces of its
 - fn `clip_to_kept` — The part of segment `a`–`b` on the kept side of every cut (within
@@ -4737,6 +4738,16 @@ Datum draw records: what a renderer needs to draw a grid or a reference plane, w
 - fn `plane_outline` — The closed outline of reference plane `rp` (5 points, the first again).
 - fn `datum_record` — The record of one element (`ground` from [`ground_z`]), or `None` when it
 - fn `datum_records` — Records of every grid and reference plane of `doc`, ordered by id.
+
+### `ferro_scene::detail`
+
+Family instances drawn at a view's detail level (D-69, M7-7.12.15).
+
+- struct `DetailStore` — Meshes of family instances at the levels other than their stored one.
+- fn `DisplayScene::prepare_detail` — Mesh the family instances a view at `level` draws differently from
+- fn `DisplayScene::record_at` — Draw record of one element as a view at `level` draws it (after
+- fn `DisplayScene::records_at` — Draw records as a view at `level` draws them, in `ElementId` order.
+- fn `DisplayScene::section_segments_at` — [`DisplayScene::section_segments`] of the meshes a view at `level`
 
 ### `ferro_scene::edges`
 

@@ -5,17 +5,21 @@
 //! element, rebuilt only when its draw record, its selection state or a
 //! presentation style changes; the flat lists are the visible chunks
 //! concatenated. Toggling hidden elements or the section plane never
-//! re-meshes and never rebuilds chunks.
+//! re-meshes and never rebuilds chunks. Family instances are drawn at the
+//! view's detail level (`SceneCache::detail`); a level the scene has built
+//! once is never re-meshed.
 
 use crate::render::Vertex;
-use ferro_core::algo::Mesh;
+use ferro_core::algo::{Kernel, Mesh};
 use ferro_core::geom::Plane;
+use ferro_core::model::view::DetailLevel;
 use ferro_core::model::{Document, ElementId, PhaseStatus};
 use ferro_core::topo::FaceId;
 use ferro_core::{BoundingBox3, Point2, Point3, UnitVec3};
 use ferro_scene::symbolic::{SymbolicLines, SymbolicSegment, SymbolicView};
-use ferro_scene::{DisplayScene, DrawRecord, EdgeKind, EdgeView, SharedMesh};
+use ferro_scene::{DisplayScene, DrawRecord, EdgeKind, EdgeView, MeshId, SharedMesh};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 pub use ferro_scene::same_doc;
 
@@ -67,6 +71,7 @@ type StyleKey = (u64, bool, bool, bool);
 /// Vertices of one element, for one record revision and selection state.
 struct Chunk {
     revision: u64,
+    mesh: MeshId,
     selected: bool,
     emphasis: bool,
     phase: Option<PhaseStatus>,
@@ -84,6 +89,7 @@ struct Chunk {
 #[derive(PartialEq)]
 struct ListKey {
     revision: u64,
+    detail: DetailLevel,
     style: StyleKey,
     selection: Vec<ElementId>,
     emphasis: Vec<ElementId>,
@@ -95,13 +101,12 @@ struct ListKey {
     tint: Vec<(ElementId, [u32; 4])>,
 }
 
-/// What the cut lines were built for: scene revision, origin, hidden,
-/// plane and box bits, layer lines on.
-/// What the cut lines depend on: scene revision, origin bits, hidden
-/// elements, cut plane bits, layers in cut, then the symbolic lines'
-/// revision, view bits and selected instances.
+/// What the cut lines depend on: scene revision, detail level, origin
+/// bits, hidden elements, cut plane bits, layers in cut, then the symbolic
+/// lines' revision, view bits and selected instances.
 type CutKey = (
     u64,
+    DetailLevel,
     u64,
     Vec<ElementId>,
     Vec<u64>,
@@ -176,6 +181,11 @@ pub struct SceneCache {
     pub symbolic_view: Option<SymbolicView>,
     /// The symbolic lines drawn by the last `update` (model mm), for picking.
     pub symbolic_segments: Vec<SymbolicSegment>,
+    /// The view's detail level: family instances are drawn with the forms
+    /// of this level. View state only.
+    pub detail: DetailLevel,
+    /// Kernel for regenerating family instances at other detail levels.
+    pub kernel: Option<Arc<dyn Kernel>>,
 }
 
 fn sorted(set: &HashSet<ElementId>) -> Vec<ElementId> {
@@ -192,6 +202,8 @@ impl SceneCache {
         self.rebuilt = 0;
         self.origin = Some(origin);
         self.scene.sync(doc);
+        self.scene
+            .prepare_detail(self.detail, self.kernel.as_deref());
         let style: StyleKey = (
             origin.x.to_bits()
                 ^ origin.y.to_bits().rotate_left(21)
@@ -205,6 +217,7 @@ impl SceneCache {
 
         let key = ListKey {
             revision: self.scene.revision(),
+            detail: self.detail,
             style,
             selection: sorted(selection),
             emphasis: sorted(&self.emphasis),
@@ -245,7 +258,8 @@ impl SceneCache {
         self.tris.clear();
         self.lines.clear();
         let mut translucent = Vec::new();
-        for r in scene.records() {
+        for r in scene.records_at(self.detail) {
+            let r = &r;
             let emphasis = self.emphasis.contains(&r.element);
             let selected = emphasis || selection.contains(&r.element);
             let phase = self.phase.get(&r.element).copied();
@@ -258,6 +272,7 @@ impl SceneCache {
             let tint = self.tint.get(&r.element).copied();
             let fresh = self.chunks.get(&r.element).is_some_and(|c| {
                 c.revision == r.revision
+                    && c.mesh == r.mesh
                     && c.selected == selected
                     && c.emphasis == emphasis
                     && c.phase == phase
@@ -341,6 +356,7 @@ impl SceneCache {
         );
         let key = (
             self.scene.revision(),
+            self.detail,
             style.0,
             hidden.to_vec(),
             bits,
@@ -358,7 +374,7 @@ impl SceneCache {
         for (k, (p, n)) in planes.iter().enumerate() {
             for (a, b) in self
                 .scene
-                .section_segments(*p, *n, |e| self.hidden.contains(&e))
+                .section_segments_at(self.detail, *p, *n, |e| self.hidden.contains(&e))
             {
                 // Keep the part inside every other cut (the box's other
                 // faces, the plane).
@@ -416,9 +432,17 @@ impl SceneCache {
     }
 
     /// The element's mesh in model coordinates (a copy; instanced meshes
-    /// are stored once in local coordinates).
+    /// are stored once in local coordinates). Its stored geometry at every
+    /// detail level, so face picks keep the document's face ids.
     pub fn mesh(&self, id: ElementId) -> Option<Mesh> {
         self.scene.world_mesh(id)
+    }
+
+    /// The element's draw record at the view's detail level and its local mesh.
+    pub fn drawn_mesh(&self, id: ElementId) -> Option<(DrawRecord, &SharedMesh)> {
+        let r = self.scene.record_at(id, self.detail)?;
+        let m = self.scene.shared_mesh(r.mesh)?;
+        Some((r, m))
     }
 }
 
@@ -634,6 +658,7 @@ fn chunk(
     }
     Chunk {
         revision: r.revision,
+        mesh: r.mesh,
         selected,
         emphasis,
         phase,
@@ -991,6 +1016,54 @@ mod tests {
         c.layers_in_cut = false;
         c.update(s.doc(), Point3::ORIGIN, &none);
         assert_eq!(c.cut.len(), outline);
+    }
+
+    #[test]
+    fn the_detail_level_picks_family_forms_and_never_re_meshes_a_built_level() {
+        let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+        let mut run = |tool: &str, args: serde_json::Value| {
+            s.execute(
+                AnyCommand::from_tool(tool, &args).unwrap(),
+                &ExecContext::user(),
+            )
+            .unwrap()
+            .output
+        };
+        let wall = run(
+            "create_wall",
+            json!({"start": [-3000, 0, 0], "end": [3000, 0, 0], "height": 3000}),
+        )["element"]
+            .clone();
+        run(
+            "create_opening",
+            json!({"wall": wall, "kind": "door", "position": 1800}),
+        );
+        run(
+            "create_opening",
+            json!({"wall": wall, "kind": "window", "position": 4200}),
+        );
+        let mut c = SceneCache::default();
+        let none = HashSet::new();
+        let tris = |c: &mut SceneCache, d: DetailLevel| {
+            c.detail = d;
+            c.update(s.doc(), Point3::ORIGIN, &none);
+            (c.tris.len(), c.rebuilt)
+        };
+        let (fine, _) = tris(&mut c, DetailLevel::Fine);
+        let (coarse, rebuilt) = tris(&mut c, DetailLevel::Coarse);
+        assert!(coarse < fine, "coarse {coarse} < fine {fine}");
+        assert_eq!(rebuilt, 2, "only the door and window chunks");
+        let (medium, _) = tris(&mut c, DetailLevel::Medium);
+        assert!(
+            coarse < medium && medium < fine,
+            "{coarse} < {medium} < {fine}"
+        );
+        let rev = c.scene.revision();
+        for d in [DetailLevel::Coarse, DetailLevel::Fine, DetailLevel::Coarse] {
+            tris(&mut c, d);
+            assert_eq!(c.scene.revision(), rev, "{d:?}: nothing re-meshed");
+        }
+        assert_eq!(c.tris.len(), coarse);
     }
 
     #[test]

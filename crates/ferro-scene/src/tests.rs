@@ -491,3 +491,154 @@ fn benchmark_one_thousand_model_curves() {
     let tess = t.elapsed();
     println!("ferro-scene 1,000 model curves: full build {full:?} (tessellation {tess:?}), {edges} edges");
 }
+
+/// A wall with a Basic Door and a Basic Window (family instances whose
+/// forms differ by detail level).
+fn door_and_window() -> (Session, ElementId, ElementId, ElementId) {
+    let mut s = session();
+    let wall = id(&run(
+        &mut s,
+        "create_wall",
+        json!({"start": [-3000, 0, 0], "end": [3000, 0, 0], "height": 3000}),
+    ));
+    let door = id(&run(
+        &mut s,
+        "create_opening",
+        json!({"wall": wall, "kind": "door", "position": 1800}),
+    ));
+    let window = id(&run(
+        &mut s,
+        "create_opening",
+        json!({"wall": wall, "kind": "window", "position": 4200}),
+    ));
+    (s, wall, door, window)
+}
+
+fn triangles(scene: &DisplayScene, r: &DrawRecord) -> usize {
+    scene
+        .shared_mesh(r.mesh)
+        .map_or(0, |m| m.mesh.indices.len() / 3)
+}
+
+#[test]
+fn switching_the_detail_level_changes_family_records_without_re_meshing_built_levels() {
+    use ferro_core::model::view::DetailLevel;
+    let (mut s, wall, door, window) = door_and_window();
+    let mut scene = DisplayScene::from_document(s.doc());
+    for e in [door, window] {
+        let doc = s.doc();
+        let inst = doc.get(e).unwrap();
+        assert!(
+            inst.as_family_instance().is_some(),
+            "{e:?} is a family instance"
+        );
+        assert!(ferro_core::model::family_instance::varies_by_detail(
+            doc, inst
+        ));
+    }
+    let fine = |sc: &DisplayScene, e| sc.record(e).cloned().unwrap();
+    // Before a level is prepared, every level draws the stored geometry.
+    assert_eq!(
+        scene.record_at(door, DetailLevel::Coarse),
+        Some(fine(&scene, door))
+    );
+
+    // Coarse: the panel only, a different and smaller mesh.
+    assert_eq!(scene.prepare_detail(DetailLevel::Coarse, None), 2);
+    for e in [door, window] {
+        let c = scene.record_at(e, DetailLevel::Coarse).unwrap();
+        let f = fine(&scene, e);
+        assert_ne!(c.mesh, f.mesh, "{e:?}");
+        assert!(triangles(&scene, &c) < triangles(&scene, &f), "{e:?}");
+        assert_eq!(c.color, f.color);
+        assert_eq!(scene.record_at(e, DetailLevel::Fine), Some(f));
+    }
+    // The wall does not vary: one record at every level.
+    assert_eq!(
+        scene.record_at(wall, DetailLevel::Coarse),
+        Some(fine(&scene, wall))
+    );
+    assert_eq!(scene.records_at(DetailLevel::Coarse).count(), scene.len());
+
+    // Medium: the frame without Fine's handles, a third mesh; Coarse is kept.
+    assert_eq!(scene.prepare_detail(DetailLevel::Medium, None), 2);
+    for e in [door, window] {
+        let m = scene.record_at(e, DetailLevel::Medium).unwrap();
+        let c = scene.record_at(e, DetailLevel::Coarse).unwrap();
+        let f = fine(&scene, e);
+        assert!(m.mesh != f.mesh && m.mesh != c.mesh, "{e:?}");
+        let tm = triangles(&scene, &m);
+        assert!(
+            triangles(&scene, &c) < tm && tm < triangles(&scene, &f),
+            "{e:?}"
+        );
+    }
+    let coarse = scene.record_at(door, DetailLevel::Coarse).unwrap();
+
+    // Switching back and forth meshes nothing.
+    for level in [
+        DetailLevel::Coarse,
+        DetailLevel::Fine,
+        DetailLevel::Medium,
+        DetailLevel::Coarse,
+    ] {
+        assert_eq!(scene.prepare_detail(level, None), 0, "{level:?}");
+    }
+    assert_eq!(
+        scene.record_at(door, DetailLevel::Coarse).unwrap().mesh,
+        coarse.mesh
+    );
+
+    // An edit elsewhere keeps the built levels.
+    create_box(&mut s, 0.0, 5000.0, 1000.0);
+    let st = scene.sync(s.doc());
+    assert_eq!(st.meshed, 1);
+    assert_eq!(scene.prepare_detail(DetailLevel::Coarse, None), 0);
+    assert_eq!(
+        scene.record_at(door, DetailLevel::Coarse).unwrap().mesh,
+        coarse.mesh
+    );
+
+    // Moving the door re-meshes it, at the next prepare of each level.
+    move_by(&mut s, door, 300.0);
+    scene.sync(s.doc());
+    assert_eq!(scene.prepare_detail(DetailLevel::Coarse, None), 1);
+    let moved = scene.record_at(door, DetailLevel::Coarse).unwrap();
+    assert!(
+        (moved.offset.x - coarse.offset.x - 300.0).abs() < 1e-6,
+        "{:?} {:?}",
+        moved.offset,
+        coarse.offset
+    );
+    assert_ne!(moved.mesh, fine(&scene, door).mesh);
+
+    // Deleting it drops its meshes.
+    run(&mut s, "delete_elements", json!({"elements": [door]}));
+    scene.sync(s.doc());
+    assert_eq!(scene.record_at(door, DetailLevel::Coarse), None);
+    assert_eq!(scene.prepare_detail(DetailLevel::Coarse, None), 0);
+}
+
+#[test]
+fn a_section_at_coarse_cuts_the_coarse_mesh() {
+    use ferro_core::model::view::DetailLevel;
+    let (s, _, door, _) = door_and_window();
+    let mut scene = DisplayScene::from_document(s.doc());
+    scene.prepare_detail(DetailLevel::Coarse, None);
+    let only = |e: ElementId| move |x: ElementId| x != e;
+    // A horizontal cut through the door at 1 m.
+    let p = Point3::new(0.0, 0.0, 1000.0);
+    let fine = scene.section_segments(p, UnitVec3::Z, only(door));
+    let coarse = scene.section_segments_at(DetailLevel::Coarse, p, UnitVec3::Z, only(door));
+    assert!(!fine.is_empty() && !coarse.is_empty());
+    assert!(
+        coarse.len() < fine.len(),
+        "{} vs {}",
+        coarse.len(),
+        fine.len()
+    );
+    assert_eq!(
+        scene.section_segments_at(DetailLevel::Fine, p, UnitVec3::Z, only(door)),
+        fine
+    );
+}
