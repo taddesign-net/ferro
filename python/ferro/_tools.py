@@ -6271,13 +6271,14 @@ def upgrade_fitting(
     element: ElementId,
     in_design_option: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    """Upgrade an elbow to a tee (Revit + on a fitting): the fitting keeps its id and
-    becomes the curve type's first tee (junction) rule for the size. The curve at c1
-    stays the main run, the curve at c2 becomes the branch (c3), and the new c2 is left
-    open in line with c1, ready to connect. Returns {element, part: "tee", fittings (the
-    fitting first, then a chained transition if any), deleted (transitions removed)}.
-    Fails with ferro.mep.fitting_not_changeable (not an elbow joined to two curves, no
-    rule for the size, or a family that cannot make it) or ferro.model.not_found.
+    """Upgrade an elbow to a tee (Revit + on a fitting); only a 90° elbow upgrades for
+    now: the fitting keeps its id and becomes the curve type's first tee (junction) rule
+    for the size. The curve at c1 stays the main run, the curve at c2 becomes the branch
+    (c3), and the new c2 is left open in line with c1, ready to connect. Returns
+    {element, part: "tee", fittings (the fitting first, then a chained transition if
+    any), deleted (transitions removed)}. Fails with ferro.mep.fitting_not_changeable
+    (not a 90° elbow joined to two curves, no rule for the size, or a family that cannot
+    make it) or ferro.model.not_found.
 
     Args:
         element: Elbow fitting id.
