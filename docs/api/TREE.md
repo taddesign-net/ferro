@@ -5142,6 +5142,26 @@ Structure and datum tools (ADR 0015 §5, WP4): columns, beams, foundations, thei
 - fn `normalize` — Convert the nested user units of these tools: profile sizes and custom
 - fn `summarize` — Summary fields of a column, beam, foundation, their types, a grid or a
 
+### `ferro_tools::worksharing`
+
+Worksharing tools and queries (ADR 0020 §8) over `ferro-worksharing`: Save as central, Create local, Synchronize with Central, Reload Latest, relinquish, editing requests, ownership, history and blame. An agent edits with the user's ownership (§3.7): the owner is the local copy's user, the journal and the change set still name the agent. An agent proposal is checked at accept, not when proposed ([`ProposalOwnership`]).
+
+- const `NAMES` — The worksharing tool and query names, in [`tools`] order.
+- struct `Worksharing` — The open document's local copy, with the ownership check its commits ask.
+- fn `Worksharing::open` — The local copy at `path`; `None` when the file is not one.
+- fn `Worksharing::path` — The local copy's `.fro` file.
+- fn `Worksharing::local` — The local copy's `worksharing` table.
+- fn `Worksharing::check` — The ownership check of this local copy, for [`Session::set_ownership`].
+- fn `Worksharing::save` — Save `session`'s document and journal in place, keeping the `worksharing` table.
+- struct `ProposalOwnership` — The ownership check while an agent proposal is open (ADR 0020 §3.7).
+- fn `ProposalOwnership::new` — A proposal check that defers to `inner` at accept.
+- fn `ProposalOwnership::accept` — Ask the deferred check once for everything the proposal touched.
+- fn `begin_proposal` — Open an agent proposal whose commits are recorded, not checked, until accept.
+- fn `accept_proposal` — Accept the open proposal, checking everything it touched once.
+- fn `reject_proposal` — Reject the open proposal: roll it back and attach the local copy's check again.
+- fn `tools` — Tool definitions (name, description, JSON schema) of [`NAMES`].
+- fn `call` — Run a worksharing tool; `None` when `name` is not one.
+
 ## `ferro-worksharing`
 
 ### `ferro_worksharing`

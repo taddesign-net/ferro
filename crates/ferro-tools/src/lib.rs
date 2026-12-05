@@ -18,6 +18,7 @@ mod mep;
 mod model_curve;
 mod parameter;
 mod structure;
+pub mod worksharing;
 
 pub use parameter::param_value;
 

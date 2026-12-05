@@ -3563,6 +3563,10 @@ const PHASES: Elsewhere = Elsewhere::Panel("Phases window");
 const MEP_TOOLS_GAP: Elsewhere =
     Elsewhere::Gap("M7-14.14 MEP drawing tools: Connect Into, method 4 (ADR 0019 §12)");
 
+#[cfg_attr(not(test), allow(dead_code))]
+const WORKSHARING_GAP: Elsewhere =
+    Elsewhere::Gap("M7-15.2.8 worksharing commands and dialogs (ADR 0020 §8)");
+
 /// Every MCP tool without a registry entry, and where it lives instead.
 #[cfg_attr(not(test), allow(dead_code))]
 pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
@@ -3682,6 +3686,18 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("set_mep_system_type", TYPE),
     ("connect_mep", MEP_TOOLS_GAP),
     ("set_mep_system", PROPS),
+    ("get_element_ownership", Elsewhere::Query),
+    ("list_editing_requests", Elsewhere::Query),
+    ("get_element_history", Elsewhere::Query),
+    ("get_blame", Elsewhere::Query),
+    ("create_central", WORKSHARING_GAP),
+    ("create_local", WORKSHARING_GAP),
+    ("synchronize_central", WORKSHARING_GAP),
+    ("reload_central", WORKSHARING_GAP),
+    ("relinquish_elements", WORKSHARING_GAP),
+    ("request_elements", WORKSHARING_GAP),
+    ("set_editing_request", WORKSHARING_GAP),
+    ("compact_central", WORKSHARING_GAP),
 ];
 
 #[cfg(test)]

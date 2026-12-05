@@ -6,7 +6,8 @@ use crate::tools::ToolKind;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Most `Elsewhere::Gap` rows allowed: the gap list may only shrink.
-const MAX_GAPS: usize = 2;
+// 2 + the 8 worksharing user verbs until M7-15.2.8 gives them their UI.
+const MAX_GAPS: usize = 10;
 
 /// Every entry id placed on the Ribbon (tabs, Select group, tab row, Quick
 /// Access, File menu) or the View Control Bar, with how many times.
@@ -416,6 +417,7 @@ fn every_ribbon_tab_has_one_layout() {
 fn every_user_verb_mcp_tool_has_an_entry_or_a_documented_place() {
     let tools: BTreeSet<String> = ferro_tools::list()
         .iter()
+        .chain(ferro_tools::worksharing::tools().iter())
         .filter_map(|t| t.get("name").and_then(|n| n.as_str()).map(str::to_string))
         .collect();
     let on_ribbon: BTreeSet<&str> = ENTRIES.iter().flat_map(|e| e.mcp.iter().copied()).collect();

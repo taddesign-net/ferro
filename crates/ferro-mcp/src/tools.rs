@@ -8,6 +8,7 @@ use ferro_core::ops::{Actor, ExecContext};
 use ferro_core::{Document, Session};
 use ferro_kernel::SolidcoreKernel;
 use ferro_tools::link::{self, AgentInfo, LinkRequest};
+use ferro_tools::worksharing::{self, Worksharing};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -17,6 +18,7 @@ use std::time::Duration;
 pub fn list() -> Vec<Value> {
     let mut v = ferro_tools::list();
     v.extend(ferro_tools::file_tools());
+    v.extend(worksharing::tools());
     v.push(crate::python::tool());
     v.push(crate::python::cancel_tool());
     v.push(json!({"name": "link_status", "description": "Whether the Ferro app is open and linked. When linked, every tool acts on the model open in the app; changes appear there as a proposal the user accepts or rejects.", "inputSchema": {"type": "object", "properties": {}, "required": []}}));
@@ -36,6 +38,9 @@ pub struct Server {
     pub session: Session,
     /// File the project was opened from or last saved to.
     pub path: Option<PathBuf>,
+    /// The open project's local copy when it is workshared (ADR 0020); its
+    /// ownership check is attached to `session`.
+    pub worksharing: Option<Worksharing>,
     /// Actor recorded in the journal for every call.
     pub agent: Actor,
     /// Forward to a running app when one is linked (off in tests or with
@@ -59,6 +64,7 @@ impl Server {
             session: Session::new(Document::new("Untitled"), Box::new(ferro_io::SystemIds))
                 .with_kernel(Arc::new(SolidcoreKernel::new())),
             path: None,
+            worksharing: None,
             agent: Actor::agent("mcp-client", "unknown"),
             use_link: std::env::var("FERRO_LINK")
                 .map(|v| v != "off")
@@ -154,6 +160,14 @@ impl Server {
         } else {
             args
         };
+        if let Some(r) =
+            worksharing::call(&mut self.worksharing, &mut self.session, &ctx, name, args)
+        {
+            if let (Ok(_), Some(w)) = (&r, &self.worksharing) {
+                self.path = Some(w.path().to_path_buf());
+            }
+            return r;
+        }
         if let Some(r) = ferro_tools::call(&mut self.session, &ctx, name, args) {
             return r;
         }
@@ -168,34 +182,70 @@ impl Server {
                     .and_then(Value::as_str)
                     .unwrap_or("Untitled");
                 self.session.replace_document(Document::new(name));
+                self.session.set_ownership(None);
                 self.path = None;
+                self.worksharing = None;
                 Ok(json!({"ok": true}))
             }
             "open_document" => {
                 let Some(p) = path_arg() else {
                     return err("missing path".into());
                 };
-                let doc = if p.to_string_lossy().ends_with(".json") {
+                let json = p.to_string_lossy().ends_with(".json");
+                let doc = if json {
                     std::fs::read_to_string(&p)
                         .map_err(ferro_io::IoError::from)
                         .and_then(|t| ferro_io::document_from_json(&t))
                 } else {
                     ferro_io::load_fro(&p).map(|(d, _)| d)
                 };
-                match doc {
-                    Ok(d) => {
-                        self.session.replace_document(d);
-                        self.path = Some(p);
-                        Ok(ferro_tools::summary(self.session.doc(), None))
+                let d = match doc {
+                    Ok(d) => d,
+                    Err(e) => return io_err(e),
+                };
+                let ws = if json {
+                    None
+                } else {
+                    match Worksharing::open(&p) {
+                        Ok(w) => w,
+                        Err(f) => {
+                            return Err(
+                                json!({"error": f.message.clone(), "failures": ferro_tools::failures_json(&[f])}),
+                            )
+                        }
                     }
-                    Err(e) => io_err(e),
+                };
+                self.session.replace_document(d);
+                self.session
+                    .set_ownership(ws.as_ref().map(Worksharing::check));
+                self.worksharing = ws;
+                self.path = Some(p);
+                let mut out = ferro_tools::summary(self.session.doc(), None);
+                if let Some(w) = &self.worksharing {
+                    out["worksharing"] = json!({"central": w.local().central, "user": w.local().user, "synced_seq": w.local().synced_seq});
                 }
+                Ok(out)
             }
             "save_document" => {
                 let Some(p) = path_arg().or_else(|| self.path.clone()) else {
                     return err("no path: give one, or open a file first".into());
                 };
-                let r = if p.to_string_lossy().ends_with(".json") {
+                let json = p.to_string_lossy().ends_with(".json");
+                if let Some(w) = self.worksharing.as_ref().filter(|_| !json) {
+                    if !same_file(&p, w.path()) {
+                        return err(format!(
+                            "a local copy is saved in place ({}); use create_local for another copy",
+                            w.path().display()
+                        ));
+                    }
+                    return match w.save(&self.session) {
+                        Ok(()) => Ok(json!({"saved": w.path()})),
+                        Err(f) => Err(
+                            json!({"error": f.message.clone(), "failures": ferro_tools::failures_json(&[f])}),
+                        ),
+                    };
+                }
+                let r = if json {
                     ferro_io::document_to_json(self.session.doc())
                         .and_then(|t| write(&p, t.as_bytes()))
                 } else {
@@ -236,6 +286,15 @@ impl Server {
             other => err(format!("unknown tool: {other}")),
         }
     }
+}
+
+/// Whether `a` and `b` name the same file (as written, or once resolved).
+fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+    a == b
+        || matches!(
+            (std::fs::canonicalize(a), std::fs::canonicalize(b)),
+            (Ok(x), Ok(y)) if x == y
+        )
 }
 
 /// The Ferro Link identity of `actor` (agents send their model as version).

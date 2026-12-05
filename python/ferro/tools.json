@@ -16148,6 +16148,267 @@
       "name": "export_ifc"
     },
     {
+      "description": "Save the open model as a central (Revit Save as Central, ADR 0020): `central` becomes the central folder and `path` the first local copy, which stays open. The open model is then workshared: edits borrow elements, and other users work in their own local copies (create_local). Refused while a proposal is open or when the model already is a local copy.",
+      "inputSchema": {
+        "properties": {
+          "central": {
+            "description": "Central folder to create on a shared drive",
+            "type": "string"
+          },
+          "path": {
+            "description": "Local copy .fro file to write",
+            "type": "string"
+          },
+          "user": {
+            "description": "User name owning edits (default: FERRO_USER, else the OS user)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "central",
+          "path"
+        ],
+        "type": "object"
+      },
+      "name": "create_central"
+    },
+    {
+      "description": "Make a local copy of a central and open it (Revit Create Local): the central's latest state, a fresh local copy, empty undo. Unsaved changes of the open model are dropped.",
+      "inputSchema": {
+        "properties": {
+          "central": {
+            "description": "Central folder",
+            "type": "string"
+          },
+          "path": {
+            "description": "Local copy .fro file to write",
+            "type": "string"
+          },
+          "user": {
+            "description": "User name owning edits (default: FERRO_USER, else the OS user)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "central",
+          "path"
+        ],
+        "type": "object"
+      },
+      "name": "create_local"
+    },
+    {
+      "description": "Synchronize with Central (ADR 0020 §4.4): pull the others' changes, merge, write this copy's changes as one change set, give back ownership as `relinquish` says (all by default), and save the local copy. Undo is cleared. A path both sides changed stops it with ferro.worksharing.sync_conflict and `conflicts`; call again with `resolutions`. Returns pulled (seqs), written (seq or null), compacted, synced_seq, warnings.",
+      "inputSchema": {
+        "properties": {
+          "comment": {
+            "type": "string"
+          },
+          "relinquish": {
+            "description": "What to give back (each default true)",
+            "properties": {
+              "borrowed": {
+                "type": "boolean"
+              },
+              "family_worksets": {
+                "type": "boolean"
+              },
+              "standards": {
+                "type": "boolean"
+              },
+              "user_worksets": {
+                "type": "boolean"
+              },
+              "view_worksets": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "resolutions": {
+            "additionalProperties": {
+              "enum": [
+                "mine",
+                "theirs"
+              ],
+              "type": "string"
+            },
+            "description": "How each conflicting path is resolved, from a previous sync_conflict's conflicts: {\"/elements/<uid>/name\": \"mine\"}",
+            "type": "object"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "synchronize_central"
+    },
+    {
+      "description": "Reload Latest (ADR 0020 §4.5): pull and merge the others' changes as a sync does, write nothing to the central, and save the local copy; this copy's changes stay unsynchronised. Undo is cleared. Conflicts as synchronize_central.",
+      "inputSchema": {
+        "properties": {
+          "resolutions": {
+            "additionalProperties": {
+              "enum": [
+                "mine",
+                "theirs"
+              ],
+              "type": "string"
+            },
+            "description": "How each conflicting path is resolved, from a previous sync_conflict's conflicts: {\"/elements/<uid>/name\": \"mine\"}",
+            "type": "object"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "reload_central"
+    },
+    {
+      "description": "Compact Central (ADR 0020 §4.8): under the central's sync lock, move the change sets and bases older than the central's current base into its archive/ folder. It archives, never deletes: copies synced before the base still pull from archive/, and get_element_history and get_blame still read archived sets. The open model and its undo are unchanged. Calling it again with nothing new before the base moves nothing. Refused with ferro.worksharing.central_busy, moving nothing, while another sync holds the lock past `wait_s` or is still writing a change set. Returns base_seq, change_sets (archived seqs), bases (archived seqs).",
+      "inputSchema": {
+        "properties": {
+          "wait_s": {
+            "description": "Seconds to wait for another sync to finish (default 30)",
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "compact_central"
+    },
+    {
+      "description": "Give back ownership of `elements`, or of everything this copy holds when omitted. Refused with ferro.worksharing.unsynced_changes, releasing nothing, when one has changes not yet synchronised. Returns released (ownership keys) and through_workset (elements held only through an editable workset, kept).",
+      "inputSchema": {
+        "properties": {
+          "elements": {
+            "description": "Element ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "relinquish_elements"
+    },
+    {
+      "description": "Ask the owners of `elements` for them (Revit editing request): one pending request per owner. Elements that are free or already this copy's need none. Returns the requests made.",
+      "inputSchema": {
+        "properties": {
+          "elements": {
+            "description": "Element ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "expires_after_s": {
+            "description": "Seconds until the request expires (default 86400)",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "elements"
+        ],
+        "type": "object"
+      },
+      "name": "request_elements"
+    },
+    {
+      "description": "Grant or deny an editing request made to this copy. Granting needs the elements synchronised (ferro.worksharing.unsynced_changes otherwise) and moves their ownership to the requester; an answered or expired request is ferro.worksharing.request_expired. Returns the request.",
+      "inputSchema": {
+        "properties": {
+          "granted": {
+            "type": "boolean"
+          },
+          "request": {
+            "description": "Request uid (from list_editing_requests)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request",
+          "granted"
+        ],
+        "type": "object"
+      },
+      "name": "set_editing_request"
+    },
+    {
+      "description": "Who owns an element in the central: its own record, else its workset's. Returns owner {user, local_copy} or null, key, since (Unix s) and mine.",
+      "inputSchema": {
+        "properties": {
+          "element": {
+            "description": "Element id, or its uid (a deleted element has only its uid)",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "element"
+        ],
+        "type": "object"
+      },
+      "name": "get_element_ownership"
+    },
+    {
+      "description": "Every editing request in the central, oldest first, with to_me / from_me flags.",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_editing_requests"
+    },
+    {
+      "description": "The change sets that touched an element, newest first: seq, author {user, local_copy, agent}, time, comment, paths.",
+      "inputSchema": {
+        "properties": {
+          "element": {
+            "description": "Element id, or its uid (a deleted element has only its uid)",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "element"
+        ],
+        "type": "object"
+      },
+      "name": "get_element_history"
+    },
+    {
+      "description": "For each property path of an element, the change set that last set it: path, seq, author, time, comment, removed. Paths no change set touched have no line.",
+      "inputSchema": {
+        "properties": {
+          "element": {
+            "description": "Element id, or its uid (a deleted element has only its uid)",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "element"
+        ],
+        "type": "object"
+      },
+      "name": "get_blame"
+    },
+    {
       "description": "Run a Python script against the open document in ONE step: all its changes are one transaction group (all or nothing, one undo step; for agents one proposal the user accepts or rejects). Use it instead of many single tool calls. The script runs in the user's python3 with the `ferro` SDK: `doc` (ferro.Document) and `tools` (one function per Ferro tool, same names and arguments) are predefined, e.g. `walls = doc.create_walls([(0, 0), (\"8m\", 0), (\"8m\", \"6m\"), (0, \"6m\")], closed=True, height=\"3m\")`. Set a variable `result` to return JSON data. An uncaught exception or a non-zero exit rolls everything back (ferro.python.failed, traceback in stderr); running past timeout_s kills it and rolls back (ferro.python.timeout). `with doc.transaction(\"name\"):` makes a block all or nothing inside the script. With in_design_option the changes go into that design option, not the shared model. The user, or you, can stop a running script with cancel_python (ferro.python.cancelled, rolled back). Returns {ok, stdout, stderr (64 KB each at most), result, changed: [element ids], failures}.",
       "inputSchema": {
         "properties": {

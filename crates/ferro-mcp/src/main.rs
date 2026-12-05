@@ -582,6 +582,77 @@ mod tests {
         assert!(tools::list().iter().any(|t| t["name"] == CANCEL_TOOL));
     }
 
+    /// A local copy opened, edited and saved through the server keeps its
+    /// central (ADR 0020): the ownership check is attached on open, a save
+    /// writes in place, a save elsewhere is refused.
+    #[test]
+    fn a_local_copy_opens_with_its_ownership_and_saves_in_place() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let central = dir.join("P.ferro-central");
+        let mut an = server();
+        let w = call(
+            &mut an,
+            "create_wall",
+            json!({"start": [0, 0, 0], "end": [4000, 0, 0]}),
+        );
+        let wall = w["body"]["result"]["element"].clone();
+        let r = call(
+            &mut an,
+            "create_central",
+            json!({"central": central, "path": dir.join("an.fro"), "user": "An"}),
+        );
+        assert_eq!(r["is_error"], false, "{r}");
+        let r = call(&mut an, "set_name", json!({"element": wall, "name": "N"}));
+        assert_eq!(r["is_error"], false, "{r}");
+        let r = call(&mut an, "save_document", json!({}));
+        assert_eq!(r["is_error"], false, "{r}");
+        let r = call(
+            &mut an,
+            "save_document",
+            json!({"path": dir.join("other.fro")}),
+        );
+        assert_eq!(r["is_error"], true, "{r}");
+        assert!(!dir.join("other.fro").exists());
+
+        let mut binh = server();
+        let r = call(
+            &mut binh,
+            "create_local",
+            json!({"central": central, "path": dir.join("binh.fro"), "user": "Binh"}),
+        );
+        assert_eq!(r["is_error"], false, "{r}");
+        call(&mut binh, "new_document", json!({}));
+        let r = call(
+            &mut binh,
+            "open_document",
+            json!({"path": dir.join("binh.fro")}),
+        );
+        assert_eq!(r["body"]["worksharing"]["user"], "Binh", "{r}");
+        let r = call(&mut binh, "set_name", json!({"element": wall, "name": "B"}));
+        assert_eq!(r["is_error"], true, "{r}");
+        assert_eq!(
+            r["body"]["failures"][0]["code"],
+            "ferro.worksharing.owned_by_other"
+        );
+        let mut again = server();
+        let r = call(
+            &mut again,
+            "open_document",
+            json!({"path": dir.join("an.fro")}),
+        );
+        assert_eq!(
+            r["body"]["worksharing"]["user"], "An",
+            "saved in place keeps the table: {r}"
+        );
+        let r = call(
+            &mut again,
+            "get_element_ownership",
+            json!({"element": wall}),
+        );
+        assert_eq!(r["body"]["mine"], true, "{r}");
+    }
+
     #[test]
     fn export_ifc_writes_view_annotation_only_when_asked() {
         let mut s = server();
