@@ -57,7 +57,13 @@ The project references Revit 2025 API reference assemblies from NuGet
 - [x] Annotation (ADR 0016 §7): text note and dimension types, text notes,
       dimensions from wall / grid / door / window references, tags; each in
       the plan view of its level (the model needs one). Not run inside Revit yet.
-      Revit → Ferro annotation is not imported yet.
+      Revit → Ferro (`Snapshot` `annotation` block): text notes of floor plans
+      come in as view text notes in the Ferro plan view of the same level (made
+      when missing), with their type, text, format and leaders; linear
+      dimensions whose references are imported wall faces or door / window
+      references, and tags of imported elements. Notes in other views,
+      dimensions with an unresolved reference and tags of elements Ferro lacks
+      (rooms, linked) are reported in the import warnings. Not run inside Revit yet.
 - [x] Direct families (ADR 0030 §1): a Ferro family whose geometry was edited
       freely is built from the Door / Window / Generic Model template, its
       solids added as `FreeFormElement`s, one family type per Ferro type

@@ -164,6 +164,7 @@ namespace Ferro.Revit
                 ["floors"] = floors,
                 ["openings"] = openings,
                 ["worksets"] = worksets,
+                ["annotation"] = AnnotationSnapshot.Read(doc),
             };
         }
 

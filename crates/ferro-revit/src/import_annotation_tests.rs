@@ -452,3 +452,32 @@ fn a_height_variant_type_maps_to_its_base_type_and_a_height() {
     assert_eq!(n.type_id, Some(base_id));
     assert!((text_note(n).height.unwrap().mm() - 5.0).abs() < 1e-9);
 }
+
+const CLI_SCRIPT: &str = "tests/scripts/import_annotation.json";
+
+fn cli_script() -> Value {
+    json!([{"id": "import", "tool": "revit_import", "args": {"snapshot": annotated()}}])
+}
+
+/// The `ferro-cli run` script (then `ferro-cli check` on its output) holds
+/// this file's snapshot.
+#[test]
+fn the_cli_script_holds_the_test_snapshot() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CLI_SCRIPT);
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let on_disk: Value = serde_json::from_str(&text).unwrap_or_default();
+    assert_eq!(
+        on_disk,
+        cli_script(),
+        "regenerate: cargo test -p ferro-revit write_cli_script -- --ignored"
+    );
+}
+
+#[test]
+#[ignore = "writes the ferro-cli script"]
+fn write_cli_script() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CLI_SCRIPT);
+    let text = serde_json::to_string_pretty(&cli_script()).unwrap_or_default() + "\n";
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
