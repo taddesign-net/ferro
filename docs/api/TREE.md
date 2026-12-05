@@ -2347,6 +2347,7 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - const `BUILTIN_ACCESSORIES` — The bundled MEP accessories compiled in, as `(folder, name, .ffa text)`
 - const `BUILTIN_MEP_TERMINALS` — The bundled MEP terminals and plumbing fixtures compiled in, as
 - const `BUILTIN_MEP_EQUIPMENT` — The bundled MEP equipment and lighting fixtures compiled in, as
+- const `BUILTIN_VN_PACK` — The Vietnam pack compiled in (D-67), as `(folder, name, .ffa text)` of
 - fn `builtin` — A built-in family package parsed from its `.ffa` text; `None` only if
 - fn `basic_door` — The built-in Basic Door.
 - fn `basic_window` — The built-in Basic Window.
