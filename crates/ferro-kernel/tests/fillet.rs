@@ -288,3 +288,62 @@ fn fillet_edges_refuses_a_warped_face() {
     assert_eq!(err.code, KernelError::NOT_SOLID, "{}", err.message);
     assert!(err.message.contains("not planar"), "{}", err.message);
 }
+
+#[test]
+fn a_fillet_keeps_a_hardened_seam_of_an_existing_group_hard() {
+    let n = 8;
+    let h = 1000.0;
+    // At 5 km solidcore refuses this tube's fillet (status 1005), a separate limit.
+    for pl in places().into_iter().take(3) {
+        let what = format!("{pl:?}");
+        let ring = |rad: f64, z: f64| {
+            (0..n).map(move |i| {
+                let a = 2.0 * PI * i as f64 / n as f64;
+                placed(Point3::new(rad * a.cos(), rad * a.sin(), z), pl)
+            })
+        };
+        let p: Vec<Point3> = ring(2000.0, 0.0)
+            .chain(ring(2000.0, h))
+            .chain(ring(1000.0, 200.0))
+            .chain(ring(1000.0, h - 200.0))
+            .collect();
+        let (ob, ot, ib, it) = (0, n, 2 * n, 3 * n);
+        let mut faces = Vec::new();
+        for i in 0..n {
+            let j = (i + 1) % n;
+            faces.push(vec![ob + i, ob + j, ot + j, ot + i]);
+            faces.push(vec![ib + j, ib + i, it + i, it + j]);
+            faces.push(vec![ot + i, ot + j, it + j, it + i]);
+            faces.push(vec![ob + i, ib + i, ib + j, ob + j]);
+        }
+        let (mut b, _) = Body::from_polygons(&p, &faces).expect("tube");
+        let near = |a: Point3, c: Point3| a.distance_to(c) < 1e-6;
+        let edge = |b: &Body, x: usize, y: usize| {
+            b.edges()
+                .find(|(_, a, c)| {
+                    (near(*a, p[x]) && near(*c, p[y])) || (near(*a, p[y]) && near(*c, p[x]))
+                })
+                .map(|(e, _, _)| e)
+                .expect("edge")
+        };
+        let inner: Vec<EdgeId> = (0..n).map(|i| edge(&b, ib + i, it + i)).collect();
+        b.set_soft(&inner, true).expect("soften");
+        b.set_soft(&inner[..1], false).expect("harden");
+        assert!(!b.is_soft(inner[0]), "{what}: seam hardened");
+        assert!(
+            inner[1..].iter().all(|e| b.is_soft(*e)),
+            "{what}: ring soft"
+        );
+        let r = fillet(&b, &[edge(&b, ob + 4, ot + 4)], 50.0, &what);
+        assert!(
+            !r.body.is_soft(edge(&r.body, ib, it)),
+            "{what}: the hardened seam came back soft"
+        );
+        for i in 1..n {
+            assert!(
+                r.body.is_soft(edge(&r.body, ib + i, it + i)),
+                "{what}: inner edge {i} lost its soft flag"
+            );
+        }
+    }
+}

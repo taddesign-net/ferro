@@ -381,5 +381,45 @@ fn oracle_worksets() {
     // Each view keeps its own work plane.
     assert_eq!(named("WP plan")["work_plane"].as_u64(), id("On level"));
     assert_eq!(named("WP free")["work_plane"].as_u64(), id("Free tilted"));
+    let f = fingerprint("edge-cleanup.json", &dir);
+    let el = |id: &str| f["elements"][id].clone();
+    // A 2 × 1 × 1 m box, its top split by a line and a rectangle drawn on
+    // its front, cleaned up: a box again, top (5) and front (29) kept.
+    let s = el("1");
+    assert_eq!(
+        s["counts"],
+        serde_json::json!({"faces": 6, "edges": 12, "vertices": 8})
+    );
+    assert!(
+        close(s["volume"].as_f64().unwrap_or(f64::NAN), 2.0e9),
+        "{s}"
+    );
+    for face in [5, 29] {
+        assert!(
+            s["faces"]
+                .as_array()
+                .is_some_and(|v| v.iter().any(|x| x["face"] == face
+                    && close(x["area"].as_f64().unwrap_or(0.0), 2.0e6)
+                    && x["vertices"] == 4)),
+            "{face}: {s}"
+        );
+    }
+    // The same box without its bottom, given a face again: closed, 2 m³,
+    // the new face 2 m² facing down.
+    let o = el("2");
+    assert_eq!(o["closed"], true);
+    assert!(
+        close(o["volume"].as_f64().unwrap_or(f64::NAN), 2.0e9),
+        "{o}"
+    );
+    assert!(
+        o["faces"]
+            .as_array()
+            .is_some_and(|v| v.iter().any(|x| x["face"] != 23
+                && x["normal"] == serde_json::json!([0.0, 0.0, -1.0])
+                && close(x["area"].as_f64().unwrap_or(0.0), 2.0e6))),
+        "{o}"
+    );
+    assert_eq!(f["elements"].as_object().map(|m| m.len()), Some(2));
     let _ = std::fs::remove_dir_all(&dir);
 }

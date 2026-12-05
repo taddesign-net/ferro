@@ -1567,6 +1567,7 @@ A kernel's planar result turned into a Ferro [`Body`] in operand `a`'s id space,
 - fn `assemble_kernel_result` — Turn a kernel's planar faces into a [`KernelResult`] in `a`'s id space.
 - fn `assemble_imprint_result` — [`assemble_kernel_result`] for an imprint (`Kernel::intersect_faces`):
 - fn `KernelResult::keep_tool_curve_edges` — Add the `CurveEdge`s of the tool `b` whose edges all survive in
+- fn `KernelResult::keep_operand_soft_edges` — Make soft exactly the result edges that come from a soft edge of
 - struct `NestedShell` — One shell of a body and where it sits (see [`shell_nesting`]).
 - fn `shell_nesting` — The shells of `body`, in order of their smallest face id, with their
 - fn `KernelResult::keep_outer_shells` — Keep only the outer shells of `body` (SketchUp Outer Shell): void
@@ -3180,6 +3181,15 @@ Design-option commands (ADR 0006 §Design options, M5-23.9) and the change-list 
 - struct `AcceptDesignOption` — Accept a design option (ADR 0006 §4): its layer is merged into the
 - struct `ApplyChanges` — Apply a change list (the change format, M5-26: `[{op: set, path,
 
+### `ferro_core::ops::edge_commands`
+
+Edge and face clean-up on Forms (ADR 0030 amendment 4): soft and hidden edges, *Clean up* and *Make Faces*. Each command is one transaction; each `NAME` is also the MCP tool name.
+
+- struct `SoftenEdges` — Make edges of a Form soft (`soft: true`, default) or hard again
+- struct `HideEdges` — Hide edges of a Form (`hidden: true`, default) or show them again
+- struct `MergeCoplanarFaces` — Merge adjacent faces of a Form that lie in one plane (*Clean up*,
+- struct `CreateFaces` — Give each closed planar loop of open edges of a Form a face (*Make
+
 ### `ferro_core::ops::events`
 
 - struct `DocumentChanged` — Emitted after every commit, undo and redo (§4.6). Renderer, UI, MCP and the
@@ -3556,6 +3566,14 @@ Topology layer (Foundation Spec §2.6): half-edge boundary representation.
 - fn `Body::curve_edge_vertices` — Vertices of a curve edge in curve order (a closed one does not repeat
 - fn `Body::face_specs` — Current faces as specs (with ids), for algorithms that rebuild.
 - fn `Body::vertex_map`
+- fn `Body::soft_edges` — The soft edges, in id order (ADR 0030 amendment 4).
+- fn `Body::hidden_edges` — The hidden edges, in id order (ADR 0030 amendment 4).
+- fn `Body::is_soft` — Whether `e` is a soft edge.
+- fn `Body::is_hidden` — Whether `e` is a hidden edge.
+- fn `Body::edge_faces` — The faces on the two sides of edge `e` (`None` for an open side);
+- fn `Body::soften_spec_groups` — Make soft every edge not in `kept` between two of `faces` whose
+- fn `Body::set_soft` — Make `edges` soft (`soft`) or hard. Softening a hidden edge shows it.
+- fn `Body::set_hidden` — Hide `edges` (`hidden`) or show them. Hiding a soft edge makes it
 - fn `Body::alloc_smooth_group` — Allocate a fresh smooth-group number.
 - fn `Body::face_ids`
 - fn `Body::face`
@@ -3580,6 +3598,11 @@ Topology layer (Foundation Spec §2.6): half-edge boundary representation.
 - fn `Body::transform` — Apply a transform to all geometry.
 - fn `Body::validate` — Validity of the body: links consistent, manifold, planar faces planar,
 - fn `Body::validate_solid` — Validity as a solid: structurally valid, closed and outward-facing (D-11).
+
+### `ferro_core::topo::clean`
+
+- fn `Body::merge_coplanar_faces` — Merge adjacent faces that lie in one plane (SketchUp CleanUp, ADR
+- fn `Body::create_faces` — Give each closed planar loop of open edges a face (SketchUp Make
 
 ### `ferro_core::topo::curve_edge`
 

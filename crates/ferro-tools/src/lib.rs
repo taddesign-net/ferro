@@ -336,6 +336,14 @@ pub fn list() -> Vec<Value> {
             json!({"element": id("Form id"), "edges": ids("Edge ids")}), &["element", "edges"]),
         tool("erase_faces", "Erase faces of a Form (it becomes open); erasing all faces deletes it.",
             json!({"element": id("Form id"), "faces": ids("Face ids")}), &["element", "faces"]),
+        tool("soften_edges", "Soften edges of a Form (SketchUp soften and smooth; `soft: false` makes them hard again). Faces joined through soft edges shade as one smooth group; softening a hidden edge shows it. Get edge ids from get_element. Returns element, edges, and with soft false still_soft (edges made hard whose faces stay one group through other soft edges). Fails with ferro.model.invalid_parameter_value (no edges, or an edge without a different face on each side) or ferro.topo.not_found (an unknown edge).",
+            json!({"element": id("Form id"), "edges": ids("Edge ids, each with a face on both sides"), "soft": {"type":"boolean","default":true,"description":"true softens, false makes hard"}}), &["element", "edges"]),
+        tool("hide_edges", "Hide edges of a Form (SketchUp Hide on an edge; `hidden: false` shows them again). A hidden edge stays in the body and its booleans and is drawn only while editing; hiding a soft edge makes it hard. Not view hiding. Returns element, edges. Fails with ferro.model.invalid_parameter_value (no edges) or ferro.topo.not_found (an unknown edge).",
+            json!({"element": id("Form id"), "edges": ids("Edge ids"), "hidden": {"type":"boolean","default":true,"description":"true hides, false shows"}}), &["element", "edges"]),
+        tool("merge_coplanar_faces", "Clean up a Form (SketchUp CleanUp): erase every edge between two adjacent faces in one plane, only among `faces` when given, and drop vertices left between two collinear edges. The merged face keeps the id of its largest piece; edges with a face on one side only stay. Nothing to merge changes nothing. Returns element, faces (merged-into ids) and lineage. Fails with ferro.topo.not_found (an unknown face) or a ferro.topo.* code when the result would not be a valid body.",
+            json!({"element": id("Form id"), "faces": ids("Optional: only merge among these face ids")}), &["element"]),
+        tool("create_faces", "Make Faces on a Form (SketchUp Make Faces): each closed planar loop of open edges (a face on one side only), only of `edges` when given, gets a face; a loop inside a new face in the same plane becomes its hole. Non-planar loops are skipped and listed. Returns element, faces (new ids) and skipped (the edges of each skipped loop). Fails with ferro.kernel.empty_result (no closed loop), ferro.model.invalid_parameter_value (a given edge has faces on both sides) or ferro.topo.not_found (an unknown edge).",
+            json!({"element": id("Form id"), "edges": ids("Optional: only loops of these open edge ids")}), &["element"]),
         tool("subtract_forms", "Cut one Form out of another (solid boolean difference): the target becomes target minus cutter, e.g. a box pushed into a wall makes a niche or an opening. Both must be closed solids with flat faces. The cutter is deleted unless keep_cutter is true. Faces of the target that survive keep their ids; returns lineage (kept / created / deleted faces) and faces (each result face with the input faces it came from: from_a = target, from_b = cutter). Fails with ferro.kernel.empty_result when nothing is left, ferro.kernel.unavailable when no geometry kernel is attached.",
             json!({"target": id("Form to cut"), "cutter": id("Form to cut away"), "keep_cutter": {"type":"boolean","description":"Keep the cutter Form (default false: it is deleted)"}}), &["target", "cutter"]),
         tool("unite_forms", "Unite two Forms (solid boolean union): the target becomes target plus other, in one body (several shells when they do not touch). Both must be closed solids with flat faces. The other Form is deleted unless keep_other is true. Faces of the target that survive keep their ids; returns lineage and faces (from_a = target, from_b = other). Fails with ferro.kernel.non_manifold_result when they touch only along an edge, ferro.kernel.unavailable when no geometry kernel is attached.",
@@ -2236,6 +2244,89 @@ mod tests {
             &mut s,
             "erase_edges",
             json!({"element": id, "edges": [top]}),
+        );
+    }
+
+    /// The edge clean-up tools (ADR 0030 amendment 4) take edge and face
+    /// ids: `edges` is not read as roof edge settings, and each is one undo
+    /// step or a refusal that changes nothing.
+    #[test]
+    fn edge_cleanup_tools_take_edge_and_face_ids() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let el: ElementId = serde_json::from_value(id.clone()).unwrap();
+        let body = |s: &Session| {
+            s.doc()
+                .get(el)
+                .and_then(|e| e.as_form())
+                .unwrap()
+                .body
+                .clone()
+        };
+        let top = body(&s)
+            .edges()
+            .find(|(_, a, b)| a.z > 999.0 && b.z > 999.0)
+            .map(|(e, _, _)| e)
+            .unwrap();
+        let depth = s.undo_depth();
+        let r = ok(
+            &mut s,
+            "soften_edges",
+            json!({"element": id, "edges": [top]}),
+        );
+        assert_eq!(r["result"]["edges"], json!([top]), "{r}");
+        assert_eq!(s.undo_depth(), depth + 1);
+        let r = ok(
+            &mut s,
+            "soften_edges",
+            json!({"element": id, "edges": [top], "soft": false}),
+        );
+        assert!(r["result"]["still_soft"].is_array(), "{r}");
+        let r = ok(&mut s, "hide_edges", json!({"element": id, "edges": [top]}));
+        assert_eq!(r["result"]["edges"], json!([top]), "{r}");
+        ok(
+            &mut s,
+            "hide_edges",
+            json!({"element": id, "edges": [top], "hidden": false}),
+        );
+        let depth = s.undo_depth();
+        let r = ok(&mut s, "merge_coplanar_faces", json!({"element": id}));
+        assert_eq!(r["result"]["faces"], json!([]), "{r}");
+        assert_eq!(s.undo_depth(), depth, "nothing to merge, no undo step");
+        let fail = |s: &mut Session, name: &str, args: Value| {
+            let before = body(s);
+            let e = call(s, &ExecContext::user(), name, &args)
+                .expect("handled")
+                .expect_err("refused");
+            assert_eq!(body(s), before, "{name} refused, nothing changed");
+            e
+        };
+        let e = fail(&mut s, "create_faces", json!({"element": id}));
+        assert_eq!(e["failures"][0]["code"], "ferro.kernel.empty_result", "{e}");
+        let e = fail(&mut s, "soften_edges", json!({"element": id, "edges": []}));
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.invalid_parameter_value",
+            "{e}"
+        );
+        let e = fail(
+            &mut s,
+            "hide_edges",
+            json!({"element": id, "edges": [99999]}),
+        );
+        assert_eq!(e["failures"][0]["code"], "ferro.topo.not_found", "{e}");
+        let e = fail(
+            &mut s,
+            "create_faces",
+            json!({"element": id, "edges": [top]}),
+        );
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.invalid_parameter_value",
+            "{e}"
         );
     }
 

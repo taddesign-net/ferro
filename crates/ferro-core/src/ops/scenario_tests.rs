@@ -46,6 +46,9 @@ struct Fx {
     cut: ElementId,
     /// 500 mm cube inside `bx` (an intersection operand).
     inner: ElementId,
+    /// 1 m cube at (60 m, 0, 0), its top split in two by a line, no bottom
+    /// (`merge_coplanar_faces` and `create_faces` change it).
+    clean: ElementId,
     /// A loaded table family (furniture, level-based), its type "1200" and
     /// an instance on L1 at (40 m, 0); a Basic Door instance in `wall2`.
     fam: ElementId,
@@ -412,6 +415,19 @@ impl Fx {
             "create_flex_duct",
             json!({"level": l1, "points": [p(0.0, 72_000.0, 3000.0), p(1000.0, 72_500.0, 3000.0), p(2000.0, 72_000.0, 3000.0)], "size": {"diameter": 200}}),
         ));
+        let clean = boxed(&mut s, [60_000.0, 0.0, 0.0], 1000.0, 1000.0, 1000.0);
+        let top = face_towards(&geometry(&s, clean), Vec3::Z);
+        run(
+            &mut s,
+            "imprint_face",
+            json!({"element": clean, "face": top, "points": [p(60_400.0, 0.0, 1000.0), p(60_400.0, 1000.0, 1000.0)]}),
+        );
+        let bottom = face_towards(&geometry(&s, clean), -Vec3::Z);
+        run(
+            &mut s,
+            "erase_faces",
+            json!({"element": clean, "faces": [bottom]}),
+        );
         let ws = id(&run(&mut s, "create_workset", json!({"name": "Workset1"})));
         let ws2 = id(&run(&mut s, "create_workset", json!({"name": "Shell"})));
         let wp = id(&run(
@@ -445,6 +461,7 @@ impl Fx {
             opt_b,
             cut,
             inner,
+            clean,
             fam,
             fam_type,
             fam_inst,
@@ -1370,6 +1387,41 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "ferro.topo.not_found",
         ),
         (
+            "soften_edges",
+            json!({"element": bx, "edges": [9999]}),
+            "ferro.topo.not_found",
+        ),
+        (
+            "soften_edges",
+            json!({"element": wall, "edges": [1]}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "soften_edges",
+            json!({"element": bx, "edges": []}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "hide_edges",
+            json!({"element": bx, "edges": [9999]}),
+            "ferro.topo.not_found",
+        ),
+        (
+            "merge_coplanar_faces",
+            json!({"element": floor}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "merge_coplanar_faces",
+            json!({"element": bx, "faces": [9999]}),
+            "ferro.topo.not_found",
+        ),
+        (
+            "create_faces",
+            json!({"element": bx}),
+            "ferro.kernel.empty_result",
+        ),
+        (
             "erase_faces",
             json!({"element": floor, "faces": [1]}),
             "ferro.model.not_a_form",
@@ -2213,6 +2265,10 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             json!({"elements": [f.bx, f.sheet], "center": p(0.0, 0.0, 0.0), "factors": [1.5, 1.0, 0.5]}),
         ),
         ("erase_edges", json!({"element": f.bx, "edges": [bx_edge]})),
+        ("soften_edges", json!({"element": f.bx, "edges": [bx_edge]})),
+        ("hide_edges", json!({"element": f.bx, "edges": [bx_edge]})),
+        ("merge_coplanar_faces", json!({"element": f.clean})),
+        ("create_faces", json!({"element": f.clean})),
         (
             "erase_faces",
             json!({"element": f.sheet, "faces": [f.sheet_face]}),

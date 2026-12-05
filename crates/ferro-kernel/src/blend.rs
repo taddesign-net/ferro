@@ -193,7 +193,8 @@ pub(crate) fn smooth_rounds(r: KernelResult) -> Result<KernelResult, KernelError
     } = r;
     let mut group: BTreeMap<FaceId, u32> = BTreeMap::new();
     let mut specs = body.face_specs();
-    for spec in &mut specs {
+    let mut groups: Vec<Option<u32>> = vec![None; specs.len()];
+    for (spec, round) in specs.iter_mut().zip(&mut groups) {
         let Some(id) = spec.id else { continue };
         let tag = faces.get(&id).and_then(|s| match s.as_slice() {
             [FaceSource::FromB(k), rest @ ..]
@@ -205,11 +206,14 @@ pub(crate) fn smooth_rounds(r: KernelResult) -> Result<KernelResult, KernelError
         });
         if let Some(k) = tag {
             spec.smooth_group = Some(*group.entry(k).or_insert_with(|| body.alloc_smooth_group()));
+            *round = spec.smooth_group;
         }
     }
     let vertices = body.vertex_map();
-    body.rebuild(vertices, specs)
+    let ids = body
+        .rebuild(vertices, specs)
         .map_err(|e| KernelError::new(KernelError::INVALID_RESULT, format!("the rounds: {e}")))?;
+    body.soften_spec_groups(&ids, &groups, &Default::default());
     body.validate_solid()
         .map_err(|e| KernelError::new(KernelError::INVALID_RESULT, format!("the rounds: {e}")))?;
     for s in faces.values_mut() {

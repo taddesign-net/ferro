@@ -127,6 +127,13 @@ fn element(doc: &Document, e: &Element) -> Value {
             "counts".into(),
             json!({"faces": g.face_count(), "edges": g.edge_count(), "vertices": g.vertex_count()}),
         );
+        let (soft, hidden) = (g.soft_edges().count(), g.hidden_edges().count());
+        if soft > 0 {
+            m.insert("soft_edges".into(), json!(soft));
+        }
+        if hidden > 0 {
+            m.insert("hidden_edges".into(), json!(hidden));
+        }
         m.insert("closed".into(), json!(g.is_closed()));
         if g.is_closed() {
             m.insert("volume".into(), json!(r(g.volume())));

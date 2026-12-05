@@ -47,6 +47,7 @@ Math, geometry, topology, planar algorithms, Form commands.
 - M7-24.25.2: an edge-to-edge imprint also splits the two boundary edges it lands on, so "the first new edge" is often a boundary half; erasing it opens the solid. Find an imprinted chord by its two endpoints.
 - M7-24.25.2: volumes in mm³ 5 km from the origin carry rounding far above `VERTEX_TOL`; compare volume changes relative to the volume (1e-6), never with `tol::eq_len`.
 - integrate-1204 (family_direct): Form-edit tests that load a library family (`basic_door`) break when families restyle it (M7-7.12.18 added a frame and pulls, so the leaf face could no longer be offset, moved or spun). Strip a fixture family to the forms the test edits, and don't rely on a library family's look. A merge chain whose tests don't compile defeats `git bisect`: swap in the suspect file on a good base instead.
+- M7-24.12.7: `imprint_face` snaps a line end within `VERTEX_TOL` of a corner onto that corner, so the soft side edge is not split and keeps its flag; a test that then looks for the line from the drawn point finds nothing. A boolean cut within `VERTEX_TOL` of corners lands on them the same way. Look up an imprinted or cut edge from where it lands. An end farther off splits the side, and the pieces come back hard (amendment 4 §2); at the command level a piece under `SHORT_CURVE_TOL` is refused as `ferro.geom.short_curve` and the soft set stays as it was.
 
 ## Interfaces
 - [kernel](kernel.md): the shape of `Body`, lineage, snap.

@@ -1017,3 +1017,247 @@ mod family_direct {
         assert_eq!(f.s.doc(), &before);
     }
 }
+
+// ------------------------------- imprint across soft edges (amendment 4 §2)
+
+mod soft_sides {
+    use super::*;
+    use crate::algo::{assemble_kernel_result, FaceSource, KernelFace, KernelResult};
+    use crate::math::{Angle, Point3, Transform, UnitVec3, Vec3};
+    use crate::model::{ElementBody, Form};
+    use crate::topo::EdgeId;
+
+    const SIDES: usize = 8;
+    const R: f64 = 1000.0;
+    const H: f64 = 1000.0;
+    const PLACES: [(f64, f64); 3] = [(0.0, 0.0), (30.0, 0.0), (45.0, 5.0e6)];
+
+    fn place(deg: f64, far: f64) -> Transform {
+        Transform::rotation(Point3::ORIGIN, UnitVec3::Z, Angle::from_deg(deg))
+            .then(&Transform::translation(Vec3::new(far, far, 0.0)))
+    }
+
+    fn on_side(t: &Transform, k: usize, z: f64) -> Point3 {
+        let a = std::f64::consts::TAU * k as f64 / SIDES as f64;
+        t.apply(Point3::new(R * a.cos(), R * a.sin(), z))
+    }
+
+    fn edge_at(b: &Body, p: Point3, q: Point3) -> EdgeId {
+        let near = |a: Point3, c: Point3| a.distance_to(c) < 1e-3;
+        b.edges()
+            .find(|(_, a, c)| (near(*a, p) && near(*c, q)) || (near(*a, q) && near(*c, p)))
+            .map(|(e, _, _)| e)
+            .unwrap_or_else(|| panic!("no edge {p:?} {q:?}"))
+    }
+
+    /// A session with one Form: an 8-sided prism, placed, its side edges
+    /// softened by `soften_edges`.
+    fn soft_prism(t: &Transform) -> (Session, ElementId) {
+        let b = prism_body(t);
+        let mut s = session();
+        let e = boxed(&mut s);
+        let mut doc = s.doc().clone();
+        let mut el = doc.get(e).cloned().unwrap();
+        el.body = ElementBody::Form(Form::new(b));
+        doc.put(el);
+        let mut s = Session::new(doc, Box::new(SequentialIds::new(1_765_000_000_000)));
+        let b = body(&s, e);
+        let sides: Vec<EdgeId> = (0..SIDES)
+            .map(|k| edge_at(&b, on_side(t, k, 0.0), on_side(t, k, H)))
+            .collect();
+        run(
+            &mut s,
+            "soften_edges",
+            json!({"element": e, "edges": sides}),
+        )
+        .unwrap();
+        (s, e)
+    }
+
+    /// The 8-sided prism (radius `R`, height `H`), placed, every edge hard.
+    fn prism_body(t: &Transform) -> Body {
+        let mut pts = Vec::new();
+        for z in [0.0, H] {
+            for k in 0..SIDES {
+                let a = std::f64::consts::TAU * k as f64 / SIDES as f64;
+                pts.push(Point3::new(R * a.cos(), R * a.sin(), z));
+            }
+        }
+        let mut faces = vec![
+            (0..SIDES).rev().collect::<Vec<_>>(),
+            (SIDES..2 * SIDES).collect(),
+        ];
+        for k in 0..SIDES {
+            faces.push(vec![k, (k + 1) % SIDES, SIDES + (k + 1) % SIDES, SIDES + k]);
+        }
+        let (mut b, _) = Body::from_polygons(&pts, &faces).unwrap();
+        b.transform(t);
+        b
+    }
+
+    fn side0(b: &Body, t: &Transform) -> FaceId {
+        let a = std::f64::consts::TAU / (2.0 * SIDES as f64);
+        let d = t.apply_vec(Vec3::new(a.cos(), a.sin(), 0.0));
+        face_towards(b, [d.x, d.y, d.z])
+    }
+
+    fn pts(p: &[Point3]) -> Value {
+        json!(p
+            .iter()
+            .map(|q| json!({"x": q.x, "y": q.y, "z": q.z}))
+            .collect::<Vec<_>>())
+    }
+
+    fn snapshot(s: &Session) -> String {
+        serde_json::to_string(s.doc()).unwrap()
+    }
+
+    #[test]
+    fn imprint_across_soft_sides_refusals_change_nothing_and_undo_restores_the_flags() {
+        for (deg, far) in PLACES {
+            let what = format!("{deg}° {far}");
+            let t = place(deg, far);
+            let (mut s, e) = soft_prism(&t);
+            let before = snapshot(&s);
+            assert_eq!(body(&s, e).soft_edges().count(), SIDES, "{what}");
+            let f = side0(&body(&s, e), &t);
+            let (a, c) = (on_side(&t, 0, 500.0), on_side(&t, 1, 400.0));
+            // Off the side's plane by 5 mm: refused, nothing changes.
+            let off = c + body(&s, e).face_normal(f).unwrap().as_vec() * 5.0;
+            let r = run(
+                &mut s,
+                "imprint_face",
+                json!({"element": e, "face": f, "points": pts(&[a, off])}),
+            );
+            assert!(r.is_err(), "{what}: off-plane refused");
+            assert_eq!(snapshot(&s), before, "{what}: off-plane leaves the flags");
+            // 0.1 mm from a corner: the piece of side 0 is shorter than
+            // SHORT_CURVE_TOL, so the transaction refuses it.
+            let near = on_side(&t, 0, 0.1);
+            let r = run(
+                &mut s,
+                "imprint_face",
+                json!({"element": e, "face": f, "points": pts(&[near, c])}),
+            );
+            assert_eq!(r.unwrap_err()[0].code, "ferro.geom.short_curve", "{what}");
+            assert_eq!(snapshot(&s), before, "{what}: short piece leaves the flags");
+            // Accepted: the line and the split sides' pieces are drawn.
+            run(
+                &mut s,
+                "imprint_face",
+                json!({"element": e, "face": f, "points": pts(&[a, c])}),
+            )
+            .unwrap();
+            let b = body(&s, e);
+            let line = edge_at(&b, a, c);
+            assert!(!b.is_soft(line) && !b.is_hidden(line), "{what}: line drawn");
+            assert_eq!(b.soft_edges().count(), SIDES - 2, "{what}");
+            s.undo().unwrap();
+            assert_eq!(snapshot(&s), before, "{what}: undo restores the soft sides");
+            s.redo().unwrap();
+            assert_eq!(body(&s, e).soft_edges().count(), SIDES - 2, "{what}: redo");
+        }
+    }
+
+    /// The face of `b` whose outward normal is nearest `d`.
+    fn facing(b: &Body, d: Vec3) -> FaceId {
+        face_towards(b, [d.x, d.y, d.z])
+    }
+
+    /// `a` minus a box `b` that takes away everything above `z = c`, as a
+    /// kernel returns it: `a`'s bottom and its sides cut at `c`, capped by
+    /// `b`'s bottom face; then the soft edges as `Kernel::boolean` sets them.
+    fn cut_above(a: &Body, t: &Transform, c: f64) -> KernelResult {
+        let corners = [
+            [-2.0, -2.0, c],
+            [2.0, -2.0, c],
+            [2.0, 2.0, c],
+            [-2.0, 2.0, c],
+            [-2.0, -2.0, 2.0 * H],
+            [2.0, -2.0, 2.0 * H],
+            [2.0, 2.0, 2.0 * H],
+            [-2.0, 2.0, 2.0 * H],
+        ]
+        .map(|q| Point3::new(q[0] * R, q[1] * R, q[2]));
+        let box_faces = [
+            vec![0, 3, 2, 1],
+            vec![4, 5, 6, 7],
+            vec![0, 1, 5, 4],
+            vec![1, 2, 6, 5],
+            vec![2, 3, 7, 6],
+            vec![3, 0, 4, 7],
+        ];
+        let (mut b, _) = Body::from_polygons(&corners, &box_faces).unwrap();
+        b.transform(t);
+        let side_face = |k: usize| {
+            let m = std::f64::consts::TAU * (k as f64 + 0.5) / SIDES as f64;
+            facing(a, t.apply_vec(Vec3::new(m.cos(), m.sin(), 0.0)))
+        };
+        let mut faces = vec![
+            KernelFace {
+                loops: vec![(0..SIDES).rev().map(|k| on_side(t, k, 0.0)).collect()],
+                sources: vec![FaceSource::FromA(facing(a, -Vec3::Z))],
+            },
+            KernelFace {
+                loops: vec![(0..SIDES).map(|k| on_side(t, k, c)).collect()],
+                sources: vec![FaceSource::FromB(facing(&b, -Vec3::Z))],
+            },
+        ];
+        for k in 0..SIDES {
+            let j = (k + 1) % SIDES;
+            faces.push(KernelFace {
+                loops: vec![vec![
+                    on_side(t, k, 0.0),
+                    on_side(t, j, 0.0),
+                    on_side(t, j, c),
+                    on_side(t, k, c),
+                ]],
+                sources: vec![FaceSource::FromA(side_face(k))],
+            });
+        }
+        let mut r = assemble_kernel_result(a, &faces).unwrap();
+        r.keep_operand_soft_edges(a, &b).unwrap();
+        r
+    }
+
+    #[test]
+    fn a_boolean_cut_across_soft_sides_keeps_them_soft_and_its_cut_lines_hard() {
+        for (deg, far) in PLACES {
+            let t = place(deg, far);
+            // Through the middle; and 0.5 × VERTEX_TOL under the top, which
+            // lands on the top corners (the seams stay whole).
+            for c in [600.0, H - 0.5 * crate::math::tol::VERTEX_TOL] {
+                let what = format!("{deg}° {far} c {c}");
+                let mut a = prism_body(&t);
+                let seams: Vec<EdgeId> = (0..SIDES)
+                    .map(|k| edge_at(&a, on_side(&t, k, 0.0), on_side(&t, k, H)))
+                    .collect();
+                a.set_soft(&seams, true).unwrap();
+                // A seam made hard again stays hard through the cut.
+                a.set_soft(&seams[..1], false).unwrap();
+                let r = cut_above(&a, &t, c);
+                r.body.validate_solid().unwrap();
+                // Within VERTEX_TOL of the top the cut lands on the corners.
+                let c = if H - c < crate::math::tol::VERTEX_TOL {
+                    H
+                } else {
+                    c
+                };
+                for k in 0..SIDES {
+                    let seam = edge_at(&r.body, on_side(&t, k, 0.0), on_side(&t, k, c));
+                    assert_eq!(r.body.is_soft(seam), k > 0, "{what}: seam {k}");
+                    let j = (k + 1) % SIDES;
+                    for z in [0.0, c] {
+                        let rim = edge_at(&r.body, on_side(&t, k, z), on_side(&t, j, z));
+                        assert!(
+                            !r.body.is_soft(rim) && !r.body.is_hidden(rim),
+                            "{what}: rim {k} at {z} drawn"
+                        );
+                    }
+                }
+                assert_eq!(r.body.soft_edges().count(), SIDES - 1, "{what}");
+                assert_eq!(r.body.hidden_edges().count(), 0, "{what}");
+            }
+        }
+    }
+}

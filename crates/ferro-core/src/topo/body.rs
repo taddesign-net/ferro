@@ -2,7 +2,7 @@ use super::{CurveEdge, CurveEdgeId, EdgeId, FaceId, HalfEdgeId, LoopId, TopoErro
 use crate::geom::{polygon, Curve, Plane, Surface};
 use crate::math::{tol, BoundingBox3, Point3, Transform, UnitVec3, Vec3};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Vertex {
@@ -45,6 +45,9 @@ pub struct FaceSpec {
     pub holes: Vec<Vec<VertexId>>,
     /// `None` = plane through the outer loop.
     pub surface: Option<Surface>,
+    /// Not kept by `rebuild`: groups follow the soft edges, and a face with no
+    /// soft edge has none (a one-facet arc side too). A producer that makes
+    /// soft edges passes these to [`Body::soften_spec_groups`].
     pub smooth_group: Option<u32>,
 }
 
@@ -62,6 +65,7 @@ impl FaceSpec {
 
 /// A half-edge B-rep body. Maps are ordered for deterministic iteration.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(from = "BodyFile")]
 pub struct Body {
     vertices: BTreeMap<VertexId, Vertex>,
     half_edges: BTreeMap<HalfEdgeId, HalfEdge>,
@@ -71,8 +75,57 @@ pub struct Body {
     /// Runs of edges that facet one exact curve (ADR 0030 amendment 2).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     curve_edges: BTreeMap<CurveEdgeId, CurveEdge>,
+    /// Soft edges: drawn only in editing and wireframe; the faces either
+    /// side form one smooth group (ADR 0030 amendment 4).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    soft_edges: BTreeSet<EdgeId>,
+    /// Hidden edges: drawn only in editing (ADR 0030 amendment 4).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    hidden_edges: BTreeSet<EdgeId>,
     /// Single counter for all ids: an id is never reused (D-25).
     next_id: u32,
+}
+
+/// The stored form of a [`Body`]; reading it fills `soft_edges` of a body
+/// saved before they existed.
+#[derive(Deserialize)]
+struct BodyFile {
+    vertices: BTreeMap<VertexId, Vertex>,
+    half_edges: BTreeMap<HalfEdgeId, HalfEdge>,
+    edges: BTreeMap<EdgeId, [Option<HalfEdgeId>; 2]>,
+    loops: BTreeMap<LoopId, Loop>,
+    faces: BTreeMap<FaceId, Face>,
+    #[serde(default)]
+    curve_edges: BTreeMap<CurveEdgeId, CurveEdge>,
+    #[serde(default)]
+    soft_edges: BTreeSet<EdgeId>,
+    #[serde(default)]
+    hidden_edges: BTreeSet<EdgeId>,
+    next_id: u32,
+}
+
+impl From<BodyFile> for Body {
+    fn from(f: BodyFile) -> Body {
+        let mut b = Body {
+            vertices: f.vertices,
+            half_edges: f.half_edges,
+            edges: f.edges,
+            loops: f.loops,
+            faces: f.faces,
+            curve_edges: f.curve_edges,
+            soft_edges: f.soft_edges,
+            hidden_edges: f.hidden_edges,
+            next_id: f.next_id,
+        };
+        // Groups are derived from soft edges, so an empty set with grouped
+        // faces is a body written before soft edges were stored (interop's
+        // 12 → 13 migration gives the same set). Its group numbers stay as
+        // written until the next rebuild.
+        if b.soft_edges.is_empty() {
+            b.soft_edges = b.same_group_edges();
+        }
+        b
+    }
 }
 
 impl Default for Body {
@@ -84,6 +137,8 @@ impl Default for Body {
             loops: BTreeMap::new(),
             faces: BTreeMap::new(),
             curve_edges: BTreeMap::new(),
+            soft_edges: BTreeSet::new(),
+            hidden_edges: BTreeSet::new(),
             next_id: 1,
         }
     }
@@ -133,7 +188,9 @@ impl Body {
 
     /// Replace all faces. Vertices not referenced by any face are dropped.
     /// Edge, half-edge and loop ids are reused where the same vertex pair /
-    /// face loop existed before, so ids stay stable across edits.
+    /// face loop existed before, so ids stay stable across edits. A kept edge
+    /// keeps its soft or hidden flag; a new edge is neither; smooth groups are
+    /// then derived from the soft edges (ADR 0030 amendment 4 §2).
     pub fn rebuild(
         &mut self,
         vertices: BTreeMap<VertexId, Vertex>,
@@ -167,6 +224,8 @@ impl Body {
             loops: BTreeMap::new(),
             faces: BTreeMap::new(),
             curve_edges: BTreeMap::new(),
+            soft_edges: BTreeSet::new(),
+            hidden_edges: BTreeSet::new(),
             next_id: self.next_id,
         };
         let mut directed: HashMap<(VertexId, VertexId), HalfEdgeId> = HashMap::new();
@@ -285,6 +344,16 @@ impl Body {
             .into_iter()
             .filter(|(_, c)| c.edges.iter().all(|e| nb.edges.contains_key(e)))
             .collect();
+        let soft: BTreeSet<EdgeId> = std::mem::take(&mut self.soft_edges)
+            .into_iter()
+            .filter(|e| nb.edge_faces_pair(*e).is_some())
+            .collect();
+        nb.hidden_edges = std::mem::take(&mut self.hidden_edges)
+            .into_iter()
+            .filter(|e| nb.edges.contains_key(e) && !soft.contains(e))
+            .collect();
+        nb.soft_edges = soft;
+        nb.derive_smooth_groups();
         *self = nb;
         Ok(face_ids)
     }
@@ -445,6 +514,195 @@ impl Body {
 
     pub fn vertex_map(&self) -> BTreeMap<VertexId, Vertex> {
         self.vertices.clone()
+    }
+
+    // ------------------------------------------------- soft and hidden edges
+
+    /// The soft edges, in id order (ADR 0030 amendment 4).
+    pub fn soft_edges(&self) -> impl Iterator<Item = EdgeId> + '_ {
+        self.soft_edges.iter().copied()
+    }
+
+    /// The hidden edges, in id order (ADR 0030 amendment 4).
+    pub fn hidden_edges(&self) -> impl Iterator<Item = EdgeId> + '_ {
+        self.hidden_edges.iter().copied()
+    }
+
+    /// Whether `e` is a soft edge.
+    pub fn is_soft(&self, e: EdgeId) -> bool {
+        self.soft_edges.contains(&e)
+    }
+
+    /// Whether `e` is a hidden edge.
+    pub fn is_hidden(&self, e: EdgeId) -> bool {
+        self.hidden_edges.contains(&e)
+    }
+
+    /// The faces on the two sides of edge `e` (`None` for an open side);
+    /// `None` when the edge does not exist.
+    pub fn edge_faces(&self, e: EdgeId) -> Option<[Option<FaceId>; 2]> {
+        let hs = self.edges.get(&e)?;
+        let face = |h: &Option<HalfEdgeId>| {
+            h.and_then(|h| self.half_edges.get(&h))
+                .and_then(|h| self.loops.get(&h.loop_id))
+                .map(|l| l.face)
+        };
+        Some([face(&hs[0]), face(&hs[1])])
+    }
+
+    /// The two different faces of `e`, when it has a face on each side.
+    fn edge_faces_pair(&self, e: EdgeId) -> Option<(FaceId, FaceId)> {
+        match self.edge_faces(e)? {
+            [Some(a), Some(b)] if a != b => Some((a, b)),
+            _ => None,
+        }
+    }
+
+    /// Edges whose two faces share a smooth group.
+    fn same_group_edges(&self) -> BTreeSet<EdgeId> {
+        let group = |f: FaceId| self.faces.get(&f).and_then(|f| f.smooth_group);
+        self.edges
+            .keys()
+            .copied()
+            .filter(|e| {
+                self.edge_faces_pair(*e)
+                    .is_some_and(|(a, b)| group(a).is_some() && group(a) == group(b))
+            })
+            .collect()
+    }
+
+    /// Set each face's smooth group from the soft edges: faces joined
+    /// through soft edges form one group, numbered by its lowest face id; a
+    /// face with no soft edge has none.
+    fn derive_smooth_groups(&mut self) {
+        let mut root: BTreeMap<FaceId, FaceId> = self.faces.keys().map(|f| (*f, *f)).collect();
+        fn find(root: &mut BTreeMap<FaceId, FaceId>, f: FaceId) -> FaceId {
+            let mut r = f;
+            while let Some(&p) = root.get(&r) {
+                if p == r {
+                    break;
+                }
+                r = p;
+            }
+            root.insert(f, r);
+            r
+        }
+        let pairs: Vec<(FaceId, FaceId)> = self
+            .soft_edges
+            .iter()
+            .filter_map(|e| self.edge_faces_pair(*e))
+            .collect();
+        let mut joined = BTreeSet::new();
+        for (a, b) in pairs {
+            let (ra, rb) = (find(&mut root, a), find(&mut root, b));
+            root.insert(ra.max(rb), ra.min(rb));
+            joined.insert(a);
+            joined.insert(b);
+        }
+        let ids: Vec<FaceId> = self.faces.keys().copied().collect();
+        for f in ids {
+            let r = find(&mut root, f);
+            let g = joined.contains(&f).then_some(r.0);
+            if let Some(face) = self.faces.get_mut(&f) {
+                face.smooth_group = g;
+            }
+        }
+    }
+
+    /// Make soft every edge not in `kept` between two of `faces` whose
+    /// `groups` entries (same order) are one smooth group: what fold,
+    /// extrude and sweep call after `rebuild` for the faces they made, with
+    /// `kept` the edge ids from before it (a kept edge keeps its flag).
+    pub fn soften_spec_groups(
+        &mut self,
+        faces: &[FaceId],
+        groups: &[Option<u32>],
+        kept: &BTreeSet<EdgeId>,
+    ) {
+        let of: BTreeMap<FaceId, u32> = faces
+            .iter()
+            .zip(groups)
+            .filter_map(|(f, g)| g.map(|g| (*f, g)))
+            .collect();
+        let add: Vec<EdgeId> = self
+            .edges
+            .keys()
+            .copied()
+            .filter(|e| {
+                !kept.contains(e)
+                    && self
+                        .edge_faces_pair(*e)
+                        .is_some_and(|(a, b)| of.get(&a).is_some_and(|g| of.get(&b) == Some(g)))
+            })
+            .collect();
+        if add.is_empty() {
+            return;
+        }
+        for e in add {
+            self.hidden_edges.remove(&e);
+            self.soft_edges.insert(e);
+        }
+        self.derive_smooth_groups();
+    }
+
+    /// Make `edges` soft (`soft`) or hard. Softening a hidden edge shows it.
+    /// Returns the edges made hard whose two faces stay one smooth group
+    /// through other soft edges. Every edge must exist and have a different
+    /// face on each side; otherwise nothing changes.
+    pub fn set_soft(&mut self, edges: &[EdgeId], soft: bool) -> Result<Vec<EdgeId>, TopoError> {
+        for e in edges {
+            if !self.edges.contains_key(e) {
+                return Err(TopoError::NotFound(format!("edge {e}")));
+            }
+            if self.edge_faces_pair(*e).is_none() {
+                return Err(TopoError::NotClosed);
+            }
+        }
+        for e in edges {
+            if soft {
+                self.soft_edges.insert(*e);
+                self.hidden_edges.remove(e);
+            } else {
+                self.soft_edges.remove(e);
+            }
+        }
+        self.derive_smooth_groups();
+        if soft {
+            return Ok(Vec::new());
+        }
+        let group = |f: FaceId| self.faces.get(&f).and_then(|f| f.smooth_group);
+        let mut still: Vec<EdgeId> = edges
+            .iter()
+            .copied()
+            .filter(|e| {
+                self.edge_faces_pair(*e)
+                    .is_some_and(|(a, b)| group(a).is_some() && group(a) == group(b))
+            })
+            .collect();
+        still.sort_unstable();
+        still.dedup();
+        Ok(still)
+    }
+
+    /// Hide `edges` (`hidden`) or show them. Hiding a soft edge makes it
+    /// hard. Every edge must exist; otherwise nothing changes.
+    pub fn set_hidden(&mut self, edges: &[EdgeId], hidden: bool) -> Result<(), TopoError> {
+        if let Some(e) = edges.iter().find(|e| !self.edges.contains_key(e)) {
+            return Err(TopoError::NotFound(format!("edge {e}")));
+        }
+        let mut regroup = false;
+        for e in edges {
+            if hidden {
+                self.hidden_edges.insert(*e);
+                regroup |= self.soft_edges.remove(e);
+            } else {
+                self.hidden_edges.remove(e);
+            }
+        }
+        if regroup {
+            self.derive_smooth_groups();
+        }
+        Ok(())
     }
 
     /// Allocate a fresh smooth-group number.
@@ -972,6 +1230,63 @@ pub(crate) mod tests_support {
 mod tests {
     use super::tests_support::box_body;
     use super::*;
+
+    /// An edge of `b` with a face on each side, and its two faces.
+    fn inner_edge(b: &Body) -> (EdgeId, FaceId, FaceId) {
+        b.edges
+            .keys()
+            .find_map(|e| b.edge_faces_pair(*e).map(|(f, g)| (*e, f, g)))
+            .expect("an inner edge")
+    }
+
+    #[test]
+    fn soft_edges_set_the_groups_and_survive_a_rebuild_that_keeps_their_ids() {
+        let (mut b, _) = box_body(1000.0, 1000.0, 1000.0);
+        let start = b.clone();
+        let (e, f, g) = inner_edge(&b);
+        assert!(b.set_soft(&[e], true).unwrap().is_empty());
+        let group = b.face(f).unwrap().smooth_group;
+        assert_eq!(group, Some(f.0.min(g.0)));
+        assert_eq!(b.face(g).unwrap().smooth_group, group);
+        b.set_hidden(&[e], true).unwrap();
+        assert!(b.is_hidden(e) && !b.is_soft(e), "hiding hardens");
+        assert_eq!(b.face(f).unwrap().smooth_group, None);
+        b.set_soft(&[e], true).unwrap();
+        assert!(b.is_soft(e) && !b.is_hidden(e), "softening shows");
+        // Same faces rebuilt: same edge ids, same flags.
+        let (v, specs) = (b.vertex_map(), b.face_specs());
+        b.rebuild(v, specs).unwrap();
+        assert!(b.is_soft(e));
+        assert_eq!(b.face(g).unwrap().smooth_group, group);
+        assert!(b.set_soft(&[e], false).unwrap().is_empty());
+        assert_eq!(b, start, "hard again: the body as it was");
+        assert_eq!(
+            b.set_soft(&[EdgeId(99_999)], true),
+            Err(TopoError::NotFound("edge e99999".into()))
+        );
+    }
+
+    #[test]
+    fn a_body_saved_without_soft_edges_reads_them_from_its_groups() {
+        let (mut b, _) = box_body(1000.0, 1000.0, 1000.0);
+        let (e, _, _) = inner_edge(&b);
+        b.set_soft(&[e], true).unwrap();
+        let mut hidden_too = b.clone();
+        let other = b.edges.keys().copied().find(|x| *x != e).unwrap();
+        hidden_too.set_hidden(&[other], true).unwrap();
+        let text = serde_json::to_string(&hidden_too).unwrap();
+        assert!(text.contains("\"soft_edges\"") && text.contains("\"hidden_edges\""));
+        let back: Body = serde_json::from_str(&text).unwrap();
+        assert_eq!(back, hidden_too, "round trip");
+        // An older file: groups stored, no soft_edges key.
+        let mut v: serde_json::Value = serde_json::to_value(&b).unwrap();
+        v.as_object_mut().unwrap().remove("soft_edges");
+        let old: Body = serde_json::from_value(v).unwrap();
+        assert_eq!(old, b, "soft edges read from the groups");
+        let (plain, _) = box_body(1000.0, 1000.0, 1000.0);
+        let text = serde_json::to_string(&plain).unwrap();
+        assert!(!text.contains("soft_edges") && !text.contains("hidden_edges"));
+    }
 
     #[test]
     fn box_is_a_valid_solid() {

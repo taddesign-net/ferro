@@ -404,6 +404,7 @@
         }
       ],
       "name": "One edge",
+      "soft_edges": 31,
       "volume": 997850807.219
     },
     "2": {
@@ -1130,6 +1131,7 @@
         }
       ],
       "name": "Two edges",
+      "soft_edges": 62,
       "volume": 995701614.438
     },
     "3": {
@@ -1376,6 +1378,7 @@
         }
       ],
       "name": "Far rotated",
+      "soft_edges": 15,
       "volume": 999460322.424
     }
   },

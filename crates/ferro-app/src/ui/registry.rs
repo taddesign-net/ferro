@@ -868,6 +868,9 @@ const fn head(
     }
 }
 
+/// Why *Clean Up* and *Make Faces* are not available yet.
+const EDGE_EDITING: &str = "Runs on the edited Form once the edge editing tools land (M7-24.12.5)";
+
 /// A function Revit has and Ferro does not yet: shown disabled with `why`.
 const fn pending(
     id: &'static str,
@@ -1565,6 +1568,17 @@ pub const ENTRIES: &[RegistryEntry] = &[
             Icon::EdgeFillet,
             Target::FilletEdges,
         )
+    },
+    RegistryEntry {
+        long: "Clean up (merge coplanar faces)",
+        tip: "Erase the edges between faces in one plane on the edited Form (SketchUp CleanUp)",
+        mcp: &["merge_coplanar_faces"],
+        ..pending("clean_up", "Clean Up", Icon::FaceMerge, EDGE_EDITING)
+    },
+    RegistryEntry {
+        tip: "Give each closed planar loop of open edges on the edited Form a face (SketchUp Make Faces)",
+        mcp: &["create_faces"],
+        ..pending("make_faces", "Make Faces", Icon::FaceFromEdges, EDGE_EDITING)
     },
     RegistryEntry {
         tip: "Move several faces together along their normals, out or in; the faces around them follow (SketchUp Joint Push Pull)",
@@ -2855,7 +2869,7 @@ const GEOMETRY: RibbonGroup = group(
         Stack(&["subtract", "unite", "intersect"]),
         Stack(&["trim", "split_forms", "outer_shell"]),
         Stack(&["intersect_faces", "chamfer_edges", "fillet_edges"]),
-        Stack(&["follow_me"]),
+        Stack(&["follow_me", "clean_up", "make_faces"]),
     ],
 );
 
@@ -3429,6 +3443,8 @@ pub enum Elsewhere {
     /// A user verb with no UI yet, and the task that adds it. The registry
     /// test only lets this list shrink.
     Gap(&'static str),
+    /// Run by a modifier or step of this tool (Eraser + Ctrl softens).
+    Tool(&'static str),
 }
 
 #[cfg_attr(not(test), allow(dead_code))]
@@ -3538,6 +3554,11 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("set_foundation_type", TYPE),
     ("set_foundation", PROPS),
     ("list_worksets", Elsewhere::Query),
+    (
+        "soften_edges",
+        Elsewhere::Tool("Eraser + Ctrl (M7-24.12.5)"),
+    ),
+    ("hide_edges", Elsewhere::Tool("Eraser + Shift (M7-24.12.5)")),
     ("set_workset", BROWSER),
     ("delete_workset", BROWSER),
     ("set_pipe", PROPS),
