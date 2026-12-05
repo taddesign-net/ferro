@@ -1455,7 +1455,125 @@ fn set_curve(
             }
         }
     }
+    if a.insulation.is_some() || a.lining.is_some() {
+        cover_fittings(tx, id, a.insulation.is_some(), a.lining.is_some())?;
+    }
     Ok(json!({ "element": id }))
+}
+
+/// A curve's covering (insulation, or lining with `lining`): its stored
+/// thickness and material (written whole by `set_<noun>`), else its type's
+/// default.
+fn curve_covering(doc: &Document, c: ElementId, lining: bool) -> Option<Covering> {
+    let e = doc.get(c)?;
+    let (tk, mk) = if lining {
+        (keys::LINING_THICKNESS, keys::LINING_MATERIAL)
+    } else {
+        (keys::INSULATION_THICKNESS, keys::INSULATION_MATERIAL)
+    };
+    match e.param(tk).and_then(|v| v.as_quantity()) {
+        Some((_, t)) => Some(Covering {
+            thickness: t,
+            material: match e.param(mk) {
+                Some(ParamValue::ElementRef(m)) => Some(*m),
+                _ => None,
+            },
+        }),
+        None => {
+            let t = mep::curve::curve_type(doc, e)?;
+            if lining {
+                t.lining
+            } else {
+                t.insulation
+            }
+        }
+    }
+}
+
+/// Fittings follow their curves (ADR 0019 amendment 5): the fittings at
+/// both nodes of curve `id` (the node's fitting and chained transitions)
+/// take the thickest covering among the node's curves, with that curve's
+/// material, or lose it when no curve has one.
+fn cover_fittings(
+    tx: &mut Transaction,
+    id: ElementId,
+    insulation: bool,
+    lining: bool,
+) -> Result<(), CommandError> {
+    for k in 0..2 {
+        if !tx.doc().contains(id) {
+            break;
+        }
+        let (ends, fitting) = node_of(tx.doc(), NodeEnd { curve: id, end: k });
+        let mut fittings: BTreeSet<ElementId> = fitting.into_iter().collect();
+        for end in &ends {
+            for (o, _) in resolve::connected_to(tx.doc(), end.curve, end.end) {
+                if tx
+                    .doc()
+                    .get(o)
+                    .is_some_and(|oe| part_type_of(tx.doc(), oe).is_some())
+                {
+                    fittings.insert(o);
+                }
+            }
+        }
+        if fittings.is_empty() {
+            continue;
+        }
+        let mut curves: Vec<ElementId> = ends.iter().map(|e| e.curve).collect();
+        curves.sort();
+        curves.dedup();
+        for (on, is_lining, tk, mk) in [
+            (
+                insulation,
+                false,
+                keys::INSULATION_THICKNESS,
+                keys::INSULATION_MATERIAL,
+            ),
+            (lining, true, keys::LINING_THICKNESS, keys::LINING_MATERIAL),
+        ] {
+            if !on {
+                continue;
+            }
+            let best = curves
+                .iter()
+                .filter_map(|c| curve_covering(tx.doc(), *c, is_lining))
+                .filter(|c| c.thickness > tol::VERTEX_TOL)
+                .fold(None::<Covering>, |b, c| match b {
+                    Some(b) if b.thickness >= c.thickness => Some(b),
+                    _ => Some(c),
+                });
+            for f in &fittings {
+                tx.modify(*f, |e| {
+                    match best {
+                        Some(c) => {
+                            e.params.insert(
+                                tk.into(),
+                                ParamValue::Quantity {
+                                    spec: crate::math::QuantitySpec::Length,
+                                    value: c.thickness,
+                                },
+                            );
+                            match c.material {
+                                Some(m) => {
+                                    e.params.insert(mk.into(), ParamValue::ElementRef(m));
+                                }
+                                None => {
+                                    e.params.remove(mk);
+                                }
+                            }
+                        }
+                        None => {
+                            e.params.remove(tk);
+                            e.params.remove(mk);
+                        }
+                    }
+                    Ok(())
+                })?;
+            }
+        }
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------- flex

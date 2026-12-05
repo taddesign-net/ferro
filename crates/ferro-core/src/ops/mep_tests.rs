@@ -2080,3 +2080,140 @@ fn upgrade_fitting_takes_a_90_degree_branch_within_angle_tol_only() {
         round_trip(&mut s, e);
     }
 }
+
+// ------------------------------------- insulation and lining on fittings
+
+fn length_param(s: &Session, e: ElementId, key: &str) -> Option<f64> {
+    s.doc()
+        .get(e)?
+        .params
+        .get(key)
+        .and_then(|v| v.as_quantity())
+        .map(|q| q.1)
+}
+
+fn ref_param(s: &Session, e: ElementId, key: &str) -> Option<ElementId> {
+    match s.doc().get(e)?.params.get(key)? {
+        crate::model::ParamValue::ElementRef(m) => Some(*m),
+        _ => None,
+    }
+}
+
+#[test]
+fn insulation_on_a_pipe_is_written_on_the_fittings_at_its_nodes() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, f, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    let elbow = f[0];
+    let mat = id(&run(
+        &mut s,
+        "create_material",
+        json!({"name": "Mineral wool", "color": "#e0d080"}),
+    ));
+    let (ti, mi) = (
+        mep::keys::INSULATION_THICKNESS,
+        mep::keys::INSULATION_MATERIAL,
+    );
+    // One pipe insulated: the elbow takes the same thickness and material.
+    let before = snapshot(&s);
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[0], "insulation": {"thickness": 25, "material": mat}}),
+    );
+    assert_eq!(length_param(&s, elbow, ti), Some(25.0));
+    assert_eq!(ref_param(&s, elbow, mi), Some(mat));
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before, "one undo step, byte-equal");
+    s.redo().expect("redo");
+    // Two pipes into one elbow at 25 / 40 mm: the elbow takes 40 mm, with
+    // that pipe's material (none).
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[1], "insulation": {"thickness": 40}}),
+    );
+    assert_eq!(length_param(&s, elbow, ti), Some(40.0));
+    assert_eq!(ref_param(&s, elbow, mi), None);
+    // The thicker one removed: back to the other pipe's 25 mm.
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[1], "insulation": {"thickness": 0}}),
+    );
+    assert_eq!(length_param(&s, elbow, ti), Some(25.0));
+    assert_eq!(ref_param(&s, elbow, mi), Some(mat));
+    // Removed from both: the elbow has none.
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[0], "insulation": {"thickness": 0}}),
+    );
+    assert_eq!(length_param(&s, elbow, ti), None);
+    assert_eq!(ref_param(&s, elbow, mi), None);
+    // set_parameter on the elbow alone changes only the elbow.
+    let pipe_before = s.doc().get(c[0]).cloned();
+    run(
+        &mut s,
+        "set_parameter",
+        json!({"element": elbow, "key": ti, "value": {"type": "length", "value": 30}}),
+    );
+    assert_eq!(length_param(&s, elbow, ti), Some(30.0));
+    assert_eq!(s.doc().get(c[0]).cloned(), pipe_before);
+    // A set_pipe that does not touch the covering leaves the elbow alone.
+    run(&mut s, "set_pipe", json!({"id": c[0], "roll": 0}));
+    assert_eq!(length_param(&s, elbow, ti), Some(30.0));
+}
+
+#[test]
+fn covering_reaches_a_chained_transition_and_duct_lining() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    // An elbow between DN 50 and DN 32 chains a transition.
+    let (a, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    let hub = json!({"element": a[0], "connector": 1});
+    let (b, f, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)], "size": {"diameter": 32}, "start": hub}),
+    );
+    assert_eq!(f.len(), 2, "elbow + transition");
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": b[0], "insulation": {"thickness": 20}}),
+    );
+    for x in &f {
+        assert_eq!(
+            length_param(&s, *x, mep::keys::INSULATION_THICKNESS),
+            Some(20.0),
+            "{:?}",
+            part(&s, *x)
+        );
+    }
+    // Duct lining reaches the duct elbow.
+    let o = run(
+        &mut s,
+        "create_duct",
+        json!({"level": l, "points": [p(0.0, 10_000.0, 3000.0), p(4000.0, 10_000.0, 3000.0), p(4000.0, 14_000.0, 3000.0)]}),
+    );
+    let (dc, df) = (ids(&o.output["curves"]), ids(&o.output["fittings"]));
+    run(
+        &mut s,
+        "set_duct",
+        json!({"id": dc[1], "lining": {"thickness": 25}}),
+    );
+    assert_eq!(
+        length_param(&s, df[0], mep::keys::LINING_THICKNESS),
+        Some(25.0)
+    );
+    assert_eq!(
+        length_param(&s, df[0], mep::keys::INSULATION_THICKNESS),
+        None
+    );
+}
