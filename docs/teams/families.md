@@ -46,6 +46,8 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 
 - M7-7.12.31: a form's `material` names a parameter, but `validate` does not check the name and neither regeneration nor the renderer reads it, so a typo or a missing material parameter passes every geometry test. The tables test checks that each form names an `element_ref` parameter; do the same for each new generator.
 
+- M7-7.12.31: on the director's Windows machine cargo lives in `%USERPROFILE%\.cargoin`, which is not on PATH, and `python3` is a Store alias that does not run. The families agent took the toolchain as missing and handed off untested. Prepend `$HOME/.cargo/bin` to PATH (Bash) and point `python3` at `python` (a one-line shim; `scripts/ferro-check` calls `python3`) before concluding a tool is absent.
+
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.
 - [interop](interop.md): `.ffa`, the Revit family operation, IFC type objects.
