@@ -17,9 +17,9 @@ against the wall behind a bed like the others, and its Offset hangs it
 on the wall. Height is the top of the tallest part (headboard, posts,
 guard rail), the mattress top for a divan. Coarse is one box, medium the
 main parts (frame, mattress, headboard, decks, posts, ladder), fine the
-small ones (pillows, cushions, guard rails, slats, rungs, drawer fronts);
-a medium part that fine splits shows at medium only. Parts stand 1 mm
-apart. Material is the wooden frame, Frame material the ladders and legs,
+small ones (pillows, cushions, guard rails, slats, spindles, rungs,
+drawer fronts); a medium part that fine splits shows at medium only.
+Parts stand 1 mm apart. Material is the wooden frame, Frame material the ladders and legs,
 Fabric material the mattresses, pillows and upholstery. Types are common
 nominal mattress sizes in mm, named Width × Depth (Width × Depth × Height
 for the headboard), not checked against a standard.
@@ -197,20 +197,36 @@ def crib():
 
 
 def toddler_bed():
-    forms = [
-        outline(),
-        box("headboard", L, R, 0.0, "30mm", 0.0, H, MEDIUM_FINE, MAT),
-        box("footboard", L, R, f"{D} - 30mm", D, 0.0, f"{H} - 150mm", MEDIUM_FINE, MAT),
-        box("rail_left", L, f"{L} + 30mm", "31mm", f"{D} - 31mm", "100mm", "250mm", MEDIUM_FINE, MAT),
-        box("rail_right", f"{R} - 30mm", R, "31mm", f"{D} - 31mm", "100mm", "250mm", MEDIUM_FINE, MAT),
-        box("deck", f"{L} + 31mm", f"{R} - 31mm", "31mm", f"{D} - 31mm", "100mm", "130mm", MEDIUM_FINE, MAT),
-        box("mattress", f"{L} + 35mm", f"{R} - 35mm", "35mm", f"{D} - 35mm", "131mm", "251mm", MEDIUM_FINE,
+    """Corner posts (the foot pair lower), panels between them, side rails
+    and a deck; fine adds a pillow and a short spindle guard rail on each
+    side, from the head post along the side rail."""
+    foot = f"{H} / 2 + 50mm"
+    xi0, xi1 = f"{L} + 41mm", f"{R} - 41mm"
+    forms = [outline()]
+    for n, (x0, y0, top) in enumerate([(L, 0.0, H), (f"{R} - 40mm", 0.0, H), (L, f"{D} - 40mm", foot),
+                                       (f"{R} - 40mm", f"{D} - 40mm", foot)]):
+        x1 = "-Width / 2 + 40mm" if x0 == L else R
+        y1 = "40mm" if y0 == 0.0 else D
+        forms.append(box(f"post_{n + 1}", x0, x1, y0, y1, 0.0, top, MEDIUM_FINE, MAT))
+    forms += [
+        box("headboard", xi0, xi1, "5mm", "35mm", "150mm", f"{H} - 30mm", MEDIUM_FINE, MAT),
+        box("footboard", xi0, xi1, f"{D} - 35mm", f"{D} - 5mm", "150mm", f"{foot} - 30mm", MEDIUM_FINE, MAT),
+        box("deck", xi0, xi1, "41mm", f"{D} - 41mm", "100mm", "130mm", MEDIUM_FINE, MAT),
+        box("mattress", f"{L} + 45mm", f"{R} - 45mm", "45mm", f"{D} - 45mm", "131mm", "251mm", MEDIUM_FINE,
             FABRIC),
-        box("guard_left", f"{L} + 2mm", f"{L} + 28mm", "31mm", f"{D} / 2", "300mm", f"{H} - 50mm", FINE, MAT),
-        box("guard_right", f"{R} - 28mm", f"{R} - 2mm", "31mm", f"{D} / 2", "300mm", f"{H} - 50mm", FINE,
-            MAT),
         box("pillow", "-150mm", "150mm", "60mm", "360mm", "252mm", "352mm", FINE, FABRIC),
     ]
+    spindles = 4
+    span = f"(Depth / 2 - 41mm) / {spindles}"
+    for side, (x0, x1) in (("left", (f"{L} + 5mm", f"{L} + 35mm")), ("right", (f"{R} - 35mm", f"{R} - 5mm"))):
+        forms += [
+            box(f"rail_{side}", x0, x1, "41mm", f"{D} - 41mm", "100mm", "250mm", MEDIUM_FINE, MAT),
+            box(f"guard_{side}", x0, x1, "41mm", f"{D} / 2", f"{H} - 130mm", f"{H} - 100mm", FINE, MAT),
+        ]
+        for k in range(spindles):
+            c = f"41mm + {k + 0.5} * {span}"
+            forms.append(box(f"spindle_{side}_{k + 1}", f"{x0} + 5mm", f"{x1} - 5mm", f"{c} - 10mm",
+                             f"{c} + 10mm", "251mm", f"{H} - 131mm", FINE, MAT))
     return bed_package("toddler_bed", "Toddler Bed", ((560, 900), (1100, 1700), (500, 800)), (700, 1400, 600),
                        forms, [(600, 1200, 600), (700, 1400, 600), (800, 1600, 600)])
 
