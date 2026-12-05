@@ -77,7 +77,9 @@ Out-of-range, too-small, too-tall and overlapping openings use the
 straight-wall codes; `ferro.opening.curved_host` is reported only where the
 cut cannot follow the curve (radius of curvature in the opening's range
 below the offset of the wall face on the inside of the bend, half the wall
-thickness on a centred wall), and that opening is not cut.
+thickness on a centred wall), and that opening is not cut. A closed wall's
+seam is the curve start: an opening across it is refused
+(`ferro.opening.outside_host`).
 
 Wave A (ADR 0015 §5) adds the envelope:
 - A floor may carry a `Slope` `{edge, angle}` (Revit slope arrow): outline

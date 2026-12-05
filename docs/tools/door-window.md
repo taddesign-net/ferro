@@ -42,6 +42,8 @@ The opening(s) previewed while moving; the first of an array is shown.
 - Straight, arc and NURBS walls host openings (position = station along the
   curve; ADR 0001 am. 1). `ferro.opening.curved_host` only where the curve is
   too tight for the cut (it bends inside the wall face); that opening is not cut.
+- A closed (circular) wall's seam is its curve start: an opening across it
+  fails with `ferro.opening.outside_host`.
 - Do not invent a family format in the tool: M5-25 / M7-7.3 own it (ADR).
 
 ## Lessons

@@ -36,9 +36,9 @@ fn facet_params(c: &Curve) -> Vec<f64> {
     }
 }
 
-/// `true` when the wall faces between stations `a` and `b` fold: on the
-/// inside of a bend a face lies at least the radius of curvature away from
-/// the location curve (ADR 0001 am. 1 §5), so the cut cannot follow it.
+/// `true` when the wall faces between stations `a` and `b` fold (ADR 0001
+/// am. 1 §5): on the inside of a bend a face lies at least the radius of
+/// curvature, less `VERTEX_TOL`, from the location curve.
 pub(super) fn too_tight(lay: &WallLayout, a: f64, b: f64) -> bool {
     if lay.frame().is_some() {
         return false;
@@ -46,11 +46,19 @@ pub(super) fn too_tight(lay: &WallLayout, a: f64, b: f64) -> bool {
     let (Some(ta), Some(tb)) = (lay.param_at(a), lay.param_at(b)) else {
         return true;
     };
-    let mut ts: Vec<f64> = facet_params(&lay.curve)
+    // Eight samples in every facet interval, so a short sharp bend cannot
+    // slip between facet points.
+    let mut knots: Vec<f64> = facet_params(&lay.curve)
         .into_iter()
         .filter(|t| *t > ta && *t < tb)
         .collect();
-    ts.extend([ta, tb, 0.5 * (ta + tb)]);
+    knots.insert(0, ta);
+    knots.push(tb);
+    let ts: Vec<f64> = knots
+        .windows(2)
+        .flat_map(|w| (0..8).map(move |i| w[0] + (w[1] - w[0]) * i as f64 / 8.0))
+        .chain([tb])
+        .collect();
     ts.iter().any(|&t| {
         let d = lay.curve.derivatives_at(t, 2);
         let (Some(d1), Some(d2)) = (d.first(), d.get(1)) else {
@@ -62,9 +70,13 @@ pub(super) fn too_tight(lay: &WallLayout, a: f64, b: f64) -> bool {
         }
         // Signed plan curvature, positive turning left (towards +offsets).
         let k = (d1.x * d2.y - d1.y * d2.x) / (speed * speed * speed);
+        if k.abs() < f64::MIN_POSITIVE {
+            return false;
+        }
+        let r = 1.0 / k.abs();
         [lay.ext, lay.int]
             .iter()
-            .any(|off| off * k >= 1.0 - tol::PARAM_TOL)
+            .any(|off| off * k > 0.0 && off.abs() >= r - tol::VERTEX_TOL)
     })
 }
 
@@ -346,13 +358,11 @@ mod tests {
         let len = std::f64::consts::PI * r;
         let (a, b) = (len * 0.4, len * 0.6);
         assert!(too_tight(&layout(r, false, 100.0, -100.0, 0.0), a, b));
-        assert!(too_tight(
-            &layout(r, false, 100.0 + 1e-3, -100.0, 0.0),
-            a,
-            b
-        ));
+        // The edge: the inside face within VERTEX_TOL of the radius.
+        let edge = r - tol::VERTEX_TOL;
+        assert!(too_tight(&layout(r, false, edge + 1e-4, -100.0, 0.0), a, b));
         assert!(!too_tight(
-            &layout(r, false, 100.0 - 1e-3, -100.0, 0.0),
+            &layout(r, false, edge - 1e-4, -100.0, 0.0),
             a,
             b
         ));

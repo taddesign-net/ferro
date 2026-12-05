@@ -457,6 +457,15 @@ impl Cut {
     }
 }
 
+/// The warning for an opening its curved wall cannot cut (not cut).
+fn curved_host(id: ElementId) -> GenIssue {
+    GenIssue::warning(
+        "ferro.opening.curved_host",
+        "the wall curves tighter than its inside face can follow: the opening is not cut",
+        id,
+    )
+}
+
 fn resolve_cuts(
     hosted: &[&Element],
     lay: &WallLayout,
@@ -515,14 +524,7 @@ fn resolve_cuts(
                 e.id,
             ));
         } else if super::curved_wall::too_tight(lay, c.a, c.b) {
-            issues.push(GenIssue::warning(
-                "ferro.opening.curved_host",
-                format!(
-                    "{}: its wall curves too tightly to cut (radius below half the thickness)",
-                    e.label()
-                ),
-                e.id,
-            ));
+            issues.push(curved_host(e.id));
         } else if c.zt > lay.height() - OPENING_MARGIN {
             issues.push(GenIssue::warning(
                 "ferro.opening.too_tall",
@@ -1220,13 +1222,23 @@ fn generate_full(
                 out.issues.append(&mut issues);
                 match plain {
                     Ok(body) if cuts.is_empty() => Ok(body),
-                    Ok(_) => super::curved_wall::curved_wall(lay, &cuts, *id).inspect(|_| {
-                        for c in &cuts {
-                            if let Some(ob) = opening_body(lay, c) {
-                                opening_geom.insert(c.id, ob);
+                    Ok(body) => match super::curved_wall::curved_wall(lay, &cuts, *id) {
+                        Ok(cut) => {
+                            for c in &cuts {
+                                if let Some(ob) = opening_body(lay, c) {
+                                    opening_geom.insert(c.id, ob);
+                                }
                             }
+                            Ok(cut)
                         }
-                    }),
+                        // Never lose the wall: keep it uncut, its openings warned.
+                        Err(_) => {
+                            for c in &cuts {
+                                out.issues.push(curved_host(c.id));
+                            }
+                            Ok(body)
+                        }
+                    },
                     Err(i) => Err(i),
                 }
             }
