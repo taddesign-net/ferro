@@ -278,7 +278,8 @@ def main():
             stale.append(name)
             continue
         doc["preview"] = url
-        path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+        path.write_bytes(text.encode("utf-8"))  # LF on every OS (.gitattributes)
         print(f"wrote {name} ({len(url)} bytes)")
     if stale:
         print("stale family previews (run scripts/gen_family_previews.py):")

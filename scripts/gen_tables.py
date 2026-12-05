@@ -19,7 +19,7 @@ medium only. Parts stand 1 mm apart (a family body is not unioned). Round
 parts are extrusions of four quarter arcs. Each form names a material
 parameter (`material`): Material (ferro.family.material) for tops and
 bodies, Frame material for legs and bases, Front, Handle and Glass material
-where a family has them. Types are common nominal sizes in mm named by size,
+where a family has them (Fabric material is the beds'). Types are common nominal sizes in mm named by size,
 not checked against a standard; Width, Depth (or Diameter) and Height have
 a min and max for flex all. Each family's uid is
 Uid::from_name("ferro.family.furniture.<name>"). Files are written in
@@ -40,14 +40,16 @@ VERSION = 1
 
 L, R, D, H = "-Width / 2", "Width / 2", "Depth", "Height"
 COARSE, MEDIUM, MEDIUM_FINE, FINE = ["coarse"], ["medium"], ["medium", "fine"], ["fine"]
-MAT, FRAME, FRONT, HANDLE, GLASS = (
-    "Material", "Frame material", "Front material", "Handle material", "Glass material")
+MAT, FRAME, FRONT, HANDLE, GLASS, FABRIC = (
+    "Material", "Frame material", "Front material", "Handle material", "Glass material",
+    "Fabric material")
 MATERIAL_KEYS = {
     MAT: "ferro.family.material",
     FRAME: "family.frame_material",
     FRONT: "family.front_material",
     HANDLE: "family.handle_material",
     GLASS: "family.glass_material",
+    FABRIC: "family.fabric_material",
 }
 K45 = "0.70710678"
 

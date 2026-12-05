@@ -1,0 +1,1354 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "db40d2d9-0f44-83af-bbd6-89b2bbefc293",
+    "name": "Crib",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 560.0,
+        "max": 800.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1200.0,
+        "min": 1100.0,
+        "max": 1500.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 900.0,
+        "min": 800.0,
+        "max": 1100.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Fabric material",
+        "key": "family.fabric_material",
+        "uid": "16f1ba55-1e25-8a3b-a087-be99c39e2d26",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "post_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "-Width / 2 + 40mm",
+            0.0
+          ],
+          [
+            "-Width / 2 + 40mm",
+            "40mm"
+          ],
+          [
+            "-Width / 2",
+            "40mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "post_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 40mm",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "40mm"
+          ],
+          [
+            "Width / 2 - 40mm",
+            "40mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "post_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "Depth - 40mm"
+          ],
+          [
+            "-Width / 2 + 40mm",
+            "Depth - 40mm"
+          ],
+          [
+            "-Width / 2 + 40mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "post_4",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 40mm",
+            "Depth - 40mm"
+          ],
+          [
+            "Width / 2",
+            "Depth - 40mm"
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 40mm",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "end_head",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 41mm",
+            "10mm"
+          ],
+          [
+            "Width / 2 - 41mm",
+            "10mm"
+          ],
+          [
+            "Width / 2 - 41mm",
+            "30mm"
+          ],
+          [
+            "-Width / 2 + 41mm",
+            "30mm"
+          ]
+        ],
+        "start": "150mm",
+        "end": "Height - 50mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "end_foot",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 41mm",
+            "Depth - 30mm"
+          ],
+          [
+            "Width / 2 - 41mm",
+            "Depth - 30mm"
+          ],
+          [
+            "Width / 2 - 41mm",
+            "Depth - 10mm"
+          ],
+          [
+            "-Width / 2 + 41mm",
+            "Depth - 10mm"
+          ]
+        ],
+        "start": "150mm",
+        "end": "Height - 50mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "base",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 41mm",
+            "41mm"
+          ],
+          [
+            "Width / 2 - 41mm",
+            "41mm"
+          ],
+          [
+            "Width / 2 - 41mm",
+            "Depth - 41mm"
+          ],
+          [
+            "-Width / 2 + 41mm",
+            "Depth - 41mm"
+          ]
+        ],
+        "start": "250mm",
+        "end": "270mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "mattress",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 45mm",
+            "45mm"
+          ],
+          [
+            "Width / 2 - 45mm",
+            "45mm"
+          ],
+          [
+            "Width / 2 - 45mm",
+            "Depth - 45mm"
+          ],
+          [
+            "-Width / 2 + 45mm",
+            "Depth - 45mm"
+          ]
+        ],
+        "start": "271mm",
+        "end": "371mm",
+        "material": "Fabric material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "side_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm",
+            "41mm"
+          ],
+          [
+            "-Width / 2 + 30mm",
+            "41mm"
+          ],
+          [
+            "-Width / 2 + 30mm",
+            "Depth - 41mm"
+          ],
+          [
+            "-Width / 2 + 10mm",
+            "Depth - 41mm"
+          ]
+        ],
+        "start": "150mm",
+        "end": "Height - 50mm",
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "rail_left_lower",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm",
+            "41mm"
+          ],
+          [
+            "-Width / 2 + 30mm",
+            "41mm"
+          ],
+          [
+            "-Width / 2 + 30mm",
+            "Depth - 41mm"
+          ],
+          [
+            "-Width / 2 + 10mm",
+            "Depth - 41mm"
+          ]
+        ],
+        "start": "150mm",
+        "end": "190mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "rail_left_upper",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm",
+            "41mm"
+          ],
+          [
+            "-Width / 2 + 30mm",
+            "41mm"
+          ],
+          [
+            "-Width / 2 + 30mm",
+            "Depth - 41mm"
+          ],
+          [
+            "-Width / 2 + 10mm",
+            "Depth - 41mm"
+          ]
+        ],
+        "start": "Height - 90mm",
+        "end": "Height - 50mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_left_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 0.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 0.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 0.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 0.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_left_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 1.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 1.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 1.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 1.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_left_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 2.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 2.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 2.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 2.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_left_4",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 3.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 3.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 3.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 3.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_left_5",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 4.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 4.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 4.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 4.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_left_6",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 5.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 5.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 5.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 5.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_left_7",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 6.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 6.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 6.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 6.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_left_8",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 7.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 7.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 7.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 7.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_left_9",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 8.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 8.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 8.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 8.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_left_10",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 9.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 9.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 9.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 9.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_left_11",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 10.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 10.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 10.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 10.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_left_12",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 11.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 11.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 11.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 11.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_left_13",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 12.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 12.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 12.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 12.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_left_14",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 13.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 13.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "-Width / 2 + 30mm - 2mm",
+            "41mm + 13.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "-Width / 2 + 10mm + 2mm",
+            "41mm + 13.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "side_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm",
+            "41mm"
+          ],
+          [
+            "Width / 2 - 10mm",
+            "41mm"
+          ],
+          [
+            "Width / 2 - 10mm",
+            "Depth - 41mm"
+          ],
+          [
+            "Width / 2 - 30mm",
+            "Depth - 41mm"
+          ]
+        ],
+        "start": "150mm",
+        "end": "Height - 50mm",
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "rail_right_lower",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm",
+            "41mm"
+          ],
+          [
+            "Width / 2 - 10mm",
+            "41mm"
+          ],
+          [
+            "Width / 2 - 10mm",
+            "Depth - 41mm"
+          ],
+          [
+            "Width / 2 - 30mm",
+            "Depth - 41mm"
+          ]
+        ],
+        "start": "150mm",
+        "end": "190mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "rail_right_upper",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm",
+            "41mm"
+          ],
+          [
+            "Width / 2 - 10mm",
+            "41mm"
+          ],
+          [
+            "Width / 2 - 10mm",
+            "Depth - 41mm"
+          ],
+          [
+            "Width / 2 - 30mm",
+            "Depth - 41mm"
+          ]
+        ],
+        "start": "Height - 90mm",
+        "end": "Height - 50mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_right_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 0.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 0.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 0.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 0.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_right_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 1.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 1.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 1.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 1.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_right_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 2.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 2.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 2.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 2.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_right_4",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 3.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 3.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 3.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 3.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_right_5",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 4.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 4.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 4.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 4.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_right_6",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 5.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 5.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 5.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 5.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_right_7",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 6.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 6.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 6.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 6.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_right_8",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 7.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 7.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 7.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 7.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_right_9",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 8.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 8.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 8.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 8.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_right_10",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 9.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 9.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 9.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 9.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_right_11",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 10.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 10.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 10.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 10.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_right_12",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 11.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 11.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 11.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 11.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_right_13",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 12.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 12.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 12.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 12.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "slat_right_14",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 13.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 13.5 * (Depth - 82mm) / 14 - 12mm"
+          ],
+          [
+            "Width / 2 - 10mm - 2mm",
+            "41mm + 13.5 * (Depth - 82mm) / 14 + 12mm"
+          ],
+          [
+            "Width / 2 - 30mm + 2mm",
+            "41mm + 13.5 * (Depth - 82mm) / 14 + 12mm"
+          ]
+        ],
+        "start": "191mm",
+        "end": "Height - 91mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "600 × 1200",
+      "values": {
+        "Depth": 1200.0,
+        "Height": 900.0,
+        "Width": 600.0
+      }
+    },
+    {
+      "name": "700 × 1300",
+      "values": {
+        "Depth": 1300.0,
+        "Height": 900.0,
+        "Width": 700.0
+      }
+    },
+    {
+      "name": "700 × 1400",
+      "values": {
+        "Depth": 1400.0,
+        "Height": 900.0,
+        "Width": 700.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFiElEQVR42u2dy42kMBBAJ7O5OQjfOSGRAlJLBMClM+gY5sipw+hYGBrjfxkw+IOxjVa7w2h3573CprDL9M9PaaWVVlpppZV2zYZ+0TAdv7niD2jspgONqM1TwFh/4XMW8JkUNNORsYA+XwHTADh+OwH+doHcBsJ59B+VIxcJHB6Pj/n3Pz4Y3l2CDP9cBHymIwMJqJXhm5GMAUTAzSVM8KMMj5fY94KAm0rQ4fnApwu4mQQD/PDNAcwCbiJhJfLttgBNQpsofCPCt8v5nQIUCankiyL8U4o8+56FgMQkGODbcwJMEkgyfRkpMDwWcM8IIBJ6aWD8/ul1DQWGyA9oedJzI4AcgoT5qsCL5EvBY4brXoAo4TP9esZ8nAYjT+LuVQCV8BdTgGnA+8L5F8AHxSgCTLe6JogANgrMXS24ABWePNZMt6Q2hAAO3yzigwqQ4R9L5HVcPwJkeHrdBROgwtO5vDACYPhggyAIz5Ic3wJg+CbUbdAQ+WEN150ACL6e7wBBBEDweAeuGwFw5PF0vg8hgMLT6UtsTHJ8CFDh8UgX0poQAkB4C9xzAmR4eq/pZ1zvAsj9HIC3wj0uQIXH7GsPAmbY37VZ+31JjisBMDx9CHYsgMBWyxSlGf4Yrr0Ac+Q/ngTMP0pHIwzBD8dx7QT0LLPn8PWc5HgVQP6ZxwgvWZzD3S+AT3TJIw7F9SqA/HUt8u153L0C9Mu+XpQEE9A4SHLsBbDpTPWZUsP1LkBan3eGuyEAjHwkAbU43RxUgDjam3G9C+il6SW/XYBXhai3ujquAG0dbvAkQLnVfWf1O6VQJpoAdfUFuxMwGPLL6XgvAjomIqoAfVn6vAA86vAVXc8RBLyF7hBVgHolHBdgfLIQcHUBHUnP4wrQFiOtH4awkl+SfLNa4NYEvFln6OMK0CTsFsCTHDXyZlz9DJUVVQC0LL0pAIy8vQB+po8rQBsYBVy69q+cUSJvh6ufqfxMiNgI+BiSJXqZNkKSo1eCnRVAz9AH5EgCtLX5geuAI/86hQsNiyi+AFFCP5e6P8HZhPO40JnXNQR82DwOFSDCryU5bs4IK9HxBHxm/GWzg9TnXeNCAsjYcxEBTwbeBRNA/q+LCXgHFHCpLhBDAF4m8jITULHIN3kKQKwuIDMBnTCNlqUAxJZqMhPQiXWAigB8fwH80AXc/DZYLZf9M08BSBnykFh4z8Dr+wp4KPFGyuzCRZ4GXQuojD0eKfjfr2sm4O8uAjCrU9AF8MVbssLUjPJUTNICOmOPb7TI0yW2RlhjxKkLwEqSo/d4fbNd46ZaPKaAypjkIKFUQt9sB1csJyhA6b9wj9c324EldEkJeLFp9Oe2ALGsYjAV6id2G9xOcoQyCqWQCivwM0MqAl67kxy4kkwp12a1rYkIQCtJDlbjzgUM6/AJCdiV5ICFVGvwCQioVno8NgrYE/lEBBxJchBUt2p8f8QlBfDCBv2Cf5iTHLiQagOL5gH4SgJ4qmqf5NjAzwzDibeMuBawluQ8zD3+90jkzVs+IgpAe3r8YEpyjsCf3hblVsDTKskxFFKF3QLtW8BKkjPC+1MCb4D3LcAiyWkjvCqJl8u7FWCd5MR7+QUvRu0dCkBKfel6kvMTr8l7huwlqAJcJzlBBZAftbaSoN8GxRrz80lOYAF8J2F/VoCzJCe4ADsJmoArJTnHBeyXoAqA5m6lstmrvQTNLGCfBKOAFOC3BWxLAAQMycDvE7BIGGAJpkGwSQGexrdne4I2HjkBCZAA9ZVaF2+sz+7Iw3UJqoDE4A8JkySIAjKA1yWIAjKBlyXQ/QKPNF9760KCICDHD0khr+BoNm6jRUARUAQUAUVAEVAEFAE3FvDIVwD/mKyfPFvmH5ZYWmmllVZaaddv/z3S8Dapc4EMAAAAAElFTkSuQmCC"
+}

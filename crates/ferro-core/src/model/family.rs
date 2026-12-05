@@ -2093,9 +2093,9 @@ pub const BUILTIN_DOORS_WINDOWS: [(&str, &str, &str); 7] = [
     ),
 ];
 
-/// The bundled furniture, tables and desks compiled in, as `(name, .ffa text)` of
+/// The bundled furniture, tables, desks and beds compiled in, as `(name, .ffa text)` of
 /// `library/standard/furniture/<name>.ffa`.
-pub const BUILTIN_FURNITURE: [(&str, &str); 25] = [
+pub const BUILTIN_FURNITURE: [(&str, &str); 35] = [
     (
         "bed",
         include_str!("../../../../library/standard/furniture/bed.ffa"),
@@ -2195,6 +2195,46 @@ pub const BUILTIN_FURNITURE: [(&str, &str); 25] = [
     (
         "display_table",
         include_str!("../../../../library/standard/furniture/display_table.ffa"),
+    ),
+    (
+        "platform_bed",
+        include_str!("../../../../library/standard/furniture/platform_bed.ffa"),
+    ),
+    (
+        "upholstered_bed",
+        include_str!("../../../../library/standard/furniture/upholstered_bed.ffa"),
+    ),
+    (
+        "bunk_bed",
+        include_str!("../../../../library/standard/furniture/bunk_bed.ffa"),
+    ),
+    (
+        "loft_bed",
+        include_str!("../../../../library/standard/furniture/loft_bed.ffa"),
+    ),
+    (
+        "crib",
+        include_str!("../../../../library/standard/furniture/crib.ffa"),
+    ),
+    (
+        "toddler_bed",
+        include_str!("../../../../library/standard/furniture/toddler_bed.ffa"),
+    ),
+    (
+        "daybed",
+        include_str!("../../../../library/standard/furniture/daybed.ffa"),
+    ),
+    (
+        "sofa_bed",
+        include_str!("../../../../library/standard/furniture/sofa_bed.ffa"),
+    ),
+    (
+        "headboard",
+        include_str!("../../../../library/standard/furniture/headboard.ffa"),
+    ),
+    (
+        "divan",
+        include_str!("../../../../library/standard/furniture/divan.ffa"),
     ),
 ];
 

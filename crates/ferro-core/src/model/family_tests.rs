@@ -689,6 +689,60 @@ fn bundled_cabinets_take_one_door_below_600_wide_and_two_from_600() {
     }
 }
 
+/// Asserts that each form of each named compiled-in furniture family names an
+/// `element_ref` parameter, and that each size in `keys` regenerates at its
+/// bounds (within tolerance) and is refused 1 mm outside them.
+fn assert_materials_and_size_bounds(names: &[&str], keys: &[&str]) {
+    for &name in names {
+        let text = BUILTIN_FURNITURE
+            .iter()
+            .find(|(n, _)| *n == name)
+            .unwrap_or_else(|| panic!("{name} is compiled in"))
+            .1;
+        let pkg = builtin(text).expect("family parses");
+        let def = &pkg.family;
+        assert!(pkg.types.len() >= 3, "{name}: a full catalog");
+        for f in &def.forms {
+            let m = f
+                .material
+                .as_deref()
+                .unwrap_or_else(|| panic!("{name} {}: no material", f.name));
+            let p = def
+                .parameter(m)
+                .unwrap_or_else(|| panic!("{name} {}: {m} is not a parameter", f.name));
+            assert_eq!(p.data_type, ParameterDataType::ElementRef, "{name} {m}");
+        }
+        for &key in keys {
+            let w = def
+                .parameter_by_key(key)
+                .unwrap_or_else(|| panic!("{name}: {key} parameter"));
+            let bound = |v: &Option<FamilyValue>| match v {
+                Some(FamilyValue::Number(n)) => *n,
+                _ => panic!("{name}: {key} bounds"),
+            };
+            let (lo, hi) = (bound(&w.min), bound(&w.max));
+            for (mm, ok) in [
+                (lo - tol::VERTEX_TOL / 2.0, true),
+                (hi + tol::VERTEX_TOL / 2.0, true),
+                (lo - 1.0, false),
+                (hi + 1.0, false),
+            ] {
+                let r = regenerate_family(def, &with_type(key, mm), DetailLevel::Fine, None);
+                match (ok, r) {
+                    (true, Ok(b)) => b
+                        .body
+                        .validate_solid()
+                        .unwrap_or_else(|e| panic!("{name} {key} {mm}: {e:?}")),
+                    (false, Err(e)) => {
+                        assert_eq!(e.code, codes::VALUE_OUT_OF_RANGE, "{name} {key} {mm}")
+                    }
+                    (ok, r) => panic!("{name} {key} {mm}: expected ok = {ok}, got {r:?}"),
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn bundled_tables_name_a_material_parameter_per_form_and_refuse_sizes_out_of_range() {
     let tables = [
@@ -712,53 +766,29 @@ fn bundled_tables_name_a_material_parameter_per_form_and_refuse_sizes_out_of_ran
         "changing_table",
         "display_table",
     ];
-    for name in tables {
-        let text = BUILTIN_FURNITURE
-            .iter()
-            .find(|(n, _)| *n == name)
-            .unwrap_or_else(|| panic!("{name} is compiled in"))
-            .1;
-        let pkg = builtin(text).expect("table parses");
-        let def = &pkg.family;
-        assert!(pkg.types.len() >= 3, "{name}: a full catalog");
-        for f in &def.forms {
-            let m = f
-                .material
-                .as_deref()
-                .unwrap_or_else(|| panic!("{name} {}: no material", f.name));
-            let p = def
-                .parameter(m)
-                .unwrap_or_else(|| panic!("{name} {}: {m} is not a parameter", f.name));
-            assert_eq!(p.data_type, ParameterDataType::ElementRef, "{name} {m}");
-        }
-        let w = def
-            .parameter_by_key("ferro.family.width")
-            .expect("width parameter");
-        let bound = |v: &Option<FamilyValue>| match v {
-            Some(FamilyValue::Number(n)) => *n,
-            _ => panic!("{name}: width bounds"),
-        };
-        let (lo, hi) = (bound(&w.min), bound(&w.max));
-        for (mm, ok) in [
-            (lo - tol::VERTEX_TOL / 2.0, true),
-            (hi + tol::VERTEX_TOL / 2.0, true),
-            (lo - 1.0, false),
-            (hi + 1.0, false),
-        ] {
-            let r = regenerate_family(
-                def,
-                &with_type("ferro.family.width", mm),
-                DetailLevel::Fine,
-                None,
-            );
-            match (ok, r) {
-                (true, Ok(b)) => b
-                    .body
-                    .validate_solid()
-                    .unwrap_or_else(|e| panic!("{name} {mm}: {e:?}")),
-                (false, Err(e)) => assert_eq!(e.code, codes::VALUE_OUT_OF_RANGE, "{name} {mm}"),
-                (ok, r) => panic!("{name} width {mm}: expected ok = {ok}, got {r:?}"),
-            }
-        }
-    }
+    assert_materials_and_size_bounds(&tables, &["ferro.family.width"]);
+}
+
+#[test]
+fn bundled_beds_name_a_material_parameter_per_form_and_refuse_sizes_out_of_range() {
+    let beds = [
+        "platform_bed",
+        "upholstered_bed",
+        "bunk_bed",
+        "loft_bed",
+        "crib",
+        "toddler_bed",
+        "daybed",
+        "sofa_bed",
+        "headboard",
+        "divan",
+    ];
+    assert_materials_and_size_bounds(
+        &beds,
+        &[
+            "ferro.family.width",
+            "ferro.family.depth",
+            "ferro.family.height",
+        ],
+    );
 }

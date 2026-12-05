@@ -48,6 +48,9 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 
 - M7-7.12.31: on the director's Windows machine cargo lives in `%USERPROFILE%\.cargoin`, which is not on PATH, and `python3` is a Store alias that does not run. The families agent took the toolchain as missing and handed off untested. Prepend `$HOME/.cargo/bin` to PATH (Bash) and point `python3` at `python` (a one-line shim; `scripts/ferro-check` calls `python3`) before concluding a tool is absent.
 
+- M7-7.12.32: `scripts/gen_family_previews.py` wrote each family with `write_text`, so on Windows every file it touched became CRLF. `--check` of the generators reads with universal newlines and passed, `git add` normalised the commit, but the working copy that `include_str!` compiles and ferro-io's byte-for-byte round trip read was CRLF. It now writes LF bytes, like the generators; any script that writes under `library/` writes bytes (or `newline="
+"`), never `write_text`.
+
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.
 - [interop](interop.md): `.ffa`, the Revit family operation, IFC type objects.
@@ -74,6 +77,7 @@ python3 scripts/gen_doors_windows.py --check      # bundled doors and windows ar
 python3 scripts/gen_furniture.py --check          # bundled furniture is current
 python3 scripts/gen_casework.py --check           # bundled casework is current
 python3 -I scripts/gen_tables.py --check          # bundled tables and desks are current
+python3 -I scripts/gen_beds.py --check            # bundled beds and sleepers are current
 cargo test -p ferro-cli --test corpus             # after any bundled family geometry change
 scripts/ferro-check                               # FULL, not --quick, before handing off any bundled-content change
 python3 -I scripts/library_index.py --check   # after any change under library/
