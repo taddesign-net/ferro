@@ -99,6 +99,10 @@ fn work_plane_host_to_mm(host: &mut Value) -> Result<(), String> {
     Ok(())
 }
 
+/// The `level` argument of the `set_*` tools of level-hosted elements.
+fn set_level() -> Value {
+    id("Move to this level (Revit Base Constraint); offsets are kept, so the element moves by the difference in elevation. Fails with ferro.model.not_a_level, or ferro.model.level_from_host for an element that takes its level from its host (a hosted railing, a wall foundation)")
+}
 fn id(desc: &str) -> Value {
     json!({"type": "integer", "description": desc})
 }
@@ -314,10 +318,10 @@ pub fn list() -> Vec<Value> {
             json!({"wall": id("Host wall id"), "kind": {"type":"string","enum":["door","window"]}, "position": length(), "width": length(), "height": length(), "sill": length(), "name": {"type":"string"}}), &["wall", "kind", "position"]),
         tool("set_opening", "Change a door or window: position along the wall, width, height, sill. Omitted fields keep their value.",
             json!({"opening": id("Door or window id"), "position": length(), "width": length(), "height": length(), "sill": length()}), &["opening"]),
-        tool("set_wall", "Change a wall: start + end (+ mid for a curved wall), base_offset, height (fixed top) or top_level (+ top_offset), location_line, join_start / join_end. Walls whose ends meet join automatically (L mitre, T); join_start / join_end = \"disallow\" keeps that end square and unjoined (Revit Disallow Join), \"auto\" allows it again. Omitted fields keep their value.",
-            json!({"wall": id("Wall id"), "start": point("Start"), "end": point("End"), "mid": point("Point on the arc (curved walls)"), "base_offset": length(), "height": length(), "top_level": id("Level the top attaches to"), "top_offset": length(), "location_line": {"type":"string","enum":["wall_centerline","core_centerline","finish_exterior","finish_interior"]}, "join_start": {"type":"string","enum":["auto","disallow"],"description":"Join state at the start"}, "join_end": {"type":"string","enum":["auto","disallow"],"description":"Join state at the end"}}), &["wall"]),
-        tool("set_floor", "Change a floor's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value.",
-            json!({"floor": id("Floor id"), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["floor"]),
+        tool("set_wall", "Change a wall: start + end (+ mid for a curved wall), base_offset, height (fixed top) or top_level (+ top_offset), location_line, join_start / join_end. Walls whose ends meet join automatically (L mitre, T); join_start / join_end = \"disallow\" keeps that end square and unjoined (Revit Disallow Join), \"auto\" allows it again. Omitted fields keep their value. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
+            json!({"wall": id("Wall id"), "level": crate::set_level(), "start": point("Start"), "end": point("End"), "mid": point("Point on the arc (curved walls)"), "base_offset": length(), "height": length(), "top_level": id("Level the top attaches to"), "top_offset": length(), "location_line": {"type":"string","enum":["wall_centerline","core_centerline","finish_exterior","finish_interior"]}, "join_start": {"type":"string","enum":["auto","disallow"],"description":"Join state at the start"}, "join_end": {"type":"string","enum":["auto","disallow"],"description":"Join state at the end"}}), &["wall"]),
+        tool("set_floor", "Change a floor's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
+            json!({"floor": id("Floor id"), "level": crate::set_level(), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["floor"]),
         // SketchUp-style Form editing.
         tool("imprint_face", "Draw on a face of a Form (lines or a closed shape on the face plane): the face splits, like drawing on a face in SketchUp. Give exactly one of `points` (a polyline, `closed` closes it) or `curves` (lines and arcs end to end; each arc stays one curve edge, smooth when pulled). Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole), and curve_edges. Fails with ferro.model.invalid_curve_input (a curve not {start, end, mid?}), ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve, ferro.geom.not_planar (a point or curve off the face's plane) or ferro.geom.degenerate (the line or curve does not split the face).",
             json!({"element": id("Form id"), "face": id("Face id"), "points": {"type":"array","items": point("Point on the face"), "minItems": 2}, "closed": {"type":"boolean","description":"points: close the polyline back to the first point"}, "curves": model_curve::curves_prop(), "segments": {"type":"integer","minimum":3,"maximum":360,"description":"Facets per full turn for arcs in curves"}}), &["element", "face"]),
@@ -439,8 +443,8 @@ pub fn list() -> Vec<Value> {
             json!({"points": {"type":"array","items": point("Footprint vertex (z ignored)"), "minItems": 3}, "edges": envelope::roof_edges(), "slope": envelope::slope(), "overhang": length(), "cut_off": length(),
                    "profile": {"type":"array","items": point("Profile point [x, y, z]"), "minItems": 2}, "extrusion_start": length(), "extrusion_end": length(),
                    "level": id("Base level id"), "base_offset": length(), "roof_type": id("Optional roof type id"), "name": {"type":"string"}}), &[]),
-        tool("set_roof", "Change a roof; omitted fields keep their value. points replaces the footprint (edge settings kept when the count matches, else every edge slopes); edges replaces the edge settings (e.g. [{}, {\"defines_slope\": false}, {}, {\"defines_slope\": false}] turns a hip into a gable); slope sets every slope-defining edge; overhang sets every edge; cut_off null removes the cut-off. profile, extrusion_start, extrusion_end edit a roof by extrusion. Returns {element}.",
-            json!({"roof": id("Roof id"), "points": {"type":"array","items": point("Footprint vertex"), "minItems": 3}, "edges": envelope::roof_edges(), "slope": envelope::slope(), "overhang": length(), "cut_off": {"type":["number","string","null"],"description":"Length, or null to remove"},
+        tool("set_roof", "Change a roof; omitted fields keep their value. points replaces the footprint (edge settings kept when the count matches, else every edge slopes); edges replaces the edge settings (e.g. [{}, {\"defines_slope\": false}, {}, {\"defines_slope\": false}] turns a hip into a gable); slope sets every slope-defining edge; overhang sets every edge; cut_off null removes the cut-off. profile, extrusion_start, extrusion_end edit a roof by extrusion. Returns {element}. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
+            json!({"roof": id("Roof id"), "level": crate::set_level(), "points": {"type":"array","items": point("Footprint vertex"), "minItems": 3}, "edges": envelope::roof_edges(), "slope": envelope::slope(), "overhang": length(), "cut_off": {"type":["number","string","null"],"description":"Length, or null to remove"},
                    "profile": {"type":"array","items": point("Profile point [x, y, z]"), "minItems": 2}, "extrusion_start": length(), "extrusion_end": length(), "base_offset": length()}), &["roof"]),
         tool("create_ceiling_type", "Create a ceiling type: one layer of `thickness` (+ optional material id) or `layers` listed from top to bottom. Returns {element}.",
             json!({"name": {"type":"string"}, "thickness": length(), "material": id("Optional material id"), "layers": layers()}), &["name"]),
@@ -448,8 +452,8 @@ pub fn list() -> Vec<Value> {
             json!({"ceiling_type": id("Ceiling type id"), "name": {"type":"string"}, "thickness": length(), "material": id("Optional material id (with thickness)"), "layers": layers()}), &["ceiling_type"]),
         tool("create_ceiling", "Create a ceiling from a plan outline (points [x, y], e.g. a room's inner wall faces), optional holes. Its underside sits at level elevation + offset (default 2700 mm) and it extends up by the type thickness (default type \"Generic - 25mm\"); slope tilts it from one outline edge. Fails with ferro.ceiling.open_outline, ferro.ceiling.slope_edge. Returns {element}.",
             json!({"points": {"type":"array","items": point("Vertex (z ignored)"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "level": id("Level id"), "offset": length(), "slope": envelope::edge_slope(), "ceiling_type": id("Optional ceiling type id"), "name": {"type":"string"}}), &["points"]),
-        tool("set_ceiling", "Change a ceiling's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value. Returns {element}.",
-            json!({"ceiling": id("Ceiling id"), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["ceiling"]),
+        tool("set_ceiling", "Change a ceiling's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value. Returns {element}. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
+            json!({"ceiling": id("Ceiling id"), "level": crate::set_level(), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["ceiling"]),
         // Circulation and rooms (ADR 0015 §5).
         tool("create_stair_type", "Create a stair type (Revit stair type): code limits max_riser (default 180 mm) and min_tread (250 mm) that make a stair warn ferro.stair.too_steep, target tread_depth (280 mm) for laying out runs, run_thickness (waist, 150 mm), landing_thickness (200 mm), optional stringers (stringer_width + stringer_depth together). Returns {element}.",
             json!({"name": {"type":"string"}, "max_riser": length(), "min_tread": length(), "tread_depth": length(), "run_thickness": length(), "landing_thickness": length(), "stringer_width": length(), "stringer_depth": length(), "material": id("Material id")}), &["name"]),
@@ -459,8 +463,8 @@ pub fn list() -> Vec<Value> {
             json!({"runs": {"type":"array","minItems":1,"items":{"type":"object","properties":{"start": point("Run start"), "end": point("Run end"), "mid": point("A point on a spiral run"), "width": length(), "location_line": {"type":"string","enum":["center","left","right"]}},"required":["start","end"]}},
                    "landings": {"type":"array","items":{"type":"object","properties":{"type":{"type":"string","enum":["auto","outline"]},"outline":{"type":"array","items": point("Landing corner")}},"required":["type"]}},
                    "level": id("Base level id"), "base_offset": length(), "height": length(), "top_level": id("Top level id"), "top_offset": length(), "riser_count": {"type":"integer","minimum":0}, "stair_type": id("Stair type id"), "name": {"type":"string"}}), &["runs"]),
-        tool("set_stair", "Change a stair; omitted fields keep their value. runs replaces every run (landings every landing); run + run_width changes the width of one run (0 = first). riser_count 0 derives the count again. height makes the top unconnected; top_level attaches it. Railings on the stair follow it. Returns as create_stair.",
-            json!({"stair": id("Stair id"), "runs": {"type":"array","items":{"type":"object","properties":{"start": point("Run start"), "end": point("Run end"), "mid": point("A point on a spiral run"), "width": length(), "location_line": {"type":"string","enum":["center","left","right"]}},"required":["start","end"]}},
+        tool("set_stair", "Change a stair; omitted fields keep their value. runs replaces every run (landings every landing); run + run_width changes the width of one run (0 = first). riser_count 0 derives the count again. height makes the top unconnected; top_level attaches it. Railings on the stair follow it. Returns as create_stair. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
+            json!({"stair": id("Stair id"), "level": crate::set_level(), "runs": {"type":"array","items":{"type":"object","properties":{"start": point("Run start"), "end": point("Run end"), "mid": point("A point on a spiral run"), "width": length(), "location_line": {"type":"string","enum":["center","left","right"]}},"required":["start","end"]}},
                    "landings": {"type":"array","items":{"type":"object"}}, "run": {"type":"integer","minimum":0}, "run_width": length(), "base_offset": length(), "height": length(), "top_level": id("Top level id"), "top_offset": length(), "riser_count": {"type":"integer","minimum":0}}), &["stair"]),
         tool("create_railing_type", "Create a railing type: height of the top rail's top above the rail line it follows (default 1000 mm), top_rail_diameter (50 mm), square baluster_width (20 mm) and baluster_spacing between centres (120 mm). Returns {element}.",
             json!({"name": {"type":"string"}, "height": length(), "top_rail_diameter": length(), "baluster_width": length(), "baluster_spacing": length(), "material": id("Material id")}), &["name"]),
@@ -468,12 +472,12 @@ pub fn list() -> Vec<Value> {
             json!({"railing_type": id("Railing type id"), "name": {"type":"string"}, "height": length(), "top_rail_diameter": length(), "baluster_width": length(), "baluster_spacing": length(), "material": id("Material id")}), &["railing_type"]),
         tool("create_railing", "Create a railing (top rail and balusters): along points (z relative to the level; closed closes the loop), or on a host: a stair (along its runs and landings) or a floor (around its edge), on side left / right (looking up the stair), offset in from the host's edge (default 50 mm). A hosted railing follows its host and is deleted with it. Returns {element}. Fails with ferro.railing.too_short or ferro.railing.no_host.",
             json!({"points": {"type":"array","items": point("Rail point")}, "closed": {"type":"boolean"}, "host": id("Stair or floor id"), "side": {"type":"string","enum":["left","right"]}, "offset": length(), "level": id("Level id"), "railing_type": id("Railing type id"), "name": {"type":"string"}}), &[]),
-        tool("set_railing", "Change a railing; omitted fields keep their value. points gives it its own rail (detached from any host); host puts it on a stair or floor. side and offset place a hosted railing.",
-            json!({"railing": id("Railing id"), "points": {"type":"array","items": point("Rail point")}, "closed": {"type":"boolean"}, "host": id("Stair or floor id"), "side": {"type":"string","enum":["left","right"]}, "offset": length()}), &["railing"]),
+        tool("set_railing", "Change a railing; omitted fields keep their value. points gives it its own rail (detached from any host); host puts it on a stair or floor. side and offset place a hosted railing. `level` moves it to another level with its offsets kept (Revit Base Constraint); a railing on a stair or floor takes its level from its host (ferro.model.level_from_host).",
+            json!({"railing": id("Railing id"), "level": crate::set_level(), "points": {"type":"array","items": point("Rail point")}, "closed": {"type":"boolean"}, "host": id("Stair or floor id"), "side": {"type":"string","enum":["left","right"]}, "offset": length()}), &["railing"]),
         tool("create_room", "Place a room at a point (z ignored) on a level (Revit Room): its boundary comes from the room-bounding walls, columns and room separation lines around the point (parameter ferro.element.room_bounding turns an element off) and follows them; area and volume are computed. Upper limit: top_level + top_offset, else height (default 3 m). A point in no closed region still makes the room, with the warning ferro.room.not_enclosed; a second room in a region warns ferro.room.redundant. Returns {element, enclosed, area_mm2, bounded_by}.",
             json!({"point": point("Placement point"), "level": id("Level id"), "base_offset": length(), "height": length(), "top_level": id("Upper limit level id"), "top_offset": length(), "name": {"type":"string","description":"Default Room"}, "number": {"type":"string","description":"Default: next number"}}), &["point"]),
-        tool("set_room", "Change a room; omitted fields keep their value: point (may put it in another region), base_offset, upper limit (height or top_level + top_offset), number. Rename with set_name.",
-            json!({"room": id("Room id"), "point": point("Placement point"), "base_offset": length(), "height": length(), "top_level": id("Upper limit level id"), "top_offset": length(), "number": {"type":"string"}}), &["room"]),
+        tool("set_room", "Change a room; omitted fields keep their value: point (may put it in another region), base_offset, upper limit (height or top_level + top_offset), number. Rename with set_name. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
+            json!({"room": id("Room id"), "level": crate::set_level(), "point": point("Placement point"), "base_offset": length(), "height": length(), "top_level": id("Upper limit level id"), "top_offset": length(), "number": {"type":"string"}}), &["room"]),
         tool("create_room_separation_lines", "Draw room separation lines through points on a level (Revit Room Separator): one element per segment; closed adds the closing line. They split and close rooms like walls. Returns {elements}.",
             json!({"points": {"type":"array","items": point("Point"), "minItems": 2}, "closed": {"type":"boolean"}, "level": id("Level id")}), &["points"]),
         annotation::create_text_note(),
@@ -2875,6 +2879,54 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             e["failures"][0]["code"], "ferro.work_plane.degenerate",
+            "{e}"
+        );
+    }
+
+    /// `level` on a `set_*` tool moves the element to that level; a wall
+    /// foundation refuses it (its level comes from the wall).
+    #[test]
+    fn set_tools_take_level() {
+        let mut s = session();
+        let l1 = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        )["result"]["element"]
+            .clone();
+        let l2 = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L2", "elevation": "3m"}),
+        )["result"]["element"]
+            .clone();
+        let w = ok(
+            &mut s,
+            "create_wall",
+            json!({"start": [0, 0], "end": ["5m", 0], "level": l1, "height": "2.5m"}),
+        )["result"]["element"]
+            .clone();
+        ok(&mut s, "set_wall", json!({"wall": w, "level": l2}));
+        assert_eq!(
+            ok(&mut s, "get_element", json!({"element": w}))["level"],
+            l2
+        );
+        let f = ok(
+            &mut s,
+            "create_foundation",
+            json!({"kind": "wall", "wall": w}),
+        )["result"]["element"]
+            .clone();
+        let e = call(
+            &mut s,
+            &ExecContext::user(),
+            "set_foundation",
+            &json!({"foundation": f, "level": l1}),
+        )
+        .expect("handled")
+        .unwrap_err();
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.level_from_host",
             "{e}"
         );
     }

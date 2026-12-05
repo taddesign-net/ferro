@@ -1560,6 +1560,7 @@ def set_wall(
     in_design_option: Optional[Any] = None,
     join_end: Optional[Literal["auto", "disallow"]] = None,
     join_start: Optional[Literal["auto", "disallow"]] = None,
+    level: Optional[int] = None,
     location_line: Optional[Literal["wall_centerline", "core_centerline", "finish_exterior", "finish_interior"]] = None,
     mid: Optional[Point] = None,
     start: Optional[Point] = None,
@@ -1570,7 +1571,8 @@ def set_wall(
     top) or top_level (+ top_offset), location_line, join_start / join_end. Walls whose
     ends meet join automatically (L mitre, T); join_start / join_end = "disallow" keeps
     that end square and unjoined (Revit Disallow Join), "auto" allows it again. Omitted
-    fields keep their value.
+    fields keep their value. `level` moves it to another level with its offsets kept
+    (Revit Base Constraint).
 
     Args:
         wall: Wall id.
@@ -1586,6 +1588,11 @@ def set_wall(
             model. Optional.
         join_end: Join state at the end. One of: auto, disallow. Optional.
         join_start: Join state at the start. One of: auto, disallow. Optional.
+        level: Move to this level (Revit Base Constraint); offsets are kept, so the
+            element moves by the difference in elevation. Fails with
+            ferro.model.not_a_level, or ferro.model.level_from_host for an element that
+            takes its level from its host (a hosted railing, a wall foundation).
+            Optional.
         location_line: One of: wall_centerline, core_centerline, finish_exterior,
             finish_interior. Optional.
         mid: Point on the arc (curved walls). Point [x, y] or [x, y, z] in millimetres
@@ -1612,6 +1619,8 @@ def set_wall(
         args["join_end"] = join_end
     if join_start is not None:
         args["join_start"] = join_start
+    if level is not None:
+        args["level"] = level
     if location_line is not None:
         args["location_line"] = location_line
     if mid is not None:
@@ -1630,12 +1639,14 @@ def set_floor(
     floor: ElementId,
     holes: Optional[Sequence[Sequence[Point]]] = None,
     in_design_option: Optional[Any] = None,
+    level: Optional[int] = None,
     offset: Optional[Length] = None,
     points: Optional[Sequence[Point]] = None,
     slope: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Change a floor's outline (points [x, y]), holes, offset or slope (null = flat).
-    Omitted fields keep their value.
+    Omitted fields keep their value. `level` moves it to another level with its offsets
+    kept (Revit Base Constraint).
 
     Args:
         floor: Floor id.
@@ -1644,6 +1655,11 @@ def set_floor(
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        level: Move to this level (Revit Base Constraint); offsets are kept, so the
+            element moves by the difference in elevation. Fails with
+            ferro.model.not_a_level, or ferro.model.level_from_host for an element that
+            takes its level from its host (a hosted railing, a wall foundation).
+            Optional.
         offset: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
         points: List of points [x, y, z] in millimetres. Each: Vertex. minItems=3.
@@ -1660,6 +1676,8 @@ def set_floor(
         args["holes"] = holes
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
     if offset is not None:
         args["offset"] = offset
     if points is not None:
@@ -3370,6 +3388,7 @@ def set_foundation(
     foundation: ElementId,
     holes: Optional[Sequence[Sequence[Point]]] = None,
     in_design_option: Optional[Any] = None,
+    level: Optional[int] = None,
     location: Optional[Point] = None,
     offset: Optional[Length] = None,
     outline: Optional[Sequence[Point]] = None,
@@ -3379,7 +3398,9 @@ def set_foundation(
     """Change a foundation; omitted fields keep their value: location / rotation
     (isolated), wall (wall foundation: move it to another wall), outline / holes (slab),
     offset. Swap its type with set_element_type (same kind). Moving a pinned foundation
-    is refused (ferro.model.pinned).
+    is refused (ferro.model.pinned). `level` moves it to another level with its offsets
+    kept (Revit Base Constraint); a wall foundation takes its level from its wall
+    (ferro.model.level_from_host).
 
     Args:
         foundation: Foundation id.
@@ -3388,6 +3409,11 @@ def set_foundation(
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        level: Move to this level (Revit Base Constraint); offsets are kept, so the
+            element moves by the difference in elevation. Fails with
+            ferro.model.not_a_level, or ferro.model.level_from_host for an element that
+            takes its level from its host (a hosted railing, a wall foundation).
+            Optional.
         location: Pad centre in plan. Point [x, y] or [x, y, z] in millimetres (or
             strings with units); Z is up. Optional.
         offset: Length: number = millimetres, or a string with units ("3m", "300cm").
@@ -3406,6 +3432,8 @@ def set_foundation(
         args["holes"] = holes
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
     if location is not None:
         args["location"] = location
     if offset is not None:
@@ -3596,6 +3624,7 @@ def set_column(
     base_offset: Optional[Length] = None,
     height: Optional[Length] = None,
     in_design_option: Optional[Any] = None,
+    level: Optional[int] = None,
     location: Optional[Point] = None,
     rotation: Optional[Length] = None,
     slant_top: Optional[Point] = None,
@@ -3606,7 +3635,8 @@ def set_column(
     """Change a column; omitted fields keep their value. `height` makes the top
     unconnected, `top_level` attaches it; `slant_top` slants a structural column,
     `vertical: true` straightens it. Moving location / slant_top is refused on a pinned
-    column (ferro.model.pinned).
+    column (ferro.model.pinned). `level` moves it to another level with its offsets kept
+    (Revit Base Constraint).
 
     Args:
         column: Column id.
@@ -3618,6 +3648,11 @@ def set_column(
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        level: Move to this level (Revit Base Constraint); offsets are kept, so the
+            element moves by the difference in elevation. Fails with
+            ferro.model.not_a_level, or ferro.model.level_from_host for an element that
+            takes its level from its host (a hosted railing, a wall foundation).
+            Optional.
         location: Base point in plan. Point [x, y] or [x, y, z] in millimetres (or
             strings with units); Z is up. Optional.
         rotation: Length: number = millimetres, or a string with units ("3m", "300cm").
@@ -3639,6 +3674,8 @@ def set_column(
         args["height"] = height
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
     if location is not None:
         args["location"] = location
     if rotation is not None:
@@ -3814,6 +3851,7 @@ def set_beam(
     beam: ElementId,
     end: Optional[Point] = None,
     in_design_option: Optional[Any] = None,
+    level: Optional[int] = None,
     mid: Optional[Point] = None,
     rotation: Optional[Length] = None,
     start: Optional[Point] = None,
@@ -3824,7 +3862,8 @@ def set_beam(
 ) -> Dict[str, Any]:
     """Change a beam; omitted fields keep their value. New start / end replace the
     curve's ends (an arc needs `mid` or `straight: true`); `mid` makes it an arc. Moving
-    it is refused on a pinned beam.
+    it is refused on a pinned beam. `level` moves it to another level with its offsets
+    kept (Revit Base Constraint).
 
     Args:
         beam: Beam id.
@@ -3834,6 +3873,11 @@ def set_beam(
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        level: Move to this level (Revit Base Constraint); offsets are kept, so the
+            element moves by the difference in elevation. Fails with
+            ferro.model.not_a_level, or ferro.model.level_from_host for an element that
+            takes its level from its host (a hosted railing, a wall foundation).
+            Optional.
         mid: A point on the arc. Point [x, y] or [x, y, z] in millimetres (or strings
             with units); Z is up. Optional.
         rotation: Length: number = millimetres, or a string with units ("3m", "300cm").
@@ -3855,6 +3899,8 @@ def set_beam(
         args["end"] = end
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
     if mid is not None:
         args["mid"] = mid
     if rotation is not None:
@@ -7353,6 +7399,7 @@ def set_roof(
     extrusion_end: Optional[Length] = None,
     extrusion_start: Optional[Length] = None,
     in_design_option: Optional[Any] = None,
+    level: Optional[int] = None,
     overhang: Optional[Length] = None,
     points: Optional[Sequence[Point]] = None,
     profile: Optional[Sequence[Point]] = None,
@@ -7363,7 +7410,8 @@ def set_roof(
     the edge settings (e.g. [{}, {"defines_slope": false}, {}, {"defines_slope": false}]
     turns a hip into a gable); slope sets every slope-defining edge; overhang sets every
     edge; cut_off null removes the cut-off. profile, extrusion_start, extrusion_end edit
-    a roof by extrusion. Returns {element}.
+    a roof by extrusion. Returns {element}. `level` moves it to another level with its
+    offsets kept (Revit Base Constraint).
 
     Args:
         roof: Roof id.
@@ -7381,6 +7429,11 @@ def set_roof(
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        level: Move to this level (Revit Base Constraint); offsets are kept, so the
+            element moves by the difference in elevation. Fails with
+            ferro.model.not_a_level, or ferro.model.level_from_host for an element that
+            takes its level from its host (a hosted railing, a wall foundation).
+            Optional.
         overhang: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
         points: List of points [x, y, z] in millimetres. Each: Footprint vertex.
@@ -7406,6 +7459,8 @@ def set_roof(
         args["extrusion_start"] = extrusion_start
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
     if overhang is not None:
         args["overhang"] = overhang
     if points is not None:
@@ -7572,12 +7627,14 @@ def set_ceiling(
     ceiling: ElementId,
     holes: Optional[Sequence[Sequence[Point]]] = None,
     in_design_option: Optional[Any] = None,
+    level: Optional[int] = None,
     offset: Optional[Length] = None,
     points: Optional[Sequence[Point]] = None,
     slope: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Change a ceiling's outline (points [x, y]), holes, offset or slope (null = flat).
-    Omitted fields keep their value. Returns {element}.
+    Omitted fields keep their value. Returns {element}. `level` moves it to another
+    level with its offsets kept (Revit Base Constraint).
 
     Args:
         ceiling: Ceiling id.
@@ -7586,6 +7643,11 @@ def set_ceiling(
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        level: Move to this level (Revit Base Constraint); offsets are kept, so the
+            element moves by the difference in elevation. Fails with
+            ferro.model.not_a_level, or ferro.model.level_from_host for an element that
+            takes its level from its host (a hosted railing, a wall foundation).
+            Optional.
         offset: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
         points: List of points [x, y, z] in millimetres. Each: Vertex. minItems=3.
@@ -7602,6 +7664,8 @@ def set_ceiling(
         args["holes"] = holes
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
     if offset is not None:
         args["offset"] = offset
     if points is not None:
@@ -7843,6 +7907,7 @@ def set_stair(
     height: Optional[Length] = None,
     in_design_option: Optional[Any] = None,
     landings: Optional[Sequence[Dict[str, Any]]] = None,
+    level: Optional[int] = None,
     riser_count: Optional[int] = None,
     run: Optional[int] = None,
     run_width: Optional[Length] = None,
@@ -7853,7 +7918,8 @@ def set_stair(
     """Change a stair; omitted fields keep their value. runs replaces every run
     (landings every landing); run + run_width changes the width of one run (0 = first).
     riser_count 0 derives the count again. height makes the top unconnected; top_level
-    attaches it. Railings on the stair follow it. Returns as create_stair.
+    attaches it. Railings on the stair follow it. Returns as create_stair. `level` moves
+    it to another level with its offsets kept (Revit Base Constraint).
 
     Args:
         stair: Stair id.
@@ -7866,6 +7932,11 @@ def set_stair(
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
         landings: Value. Optional.
+        level: Move to this level (Revit Base Constraint); offsets are kept, so the
+            element moves by the difference in elevation. Fails with
+            ferro.model.not_a_level, or ferro.model.level_from_host for an element that
+            takes its level from its host (a hosted railing, a wall foundation).
+            Optional.
         riser_count: minimum=0. Optional.
         run: minimum=0. Optional.
         run_width: Length: number = millimetres, or a string with units ("3m", "300cm").
@@ -7888,6 +7959,8 @@ def set_stair(
         args["in_design_option"] = in_design_option
     if landings is not None:
         args["landings"] = landings
+    if level is not None:
+        args["level"] = level
     if riser_count is not None:
         args["riser_count"] = riser_count
     if run is not None:
@@ -8084,13 +8157,16 @@ def set_railing(
     closed: Optional[bool] = None,
     host: Optional[ElementId] = None,
     in_design_option: Optional[Any] = None,
+    level: Optional[int] = None,
     offset: Optional[Length] = None,
     points: Optional[Sequence[Point]] = None,
     side: Optional[Literal["left", "right"]] = None,
 ) -> Dict[str, Any]:
     """Change a railing; omitted fields keep their value. points gives it its own rail
     (detached from any host); host puts it on a stair or floor. side and offset place a
-    hosted railing.
+    hosted railing. `level` moves it to another level with its offsets kept (Revit Base
+    Constraint); a railing on a stair or floor takes its level from its host
+    (ferro.model.level_from_host).
 
     Args:
         railing: Railing id.
@@ -8100,6 +8176,11 @@ def set_railing(
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        level: Move to this level (Revit Base Constraint); offsets are kept, so the
+            element moves by the difference in elevation. Fails with
+            ferro.model.not_a_level, or ferro.model.level_from_host for an element that
+            takes its level from its host (a hosted railing, a wall foundation).
+            Optional.
         offset: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
         points: List of points [x, y, z] in millimetres. Each: Rail point. Optional.
@@ -8115,6 +8196,8 @@ def set_railing(
         args["host"] = host
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
     if offset is not None:
         args["offset"] = offset
     if points is not None:
@@ -8197,6 +8280,7 @@ def set_room(
     base_offset: Optional[Length] = None,
     height: Optional[Length] = None,
     in_design_option: Optional[Any] = None,
+    level: Optional[int] = None,
     number: Optional[str] = None,
     point: Optional[Point] = None,
     top_level: Optional[ElementId] = None,
@@ -8204,7 +8288,8 @@ def set_room(
 ) -> Dict[str, Any]:
     """Change a room; omitted fields keep their value: point (may put it in another
     region), base_offset, upper limit (height or top_level + top_offset), number. Rename
-    with set_name.
+    with set_name. `level` moves it to another level with its offsets kept (Revit Base
+    Constraint).
 
     Args:
         room: Room id.
@@ -8216,6 +8301,11 @@ def set_room(
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        level: Move to this level (Revit Base Constraint); offsets are kept, so the
+            element moves by the difference in elevation. Fails with
+            ferro.model.not_a_level, or ferro.model.level_from_host for an element that
+            takes its level from its host (a hosted railing, a wall foundation).
+            Optional.
         number: Text. Optional.
         point: Placement point. Point [x, y] or [x, y, z] in millimetres (or strings
             with units); Z is up. Optional.
@@ -8233,6 +8323,8 @@ def set_room(
         args["height"] = height
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
     if number is not None:
         args["number"] = number
     if point is not None:
