@@ -410,6 +410,38 @@ fn apply_plan(tx: &mut Transaction, plan: &NodePlan) -> Result<Vec<ElementId>, C
             tx.add_connection(a, ia, b, ib)?;
         }
     }
+    // Fittings follow their curves' covering (ADR 0019 amendment 5) on
+    // every resolve: new fittings take it; a kept fitting only for a kind it
+    // has none of, so a `set_parameter` override survives.
+    if !ids.is_empty() {
+        let mut curves: Vec<ElementId> = plan
+            .rows
+            .iter()
+            .flat_map(|(a, b)| [*a, *b])
+            .filter_map(|t| match t {
+                Target::Element(id, _) => Some(id),
+                Target::New(..) => None,
+            })
+            .filter(|id| {
+                tx.doc()
+                    .get(*id)
+                    .is_some_and(|e| matches!(e.body, ElementBody::MepCurve(_)))
+            })
+            .collect();
+        curves.sort();
+        curves.dedup();
+        let kept: BTreeSet<ElementId> = plan.fittings.iter().filter_map(|f| f.reuse).collect();
+        for f in &ids {
+            let lacks = |k: &str| {
+                !kept.contains(f) || tx.doc().get(*f).is_some_and(|e| e.param(k).is_none())
+            };
+            let (ins, lin) = (
+                lacks(keys::INSULATION_THICKNESS),
+                lacks(keys::LINING_THICKNESS),
+            );
+            write_covering(tx, &curves, &[*f], ins, lin, false)?;
+        }
+    }
     Ok(ids)
 }
 
@@ -1523,54 +1555,73 @@ fn cover_fittings(
         let mut curves: Vec<ElementId> = ends.iter().map(|e| e.curve).collect();
         curves.sort();
         curves.dedup();
-        for (on, is_lining, tk, mk) in [
-            (
-                insulation,
-                false,
-                keys::INSULATION_THICKNESS,
-                keys::INSULATION_MATERIAL,
-            ),
-            (lining, true, keys::LINING_THICKNESS, keys::LINING_MATERIAL),
-        ] {
-            if !on {
-                continue;
-            }
-            let best = curves
-                .iter()
-                .filter_map(|c| curve_covering(tx.doc(), *c, is_lining))
-                .filter(|c| c.thickness > tol::VERTEX_TOL)
-                .fold(None::<Covering>, |b, c| match b {
-                    Some(b) if b.thickness >= c.thickness => Some(b),
-                    _ => Some(c),
-                });
-            for f in &fittings {
-                tx.modify(*f, |e| {
-                    match best {
-                        Some(c) => {
-                            e.params.insert(
-                                tk.into(),
-                                ParamValue::Quantity {
-                                    spec: crate::math::QuantitySpec::Length,
-                                    value: c.thickness,
-                                },
-                            );
-                            match c.material {
-                                Some(m) => {
-                                    e.params.insert(mk.into(), ParamValue::ElementRef(m));
-                                }
-                                None => {
-                                    e.params.remove(mk);
-                                }
+        let fittings: Vec<ElementId> = fittings.into_iter().collect();
+        write_covering(tx, &curves, &fittings, insulation, lining, true)?;
+    }
+    Ok(())
+}
+
+/// Write on `fittings` the thickest covering among `curves` (insulation
+/// and / or lining), with that curve's material. With `clear`, a kind no
+/// curve has is removed from the fittings; without, they keep theirs.
+fn write_covering(
+    tx: &mut Transaction,
+    curves: &[ElementId],
+    fittings: &[ElementId],
+    insulation: bool,
+    lining: bool,
+    clear: bool,
+) -> Result<(), CommandError> {
+    for (on, is_lining, tk, mk) in [
+        (
+            insulation,
+            false,
+            keys::INSULATION_THICKNESS,
+            keys::INSULATION_MATERIAL,
+        ),
+        (lining, true, keys::LINING_THICKNESS, keys::LINING_MATERIAL),
+    ] {
+        if !on {
+            continue;
+        }
+        let best = curves
+            .iter()
+            .filter_map(|c| curve_covering(tx.doc(), *c, is_lining))
+            .filter(|c| c.thickness > tol::VERTEX_TOL)
+            .fold(None::<Covering>, |b, c| match b {
+                Some(b) if b.thickness >= c.thickness => Some(b),
+                _ => Some(c),
+            });
+        if best.is_none() && !clear {
+            continue;
+        }
+        for f in fittings {
+            tx.modify(*f, |e| {
+                match best {
+                    Some(c) => {
+                        e.params.insert(
+                            tk.into(),
+                            ParamValue::Quantity {
+                                spec: crate::math::QuantitySpec::Length,
+                                value: c.thickness,
+                            },
+                        );
+                        match c.material {
+                            Some(m) => {
+                                e.params.insert(mk.into(), ParamValue::ElementRef(m));
+                            }
+                            None => {
+                                e.params.remove(mk);
                             }
                         }
-                        None => {
-                            e.params.remove(tk);
-                            e.params.remove(mk);
-                        }
                     }
-                    Ok(())
-                })?;
-            }
+                    None => {
+                        e.params.remove(tk);
+                        e.params.remove(mk);
+                    }
+                }
+                Ok(())
+            })?;
         }
     }
     Ok(())

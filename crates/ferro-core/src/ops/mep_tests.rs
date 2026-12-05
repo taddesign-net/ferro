@@ -2217,3 +2217,141 @@ fn covering_reaches_a_chained_transition_and_duct_lining() {
         None
     );
 }
+
+#[test]
+fn every_node_resolve_gives_new_fittings_their_curves_covering() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let ti = mep::keys::INSULATION_THICKNESS;
+    // A new pipe drawn from the end of an insulated 25 mm pipe.
+    let (a, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": a[0], "insulation": {"thickness": 25}}),
+    );
+    let before = snapshot(&s);
+    let hub = json!({"element": a[0], "connector": 1});
+    let (_, f, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)], "size": {"diameter": 50}, "start": hub}),
+    );
+    assert_eq!(length_param(&s, f[0], ti), Some(25.0), "create_pipe");
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before, "undo byte-equal");
+    s.redo().expect("redo");
+    // regenerate_mep_fittings keeps the covering on the replaced fitting.
+    let o = run(
+        &mut s,
+        "regenerate_mep_fittings",
+        json!({"elements": [a[0]]}),
+    );
+    let fits = ids(&o.output["fittings"]);
+    assert!(!fits.is_empty());
+    assert_eq!(length_param(&s, fits[0], ti), Some(25.0), "regenerate");
+    // connect_mep of an insulated and a bare pipe: the fitting takes 25 mm.
+    let (c, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 10_000.0, 0.0), p(2000.0, 10_000.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    let (d, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(2000.0, 10_000.0, 0.0), p(2000.0, 12_000.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[0], "insulation": {"thickness": 25}}),
+    );
+    let o = run(
+        &mut s,
+        "connect_mep",
+        json!({"a": {"element": c[0], "connector": 1}, "b": {"element": d[0], "connector": 0}}),
+    );
+    let joined = mep::resolve::connected_to(s.doc(), c[0], 1);
+    let fit = joined
+        .iter()
+        .map(|(e, _)| *e)
+        .find(|e| part(&s, *e).is_some())
+        .unwrap_or_else(|| panic!("no fitting: {}", o.output));
+    assert_eq!(length_param(&s, fit, ti), Some(25.0), "connect_mep");
+    // Two curves at 25 / 40 mm meeting in a new node: 40 mm.
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": d[0], "insulation": {"thickness": 40}}),
+    );
+    assert_eq!(length_param(&s, fit, ti), Some(40.0));
+    let o = run(
+        &mut s,
+        "regenerate_mep_fittings",
+        json!({"elements": [d[0]]}),
+    );
+    for x in ids(&o.output["fittings"]) {
+        assert_eq!(length_param(&s, x, ti), Some(40.0), "regenerate 25 / 40");
+    }
+}
+
+#[test]
+fn a_type_insulation_default_reaches_the_fittings_created_with_it() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let t = id(&run(
+        &mut s,
+        "create_pipe_type",
+        json!({"name": "Insulated", "insulation": {"thickness": 30}}),
+    ));
+    let (c, f, w) = pipe(
+        &mut s,
+        json!({"type": t, "level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    assert!(w.is_empty(), "{w:?}");
+    assert_eq!(c.len(), 2);
+    assert_eq!(f.len(), 1, "the type's routing gives an elbow");
+    assert_eq!(
+        length_param(&s, f[0], mep::keys::INSULATION_THICKNESS),
+        Some(30.0)
+    );
+}
+
+#[test]
+fn a_fitting_override_survives_a_resolve_of_its_insulated_node() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let ti = mep::keys::INSULATION_THICKNESS;
+    let (c, f, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    let elbow = f[0];
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[0], "insulation": {"thickness": 25}}),
+    );
+    assert_eq!(length_param(&s, elbow, ti), Some(25.0));
+    run(
+        &mut s,
+        "set_parameter",
+        json!({"element": elbow, "key": ti, "value": {"type": "length", "value": 30}}),
+    );
+    // Moving the other pipe re-resolves the node and keeps the elbow.
+    run(
+        &mut s,
+        "move_elements",
+        json!({"elements": [c[1]], "vector": {"x": 500, "y": 0, "z": 0}}),
+    );
+    let kept = fittings_of(&s);
+    assert!(kept.contains(&elbow), "elbow kept: {kept:?}");
+    assert_eq!(length_param(&s, elbow, ti), Some(30.0), "override kept");
+    // set_pipe still updates it.
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[0], "insulation": {"thickness": 20}}),
+    );
+    assert_eq!(length_param(&s, elbow, ti), Some(20.0));
+}
