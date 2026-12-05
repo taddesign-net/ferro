@@ -64,6 +64,12 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 
 - M7-7.12.36: on a vertical face a face-hosted instance's hand is model X projected, so local y is up only on faces whose normal has a negative y (or a positive x) component; elsewhere wall decor hangs upside down until rotated 180°. Wall decor tests use a -y face and assert local y maps to model z. The preview renderer draws glass opaque: an open-faced clock shows its hands, a picture frame looks like a mirror, and wall decor on a top face reads as a tray, so the preview script hangs it on a side face (`ON_WALL`).
 
+- M7-7.12.37: a three-point arc (`at`, `through`, next vertex) whose bulge is more than half its chord is more than a half circle and swings past its end points. The Teapot's loop handle, 159 mm deep at the widest Width and the narrowest Depth, dipped 4 mm under the face; only the medium-box check at that one corner shows it. A loop handle now caps its round end at a half circle (straight arms take the rest of the reach). Size an arc from the chord, not from the reach you want.
+
+- M7-7.12.37: "each level adds parts" counts faces, so a medium blend of two rectangles (6 faces) is no more than a coarse box, and a fine of plain boxes can have fewer faces than a medium with arcs (8 chords each). Give the medium a chamfer and the fine more parts. A scratch evaluator that computes every profile at each type and min / max corner (simple polygon, edges of 0.5 mm or more, 1 mm off a revolve axis, the medium box, the 25 mm rule) finds these in seconds, before the Rust flex test.
+
+- M7-7.12.37: the decor placement test put instance k at a fixed pitch (70 mm on a coffee table, 1500 mm along a 30 m wall), so adding 27 tableware families to `BUILTIN_DECOR` would have walked them off both hosts. A test that places every entry of a growing list derives its pitch and its host length from the list's length.
+
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.
 - [interop](interop.md): `.ffa`, the Revit family operation, IFC type objects.
@@ -95,6 +101,7 @@ python3 -I scripts/gen_storage.py --check         # bundled storage furniture is
 python3 -I scripts/gen_seating.py --check         # bundled chairs and seating are current
 python3 -I scripts/gen_utility.py --check         # bundled bathroom, support and utility objects are current
 python3 -I scripts/gen_decor.py --check           # bundled decor (vases, pots, frames, mirrors, clocks) is current
+python3 -I scripts/gen_tableware.py --check       # bundled kitchen and dining tableware is current
 cargo test -p ferro-cli --test corpus             # after any bundled family geometry change
 scripts/ferro-check                               # FULL, not --quick, before handing off any bundled-content change
 python3 -I scripts/library_index.py --check   # after any change under library/
