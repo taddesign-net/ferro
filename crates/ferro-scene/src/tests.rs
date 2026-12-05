@@ -642,3 +642,84 @@ fn a_section_at_coarse_cuts_the_coarse_mesh() {
         fine
     );
 }
+
+#[test]
+fn a_type_edit_that_changes_only_a_coarse_form_re_meshes_the_coarse_level() {
+    use ferro_core::model::view::DetailLevel;
+    let mut s = session();
+    let l = id(&run(
+        &mut s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    ));
+    let fam = json!({
+        "family": {
+            "uid": "01934d2c-0000-7000-8000-0000000000ab",
+            "name": "Probe", "category": "furniture", "version": 1,
+            "parameters": [
+                {"name": "C", "key": "family.c", "scope": "type",
+                 "data_type": {"quantity": "length"}, "default": 300}
+            ],
+            "reference_planes": [
+                {"name": "a", "normal": "x", "from": "center_lr", "value": "-200mm"},
+                {"name": "b", "normal": "x", "from": "center_lr", "value": "200mm"},
+                {"name": "c", "normal": "x", "from": "center_lr", "value": "300mm"},
+                {"name": "d", "normal": "x", "from": "center_lr", "value": "500mm"},
+                {"name": "top", "normal": "z", "from": "ref_level", "value": "500mm"},
+                {"name": "ctop", "normal": "z", "from": "ref_level", "value": "C"}
+            ],
+            "forms": [
+                {"name": "fine_box", "kind": "extrusion", "normal": "y", "detail": ["medium", "fine"],
+                 "profile": [["a", "ref_level"], ["b", "ref_level"], ["b", "top"], ["a", "top"]],
+                 "start": -100, "end": 100},
+                {"name": "coarse_box", "kind": "extrusion", "normal": "y", "detail": ["coarse"],
+                 "profile": [["c", "ref_level"], ["d", "ref_level"], ["d", "ctop"], ["c", "ctop"]],
+                 "start": -100, "end": 100}
+            ]
+        },
+        "types": [{"name": "T", "values": {"C": 300}}]
+    });
+    let o = run(&mut s, "load_family", json!({"family": fam}));
+    let t: Vec<ElementId> = serde_json::from_value(o["types"].clone()).unwrap();
+    let e = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t[0], "point": [0, 0, 0], "level": l}),
+    ));
+    let mut scene = DisplayScene::from_document(s.doc());
+    scene.prepare_detail(DetailLevel::Coarse, None);
+    let before = scene
+        .record_at(e, DetailLevel::Coarse)
+        .unwrap()
+        .bounds
+        .unwrap();
+    assert!((before.max.z - 300.0).abs() < 1e-6);
+    run(
+        &mut s,
+        "set_family_type",
+        json!({"type": t[0], "values": {"C": 900}}),
+    );
+    scene.sync(s.doc());
+    assert_eq!(scene.prepare_detail(DetailLevel::Coarse, None), 1);
+    let after = scene
+        .record_at(e, DetailLevel::Coarse)
+        .unwrap()
+        .bounds
+        .unwrap();
+    assert!(
+        (after.max.z - 900.0).abs() < 1e-6,
+        "stale coarse top {}",
+        after.max.z
+    );
+    run(
+        &mut s,
+        "create_level",
+        json!({"name": "L2", "elevation": 3000}),
+    );
+    scene.sync(s.doc());
+    assert_eq!(
+        scene.prepare_detail(DetailLevel::Coarse, None),
+        0,
+        "unrelated edit re-meshed"
+    );
+}

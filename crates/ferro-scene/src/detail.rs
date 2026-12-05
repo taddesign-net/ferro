@@ -4,7 +4,8 @@
 //! instances keep at `Fine`. For an instance whose family shows other forms
 //! at `Coarse` or `Medium` ([`varies_by_detail`]), the scene keeps one more
 //! mesh per level, built the first time a view asks for that level
-//! ([`DisplayScene::prepare_detail`]) and kept until the element changes.
+//! ([`DisplayScene::prepare_detail`]) and kept until the element, its type
+//! or its family changes.
 //! Which level a view draws is view state: callers pass it to
 //! [`DisplayScene::records_at`] and friends; switching levels never re-meshes
 //! a level already built.
@@ -13,8 +14,9 @@ use crate::{edge_sets, localize, DisplayScene, DrawRecord};
 use ferro_core::algo::{body_mesh, Kernel};
 use ferro_core::model::family::{DetailLevel as FormLevel, FamilyCache};
 use ferro_core::model::family_instance::{instance_body_at, varies_by_detail};
+use ferro_core::model::family_type::family_of;
 use ferro_core::model::view::DetailLevel;
-use ferro_core::model::ElementId;
+use ferro_core::model::{Document, ElementId};
 use ferro_core::{BoundingBox3, Point3, UnitVec3, Vec3};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -124,6 +126,36 @@ impl DisplayScene {
                 self.release(m);
             }
         }
+    }
+
+    /// Drop the level meshes of instances whose type or family element
+    /// differs between the last synced document and `doc`: a type or family
+    /// edit can change a `Coarse` or `Medium` form while the instance itself,
+    /// regenerated at `Fine`, stays the same element. Returns `true` if any
+    /// were dropped.
+    pub(crate) fn forget_detail_of_changed_types(&mut self, doc: &Document) -> bool {
+        let Some(prev) = self.doc.clone() else {
+            return false;
+        };
+        let mut dropped = false;
+        let mut ids: Vec<ElementId> = self.detail.entries.keys().map(|(id, _)| *id).collect();
+        ids.dedup();
+        for id in ids {
+            let stale = match doc.get(id) {
+                Some(e) => {
+                    let inputs = [e.type_id, family_of(doc, e)];
+                    inputs
+                        .iter()
+                        .any(|i| i.is_none_or(|i| !prev.same_element(doc, i)))
+                }
+                None => true,
+            };
+            if stale {
+                self.forget_detail(id);
+                dropped = true;
+            }
+        }
+        dropped
     }
 
     /// `r` as a view at form level `lv` draws it.

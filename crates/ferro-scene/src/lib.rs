@@ -183,7 +183,7 @@ impl DisplayScene {
             return stats;
         }
         let rev = self.revision + 1;
-        let mut changed = false;
+        let mut changed = self.forget_detail_of_changed_types(doc);
 
         let gone: Vec<ElementId> = self
             .records
