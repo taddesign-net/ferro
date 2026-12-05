@@ -44,6 +44,8 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 
 - M7-24.15 verify: dropping a family's width and height broke every caller that reads door/window size by parameter key (`create_opening` → `sized_type`, `opening_size`), so no second Direct door could be placed and opening checks went blind. A Direct door or window takes its size from its geometry (`FamilyDefinition::direct_opening_size`, the frozen host-cut rectangle). An explicit width or height for it is refused with `ferro.family.parameter_dropped`. Before dropping a parameter, grep its `keys::` constant for readers outside the family.
 
+- M7-7.12.31: a form's `material` names a parameter, but `validate` does not check the name and neither regeneration nor the renderer reads it, so a typo or a missing material parameter passes every geometry test. The tables test checks that each form names an `element_ref` parameter; do the same for each new generator.
+
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.
 - [interop](interop.md): `.ffa`, the Revit family operation, IFC type objects.
@@ -69,6 +71,7 @@ python3 scripts/gen_mep_accessories.py --check    # bundled valves and dampers a
 python3 scripts/gen_doors_windows.py --check      # bundled doors and windows are current
 python3 scripts/gen_furniture.py --check          # bundled furniture is current
 python3 scripts/gen_casework.py --check           # bundled casework is current
+python3 -I scripts/gen_tables.py --check          # bundled tables and desks are current
 cargo test -p ferro-cli --test corpus             # after any bundled family geometry change
 scripts/ferro-check                               # FULL, not --quick, before handing off any bundled-content change
 python3 -I scripts/library_index.py --check   # after any change under library/

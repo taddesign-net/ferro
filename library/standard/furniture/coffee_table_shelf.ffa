@@ -1,0 +1,440 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "71a02003-978c-83b1-830c-7338319d10d5",
+    "name": "Coffee Table with Shelf",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1100.0,
+        "min": 800.0,
+        "max": 1600.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 400.0,
+        "max": 900.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 450.0,
+        "min": 350.0,
+        "max": 500.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "6e52c1a8-e2a0-8d78-9280-874b7e994936",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "top",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": "Height - 25mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 0mm",
+            "0mm"
+          ],
+          [
+            "-Width / 2 + 0mm + 40mm",
+            "0mm"
+          ],
+          [
+            "-Width / 2 + 0mm + 40mm",
+            "40mm"
+          ],
+          [
+            "-Width / 2 + 0mm",
+            "40mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height - 25mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 0mm - 40mm",
+            "0mm"
+          ],
+          [
+            "Width / 2 - 0mm - 40mm + 40mm",
+            "0mm"
+          ],
+          [
+            "Width / 2 - 0mm - 40mm + 40mm",
+            "40mm"
+          ],
+          [
+            "Width / 2 - 0mm - 40mm",
+            "40mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height - 25mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 0mm",
+            "Depth - 0mm - 40mm"
+          ],
+          [
+            "-Width / 2 + 0mm + 40mm",
+            "Depth - 0mm - 40mm"
+          ],
+          [
+            "-Width / 2 + 0mm + 40mm",
+            "Depth - 0mm - 40mm + 40mm"
+          ],
+          [
+            "-Width / 2 + 0mm",
+            "Depth - 0mm - 40mm + 40mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height - 25mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_4",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 0mm - 40mm",
+            "Depth - 0mm - 40mm"
+          ],
+          [
+            "Width / 2 - 0mm - 40mm + 40mm",
+            "Depth - 0mm - 40mm"
+          ],
+          [
+            "Width / 2 - 0mm - 40mm + 40mm",
+            "Depth - 0mm - 40mm + 40mm"
+          ],
+          [
+            "Width / 2 - 0mm - 40mm",
+            "Depth - 0mm - 40mm + 40mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height - 25mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "apron_back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 0mm + 40mm + 1mm",
+            "0mm + 5mm"
+          ],
+          [
+            "Width / 2 - 0mm - 40mm - 1mm",
+            "0mm + 5mm"
+          ],
+          [
+            "Width / 2 - 0mm - 40mm - 1mm",
+            "0mm + 25mm"
+          ],
+          [
+            "-Width / 2 + 0mm + 40mm + 1mm",
+            "0mm + 25mm"
+          ]
+        ],
+        "start": "Height - 25mm - 1mm - 60mm",
+        "end": "Height - 25mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "apron_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 0mm + 40mm + 1mm",
+            "Depth - 0mm - 25mm"
+          ],
+          [
+            "Width / 2 - 0mm - 40mm - 1mm",
+            "Depth - 0mm - 25mm"
+          ],
+          [
+            "Width / 2 - 0mm - 40mm - 1mm",
+            "Depth - 0mm - 5mm"
+          ],
+          [
+            "-Width / 2 + 0mm + 40mm + 1mm",
+            "Depth - 0mm - 5mm"
+          ]
+        ],
+        "start": "Height - 25mm - 1mm - 60mm",
+        "end": "Height - 25mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "apron_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 0mm + 5mm",
+            "0mm + 40mm + 1mm"
+          ],
+          [
+            "-Width / 2 + 0mm + 25mm",
+            "0mm + 40mm + 1mm"
+          ],
+          [
+            "-Width / 2 + 0mm + 25mm",
+            "Depth - 0mm - 40mm - 1mm"
+          ],
+          [
+            "-Width / 2 + 0mm + 5mm",
+            "Depth - 0mm - 40mm - 1mm"
+          ]
+        ],
+        "start": "Height - 25mm - 1mm - 60mm",
+        "end": "Height - 25mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "apron_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 0mm - 25mm",
+            "0mm + 40mm + 1mm"
+          ],
+          [
+            "Width / 2 - 0mm - 5mm",
+            "0mm + 40mm + 1mm"
+          ],
+          [
+            "Width / 2 - 0mm - 5mm",
+            "Depth - 0mm - 40mm - 1mm"
+          ],
+          [
+            "Width / 2 - 0mm - 25mm",
+            "Depth - 0mm - 40mm - 1mm"
+          ]
+        ],
+        "start": "Height - 25mm - 1mm - 60mm",
+        "end": "Height - 25mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "shelf",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 0mm + 40mm + 1mm",
+            "0mm"
+          ],
+          [
+            "Width / 2 - 0mm - 40mm - 1mm",
+            "0mm"
+          ],
+          [
+            "Width / 2 - 0mm - 40mm - 1mm",
+            "Depth - 0mm"
+          ],
+          [
+            "-Width / 2 + 0mm + 40mm + 1mm",
+            "Depth - 0mm"
+          ]
+        ],
+        "start": "120mm",
+        "end": "120mm + 18mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "900 × 500 × 450",
+      "values": {
+        "Depth": 500.0,
+        "Height": 450.0,
+        "Width": 900.0
+      }
+    },
+    {
+      "name": "1000 × 550 × 450",
+      "values": {
+        "Depth": 550.0,
+        "Height": 450.0,
+        "Width": 1000.0
+      }
+    },
+    {
+      "name": "1100 × 600 × 450",
+      "values": {
+        "Depth": 600.0,
+        "Height": 450.0,
+        "Width": 1100.0
+      }
+    },
+    {
+      "name": "1200 × 600 × 420",
+      "values": {
+        "Depth": 600.0,
+        "Height": 420.0,
+        "Width": 1200.0
+      }
+    },
+    {
+      "name": "1300 × 700 × 400",
+      "values": {
+        "Depth": 700.0,
+        "Height": 400.0,
+        "Width": 1300.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAD4UlEQVR42u3dO5KjMBCAYW7mTIcgJ6LKV6BqqjgAydyAM2xINMfwWVhACIQQoEdLNFa3g022dub//MAI2ZtlNDQ0NDQ0NDQ0NDQ0NNDDKlalHN8XPRtvVaLxbf833OrUEOR4cUsGQRefDMJZ/NcjmMR/KQJ72cR/GcIQ39nHi1vLD5JVkvEPR4CJfygCbPzDEMLEPwQhbDxyhDjxKgJ7JRivIHQ3I/D4Omo6GoR7429GwBF/EwKu+OgIGOOjIkznaGgJIiCw/tM3KSOM6c0DEOYVBXgENqePCP/6Mj2E8SnwmcITReAA46OApzfDn0khrACf5f4vU0LYAiSIsAd4KELlDdBsCHQILW4Et2UVAZAvx4EzhOL7EATAu/9NE0EGeI/LUlViCCqAuO6XDIIOICmEI4BvQnAGmBG6ZyLwk+jcF2BdNHsSgoj/GW4AACYI/M0UBgQ5Pvd/Clwj8HQcCGp8DvcIwI+wv+fHpl9wgGl7TNHjQtDf8+AA8t4g/iN57r0IungeDgqg2xh1P8JRPDDA2a4wU4Q6ajwggMmWuHOEEIvu/CeOv7M+fmrxB7DZD3iGAHvlYY1/T/FvJZ3Hl8PNC8BlM2R4BDmeHcaLn+UIALEZMgSCYXw37mR1B+jgNkNCIlzF/yzx/NHrBMBfTuAOWjUQwnV8riyOOwGwIEdsX4TaOt4DoAi4KOGCUC/JNvHOAGXACyDXrwnq5Rf3eI9HQDkxxEYQl2RXBL94jxfB9wahvRHhMv5isdPvMLggFLcgiLviKJ7/Vucrvj4AFX8PGBZB/8LYzNs02LyUuY+vDZe9PQHEG+HYCM30JCiHVP4EOIs/RwAAWK8KlNEQGukdvAA4iz9GAAKIjaACmMTrEQABYiIwBcD2gLx+9AIYIBZCIQGMS5o+WyrBAWSEUOt8tXIW73OgtQLYHH2r60Vx/vfhEaAA9v9SZhJlvtsqFMJtAHOU1VazEAhQALXdkpjvBy3gECAA6vl9ZBQAaARfgHpK5yvF0QBUBJ+TaR8AOX5c14wKAIXgCqDEvyzfCOFBcAHYxC8v5DcByAilA4ItwDbe+WwwFEJpjWADcByPAMAVwQygvYhHAuCCcA0gLoifxSMCsEU4BzCNRwYgI1wtuh8D2MQjBDBF0AOI+NwwHimACcIeYI23+xQAUoAZoTpCUAHc4tc17VKscXQZttEjqABu8fKjDcFXcpgitBoA3+8eGxCwxusQit1KXiLfSCkjoH3pioNQpgsgEJIGQH30JgACIAACIAACIAACIAACCH82sH5yIcuSJGCp/hcdEkK68TQ0NDQ0NDQ0NDQ0NOHmP7CMVwCd6gFtAAAAAElFTkSuQmCC"
+}

@@ -2093,9 +2093,9 @@ pub const BUILTIN_DOORS_WINDOWS: [(&str, &str, &str); 7] = [
     ),
 ];
 
-/// The bundled furniture compiled in, as `(name, .ffa text)` of
+/// The bundled furniture, tables and desks compiled in, as `(name, .ffa text)` of
 /// `library/standard/furniture/<name>.ffa`.
-pub const BUILTIN_FURNITURE: [(&str, &str); 6] = [
+pub const BUILTIN_FURNITURE: [(&str, &str); 25] = [
     (
         "bed",
         include_str!("../../../../library/standard/furniture/bed.ffa"),
@@ -2119,6 +2119,82 @@ pub const BUILTIN_FURNITURE: [(&str, &str); 6] = [
     (
         "bookcase",
         include_str!("../../../../library/standard/furniture/bookcase.ffa"),
+    ),
+    (
+        "round_dining_table",
+        include_str!("../../../../library/standard/furniture/round_dining_table.ffa"),
+    ),
+    (
+        "trestle_table",
+        include_str!("../../../../library/standard/furniture/trestle_table.ffa"),
+    ),
+    (
+        "coffee_table",
+        include_str!("../../../../library/standard/furniture/coffee_table.ffa"),
+    ),
+    (
+        "coffee_table_round",
+        include_str!("../../../../library/standard/furniture/coffee_table_round.ffa"),
+    ),
+    (
+        "coffee_table_shelf",
+        include_str!("../../../../library/standard/furniture/coffee_table_shelf.ffa"),
+    ),
+    (
+        "side_table",
+        include_str!("../../../../library/standard/furniture/side_table.ffa"),
+    ),
+    (
+        "side_table_round",
+        include_str!("../../../../library/standard/furniture/side_table_round.ffa"),
+    ),
+    (
+        "nightstand",
+        include_str!("../../../../library/standard/furniture/nightstand.ffa"),
+    ),
+    (
+        "nightstand_open",
+        include_str!("../../../../library/standard/furniture/nightstand_open.ffa"),
+    ),
+    (
+        "writing_desk",
+        include_str!("../../../../library/standard/furniture/writing_desk.ffa"),
+    ),
+    (
+        "l_desk",
+        include_str!("../../../../library/standard/furniture/l_desk.ffa"),
+    ),
+    (
+        "conference_table",
+        include_str!("../../../../library/standard/furniture/conference_table.ffa"),
+    ),
+    (
+        "conference_table_racetrack",
+        include_str!("../../../../library/standard/furniture/conference_table_racetrack.ffa"),
+    ),
+    (
+        "conference_table_round",
+        include_str!("../../../../library/standard/furniture/conference_table_round.ffa"),
+    ),
+    (
+        "outdoor_table",
+        include_str!("../../../../library/standard/furniture/outdoor_table.ffa"),
+    ),
+    (
+        "bistro_table",
+        include_str!("../../../../library/standard/furniture/bistro_table.ffa"),
+    ),
+    (
+        "childrens_table",
+        include_str!("../../../../library/standard/furniture/childrens_table.ffa"),
+    ),
+    (
+        "changing_table",
+        include_str!("../../../../library/standard/furniture/changing_table.ffa"),
+    ),
+    (
+        "display_table",
+        include_str!("../../../../library/standard/furniture/display_table.ffa"),
     ),
 ];
 

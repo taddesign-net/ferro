@@ -579,11 +579,17 @@ fn bundled_furniture_and_casework_flex_all_types_and_extremes_at_every_level() {
                 .expect("mounting height"),
             None => 0.0,
         };
-        let keys = [
-            "ferro.family.width",
-            "ferro.family.depth",
-            "ferro.family.height",
-        ];
+        // A round family has a Diameter (the width key) and no Depth.
+        let round = def.parameter_by_key("ferro.family.depth").is_none();
+        let keys: Vec<&str> = if round {
+            vec!["ferro.family.width", "ferro.family.height"]
+        } else {
+            vec![
+                "ferro.family.width",
+                "ferro.family.depth",
+                "ferro.family.height",
+            ]
+        };
         let range = |key: &str| {
             let p = def.parameter_by_key(key).expect("size parameter");
             let mm = |v: &FamilyValue| value_of(p, v).ok().and_then(|e| e.mm());
@@ -600,7 +606,7 @@ fn bundled_furniture_and_casework_flex_all_types_and_extremes_at_every_level() {
             .iter()
             .map(|t| (t.name.clone(), catalog_inputs(def, t)))
             .collect();
-        for corner in 0..8 {
+        for corner in 0..1 << keys.len() {
             let mut i = FamilyInputs::default();
             for (k, key) in keys.iter().enumerate() {
                 let (_, lo, hi) = ranges[k];
@@ -614,7 +620,11 @@ fn bundled_furniture_and_casework_flex_all_types_and_extremes_at_every_level() {
                 Some(ParamValue::Quantity { value, .. }) => *value,
                 _ => ranges[k].0,
             };
-            let (w, d, h) = (size(0), size(1), size(2));
+            let (w, d, h) = if round {
+                (size(0), size(0), size(1))
+            } else {
+                (size(0), size(1), size(2))
+            };
             let mut faces = Vec::new();
             for detail in [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine] {
                 let what = format!("{} {case} {detail:?}", def.name);
@@ -676,5 +686,79 @@ fn bundled_cabinets_take_one_door_below_600_wide_and_two_from_600() {
         );
         assert_eq!(faces(300.0), faces(599.0), "{name}: one door below 600");
         assert_eq!(faces(600.0), faces(1200.0), "{name}: two doors from 600");
+    }
+}
+
+#[test]
+fn bundled_tables_name_a_material_parameter_per_form_and_refuse_sizes_out_of_range() {
+    let tables = [
+        "round_dining_table",
+        "trestle_table",
+        "coffee_table",
+        "coffee_table_round",
+        "coffee_table_shelf",
+        "side_table",
+        "side_table_round",
+        "nightstand",
+        "nightstand_open",
+        "writing_desk",
+        "l_desk",
+        "conference_table",
+        "conference_table_racetrack",
+        "conference_table_round",
+        "outdoor_table",
+        "bistro_table",
+        "childrens_table",
+        "changing_table",
+        "display_table",
+    ];
+    for name in tables {
+        let text = BUILTIN_FURNITURE
+            .iter()
+            .find(|(n, _)| *n == name)
+            .unwrap_or_else(|| panic!("{name} is compiled in"))
+            .1;
+        let pkg = builtin(text).expect("table parses");
+        let def = &pkg.family;
+        assert!(pkg.types.len() >= 3, "{name}: a full catalog");
+        for f in &def.forms {
+            let m = f
+                .material
+                .as_deref()
+                .unwrap_or_else(|| panic!("{name} {}: no material", f.name));
+            let p = def
+                .parameter(m)
+                .unwrap_or_else(|| panic!("{name} {}: {m} is not a parameter", f.name));
+            assert_eq!(p.data_type, ParameterDataType::ElementRef, "{name} {m}");
+        }
+        let w = def
+            .parameter_by_key("ferro.family.width")
+            .expect("width parameter");
+        let bound = |v: &Option<FamilyValue>| match v {
+            Some(FamilyValue::Number(n)) => *n,
+            _ => panic!("{name}: width bounds"),
+        };
+        let (lo, hi) = (bound(&w.min), bound(&w.max));
+        for (mm, ok) in [
+            (lo - tol::VERTEX_TOL / 2.0, true),
+            (hi + tol::VERTEX_TOL / 2.0, true),
+            (lo - 1.0, false),
+            (hi + 1.0, false),
+        ] {
+            let r = regenerate_family(
+                def,
+                &with_type("ferro.family.width", mm),
+                DetailLevel::Fine,
+                None,
+            );
+            match (ok, r) {
+                (true, Ok(b)) => b
+                    .body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{name} {mm}: {e:?}")),
+                (false, Err(e)) => assert_eq!(e.code, codes::VALUE_OUT_OF_RANGE, "{name} {mm}"),
+                (ok, r) => panic!("{name} width {mm}: expected ok = {ok}, got {r:?}"),
+            }
+        }
     }
 }
