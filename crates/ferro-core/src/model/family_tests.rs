@@ -853,7 +853,24 @@ fn bundled_tables_name_a_material_parameter_per_form_and_refuse_sizes_out_of_ran
         "changing_table",
         "display_table",
     ];
-    assert_materials_and_size_bounds(&tables, &["ferro.family.width"]);
+    let round = [
+        "round_dining_table",
+        "coffee_table_round",
+        "side_table_round",
+        "conference_table_round",
+        "bistro_table",
+    ];
+    let (round, square): (Vec<&str>, Vec<&str>) = tables.iter().partition(|n| round.contains(n));
+    assert_materials_and_size_bounds(
+        &square,
+        &[
+            "ferro.family.width",
+            "ferro.family.depth",
+            "ferro.family.height",
+        ],
+    );
+    // A round table has a Diameter on the width key and no Depth.
+    assert_materials_and_size_bounds(&round, &["ferro.family.width", "ferro.family.height"]);
 }
 
 #[test]
