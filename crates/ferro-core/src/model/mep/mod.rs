@@ -61,11 +61,19 @@ pub mod keys {
     ];
 }
 
-/// `true` for categories whose families may carry connectors: the MEP
-/// loadable categories and generic models (equipment until the wave C
-/// equipment categories land, ADR 0015 §2).
+/// `true` for categories whose families may carry connectors (ADR 0019
+/// §4): the MEP loadable categories, the wave C equipment categories and
+/// generic models.
 pub fn is_connector_category(c: Category) -> bool {
-    fitting::is_mep_loadable(c) || c == Category::GenericModels
+    fitting::is_mep_loadable(c)
+        || matches!(
+            c,
+            Category::GenericModels
+                | Category::PlumbingFixtures
+                | Category::MechanicalEquipment
+                | Category::LightingFixtures
+                | Category::ElectricalEquipment
+        )
 }
 
 /// `true` for the three MEP system categories.

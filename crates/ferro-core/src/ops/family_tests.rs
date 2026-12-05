@@ -132,6 +132,9 @@ fn loadable_categories_of_adr_0015_place_as_family_instances() {
         ("Bench", Category::Site),
         ("Parking Space", Category::Parking),
         ("Oak", Category::Planting),
+        ("Fan Coil", Category::MechanicalEquipment),
+        ("Downlight", Category::LightingFixtures),
+        ("Panel Board", Category::ElectricalEquipment),
     ]
     .into_iter()
     .enumerate()

@@ -589,7 +589,7 @@ def set_parameter_definition(
 def set_category(
     *,
     element: int,
-    category: Literal["forms", "walls", "floors", "roofs", "ceilings", "columns", "doors", "windows", "stairs", "railings", "furniture", "generic_models", "structural_columns", "structural_framing", "structural_foundation", "pipe_curves", "flex_pipe_curves", "pipe_fittings", "pipe_accessories", "duct_curves", "flex_duct_curves", "duct_fittings", "duct_accessories", "air_terminals", "cable_trays", "cable_tray_fittings", "conduits", "conduit_fittings", "sprinklers", "casework", "plumbing_fixtures", "site", "parking", "planting"],
+    category: Literal["forms", "walls", "floors", "roofs", "ceilings", "columns", "doors", "windows", "stairs", "railings", "furniture", "generic_models", "structural_columns", "structural_framing", "structural_foundation", "pipe_curves", "flex_pipe_curves", "pipe_fittings", "pipe_accessories", "duct_curves", "flex_duct_curves", "duct_fittings", "duct_accessories", "air_terminals", "cable_trays", "cable_tray_fittings", "conduits", "conduit_fittings", "sprinklers", "casework", "plumbing_fixtures", "site", "parking", "planting", "mechanical_equipment", "lighting_fixtures", "electrical_equipment"],
     in_design_option: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Classify directly edited geometry (a Form, or a frozen wall / floor) as a BIM
@@ -605,7 +605,8 @@ def set_category(
             pipe_fittings, pipe_accessories, duct_curves, flex_duct_curves,
             duct_fittings, duct_accessories, air_terminals, cable_trays,
             cable_tray_fittings, conduits, conduit_fittings, sprinklers, casework,
-            plumbing_fixtures, site, parking, planting.
+            plumbing_fixtures, site, parking, planting, mechanical_equipment,
+            lighting_fixtures, electrical_equipment.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
