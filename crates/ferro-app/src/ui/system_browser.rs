@@ -182,7 +182,7 @@ fn chosen_type_id() -> egui::Id {
 
 /// Run *Create System* on the app's selection.
 pub fn create_system(app: &mut FerroApp, chosen: Option<ElementId>) {
-    let sel: Vec<ElementId> = app.selection.iter().copied().collect();
+    let sel: Vec<ElementId> = app.interaction.selection().iter().copied().collect();
     match create_system_command(app.doc(), &sel, chosen) {
         Ok(cmd) => {
             app.run(cmd);
@@ -192,16 +192,16 @@ pub fn create_system(app: &mut FerroApp, chosen: Option<ElementId>) {
 }
 
 fn selectable(app: &mut FerroApp, ui: &mut egui::Ui, id: ElementId, text: &str, drawn: &str) {
-    let r = ui.selectable_label(app.selection.contains(&id), text);
+    let r = ui.selectable_label(app.interaction.selection().contains(&id), text);
     note(ui, drawn, text, r.rect);
     if r.clicked() {
-        app.selection = [id].into_iter().collect();
+        *app.interaction.selection_mut() = [id].into_iter().collect();
     }
 }
 
 /// The System Browser panel.
 pub fn system_browser(app: &mut FerroApp, ui: &mut egui::Ui) {
-    let sel: Vec<ElementId> = app.selection.iter().copied().collect();
+    let sel: Vec<ElementId> = app.interaction.selection().iter().copied().collect();
     let seeds = seeds_of(app.doc(), &sel);
     let types = system_types_for(app.doc(), &seeds);
     let mut chosen: Option<ElementId> = ui.ctx().data(|d| d.get_temp(chosen_type_id()));

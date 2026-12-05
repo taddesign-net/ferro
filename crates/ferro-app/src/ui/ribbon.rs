@@ -123,9 +123,9 @@ pub struct RibbonState {
 pub fn update_contextual(app: &mut FerroApp) {
     // A placing tool stays after a commit and selects what it made; its
     // tab stays shown (Revit keeps *Modify | Place …*) until it ends.
-    let k = app.tool.kind;
+    let k = app.interaction.tool().kind;
     let placing = k.has_methods() && !k.is_curve();
-    let has = !app.selection.is_empty() && !placing;
+    let has = !app.interaction.selection().is_empty() && !placing;
     let st = &mut app.ribbon;
     if has && !st.had_selection {
         if st.tab != RibbonTab::Contextual {
@@ -142,7 +142,8 @@ pub fn update_contextual(app: &mut FerroApp) {
 /// *Modify | <Category>*: the selection's category, or "Multi-Select".
 pub fn contextual_label(app: &FerroApp) -> String {
     let mut cats = app
-        .selection
+        .interaction
+        .selection()
         .iter()
         .filter_map(|id| app.doc().get(*id).map(|e| e.category));
     let first: Option<Category> = cats.next();
@@ -1157,7 +1158,7 @@ fn tab_row(app: &mut FerroApp, ui: &mut egui::Ui) -> Option<egui::Rect> {
             app.ribbon.tab = t;
         }
     }
-    if !app.selection.is_empty() {
+    if !app.interaction.selection().is_empty() {
         let label = contextual_label(app);
         let on = app.ribbon.tab == RibbonTab::Contextual;
         let resp = tab_button(ui, &label, on, Some(theme::of(ui).accent));
@@ -1400,7 +1401,7 @@ pub fn level_widget(app: &mut FerroApp, ui: &mut egui::Ui, e: &RegistryEntry) {
                     };
                     if app.run(cmd.into()) {
                         app.suggest_level_name();
-                        app.selection.clear();
+                        app.interaction.selection_mut().clear();
                     }
                     ui.close();
                 }

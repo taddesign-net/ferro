@@ -18,6 +18,7 @@ pub struct DrawPlane {
 }
 
 impl DrawPlane {
+    /// A horizontal plane at height `z` (mm), on `level` if given.
     pub fn horizontal(z: f64, level: Option<ElementId>) -> Self {
         DrawPlane {
             origin: Point3::new(0.0, 0.0, z),
@@ -29,6 +30,7 @@ impl DrawPlane {
         }
     }
 
+    /// The plane through `p` with normal `n`, on a picked `face` if given.
     pub fn on_face(p: Point3, n: UnitVec3, face: Option<(ElementId, FaceId)>) -> Self {
         // u: world X projected into the plane (world Y for faces facing X).
         let a = if n.as_vec().x.abs() > 0.9 {
@@ -74,19 +76,23 @@ impl DrawPlane {
         self.u.dot(Vec3::X) > 1.0 - 1e-9
     }
 
+    /// Whether the plane faces up or down.
     pub fn is_horizontal(&self) -> bool {
         self.n.as_vec().z.abs() > 1.0 - 1e-9
     }
 
+    /// `p` in the plane's (u, v) coordinates (mm).
     pub fn local(&self, p: Point3) -> (f64, f64) {
         let d = p - self.origin;
         (d.dot(self.u), d.dot(self.v))
     }
 
+    /// The model point at plane coordinates (`a`, `b`) (mm).
     pub fn at(&self, a: f64, b: f64) -> Point3 {
         self.origin + self.u * a + self.v * b
     }
 
+    /// `p` projected onto the plane along its normal.
     pub fn project(&self, p: Point3) -> Point3 {
         let d = p - self.origin;
         p - self.n.as_vec() * d.dot(self.n.as_vec())

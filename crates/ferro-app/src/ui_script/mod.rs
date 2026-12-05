@@ -653,7 +653,7 @@ impl ScriptRun {
             Check::SelectionCount(n) => same(
                 "selection_count",
                 n.to_string(),
-                app.selection.len().to_string(),
+                app.interaction.selection().len().to_string(),
             ),
             Check::ElementCount(n) => same(
                 "element_count",
@@ -671,7 +671,7 @@ impl ScriptRun {
                 crate::app::history::step_label(app.session.redo_name().unwrap_or("")),
             ),
             Check::ToolActive(s) => {
-                let k = app.tool.kind;
+                let k = app.interaction.tool().kind;
                 let id = crate::ui::registry::of_target(crate::keymap::Target::from_tool(k))
                     .map(|e| e.id)
                     .unwrap_or("");
@@ -686,7 +686,7 @@ impl ScriptRun {
             }
             Check::EditState(s) => {
                 use crate::ui::type_edit::EditState;
-                let got = match app.editing {
+                let got = match app.interaction.editing() {
                     None => "none",
                     Some(EditState::Form(_)) => "form",
                     Some(EditState::Type { .. }) => "type",
@@ -779,7 +779,7 @@ fn describe(s: &Step) -> String {
 /// clears); its types are left out, as a click in the model would.
 fn select_category(app: &mut FerroApp, name: &str) -> Result<String, String> {
     if name.is_empty() {
-        app.selection.clear();
+        app.interaction.selection_mut().clear();
         return Ok("cleared".into());
     }
     let c: ferro_core::model::Category = serde_json::from_value(serde_json::json!(name))
@@ -793,7 +793,7 @@ fn select_category(app: &mut FerroApp, name: &str) -> Result<String, String> {
     if ids.is_empty() {
         return Err(format!("no {name} in the document"));
     }
-    app.selection = ids.iter().copied().collect();
+    *app.interaction.selection_mut() = ids.iter().copied().collect();
     Ok(format!("{} selected", ids.len()))
 }
 

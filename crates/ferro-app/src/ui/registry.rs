@@ -17,6 +17,7 @@ use crate::app::FerroApp;
 use crate::app_settings::OrbitStyle;
 use crate::camera::CameraTool;
 use crate::keymap::{KeyScheme, Target};
+use crate::tools::ToolKind;
 use eframe::egui;
 use ferro_core::model::DisplayStyle;
 use ferro_core::ops::phase_commands::RenovationStatus;
@@ -142,7 +143,8 @@ pub enum AppCommand {
 fn selected_mep_curves(app: &FerroApp) -> Vec<ferro_core::ElementId> {
     let doc = app.doc();
     let mut v: Vec<_> = app
-        .selection
+        .interaction
+        .selection()
         .iter()
         .copied()
         .filter(|id| {
@@ -171,7 +173,7 @@ fn ok_if(cond: bool, why: &'static str) -> Result<(), &'static str> {
 
 /// The one selected element, if exactly one is selected.
 pub fn single_selected(app: &FerroApp) -> Option<ferro_core::ElementId> {
-    let mut it = app.selection.iter();
+    let mut it = app.interaction.selection().iter();
     match (it.next(), it.next()) {
         (Some(id), None) => Some(*id),
         _ => None,
@@ -339,7 +341,7 @@ impl AppCommand {
     /// `Ok` when the command can run now, else why not.
     pub fn available(self, app: &FerroApp) -> Result<(), &'static str> {
         use AppCommand as C;
-        let any = !app.selection.is_empty();
+        let any = !app.interaction.selection().is_empty();
         match self {
             C::Copy | C::CopyToClipboard | C::Renovate(_) | C::FlipAlong(_) => {
                 ok_if(any, SELECT_FIRST)
@@ -360,7 +362,7 @@ impl AppCommand {
                 "No section plane or box in this 3D view",
             ),
             C::CreateSystem => {
-                let sel: Vec<_> = app.selection.iter().copied().collect();
+                let sel: Vec<_> = app.interaction.selection().iter().copied().collect();
                 super::system_browser::create_system_command(app.doc(), &sel, None).map(|_| ())
             }
             C::RegenerateMepFittings => ok_if(
@@ -404,7 +406,7 @@ impl AppCommand {
             }
             C::ClearSelection => Some(format!(
                 "Clear the selection ({} selected, Esc)",
-                app.selection.len()
+                app.interaction.selection().len()
             )),
             // Named as the button reads now (Edit type / Edit Form).
             C::EditInPlace => self
@@ -434,6 +436,9 @@ pub enum Run {
     Target(Target),
     /// A palette create entry, by its stable id (`palette_create::ENTRIES`).
     Create(&'static str),
+    /// Starts a tool on one drawing method, by the method's stable key
+    /// (Structural Column → `column.structural`, ADR 0038 §6).
+    ToolMethod(ToolKind, &'static str),
     /// An app command.
     App(AppCommand),
     /// Heads a dropdown of other entries ([`Slot::Menu`]); runs nothing.
@@ -531,6 +536,7 @@ impl RegistryEntry {
     pub fn action(&self) -> Option<SearchAction> {
         match self.run {
             Run::App(c) => Some(SearchAction::Command(c)),
+            Run::ToolMethod(tool, key) => Some(SearchAction::ToolMethod(tool, key)),
             _ => self.target().map(SearchAction::Target),
         }
     }
@@ -547,7 +553,9 @@ impl RegistryEntry {
             Run::Target(t) => target_state(app, t),
             Run::App(c) => (c.available(app), c.is_on(app)),
             Run::Pending(why) => (Err(why), false),
-            Run::Create(_) | Run::Menu | Run::Widget(_) | Run::Bar => (Ok(()), false),
+            Run::Create(_) | Run::ToolMethod(..) | Run::Menu | Run::Widget(_) | Run::Bar => {
+                (Ok(()), false)
+            }
         };
         EntryState { enabled, on }
     }
@@ -582,14 +590,15 @@ impl RegistryEntry {
 /// Enabled and selected state of a keymap target.
 fn target_state(app: &FerroApp, t: Target) -> (Result<(), &'static str>, bool) {
     if let Some(k) = t.tool() {
-        let running = app.tool.kind == k;
+        let running = app.interaction.tool().kind == k;
         let gate = tool_strip::tool_drawable(app, k);
         return (ok_if(running || gate, DRAW_GATE), running);
     }
-    let any = !app.selection.is_empty();
+    let any = !app.interaction.selection().is_empty();
     let pinned = |p: bool| {
         let doc = app.doc();
-        app.selection
+        app.interaction
+            .selection()
             .iter()
             .any(|id| doc.get(*id).is_some_and(|e| e.pinned == p))
     };
@@ -599,7 +608,10 @@ fn target_state(app: &FerroApp, t: Target) -> (Result<(), &'static str>, bool) {
             !app.hidden.is_empty() || !app.view_hidden_categories().is_empty(),
             "Nothing is hidden in this view",
         ),
-        Target::Delete => ok_if(any || !app.sub_sel.is_empty(), SELECT_FIRST),
+        Target::Delete => ok_if(
+            any || !app.interaction.sub_selection().is_empty(),
+            SELECT_FIRST,
+        ),
         Target::Pin => ok_if(pinned(false), "Select unpinned elements first"),
         Target::Unpin => ok_if(pinned(true), "Select pinned elements first"),
         Target::HideCategory
@@ -649,7 +661,7 @@ pub fn invoke(app: &mut FerroApp, e: &RegistryEntry) {
     app.ribbon.invoked += 1;
     if let Run::Target(t) = e.run {
         if let Some(k) = t.tool() {
-            if app.tool.kind == k && t != Target::Select {
+            if app.interaction.tool().kind == k && t != Target::Select {
                 app.restart_tool();
                 return;
             }
@@ -669,13 +681,13 @@ impl FerroApp {
         }
         match c {
             C::Copy => {
-                let mut v: Vec<_> = self.selection.iter().copied().collect();
+                let mut v: Vec<_> = self.interaction.selection().iter().copied().collect();
                 v.sort();
                 self.clipboard = v;
                 self.paste();
             }
             C::CopyToClipboard => {
-                let mut v: Vec<_> = self.selection.iter().copied().collect();
+                let mut v: Vec<_> = self.interaction.selection().iter().copied().collect();
                 v.sort();
                 let n = v.len();
                 self.clipboard = v;
@@ -683,14 +695,14 @@ impl FerroApp {
             }
             C::Paste => self.paste(),
             C::SelectAll => {
-                self.selection = self
+                *self.interaction.selection_mut() = self
                     .doc()
                     .elements()
                     .filter(|e| e.geometry().is_some())
                     .map(|e| e.id)
                     .collect();
             }
-            C::ClearSelection => self.selection.clear(),
+            C::ClearSelection => self.interaction.selection_mut().clear(),
             C::EditInPlace => {
                 if let Some(id) = single_selected(self) {
                     super::type_edit::on_double_click(self, id);
@@ -759,7 +771,7 @@ impl FerroApp {
             C::LoadFamily => self.manage.load_family_open = true,
             C::ProjectParameters => self.manage.parameters_open = true,
             C::FlipAlong(axis) => {
-                let sel: Vec<_> = self.selection.iter().copied().collect();
+                let sel: Vec<_> = self.interaction.selection().iter().copied().collect();
                 let label = ["Flip Along Red", "Flip Along Green", "Flip Along Blue"]
                     .get(usize::from(axis))
                     .copied();
@@ -839,7 +851,7 @@ impl FerroApp {
 // ------------------------------------------------------------ entries
 
 use AppCommand as A;
-use Run::{App, Bar, Create, Menu, Pending, Widget};
+use Run::{App, Bar, Create, Menu, Pending, ToolMethod, Widget};
 
 const fn tool(id: &'static str, label: &'static str, icon: Icon, t: Target) -> RegistryEntry {
     RegistryEntry {
@@ -1150,7 +1162,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         label: "Roof by Extrusion",
         icon: Icon::RoofExtrusion,
         tip: "Gable roof extruded from a profile",
-        run: Create("roof_extrusion"),
+        run: ToolMethod(ToolKind::Roof, "roof.extrusion"),
         ..E
     },
     RegistryEntry {
@@ -1181,9 +1193,10 @@ pub const ENTRIES: &[RegistryEntry] = &[
     RegistryEntry {
         id: "room_separation",
         label: "Room Separator",
+        long: "Room separation lines",
         icon: Icon::RoomSeparation,
         tip: "Room separation lines (bound rooms without walls)",
-        run: Create("room_separation"),
+        run: ToolMethod(ToolKind::Room, "room.separator"),
         mcp: &["create_room_separation_lines"],
         ..E
     },
@@ -1325,7 +1338,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         label: "Structural Column",
         icon: Icon::StructuralColumn,
         tip: "Structural column from the active level to the next",
-        run: Create("structural_column"),
+        run: ToolMethod(ToolKind::Column, "column.structural"),
         mcp: &["create_column"],
         ..E
     },
@@ -1342,30 +1355,30 @@ pub const ENTRIES: &[RegistryEntry] = &[
     RegistryEntry {
         id: "foundation_isolated",
         label: "Isolated",
-        long: "Isolated foundation",
+        long: "Foundation: isolated footing",
         icon: Icon::Foundation,
         tip: "Isolated footing: click, or a window over the grids",
-        run: Create("foundation_isolated"),
+        run: ToolMethod(ToolKind::Foundation, "foundation.isolated"),
         mcp: &["create_foundation"],
         ..E
     },
     RegistryEntry {
         id: "foundation_wall",
         label: "Wall",
-        long: "Wall foundation",
+        long: "Foundation: wall",
         icon: Icon::Foundation,
         tip: "Wall foundation: pick walls",
-        run: Create("foundation_wall"),
+        run: ToolMethod(ToolKind::Foundation, "foundation.wall"),
         mcp: &["create_foundation"],
         ..E
     },
     RegistryEntry {
         id: "foundation_slab",
         label: "Slab",
-        long: "Foundation slab",
+        long: "Foundation: slab",
         icon: Icon::Foundation,
         tip: "Foundation slab: sketch, or click inside walls",
-        run: Create("foundation_slab"),
+        run: ToolMethod(ToolKind::Foundation, "foundation.slab_sketch"),
         mcp: &["create_foundation"],
         ..E
     },
@@ -2807,7 +2820,7 @@ fn mep_selected(app: &FerroApp) -> bool {
 
 fn curves_selected(app: &FerroApp) -> bool {
     let doc = app.doc();
-    app.selection.iter().any(|id| {
+    app.interaction.selection().iter().any(|id| {
         doc.get(*id)
             .is_some_and(|e| matches!(e.body, ferro_core::ElementBody::ModelCurve(_)))
     })
@@ -2836,7 +2849,7 @@ pub const SELECT_GROUP: RibbonGroup = group("Select", &[Large("modify")]);
 
 /// Something is in progress that Finish (FE, Enter) would finish.
 pub fn finishing(app: &FerroApp) -> bool {
-    app.command_active() || app.editing.is_some()
+    app.command_active() || app.interaction.editing().is_some()
 }
 
 /// Revit's *Mode* group after Select while a command or edit mode runs: Finish.

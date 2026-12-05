@@ -462,7 +462,8 @@ impl FerroApp {
             return;
         }
         let picked = self
-            .selection
+            .interaction
+            .selection()
             .iter()
             .filter_map(|e| self.doc().get(*e).and_then(|x| x.bounding_box()))
             .reduce(|a, b| a.union(b));
@@ -520,14 +521,14 @@ pub fn section_grip(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, others_bu
         return true;
     }
     let interactive = !others_busy
-        && app.tool.kind == ToolKind::Select
-        && !app.tool.is_active()
-        && app.editing.is_none();
+        && app.interaction.tool().kind == ToolKind::Select
+        && !app.interaction.tool().is_active()
+        && app.interaction.editing().is_none();
     // The Section tool shows the box with live grips while it is idle.
     let box_tool = !others_busy
-        && app.tool.kind == ToolKind::Section
-        && !app.tool.is_active()
-        && app.editing.is_none();
+        && app.interaction.tool().kind == ToolKind::Section
+        && !app.interaction.tool().is_active()
+        && app.interaction.editing().is_none();
     let plane_busy = plane_part(app, ui, rect, interactive);
     let box_busy = box_part(app, ui, rect, (interactive || box_tool) && !plane_busy);
     let crop_busy = crop_part(app, ui, rect, interactive && !plane_busy && !box_busy);
@@ -549,7 +550,7 @@ fn plane_part(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, interactive: bo
         .section_state()
         .filter(|s| s.shown)
         .and_then(|s| s.plane)
-        .filter(|_| app.tool.kind != ToolKind::Section);
+        .filter(|_| app.interaction.tool().kind != ToolKind::Section);
     let Some(plane) = plane else {
         app.section_grip.drag = None;
         app.section_grip.selected = false;
@@ -704,11 +705,11 @@ fn plane_part(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, interactive: bo
 
     if edge_hot && clicked {
         app.section_grip.selected = true;
-        app.selection.clear();
+        app.interaction.selection_mut().clear();
     } else if interactive && clicked && !grip_hot && pointer.is_some_and(|p| rect.contains(p)) {
         app.section_grip.selected = false;
     }
-    if !app.selection.is_empty() && !edge_hot && !grip_hot {
+    if !app.interaction.selection().is_empty() && !edge_hot && !grip_hot {
         app.section_grip.selected = false;
     }
     if esc && !dragging {
@@ -823,13 +824,14 @@ fn box_part(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, interactive: bool
         });
     if edge_hot && clicked {
         app.section_grip.box_selected = true;
-        app.selection.clear();
+        app.interaction.selection_mut().clear();
     }
     if esc && dragging.is_none() {
         app.section_grip.box_selected = false;
     }
-    let show =
-        app.section_grip.box_selected || dragging.is_some() || app.tool.kind == ToolKind::Section;
+    let show = app.section_grip.box_selected
+        || dragging.is_some()
+        || app.interaction.tool().kind == ToolKind::Section;
     if !show {
         if edge_hot {
             let hover = Stroke::new(1.0, accent.gamma_multiply(0.6));
@@ -934,7 +936,7 @@ fn box_part(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, interactive: bool
         && clicked
         && !busy
         && !edge_hot
-        && app.tool.kind == ToolKind::Select
+        && app.interaction.tool().kind == ToolKind::Select
         && pointer.is_some_and(|p| rect.contains(p))
     {
         app.section_grip.box_selected = false;

@@ -125,6 +125,7 @@ pub static MODEL_CURVE: [DrawingMethod; 8] = [
         control_points),
 ];
 
+/// The Trim tool's drawing method.
 pub static TRIM: [DrawingMethod; 1] = [method!(
     "curve_trim.pick",
     "Cutter, then the part to remove",
@@ -136,6 +137,7 @@ pub static TRIM: [DrawingMethod; 1] = [method!(
     trim
 )];
 
+/// The Split tool's drawing method.
 pub static SPLIT: [DrawingMethod; 1] = [method!(
     "curve_split.pick",
     "Pick a point",
@@ -144,6 +146,7 @@ pub static SPLIT: [DrawingMethod; 1] = [method!(
     split
 )];
 
+/// The Extend tool's drawing methods.
 pub static EXTEND: [DrawingMethod; 2] = [
     method!(
         "curve_extend.to_boundary",
@@ -164,6 +167,7 @@ pub static EXTEND: [DrawingMethod; 2] = [
     ),
 ];
 
+/// The Merge tool's drawing method.
 pub static MERGE: [DrawingMethod; 1] = [method!(
     "curve_merge.pick",
     "Pick touching curves",
@@ -172,6 +176,7 @@ pub static MERGE: [DrawingMethod; 1] = [method!(
     merge
 )];
 
+/// The Fillet tool's drawing method.
 pub static FILLET: [DrawingMethod; 1] = [method!(
     "curve_fillet.pick",
     "Two curves",
@@ -183,6 +188,7 @@ pub static FILLET: [DrawingMethod; 1] = [method!(
     fillet
 )];
 
+/// The Chamfer tool's drawing method.
 pub static CHAMFER: [DrawingMethod; 1] = [method!(
     "curve_chamfer.pick",
     "Two curves",
@@ -194,6 +200,7 @@ pub static CHAMFER: [DrawingMethod; 1] = [method!(
     chamfer
 )];
 
+/// The Blend tool's drawing method.
 pub static BLEND: [DrawingMethod; 1] = [method!(
     "curve_blend.pick",
     "Two curve ends",
@@ -205,6 +212,7 @@ pub static BLEND: [DrawingMethod; 1] = [method!(
     blend
 )];
 
+/// The Offset curve tool's drawing method.
 pub static OFFSET: [DrawingMethod; 1] = [method!(
     "curve_offset.pick",
     "Curve, then side",
@@ -216,6 +224,7 @@ pub static OFFSET: [DrawingMethod; 1] = [method!(
     offset
 )];
 
+/// The Rebuild tool's drawing method.
 pub static REBUILD: [DrawingMethod; 1] = [method!(
     "curve_rebuild.pick",
     "Pick a curve",
@@ -224,6 +233,7 @@ pub static REBUILD: [DrawingMethod; 1] = [method!(
     rebuild
 )];
 
+/// The Divide tool's drawing method.
 pub static DIVIDE: [DrawingMethod; 1] = [method!(
     "curve_divide.pick",
     "Pick a curve",

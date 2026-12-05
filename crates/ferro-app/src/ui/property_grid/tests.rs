@@ -618,7 +618,7 @@ fn properties_and_manage_windows_draw_headless() {
         .expect("column");
     let ids: Vec<ElementId> = s.doc().elements().map(|e| e.id).collect();
     for id in ids {
-        app.selection = [id].into_iter().collect();
+        *app.interaction.selection_mut() = [id].into_iter().collect();
         let shown = frames(&mut app, 2);
         let e = s.doc().get(id).expect("element");
         if id == column {
@@ -641,7 +641,7 @@ fn properties_and_manage_windows_draw_headless() {
             assert!(shown.iter().any(|t| t == "Type Name"), "{}", e.label());
         }
     }
-    app.selection.clear();
+    app.interaction.selection_mut().clear();
     app.manage.phases_open = true;
     app.manage.parameters_open = true;
     app.manage.load_family_open = true;

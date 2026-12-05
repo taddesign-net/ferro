@@ -111,7 +111,13 @@ impl Harness {
             "create_box",
             json!({"origin": {"x": x, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 1000}),
         ));
-        *self.app.selection.iter().next().expect("the new box")
+        *self
+            .app
+            .interaction
+            .selection()
+            .iter()
+            .next()
+            .expect("the new box")
     }
 
     fn boxes(&self) -> usize {
@@ -238,9 +244,9 @@ fn undo_ux_structural_column_step_is_named_for_its_function() {
         json!({"location": {"x": x, "y": 0, "z": 0}, "level": level, "height": 3000,
                "category": "structural_columns"})
     };
-    let i = super::palette_create::index_of("structural_column").expect("entry");
-    h.app.run_create_entry(i);
-    assert_eq!(h.app.tool.kind, ToolKind::Column);
+    let entry = super::registry::get("structural_column").expect("entry");
+    super::registry::invoke(&mut h.app, entry);
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::Column);
     assert!(h.run("create_column", column(0.0)));
     assert_eq!(h.app.undo_list()[0], "Structural Column");
     h.app.undo();
@@ -248,7 +254,7 @@ fn undo_ux_structural_column_step_is_named_for_its_function() {
     h.app.redo();
     assert_eq!(h.app.undo_list()[0], "Structural Column");
     h.app.set_tool(ToolKind::Column);
-    let point = h.app.tool.method().map(|m| m.key);
+    let point = h.app.interaction.tool().method().map(|m| m.key);
     assert_ne!(point, Some("column.structural"));
     assert!(h.run("create_column", column(2000.0)));
     assert_eq!(h.app.undo_list()[0], "Column");
@@ -288,21 +294,25 @@ fn undo_ux_unfinished_input_goes_first() {
     let mut h = Harness::new("pending");
     h.make_box(-5000.0);
     let depth = h.app.session.undo_depth();
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     h.app.set_tool(ToolKind::Floor);
     h.frames(1);
     let rect = h.app.viewport_rect.expect("viewport");
     let at = |dx: f32, dy: f32| rect.center() + Vec2::new(dx, dy);
     h.click(at(-100.0, -60.0));
     h.click(at(100.0, -60.0));
-    assert_eq!(h.app.tool.picks().len(), 2);
+    assert_eq!(h.app.interaction.tool().picks().len(), 2);
     h.chord(Key::Z, Modifiers::COMMAND);
     assert_eq!(
-        h.app.tool.kind,
+        h.app.interaction.tool().kind,
         ToolKind::Floor,
         "the command keeps running"
     );
-    assert_eq!(h.app.tool.picks().len(), 1, "the last point went");
+    assert_eq!(
+        h.app.interaction.tool().picks().len(),
+        1,
+        "the last point went"
+    );
     assert_eq!(h.app.session.undo_depth(), depth, "no model step undone");
     assert_eq!(h.boxes(), 1);
 }
@@ -317,7 +327,7 @@ fn undo_ux_edit_mode_is_one_step() {
     let other = h.make_box(-4000.0);
     let b = h.make_box(0.0);
     type_edit::on_double_click(&mut h.app, b);
-    assert_eq!(h.app.editing, Some(EditState::Form(b)));
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Form(b)));
     // Nothing of the edit yet: undo does not reach the steps before it.
     h.app.undo();
     assert_eq!(h.boxes(), 2, "undo stops at the edit's start");
@@ -332,7 +342,7 @@ fn undo_ux_edit_mode_is_one_step() {
     assert!(h.app.run_all(vec![mv(100.0), mv(100.0)]));
     assert_eq!(h.app.edit_steps(), 2);
     type_edit::finish(&mut h.app);
-    assert!(h.app.editing.is_none());
+    assert!(h.app.interaction.editing().is_none());
     let name = h.app.undo_list()[0].clone();
     assert!(name.starts_with("Edit Form"), "{name}");
     let x = |h: &Harness| {
@@ -442,21 +452,24 @@ fn undo_ux_copy_amend_only_amends_the_copy() {
 fn undo_ux_moved_elements_stay_selected_and_follow_undo() {
     let mut h = Harness::new("movesel");
     let b = h.make_box(0.0);
-    h.app.selection.clear();
+    h.app.interaction.selection_mut().clear();
     h.frames(1);
     assert!(h.run(
         "move_elements",
         json!({"elements": [b.0], "vector": {"x": 2000, "y": 0, "z": 0}}),
     ));
     h.frames(1);
-    assert!(h.app.selection.contains(&b) && h.app.selection.len() == 1);
+    assert!(h.app.interaction.selection().contains(&b) && h.app.interaction.selection().len() == 1);
     h.chord(Key::Z, Modifiers::COMMAND);
     assert!(
-        h.app.selection.is_empty(),
+        h.app.interaction.selection().is_empty(),
         "undo restores the empty selection"
     );
     h.chord(Key::Z, Modifiers::COMMAND | Modifiers::SHIFT);
-    assert!(h.app.selection.contains(&b), "redo selects the moved box");
+    assert!(
+        h.app.interaction.selection().contains(&b),
+        "redo selects the moved box"
+    );
 }
 
 /// Pin and Unpin are undo steps named for their buttons, not "Set pinned".

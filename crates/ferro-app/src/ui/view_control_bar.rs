@@ -315,7 +315,7 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
 
     // 9. Temporary hide / isolate.
     let t = app.temporary_view();
-    let picked = !app.selection.is_empty();
+    let picked = !app.interaction.selection().is_empty();
     let e = bar("hide_isolate");
     let r = icon_button(ui, e.icon, t.is_active(), true, e.tip, "");
     note(ui, e.id, e.label, &r);

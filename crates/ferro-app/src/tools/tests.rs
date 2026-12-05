@@ -31,11 +31,15 @@ fn ux_open_or_new_document_ends_the_running_tool() {
 
     let busy = |app: &mut crate::app::FerroApp| {
         app.set_tool(ToolKind::Move);
-        app.editing = Some(EditState::Form(id));
-        app.sub_sel.push(SubPick::Face(FaceId(1)));
+        app.interaction.set_editing(Some(EditState::Form(id)));
+        app.interaction
+            .sub_selection_mut()
+            .push(SubPick::Face(FaceId(1)));
     };
     let idle = |app: &crate::app::FerroApp| {
-        app.tool.kind == ToolKind::Select && app.editing.is_none() && app.sub_sel.is_empty()
+        app.interaction.tool().kind == ToolKind::Select
+            && app.interaction.editing().is_none()
+            && app.interaction.sub_selection().is_empty()
     };
 
     busy(&mut app);

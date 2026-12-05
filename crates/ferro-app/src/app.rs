@@ -11,7 +11,7 @@ use crate::link::{self, LinkServer};
 use crate::material_editor::MaterialDraft;
 use crate::render::Renderer;
 use crate::scene::{self, SceneCache};
-use crate::tools::{SectionPlane, SubPick, ToolCtx, ToolEvent, ToolKind, ToolOptions, ToolState};
+use crate::tools::{SectionPlane, SubPick, ToolCtx, ToolEvent, ToolKind, ToolOptions};
 use crate::ui::type_edit::EditState;
 use eframe::egui::{self, Key, Pos2, Rect};
 use ferro_core::model::keys;
@@ -19,8 +19,10 @@ use ferro_core::ops::commands::*;
 use ferro_core::ops::Actor;
 use ferro_core::ops::{ExecContext, Failure};
 use ferro_core::{AnyCommand, Document, ElementId, ParamValue, Point3, Session};
+use ferro_interaction::interaction::{Change, InputKey, Modifiers};
+use ferro_interaction::{Input, Interaction, Output};
 use ferro_io::FroStore;
-use ferro_snap::{SnapKind, SnapResult, SnapScene};
+use ferro_snap::SnapResult;
 use ferro_tools::link::{AgentInfo, LinkRequest, LinkResponse};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -314,21 +316,21 @@ pub struct FerroApp {
     pub(crate) path: Option<PathBuf>,
     pub(crate) store: Option<FroStore>,
     pub(crate) saved: Document,
-    pub(crate) tool: ToolState,
+    /// The headless interaction state (ADR 0038): the running tool, the
+    /// selection and sub-selection with their history, and editing.
+    pub(crate) interaction: Interaction,
     pub(crate) camera: OrbitCamera,
     /// The running camera tool and the views Previous goes back to.
     pub(crate) camera_tools: CameraTools,
     pub(crate) renderer: Option<Renderer>,
     pub(crate) texture: Option<egui::TextureId>,
     pub(crate) scene: SceneCache,
-    pub(crate) snap_scene: Option<(Document, Vec<ElementId>, SnapScene)>,
     /// The last tool preview: (view document, command, result). A tool
     /// asks for the same preview every frame while the pointer rests;
     /// regenerating a large model each time costs tens of ms.
     pub(crate) preview_memo: Option<(Document, AnyCommand, design_options::PreviewResult)>,
     /// Open MEP connectors of the snap document, for the MEP tools (ADR 0019 §12).
     pub(crate) connector_scene: Option<(Document, ferro_snap::connector::ConnectorScene)>,
-    pub(crate) selection: HashSet<ElementId>,
     /// View > Show voids: draw voids that have cut (hidden by default, as
     /// Revit; a void still shows when it or what it cuts is selected).
     pub(crate) show_voids: bool,
@@ -372,20 +374,8 @@ pub struct FerroApp {
     pub(crate) section: Option<SectionPlane>,
     /// Hidden line style: white faces, black edges.
     pub(crate) hidden_line: bool,
-    /// What is being edited after a double-click: a Form (SketchUp group
-    /// editing) or a type (Type editing, ADR 0010 §8). `None` = normal.
-    pub(crate) editing: Option<EditState>,
-    /// Faces / edges / vertices picked inside it.
-    pub(crate) sub_sel: Vec<SubPick>,
-    /// Axis locked with the arrow keys (→ red X, ← green Y, ↑ blue Z).
-    pub(crate) axis_lock: Option<ferro_snap::Axis>,
     /// The axis frame of each view this session (the Axes tool; never saved).
     pub(crate) axes: crate::tools::ViewAxes,
-    /// Axis locked while Shift is held over an axis inference.
-    pub(crate) shift_lock: Option<(SnapKind, ferro_core::Vec3)>,
-    /// ↓ lock (ADR 0012 §4): parallel (`Parallel`) or perpendicular
-    /// (`Perpendicular`) to the reference edge.
-    pub(crate) edge_lock: Option<SnapKind>,
     /// Keyboard shortcuts (preset + `~/.ferro/keymap.json`).
     pub(crate) keymap: Keymap,
     pub(crate) keys: KeyResolver,
@@ -394,9 +384,6 @@ pub struct FerroApp {
     /// Problem report being reviewed by the user (Help > Report a problem,
     /// or a crash report from the last session).
     pub(crate) report: Option<ReportDraft>,
-    /// Direction of the last edge hovered: reference for parallel /
-    /// perpendicular inference (SketchUp: hover an edge to teach it).
-    pub(crate) ref_dir: Option<ferro_core::UnitVec3>,
     pub(crate) autonomy: Autonomy,
     pub(crate) proposal: Option<Proposal>,
     /// The `run_python` script running now, if any (ADR 0005 §5).
@@ -450,10 +437,6 @@ pub struct FerroApp {
     pub(crate) family_warning: Option<crate::tools::family_edit::FamilyEditWarning>,
     /// The in-place text editor, while open (ADR 0016 §9).
     pub(crate) text_edit: Option<crate::ui::text_edit::TextEditState>,
-    /// The selection around each undo step, restored by undo and redo.
-    pub(crate) sel_steps: history::SelectionSteps,
-    /// The edited element was converted to Direct while editing (banner note).
-    pub(crate) converted_direct: Option<ElementId>,
     /// Meshes of a transform tool's result, drawn as a ghost beside the
     /// unchanged original (ADR 0017 amendment), and the ghosted elements.
     pub(crate) ghost: crate::ui::viewport::GhostPreview,
@@ -504,16 +487,14 @@ impl FerroApp {
             path: None,
             store: None,
             saved: doc,
-            tool: ToolState::new(ToolKind::Select),
+            interaction: Interaction::new(),
             camera: OrbitCamera::default(),
             camera_tools: CameraTools::default(),
             renderer: None,
             texture: None,
             scene: SceneCache::default(),
-            snap_scene: None,
             preview_memo: None,
             connector_scene: None,
-            selection: HashSet::new(),
             show_voids: false,
             vcb: String::new(),
             status: None,
@@ -543,12 +524,7 @@ impl FerroApp {
             new_tag: String::new(),
             section: None,
             hidden_line: false,
-            editing: None,
-            sub_sel: Vec::new(),
-            axis_lock: None,
             axes: Default::default(),
-            shift_lock: None,
-            edge_lock: None,
             keymap: Keymap::scheme(KeyScheme::Ferro),
             keys: KeyResolver::default(),
             palette: None,
@@ -556,7 +532,6 @@ impl FerroApp {
                 let text = std::fs::read_to_string(&p).ok()?;
                 Some(ReportDraft::new(text, Some(p)))
             }),
-            ref_dir: None,
             autonomy: Autonomy::Propose,
             proposal: None,
             python: None,
@@ -583,8 +558,6 @@ impl FerroApp {
             edit_base: Default::default(),
             family_warning: None,
             text_edit: None,
-            sel_steps: Default::default(),
-            converted_direct: None,
             ghost: Default::default(),
             dimmed: Default::default(),
             options_bar_rect: None,
@@ -668,7 +641,7 @@ impl FerroApp {
 
     /// The Form being edited (Form editing), if any.
     pub(crate) fn editing_form(&self) -> Option<ElementId> {
-        match self.editing {
+        match self.interaction.editing() {
             Some(EditState::Form(e)) => Some(e),
             _ => None,
         }
@@ -695,8 +668,8 @@ impl FerroApp {
     }
 
     pub(crate) fn run(&mut self, cmd: AnyCommand) -> bool {
-        let method = self.tool.method().map(|m| m.key);
-        let label = history::tool_step_label(cmd.name(), self.tool.kind, method)
+        let method = self.interaction.tool().method().map(|m| m.key);
+        let label = history::tool_step_label(cmd.name(), self.interaction.tool().kind, method)
             .or_else(|| history::command_step_label(&cmd));
         self.run_as(cmd, label)
     }
@@ -731,7 +704,7 @@ impl FerroApp {
         if self.proposal.is_some() {
             self.accept_proposal();
         }
-        self.sub_sel.clear();
+        self.interaction.sub_selection_mut().clear();
         self.last_copy = match &cmd {
             AnyCommand::CopyElements(c) => Some(c.clone()),
             _ => None,
@@ -796,7 +769,7 @@ impl FerroApp {
         });
         match result {
             Ok(o) => {
-                if self.editing.is_some() {
+                if self.interaction.editing().is_some() {
                     // The edit's first command clears the redo steps from before it.
                     self.edit_base.redo = 0;
                 }
@@ -809,7 +782,9 @@ impl FerroApp {
                 // New placed elements become the selection; deleted ones
                 // leave it. Types and families (a pipe run loads its fitting
                 // families on first use) are never selected.
-                self.selection.retain(|id| !o.changed.deleted.contains(id));
+                self.interaction
+                    .selection_mut()
+                    .retain(|id| !o.changed.deleted.contains(id));
                 let doc = self.session.doc();
                 let placed: HashSet<ElementId> = o
                     .changed
@@ -819,10 +794,10 @@ impl FerroApp {
                     .filter(|id| doc.get(*id).is_some_and(|e| !e.is_definition()))
                     .collect();
                 if !placed.is_empty() {
-                    self.selection = placed;
+                    *self.interaction.selection_mut() = placed;
                     self.warn_if_cut_away(&o.changed.added);
                 } else if let Some(moved) = transformed {
-                    self.selection = moved.into_iter().collect();
+                    *self.interaction.selection_mut() = moved.into_iter().collect();
                 }
                 self.autosave();
                 true
@@ -853,25 +828,33 @@ impl FerroApp {
     /// `ToolKind::Select`), with the Options Bar values.
     pub(crate) fn set_tool(&mut self, k: ToolKind) {
         self.camera_tools.tool = None;
-        self.tool = ToolState::new(k);
-        self.tool.opts = self.tool_options.clone();
-        if let Some(key) = self.settings.tool_methods.get(k.label()) {
-            self.tool.set_method_key(key);
+        let method = self.settings.tool_methods.get(k.label()).cloned();
+        let out = self.interact(Input::StartTool { tool: k, method });
+        if out.refusal.is_some() {
+            // A remembered method the tool no longer has: its default.
+            self.interact(Input::StartTool {
+                tool: k,
+                method: None,
+            });
         }
+        self.interaction.tool_mut().opts = self.tool_options.clone();
         self.vcb.clear();
         self.search.close();
         if k != ToolKind::Select {
             self.section_grip.selected = false;
         }
-        if k == ToolKind::Rotate && self.tool_options.centre && !self.selection.is_empty() {
-            let mut elems: Vec<ElementId> = self.selection.iter().copied().collect();
+        if k == ToolKind::Rotate
+            && self.tool_options.centre
+            && !self.interaction.selection().is_empty()
+        {
+            let mut elems: Vec<ElementId> = self.interaction.selection().iter().copied().collect();
             elems.sort();
             let bb = elems
                 .iter()
                 .filter_map(|e| self.doc().get(*e).and_then(|x| x.bounding_box()))
                 .reduce(|a, b| a.union(b));
             if let Some(bb) = bb {
-                self.tool.preset_pivot(elems, bb.center());
+                self.interaction.tool_mut().preset_pivot(elems, bb.center());
             }
         }
     }
@@ -879,7 +862,7 @@ impl FerroApp {
     /// A command is running (any tool but the idle selection): the
     /// Options Bar shows it and unrelated buttons are dimmed.
     pub(crate) fn command_active(&self) -> bool {
-        self.tool.kind != ToolKind::Select
+        self.interaction.tool().kind != ToolKind::Select
     }
 
     /// End the active command (Esc, right-click Cancel, Modify): back to
@@ -889,20 +872,48 @@ impl FerroApp {
             self.drop_drawn_selection();
             self.set_tool(ToolKind::Select);
         } else {
-            self.tool.cancel();
+            self.interaction.tool_mut().cancel();
             self.vcb.clear();
         }
+    }
+
+    /// Send `input` to the interaction (ADR 0038 §4) and apply what the host
+    /// owns: an edit that ended keeps or undoes its undo steps, counted and
+    /// named here from before the input.
+    pub(crate) fn interact(&mut self, input: Input) -> Output {
+        let steps = self.edit_steps();
+        let name = crate::ui::type_edit::edit_step_name(self);
+        let doc = design_options::view_doc(&self.session, &self.options);
+        // Editing whose element is gone ends without touching the steps.
+        let live = self
+            .interaction
+            .editing()
+            .is_some_and(|e| ferro_interaction::editing::still_there(doc, e));
+        let out = self.interaction.input(doc, input);
+        for c in &out.changes {
+            if let Change::EditingLeft(end) = c {
+                if live {
+                    crate::ui::type_edit::edit_ended(self, end.keep, steps, &name);
+                } else {
+                    crate::ui::type_edit::leave(self);
+                }
+            }
+        }
+        out
     }
 
     /// Finish (FE, the Mode group's button): confirm a waiting ghost, finish
     /// the chain or sketch (as an empty Enter), else end the command, else
     /// leave edit mode keeping its changes. Esc never does this.
     pub(crate) fn finish_current(&mut self) {
-        if self.tool.awaiting_confirm() || self.tool.is_active() || !self.vcb.is_empty() {
+        if self.interaction.tool().awaiting_confirm()
+            || self.interaction.tool().is_active()
+            || !self.vcb.is_empty()
+        {
             self.apply_vcb();
         } else if self.command_active() {
             self.end_command();
-        } else if self.editing.is_some() {
+        } else if self.interaction.editing().is_some() {
             crate::ui::type_edit::finish(self);
             self.say("Finished editing", false);
         }
@@ -910,7 +921,7 @@ impl FerroApp {
 
     /// A text note waits for its text: every typed key goes to the value box.
     pub(crate) fn text_entry(&self) -> bool {
-        self.tool.kind == ToolKind::TextNote && self.tool.is_active()
+        self.interaction.tool().kind == ToolKind::TextNote && self.interaction.tool().is_active()
     }
 
     /// End the open undo group (one undo step) and autosave.
@@ -922,15 +933,22 @@ impl FerroApp {
     /// After a command finished one use: it ends, unless its Chain or
     /// Multiple option is ticked (Revit).
     pub(crate) fn command_finished(&mut self) {
-        self.tool.committed(self.session.undo_depth());
-        if !self.tool.kind.repeats(&self.tool.opts) {
+        self.interaction
+            .tool_mut()
+            .committed(self.session.undo_depth());
+        if !self
+            .interaction
+            .tool()
+            .kind
+            .repeats(&self.interaction.tool().opts)
+        {
             self.set_tool(ToolKind::Select);
         }
     }
 
     /// Copy the Options Bar values into the running command.
     pub(crate) fn apply_tool_options(&mut self) {
-        self.tool.opts = self.tool_options.clone();
+        self.interaction.tool_mut().opts = self.tool_options.clone();
     }
 
     /// Tags of an element (`ferro.common.tags`).
@@ -996,13 +1014,13 @@ impl FerroApp {
     }
 
     pub(crate) fn hide_selection(&mut self) {
-        let ids: Vec<ElementId> = self.selection.drain().collect();
+        let ids: Vec<ElementId> = self.interaction.selection_mut().drain().collect();
         self.hide_in_view(ids);
     }
 
     /// Add (or remove) `tag` on the selected elements, as one undo step.
     pub(crate) fn tag_selection(&mut self, tag: &str, add: bool) {
-        let mut ids: Vec<ElementId> = self.selection.iter().copied().collect();
+        let mut ids: Vec<ElementId> = self.interaction.selection().iter().copied().collect();
         ids.sort();
         let cmds: Vec<AnyCommand> = ids
             .into_iter()
@@ -1043,21 +1061,23 @@ impl FerroApp {
 
     /// Tab: switch the running tool's drawing method and remember it.
     pub(crate) fn cycle_method(&mut self, back: bool) {
-        if let Some(key) = self.tool.cycle_method(back) {
-            self.settings
-                .tool_methods
-                .insert(self.tool.kind.label().to_string(), key.to_string());
+        if let Some(key) = self.interaction.tool_mut().cycle_method(back) {
+            self.settings.tool_methods.insert(
+                self.interaction.tool().kind.label().to_string(),
+                key.to_string(),
+            );
             let _ = self.settings.save();
         }
     }
 
     /// Pick drawing method `i` of the running tool (Options Bar menu).
     pub(crate) fn choose_method(&mut self, i: usize) {
-        self.tool.set_method(i);
-        if let Some(m) = self.tool.method() {
-            self.settings
-                .tool_methods
-                .insert(self.tool.kind.label().to_string(), m.key.to_string());
+        self.interaction.tool_mut().set_method(i);
+        if let Some(m) = self.interaction.tool().method() {
+            self.settings.tool_methods.insert(
+                self.interaction.tool().kind.label().to_string(),
+                m.key.to_string(),
+            );
             let _ = self.settings.save();
         }
     }
@@ -1065,10 +1085,11 @@ impl FerroApp {
     /// Run several commands of one tool use as one undo step; all or none.
     pub(crate) fn run_all(&mut self, cmds: Vec<AnyCommand>) -> bool {
         let name = cmds.first().map(|c| c.name()).unwrap_or("commands");
-        let method = self.tool.method().map(|m| m.key);
-        let name = history::tool_step_label(name, self.tool.kind, method).unwrap_or(name);
+        let method = self.interaction.tool().method().map(|m| m.key);
+        let name =
+            history::tool_step_label(name, self.interaction.tool().kind, method).unwrap_or(name);
         let opened = self.session.begin_group(name, self.ctx());
-        let before = self.selection.clone();
+        let before = self.interaction.selection().clone();
         let mut added = Vec::new();
         for c in cmds {
             if !self.run(c) {
@@ -1077,24 +1098,30 @@ impl FerroApp {
                 }
                 // The group's elements are gone: selecting them would leave
                 // a selection of nothing that still dims the drawing tools.
-                self.selection = before;
+                *self.interaction.selection_mut() = before;
                 let doc = self.session.doc();
-                self.selection.retain(|id| doc.get(*id).is_some());
+                self.interaction
+                    .selection_mut()
+                    .retain(|id| doc.get(*id).is_some());
                 return false;
             }
-            added.extend(self.selection.iter().copied());
+            added.extend(self.interaction.selection().iter().copied());
         }
         if opened {
             self.end_group();
         }
-        self.selection = added.into_iter().collect();
+        *self.interaction.selection_mut() = added.into_iter().collect();
         true
     }
 
     pub(crate) fn delete_selection(&mut self) {
-        if let (Some(e), false) = (self.editing_form(), self.sub_sel.is_empty()) {
+        if let (Some(e), false) = (
+            self.editing_form(),
+            self.interaction.sub_selection().is_empty(),
+        ) {
             let edges: Vec<_> = self
-                .sub_sel
+                .interaction
+                .sub_selection()
                 .iter()
                 .filter_map(|p| match p {
                     SubPick::Edge(x) => Some(*x),
@@ -1102,7 +1129,8 @@ impl FerroApp {
                 })
                 .collect();
             let faces: Vec<_> = self
-                .sub_sel
+                .interaction
+                .sub_selection()
                 .iter()
                 .filter_map(|p| match p {
                     SubPick::Face(x) => Some(*x),
@@ -1115,14 +1143,14 @@ impl FerroApp {
                 self.run(ferro_core::ops::form_commands::EraseFaces { element: e, faces }.into());
             }
             if !self.doc().contains(e) {
-                self.editing = None;
+                self.interaction.set_editing(None);
             }
             return;
         }
-        if self.selection.is_empty() {
+        if self.interaction.selection().is_empty() {
             return;
         }
-        let mut ids: Vec<ElementId> = self.selection.iter().copied().collect();
+        let mut ids: Vec<ElementId> = self.interaction.selection().iter().copied().collect();
         ids.sort();
         self.run(DeleteElements { elements: ids }.into());
     }
@@ -1146,7 +1174,7 @@ impl FerroApp {
         self.saved = doc;
         self.path = None;
         self.store = None;
-        self.selection.clear();
+        self.interaction.selection_mut().clear();
         self.active_level = None;
         self.camera = OrbitCamera::default();
         self.reset_views();
@@ -1192,7 +1220,7 @@ impl FerroApp {
                     FroStore::open(&p).ok()
                 };
                 self.path = if is_json { None } else { Some(p.clone()) };
-                self.selection.clear();
+                self.interaction.selection_mut().clear();
                 // Work on the first level, as a new project does: level-based
                 // Ribbon entries (Structural Column, Roof by Extrusion, the
                 // foundations) need one.
@@ -1340,7 +1368,7 @@ impl FerroApp {
             .filter_map(|e| self.doc().get(*e).and_then(|x| x.bounding_box()))
             .reduce(|a, b| a.union(b));
         let Some(bb) = bb else { return };
-        self.tool.start_paste(elems, bb.min);
+        self.interaction.tool_mut().start_paste(elems, bb.min);
         self.vcb.clear();
         self.say("Click to place the copy", false);
     }
@@ -1405,7 +1433,7 @@ impl FerroApp {
         let copy_ev = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Copy)));
         let paste_ev = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(_))));
         if (copy_ev || cmd && pressed(Key::C)) && !typing {
-            let mut v: Vec<ElementId> = self.selection.iter().copied().collect();
+            let mut v: Vec<ElementId> = self.interaction.selection().iter().copied().collect();
             v.sort();
             // Put a marker on the system clipboard too: egui only reports
             // Ctrl+V when the clipboard holds text.
@@ -1425,9 +1453,9 @@ impl FerroApp {
         }
         if let (true, Some(e)) = (cmd && pressed(Key::A) && !typing, self.sub_editing()) {
             // In editing, Ctrl+A picks every face and edge of the element.
-            self.sub_sel = crate::tools::sub::all(self.session.doc(), e);
+            *self.interaction.sub_selection_mut() = crate::tools::sub::all(self.session.doc(), e);
         } else if cmd && pressed(Key::A) && !typing {
-            self.selection = self
+            *self.interaction.selection_mut() = self
                 .session
                 .doc()
                 .elements()
@@ -1479,15 +1507,16 @@ impl FerroApp {
         let nothing_focused = ctx.memory(|m| m.focused().is_none());
         if nothing_focused && ctx.input(|i| i.key_pressed(Key::Tab)) {
             ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
-            let sub_tab = self.tool.kind == ToolKind::Select && self.sub_editing().is_some();
-            if !self.tool.kind.tab_cycles() && !sub_tab {
+            let sub_tab =
+                self.interaction.tool().kind == ToolKind::Select && self.sub_editing().is_some();
+            if !self.interaction.tool().kind.tab_cycles() && !sub_tab {
                 ctx.input_mut(|i| {
                     i.consume_key(egui::Modifiers::SHIFT, Key::Tab);
                     i.consume_key(egui::Modifiers::NONE, Key::Tab);
                 });
             }
         }
-        if self.tool.kind == ToolKind::Select && self.sub_editing().is_some() {
+        if self.interaction.tool().kind == ToolKind::Select && self.sub_editing().is_some() {
             let tab = ctx.input_mut(|i| {
                 if i.consume_key(egui::Modifiers::SHIFT, Key::Tab) {
                     Some(true)
@@ -1501,7 +1530,7 @@ impl FerroApp {
                 self.cycle_sub(back);
             }
         }
-        if self.tool.kind.tab_cycles() {
+        if self.interaction.tool().kind.tab_cycles() {
             let tab = ctx.input_mut(|i| {
                 if i.consume_key(egui::Modifiers::SHIFT, Key::Tab) {
                     Some(true)
@@ -1515,29 +1544,20 @@ impl FerroApp {
                 self.cycle_method(back);
             }
         }
-        // Arrow keys lock drawing to an axis (press again to release).
-        for (k, a) in [
-            (Key::ArrowRight, ferro_snap::Axis::X),
-            (Key::ArrowLeft, ferro_snap::Axis::Y),
-            (Key::ArrowUp, ferro_snap::Axis::Z),
+        // Arrow keys lock drawing to an axis (press again to release); ↓
+        // locks parallel to the reference edge, then perpendicular, then off.
+        for (k, key) in [
+            (Key::ArrowRight, InputKey::ArrowRight),
+            (Key::ArrowLeft, InputKey::ArrowLeft),
+            (Key::ArrowUp, InputKey::ArrowUp),
+            (Key::ArrowDown, InputKey::ArrowDown),
         ] {
             if pressed(k) {
-                self.axis_lock = if self.axis_lock == Some(a) {
-                    None
-                } else {
-                    Some(a)
-                };
-                self.edge_lock = None;
+                self.interact(Input::Key {
+                    key,
+                    modifiers: Modifiers::default(),
+                });
             }
-        }
-        // ↓: parallel to the reference edge, then perpendicular, then off.
-        if pressed(Key::ArrowDown) {
-            self.axis_lock = None;
-            self.edge_lock = match self.edge_lock {
-                None => Some(SnapKind::Parallel),
-                Some(SnapKind::Parallel) => Some(SnapKind::Perpendicular),
-                _ => None,
-            };
         }
         // Esc first cancels an edit handle drag / radial menu or a section
         // grip drag; then it ends the command; then it leaves editing;
@@ -1551,29 +1571,36 @@ impl FerroApp {
             && self.section_grip.drag.is_none()
             && self.section_grip.box_drag.is_none()
         {
-            self.axis_lock = None;
-            if self.tool.cancel_held() || self.tool.cancel_pending() {
-                self.vcb.clear();
-            } else if self.command_active() || self.tool.is_active() || !self.vcb.is_empty() {
+            self.interaction.locks_mut().axis = None;
+            let idle = !self.command_active() && !self.interaction.tool().is_active();
+            if idle && !self.vcb.is_empty() {
                 self.end_command();
-            } else if self.editing.is_some() {
-                if self.sub_sel.is_empty() || self.sub_editing().is_none() {
-                    crate::ui::type_edit::cancel(self);
-                } else {
-                    self.sub_sel.clear();
-                }
-            } else if self.revealing() {
+            } else if idle && self.interaction.editing().is_none() && self.revealing() {
                 self.leave_reveal_hidden();
             } else {
-                self.selection.clear();
-                self.section_grip.selected = false;
+                let was = self.interaction.tool().kind;
+                let out = self.interact(Input::Key {
+                    key: InputKey::Esc,
+                    modifiers: Modifiers::default(),
+                });
+                if out.changes.contains(&Change::Tool) {
+                    self.vcb.clear();
+                    if was != self.interaction.tool().kind {
+                        self.interaction.tool_mut().opts = self.tool_options.clone();
+                        self.search.close();
+                    }
+                }
+                if out.changes.contains(&Change::Selection) {
+                    self.section_grip.selected = false;
+                }
             }
         }
         if pressed(Key::Backspace) {
             if !self.vcb.is_empty() {
                 self.vcb.pop();
-            } else if self.tool.kind.is_chain() && self.tool.is_active() {
-                self.tool.backspace();
+            } else if self.interaction.tool().kind.is_chain() && self.interaction.tool().is_active()
+            {
+                self.interaction.tool_mut().backspace();
             } else if !self.command_active() {
                 self.delete_selection();
             }
@@ -1694,7 +1721,11 @@ impl FerroApp {
         }
         // After a Move-copy: "5x" repeats it 5 times, "/5" divides it in 5.
         let t = text.trim();
-        if let Some(copy) = self.last_copy.clone().filter(|_| !self.tool.is_active()) {
+        if let Some(copy) = self
+            .last_copy
+            .clone()
+            .filter(|_| !self.interaction.tool().is_active())
+        {
             let times = t
                 .strip_suffix(['x', 'X', '*'])
                 .or_else(|| t.strip_prefix(['x', 'X', '*']));
@@ -1733,25 +1764,30 @@ impl FerroApp {
         let (ray, snap) = ctx_parts;
         let level = self.level_info();
         let ev = {
+            let editing = self.editing_form();
+            let frame = self.axis_frame();
+            let (tool, selection, sub) = self.interaction.tool_parts_mut();
             let ctx = ToolCtx {
                 doc: design_options::view_doc(&self.session, &self.options),
                 snap,
                 ray,
-                selection: &self.selection,
+                selection,
                 level,
                 copy: false,
                 near_first_px: None,
                 material: self.material,
-                editing: self.editing_form(),
-                sub: &self.sub_sel,
+                editing,
+                sub,
                 connector: None,
-                frame: self.axis_frame(),
+                frame,
             };
-            self.tool.typed(&text, &ctx)
+            tool.typed(&text, &ctx)
         };
         // Typed MEP fields (d=, o=, s=, t=) are Options Bar values.
-        if crate::tools::MepTool::of(self.tool.kind).is_some() {
-            self.tool_options.mep.clone_from(&self.tool.opts.mep);
+        if crate::tools::MepTool::of(self.interaction.tool().kind).is_some() {
+            self.tool_options
+                .mep
+                .clone_from(&self.interaction.tool().opts.mep);
         }
         match ev {
             Ok(ToolEvent::Commit(c)) => {
@@ -1809,7 +1845,8 @@ impl FerroApp {
         }
         if let Some(p) = self.proposal.take() {
             self.session.cancel_group();
-            self.selection
+            self.interaction
+                .selection_mut()
                 .retain(|id| design_options::view_doc(&self.session, &self.options).contains(*id));
             self.say(format!("Rejected the proposal from {}", p.agent), false);
         }
@@ -1902,7 +1939,8 @@ impl FerroApp {
                 ));
             }
             "get_selection" => {
-                let mut sel: Vec<ElementId> = self.selection.iter().copied().collect();
+                let mut sel: Vec<ElementId> =
+                    self.interaction.selection().iter().copied().collect();
                 sel.sort();
                 return answer(Ok(ferro_tools::summary_of(self.doc(), None, Some(&sel))));
             }
@@ -1912,11 +1950,11 @@ impl FerroApp {
                     .get("elements")
                     .and_then(|v| serde_json::from_value(v.clone()).ok())
                     .unwrap_or_default();
-                self.selection = ids
+                *self.interaction.selection_mut() = ids
                     .into_iter()
                     .filter(|id| self.doc().contains(*id))
                     .collect();
-                return answer(Ok(json!({"selected": self.selection.len()})));
+                return answer(Ok(json!({"selected": self.interaction.selection().len()})));
             }
             "undo" | "redo" if self.proposal.is_some() => {
                 return answer(Err(
