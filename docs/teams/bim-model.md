@@ -120,5 +120,5 @@ the element's TREE leaf.
 ## Verify
 ```
 cargo test -p ferro-core
-cargo test -p ferro-core scenario_tests undo_and_redo_restore_exact_documents_for_every_command
+cargo test -p ferro-core scenario_tests::undo_and_redo_restore_exact_documents_for_every_command
 ```
