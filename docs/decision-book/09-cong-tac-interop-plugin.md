@@ -78,7 +78,7 @@ nhiên, M7-15.2.18).
 **Độ khó đổi:** 🟠 (đổi sau được, nhưng thay đổi hành vi người dùng đã quen)
 **TaD trả lời:** ☑ A ☐ B ☐ C · ghi chú: chọn A (2026-12-05, qua Brain); ghi vào ADR 0020 §4.4, giao interop M7-15.2.18
 
-### Q-I7. Central xóa dữ liệu cũ để tiết kiệm dung lượng 🟠
+### Q-I7. Central xóa dữ liệu cũ để tiết kiệm dung lượng ✅
 
 **Bối cảnh:** TaD muốn central xóa được dữ liệu cũ, đặt số lượng giữ lại cho từng dự án khi tạo. Bản nháp: ADR 0020 §13 (đề xuất).
 
@@ -90,7 +90,7 @@ nhiên, M7-15.2.18).
 | Đặt ở hộp thoại nào | Save as Central (lúc tạo central) | Hộp thoại New Project (lưu trong file cho tới khi tạo central) |
 | Lịch sử / blame của phần đã xóa | Hiện "Đã lưu trữ và xóa (tới change set n)" | |
 
-**TaD trả lời:** ☐ theo khuyến nghị · ghi chú:
+**TaD trả lời:** ☑ theo khuyến nghị (2026-12-05) · ghi chú: đơn vị = số lần nén giữ lại, mặc định 10; máy chưa đồng bộ lâu vẫn đồng bộ được so với ảnh chụp của chính nó; đặt số lượng ở hộp thoại Save as Central; lịch sử hiện "Đã lưu trữ và xóa (tới change set n)". ADR 0020 §13 đã chấp nhận; việc: M7-15.2.20 (interop), .21 (ai-agents), .22 (app-ui).
 
 ---
 
