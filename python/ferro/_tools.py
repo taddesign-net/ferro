@@ -1684,8 +1684,9 @@ def imprint_face(
     one curve edge, smooth when pulled). Returns new_faces, ready for push_pull_face
     (push in to make a pocket, push to the opposite face to cut a hole), and
     curve_edges. Fails with ferro.model.invalid_curve_input (a curve not {start, end,
-    mid?}), ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve or
-    ferro.geom.degenerate.
+    mid?}), ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve,
+    ferro.geom.not_planar (a point or curve off the face's plane) or
+    ferro.geom.degenerate (the line or curve does not split the face).
 
     Args:
         element: Form id.

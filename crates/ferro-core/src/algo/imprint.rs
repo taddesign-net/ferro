@@ -127,8 +127,9 @@ fn inside(p: Point2, outer: &[Point2], holes: &[Vec<Point2>]) -> bool {
 /// whose points must lie on the face's plane. Neighbouring faces get the new
 /// boundary vertices too, so the body stays manifold.
 ///
-/// Fails with `Unsupported` for curved faces, `NotOnFace` style geometry
-/// errors when points are off the plane, `Degenerate` when the curve
+/// Fails with `Unsupported` for curved faces, `NotPlanar`
+/// (`ferro.geom.not_planar`) when a point is off the face's plane by more
+/// than 10 × `VERTEX_TOL`, `Degenerate` when the curve
 /// splits nothing, and `SelfIntersecting` (`ferro.geom.self_intersecting_profile`)
 /// when a closed curve crosses or touches itself.
 pub fn imprint_face(
@@ -398,7 +399,7 @@ fn imprint_polyline(
     let plane = Plane::from_origin_normal(p0, n);
     for p in curve {
         if plane.signed_distance_to(*p).abs() > tol::VERTEX_TOL * 10.0 {
-            return Err(AlgoError::Unsupported("the curve is not on the face"));
+            return Err(crate::geom::GeomError::NotPlanar.into());
         }
     }
     let to2 = |p: Point3| plane.to_local(p);
@@ -519,7 +520,7 @@ fn imprint_polyline(
         .iter()
         .any(|k| is_new_edge.get(k).copied().unwrap_or(false))
     {
-        return Err(AlgoError::Unsupported("the curve does not split the face"));
+        return Err(crate::geom::GeomError::Degenerate.into());
     }
 
     // Half-edge face extraction: at each node, outgoing edges sorted by angle;
@@ -603,7 +604,7 @@ fn imprint_polyline(
         }
     }
     if faces2.len() < 2 {
-        return Err(AlgoError::Unsupported("the curve does not split the face"));
+        return Err(crate::geom::GeomError::Degenerate.into());
     }
 
     // Back to 3D: reuse existing vertices where positions match.
@@ -998,12 +999,14 @@ mod tests {
             Point3::new(200.0, 200.0, 1000.0),
             Point3::new(500.0, 500.0, 1000.0),
         ];
-        assert!(imprint_face(&mut b, t, &dangling, false).is_err());
+        let err = imprint_face(&mut b, t, &dangling, false).unwrap_err();
+        assert_eq!(err.code(), "ferro.geom.degenerate");
         let off = [
             Point3::new(0.0, 500.0, 900.0),
             Point3::new(1000.0, 500.0, 900.0),
         ];
-        assert!(imprint_face(&mut b, t, &off, false).is_err());
+        let err = imprint_face(&mut b, t, &off, false).unwrap_err();
+        assert_eq!(err.code(), "ferro.geom.not_planar");
         // Tolerance edge: a chord ending 0.005 mm from the boundary still snaps.
         let near = [
             Point3::new(500.0, 0.005, 1000.0),
@@ -1200,6 +1203,69 @@ mod tests {
                     "{what}: the line is drawn"
                 );
                 assert_eq!(b.soft_edges().count(), SIDES - 1 - split as usize, "{what}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_point_off_the_face_plane_at_the_tolerance_edge() {
+        // The check allows 10 × VERTEX_TOL: 5 × imprints, 20 × is refused
+        // as not planar and leaves the body as it was.
+        for deg in [0.0, 30.0, 45.0] {
+            for far in [0.0, 5_000_000.0] {
+                for (k, ok) in [(5.0, true), (20.0, false)] {
+                    let what = format!("{deg}° {far} {k} × VERTEX_TOL");
+                    let (mut b, t, xf) = rig(deg, far);
+                    let n = xf.apply_vec(Vec3::Z);
+                    let line = [
+                        xf.apply(Point3::new(1500.0, 0.0, 1000.0)),
+                        xf.apply(Point3::new(1500.0, 3000.0, 1000.0)) + n * (k * tol::VERTEX_TOL),
+                    ];
+                    let before = b.clone();
+                    let r = imprint_face(&mut b, t, &line, false);
+                    if ok {
+                        assert!(r.is_ok(), "{what}: {r:?}");
+                        b.validate_solid().unwrap();
+                        assert_eq!(b.face_count(), 7, "{what}");
+                    } else {
+                        let err = r.unwrap_err();
+                        assert_eq!(err.code(), "ferro.geom.not_planar", "{what}");
+                        assert_eq!(b, before, "{what}: unchanged");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_curve_that_splits_nothing_is_degenerate_and_changes_nothing() {
+        for deg in [0.0, 30.0, 45.0] {
+            for far in [0.0, 5_000_000.0] {
+                // On the 4000 × 3000 top: a line inside, a spur from the
+                // y = 0 edge, a line along that edge, and a closed sliver
+                // whose area is under VERTEX_TOL² (no region to split off).
+                let cases: [(&str, Vec<[f64; 2]>, bool); 4] = [
+                    ("inside", vec![[1000.0, 1000.0], [2000.0, 2000.0]], false),
+                    ("spur", vec![[1500.0, 0.0], [1500.0, 1500.0]], false),
+                    ("on an edge", vec![[1000.0, 0.0], [3000.0, 0.0]], false),
+                    (
+                        "sliver",
+                        vec![[1000.0, 1000.0], [2000.0, 1000.0], [1500.0, 1000.0 + 1e-7]],
+                        true,
+                    ),
+                ];
+                for (name, pts, closed) in cases {
+                    let what = format!("{deg}° {far} {name}");
+                    let (mut b, t, xf) = rig(deg, far);
+                    let curve: Vec<Point3> = pts
+                        .iter()
+                        .map(|q| xf.apply(Point3::new(q[0], q[1], 1000.0)))
+                        .collect();
+                    let before = b.clone();
+                    let err = imprint_face(&mut b, t, &curve, closed).unwrap_err();
+                    assert_eq!(err.code(), "ferro.geom.degenerate", "{what}");
+                    assert_eq!(b, before, "{what}: unchanged");
+                }
             }
         }
     }
