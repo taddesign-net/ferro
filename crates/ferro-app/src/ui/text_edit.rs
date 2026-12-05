@@ -70,22 +70,19 @@ fn refusal(f: &[ferro_core::ops::Failure]) -> String {
 }
 
 impl FerroApp {
-    /// Open the editor on text note `id`; `false` when it is not one.
+    /// Open the editor on text note `id` (the `Output.text_edit` of a
+    /// double-click, which also selects it and says how to edit); `false`
+    /// when it is not one.
     pub(crate) fn open_text_edit(&mut self, id: ElementId) -> bool {
         let Some(text) = content_of(self.doc(), id) else {
             return false;
         };
-        *self.interaction.selection_mut() = std::iter::once(id).collect();
         self.text_edit = Some(TextEditState {
             note: id,
             buffer: text,
             error: None,
             focus: true,
         });
-        self.say(
-            "Editing text: Enter adds a line, Ctrl+Enter or a click outside commits, Esc cancels",
-            false,
-        );
         true
     }
 

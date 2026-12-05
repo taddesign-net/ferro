@@ -195,7 +195,7 @@ fn selectable(app: &mut FerroApp, ui: &mut egui::Ui, id: ElementId, text: &str, 
     let r = ui.selectable_label(app.interaction.selection().contains(&id), text);
     note(ui, drawn, text, r.rect);
     if r.clicked() {
-        *app.interaction.selection_mut() = [id].into_iter().collect();
+        app.select_by_id(vec![id]);
     }
 }
 

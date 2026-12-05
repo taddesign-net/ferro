@@ -19,6 +19,7 @@ use ferro_core::algo::Mesh;
 use ferro_core::model::Document;
 use ferro_core::AnyCommand;
 use ferro_core::{ElementId, Point3, Vec3};
+use ferro_interaction::interaction::{SelectFrom, SelectionOp};
 use ferro_interaction::pointer::{Hover, Modifiers, Pointer, SnapInputs};
 use ferro_interaction::Input;
 use ferro_snap::{Projector, SnapKind, SnapResult, SnapScene};
@@ -502,24 +503,42 @@ impl FerroApp {
                             picked.push(e.id);
                         }
                     }
-                    picked.extend(
-                        overlay_hits
-                            .iter()
-                            .filter(|h| {
-                                !self.scene.hidden.contains(&h.element)
-                                    && h.in_selection_rect(r, window)
-                            })
-                            .map(|h| h.element),
-                    );
-                    if !ctx.input(|i| i.modifiers.shift) {
-                        self.interaction.selection_mut().clear();
+                    let overlay: Vec<ElementId> = overlay_hits
+                        .iter()
+                        .filter(|h| {
+                            !self.scene.hidden.contains(&h.element)
+                                && h.in_selection_rect(r, window)
+                        })
+                        .map(|h| h.element)
+                        .collect();
+                    // Shift toggles each pick; without it the box replaces
+                    // the selection.
+                    let shift = ctx.input(|i| i.modifiers.shift);
+                    let op = if shift {
+                        SelectionOp::Toggle
+                    } else {
+                        SelectionOp::Set
+                    };
+                    self.interact(Input::Select {
+                        ids: picked,
+                        op,
+                        from: SelectFrom::Viewport,
+                    });
+                    // Datum overlays are picked by id: editing never
+                    // filtered them.
+                    let mut overlay = overlay;
+                    if !shift {
+                        let mut seen = std::collections::HashSet::new();
+                        overlay.retain(|id| {
+                            !self.interaction.selection().contains(id) && seen.insert(*id)
+                        });
                     }
-                    for id in picked {
-                        if !self.interaction.selection_mut().insert(id)
-                            && ctx.input(|i| i.modifiers.shift)
-                        {
-                            self.interaction.selection_mut().remove(&id);
-                        }
+                    if !overlay.is_empty() {
+                        self.interact(Input::Select {
+                            ids: overlay,
+                            op: SelectionOp::Toggle,
+                            from: SelectFrom::ById,
+                        });
                     }
                     self.select_drag = None;
                     sel_rect = None;
@@ -788,15 +807,18 @@ impl FerroApp {
                     self.command_finished();
                 }
             }
-            ToolEvent::Select(op) => match op {
-                SelectOp::Set(v) => *self.interaction.selection_mut() = v.into_iter().collect(),
-                SelectOp::Toggle(e) => {
-                    if !self.interaction.selection_mut().remove(&e) {
-                        self.interaction.selection_mut().insert(e);
-                    }
-                }
-                SelectOp::Clear => self.interaction.selection_mut().clear(),
-            },
+            ToolEvent::Select(op) => {
+                let (ids, op) = match op {
+                    SelectOp::Set(v) => (v, SelectionOp::Set),
+                    SelectOp::Toggle(e) => (vec![e], SelectionOp::Toggle),
+                    SelectOp::Clear => (Vec::new(), SelectionOp::Clear),
+                };
+                self.interact(Input::Select {
+                    ids,
+                    op,
+                    from: SelectFrom::Viewport,
+                });
+            }
             ToolEvent::Message(m) => self.say(m, false),
             ToolEvent::SetMaterial(m) => {
                 self.material = Some(m);

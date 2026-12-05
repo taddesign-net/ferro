@@ -10,6 +10,8 @@ use crate::tools::ToolKind;
 use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2};
 use eframe::App as _;
 use ferro_core::{AnyCommand, ElementId, Point3};
+use ferro_interaction::interaction::{SelectFrom, SelectionOp};
+use ferro_interaction::Input;
 use ferro_snap::Projector;
 use serde_json::json;
 
@@ -2934,20 +2936,20 @@ fn ux_family_edit_warns_once_then_edits() {
     // A parametric family warns first, with the count; nothing changes yet.
     let depth = h.app.session.undo_depth();
     on_double_click(&mut h.app, a);
-    let w = h.app.family_warning.clone().expect("the warning");
+    let w = h.app.family_warning().cloned().expect("the warning");
     assert_eq!((w.instance, w.family, w.count), (a, family, 2));
     assert_eq!(w.count_text(), "2 instances of Basic Door will change");
     assert_eq!(h.app.interaction.editing(), None);
     assert_eq!(h.app.session.undo_depth(), depth);
     // While it is up, another double-click does not replace it.
     on_double_click(&mut h.app, b);
-    assert_eq!(h.app.family_warning.as_ref().map(|w| w.instance), Some(a));
+    assert_eq!(h.app.family_warning().map(|w| w.instance), Some(a));
 
     // Continue: the family is Direct and the instance is edited; Esc
     // cancels the edit and the conversion with it.
-    h.app.family_edit_continue();
+    h.app.answer_family_warning(true);
     h.frames(1);
-    assert!(h.app.family_warning.is_none() && direct(&h, family));
+    assert!(h.app.family_warning().is_none() && direct(&h, family));
     assert_eq!(h.app.interaction.editing(), Some(EditState::Element(a)));
     assert_eq!(h.app.edit_steps(), 1, "the conversion is part of the edit");
     h.key(Key::Escape);
@@ -2956,7 +2958,7 @@ fn ux_family_edit_warns_once_then_edits() {
 
     // Warned again (nothing was converted), Enter continues, Finish keeps it.
     on_double_click(&mut h.app, a);
-    assert!(h.app.family_warning.is_some());
+    assert!(h.app.family_warning().is_some());
     h.key(Key::Enter);
     assert_eq!(h.app.interaction.editing(), Some(EditState::Element(a)));
     finish(&mut h.app);
@@ -2964,7 +2966,7 @@ fn ux_family_edit_warns_once_then_edits() {
 
     // Once per family: a Direct family's other instance edits without asking.
     on_double_click(&mut h.app, b);
-    assert!(h.app.family_warning.is_none());
+    assert!(h.app.family_warning().is_none());
     assert_eq!(h.app.interaction.editing(), Some(EditState::Element(b)));
     assert!(h.app.sub_editing() == Some(b), "faces and edges pick");
 }
@@ -2978,13 +2980,16 @@ fn ux_edit_freely_on_a_family_instance_edits_the_element() {
     let mut h = Harness::new("family-edit-freely");
     let (family, a, b) = two_doors(&mut h);
     edit_freely(&mut h.app, a);
-    assert!(h.app.family_warning.is_some(), "a parametric family warns");
+    assert!(
+        h.app.family_warning().is_some(),
+        "a parametric family warns"
+    );
     assert_eq!(h.app.interaction.editing(), None);
-    h.app.family_edit_continue();
+    h.app.answer_family_warning(true);
     finish(&mut h.app);
     assert!(direct(&h, family));
     edit_freely(&mut h.app, b);
-    assert!(h.app.family_warning.is_none());
+    assert!(h.app.family_warning().is_none());
     assert_eq!(h.app.interaction.editing(), Some(EditState::Element(b)));
 }
 
@@ -2999,10 +3004,10 @@ fn ux_cancel_on_warning_changes_nothing() {
     let depth = h.app.session.undo_depth();
 
     on_double_click(&mut h.app, a);
-    assert!(h.app.family_warning.is_some());
+    assert!(h.app.family_warning().is_some());
     // Esc cancels the warning only: the selection stays.
     h.key(Key::Escape);
-    assert!(h.app.family_warning.is_none());
+    assert!(h.app.family_warning().is_none());
     assert_eq!(h.app.interaction.editing(), None);
     assert!(
         h.app.interaction.selection().contains(&a),
@@ -3014,8 +3019,8 @@ fn ux_cancel_on_warning_changes_nothing() {
 
     // The Cancel button does the same.
     on_double_click(&mut h.app, a);
-    h.app.family_edit_cancel();
-    assert!(h.app.family_warning.is_none() && h.app.interaction.editing().is_none());
+    h.app.answer_family_warning(false);
+    assert!(h.app.family_warning().is_none() && h.app.interaction.editing().is_none());
     assert_eq!(h.app.doc(), &before);
 }
 
@@ -3538,4 +3543,73 @@ fn ux_interaction_edit_of_a_gone_element_keeps_the_steps() {
     assert_eq!(h.app.interaction.editing(), None);
     assert_eq!(h.app.session.undo_names().len(), names);
     assert_eq!(h.app.interaction.tool().kind, ToolKind::Line);
+}
+
+#[test]
+#[ignore]
+fn ux_interaction_a_list_select_keeps_its_ids_while_editing() {
+    let mut h = Harness::new("list-select");
+    let (a, b) = two_boxes(&mut h);
+    super::type_edit::on_double_click(&mut h.app, a);
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Form(a)));
+    // The Project Browser, search, the System Browser and agents pick by id.
+    h.app.select_by_id(vec![b]);
+    assert_eq!(
+        h.app
+            .interaction
+            .selection()
+            .iter()
+            .copied()
+            .collect::<Vec<_>>(),
+        vec![b]
+    );
+    assert_eq!(h.app.interaction.editing(), Some(EditState::Form(a)));
+    // A pick in the view while editing takes only what is edited.
+    h.app.interact(Input::Select {
+        ids: vec![a, b],
+        op: SelectionOp::Set,
+        from: SelectFrom::Viewport,
+    });
+    assert_eq!(
+        h.app
+            .interaction
+            .selection()
+            .iter()
+            .copied()
+            .collect::<Vec<_>>(),
+        vec![a]
+    );
+}
+
+#[test]
+#[ignore]
+fn ux_interaction_an_edit_after_undo_keeps_the_older_redo_out_of_it() {
+    let mut h = Harness::new("edit-redo-base");
+    let (a, _) = two_boxes(&mut h);
+    // No frame runs between the undo and the double-click: the edit base
+    // still sees the redo step the undo made.
+    h.app.undo();
+    assert_eq!(h.app.session.redo_depth(), 1);
+    let depth = h.app.session.undo_depth();
+    super::type_edit::on_double_click(&mut h.app, a);
+    assert_eq!(
+        h.app.interaction.edit_base(),
+        Some(ferro_interaction::interaction::EditBase {
+            undo: depth,
+            redo: 1
+        })
+    );
+    assert!(h.app.redo_list().is_empty(), "redo is from before the edit");
+    assert_eq!(h.app.edit_steps(), 0);
+    assert!(h.run(
+        "move_elements",
+        json!({"elements": [a], "vector": {"x": 0, "y": 500, "z": 0}})
+    ));
+    assert_eq!(h.app.edit_steps(), 1);
+    super::type_edit::finish(&mut h.app);
+    assert_eq!(
+        h.app.session.undo_depth(),
+        depth + 1,
+        "one step for the edit"
+    );
 }
