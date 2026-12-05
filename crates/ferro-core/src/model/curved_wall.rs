@@ -139,6 +139,53 @@ pub(super) enum CutFailure {
     Build,
 }
 
+/// A closed wall's `cuts` with the station `s0` where its body starts: 0
+/// unless an opening crosses or touches the seam, else the facet point
+/// nearest the middle of the widest gap between openings (the middle when
+/// no facet point lies clear inside it, adding one vertex). Each cut is moved by a multiple of the
+/// curve length into `s0..s0 + length`, so an opening across the seam is
+/// cut on both sides of it as one hole. Sorted by station.
+pub(super) fn seam_cuts(lay: &WallLayout, cuts: &[Cut]) -> (Vec<Cut>, f64) {
+    let len = lay.length();
+    let margin = tol::SHORT_CURVE_TOL * 2.0;
+    let clear = cuts.iter().all(|c| c.a >= margin && c.b <= len - margin);
+    let s0 = if clear || cuts.is_empty() {
+        0.0
+    } else {
+        let mut iv: Vec<(f64, f64)> = cuts.iter().map(|c| (c.a, c.b)).collect();
+        iv.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let wrap = iv.last().zip(iv.first()).map(|(l, f)| (l.1, f.0 + len));
+        iv.windows(2)
+            .map(|w| (w[0].1, w[1].0))
+            .chain(wrap)
+            .max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0)))
+            .map_or(0.0, |(a, b)| {
+                let mid = (a + b) * 0.5;
+                facet_params(&lay.curve)
+                    .into_iter()
+                    .map(|t| lay.curve.length_between(0.0, t))
+                    .flat_map(|u| [u, u + len])
+                    .filter(|u| *u > a + margin && *u < b - margin)
+                    .min_by(|x, y| (x - mid).abs().total_cmp(&(y - mid).abs()))
+                    .unwrap_or(mid)
+                    .rem_euclid(len)
+            })
+    };
+    let mut out: Vec<Cut> = cuts
+        .iter()
+        .map(|c| {
+            let d = s0 + (c.a - s0).rem_euclid(len) - c.a;
+            Cut {
+                a: c.a + d,
+                b: c.b + d,
+                ..*c
+            }
+        })
+        .collect();
+    out.sort_by(|x, y| x.a.total_cmp(&y.a));
+    (out, s0)
+}
+
 /// Stations of one face over `range`: the curve's facet points inside it,
 /// the cuts' side stations and the two ends, facet points closer than
 /// `SHORT_CURVE_TOL` to another station dropped. Sorted; on a closed curve
@@ -150,9 +197,17 @@ fn face_stations(lay: &WallLayout, range: (f64, f64), sides: &[f64]) -> Option<V
             && u < u1 - tol::SHORT_CURVE_TOL
             && sides.iter().all(|s| (u - s).abs() >= tol::SHORT_CURVE_TOL)
     };
+    let closed = lay.curve.is_closed();
+    let len = lay.length();
+    let mut ts = facet_params(&lay.curve);
+    if closed {
+        // The last facet point is the first one again.
+        ts.pop();
+    }
     let mut out = Vec::new();
-    for t in facet_params(&lay.curve) {
+    for t in ts {
         let u = lay.curve.length_between(0.0, t);
+        let u = if closed && u < u0 { u + len } else { u };
         if clear(u) {
             let (p, d, n) = frame_at(lay, t)?;
             out.push(Station { u, p, d, n });
@@ -163,7 +218,7 @@ fn face_stations(lay: &WallLayout, range: (f64, f64), sides: &[f64]) -> Option<V
         out.push(Station { u, p, d, n });
     }
     out.sort_by(|x, y| x.u.total_cmp(&y.u));
-    if lay.curve.is_closed() {
+    if closed {
         if let (Some(first), Some(last)) = (out.first().copied(), out.last_mut()) {
             *last = Station { u: last.u, ..first };
         }
@@ -438,6 +493,97 @@ mod tests {
                     .sum();
                 let v = plain - removed;
                 assert!((b.volume() - v).abs() / v < 1e-3, "{} vs {v}", b.volume());
+            }
+        }
+    }
+
+    /// A wall on a closed NURBS curve through six points of an oval
+    /// around (x0, 0) turned by `deg` (below the tool path, which refuses
+    /// closed NURBS walls), faces ±100 mm, 3 m high.
+    fn closed_nurbs(deg: f64, x0: f64) -> WallLayout {
+        let rot = crate::math::Transform::rotation(
+            Point3::ORIGIN,
+            crate::math::UnitVec3::Z,
+            crate::math::Angle::from_deg(deg),
+        )
+        .then(&crate::math::Transform::translation(Vec3::new(
+            x0, 0.0, 0.0,
+        )));
+        let pts: Vec<Point3> = [
+            (4000.0, 0.0),
+            (2000.0, 2500.0),
+            (-2000.0, 2600.0),
+            (-4000.0, 0.0),
+            (-2000.0, -2400.0),
+            (2000.0, -2500.0),
+        ]
+        .iter()
+        .map(|&(x, y)| rot.apply(Point3::new(x, y, 0.0)))
+        .collect();
+        let n = crate::algo::interpolate_closed(&pts, 3).expect("closed curve");
+        WallLayout {
+            curve: Curve::Nurbs(n),
+            ext: 100.0,
+            int: -100.0,
+            z0: 0.0,
+            z1: 3000.0,
+        }
+    }
+
+    #[test]
+    fn an_opening_across_the_seam_of_a_closed_wall_is_one_hole() {
+        let placements = [(0.0, 0.0), (30.0, 0.0), (45.0, 0.0), (30.0, 5_000_000.0)];
+        for (deg, x0) in placements {
+            for lay in [
+                closed_nurbs(deg, x0),
+                layout(3000.0, true, 100.0, -100.0, x0),
+            ] {
+                let len = lay.length();
+                let at = format!("{deg}° / {x0} / {len:.0}");
+                let full = [(0.0, len), (0.0, len)];
+                let plain = curved_wall(&lay, &[], full).expect("uncut").volume();
+                // Centred on the seam, mostly before it, mostly after it,
+                // a jamb exactly on it, plus a notch elsewhere.
+                for (a, b) in [
+                    (-450.0, 450.0),
+                    (-800.0, 100.0),
+                    (-100.0, 800.0),
+                    (0.0, 900.0),
+                    (-900.0, 0.0),
+                ] {
+                    let cuts = [
+                        cut(1, a, b, 0.0, 2100.0),
+                        cut(2, len * 0.5, len * 0.5 + 900.0, 0.0, 2100.0),
+                    ];
+                    let (moved, s0) = seam_cuts(&lay, &cuts);
+                    assert!(s0 > 0.0 && s0 < len, "{at}: seam origin {s0}");
+                    assert!(moved.iter().all(|c| c.a >= s0 && c.b <= s0 + len), "{at}");
+                    let faces = [(s0, s0 + len), (s0, s0 + len)];
+                    let body = curved_wall(&lay, &moved, faces).expect("body");
+                    body.validate_solid().expect("closed solid");
+                    let v = plain - 2.0 * 900.0 * 2100.0 * 200.0;
+                    assert!(
+                        (body.volume() - v).abs() / v < 1e-3,
+                        "{at} / {a}: {} vs {v}",
+                        body.volume()
+                    );
+                    // Both jambs, one each side of the seam (or on it).
+                    for u in [a, b] {
+                        let (p, _, n) = lay.station(u).expect("station");
+                        for off in [lay.ext, lay.int] {
+                            let q = p + n * off;
+                            let q = Point3::new(q.x, q.y, 2100.0);
+                            let d = body
+                                .vertices()
+                                .map(|(_, v)| v.distance_to(q))
+                                .fold(f64::INFINITY, f64::min);
+                            assert!(d <= tol::VERTEX_TOL, "{at} / {a}: jamb at {u} ({d})");
+                        }
+                    }
+                }
+                // No opening near the seam: the body starts at station 0.
+                let cuts = [cut(1, 1000.0, 1900.0, 0.0, 2100.0)];
+                assert_eq!(seam_cuts(&lay, &cuts).1, 0.0, "{at}");
             }
         }
     }

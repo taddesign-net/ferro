@@ -186,7 +186,8 @@ impl WallLayout {
     /// Plan point, unit tangent and left normal at station `u` (mm) of any wall.
     ///
     /// A station is the plan arc length from the curve start; past either
-    /// end the curve is extended along its end tangent.
+    /// end the curve is extended along its end tangent, or, on a closed
+    /// curve, taken modulo the curve length.
     pub fn station(&self, u: f64) -> Option<(Point2, Vec2, Vec2)> {
         if let Some((s, d, n)) = self.frame() {
             return Some((s + d * u, d, n));
@@ -195,6 +196,11 @@ impl WallLayout {
             return None;
         }
         let len = self.length();
+        let u = if self.curve.is_closed() && len > tol::SHORT_CURVE_TOL {
+            u.rem_euclid(len)
+        } else {
+            u
+        };
         let (p, d) = if u <= 0.0 {
             let (p, d) = self.tangent_point(0.0)?;
             (p + d * u, d)
@@ -474,6 +480,8 @@ fn resolve_cuts(
     family_cuts: &BTreeMap<ElementId, (f64, f64, f64, f64)>,
 ) -> Vec<Cut> {
     let mut cuts: Vec<Cut> = Vec::new();
+    let len = lay.length();
+    let closed = lay.curve.is_closed() && len > tol::SHORT_CURVE_TOL;
     for e in hosted.iter().copied() {
         let (kind, (a, b, zb, zt)) = match &e.body {
             ElementBody::Opening(o) => {
@@ -503,6 +511,14 @@ fn resolve_cuts(
             _ => continue,
         };
         let (w, h) = (b - a, zt - zb);
+        // On a closed curve the centre station is taken modulo the length.
+        let shift = if closed {
+            let m = (a + b) * 0.5;
+            m.rem_euclid(len) - m
+        } else {
+            0.0
+        };
+        let (a, b) = (a + shift, b + shift);
         let c = Cut {
             id: e.id,
             kind,
@@ -517,13 +533,16 @@ fn resolve_cuts(
                 "opening width and height must be positive",
                 e.id,
             ));
-        } else if c.a < range.0 + OPENING_MARGIN || c.b > range.1 - OPENING_MARGIN {
+        } else if !closed && (c.a < range.0 + OPENING_MARGIN || c.b > range.1 - OPENING_MARGIN) {
             issues.push(GenIssue::warning(
                 "ferro.opening.outside_host",
                 format!("{} does not fit along its wall", e.label()),
                 e.id,
             ));
-        } else if super::curved_wall::too_tight(lay, c.a, c.b) {
+        } else if wrapped(c.a, c.b, closed, len)
+            .iter()
+            .any(|&(a, b)| super::curved_wall::too_tight(lay, a, b))
+        {
             issues.push(curved_host(e.id));
         } else if c.zt > lay.height() - OPENING_MARGIN {
             issues.push(GenIssue::warning(
@@ -531,9 +550,13 @@ fn resolve_cuts(
                 format!("{} is taller than its wall", e.label()),
                 e.id,
             ));
-        } else if cuts
-            .iter()
-            .any(|o| c.a < o.b + OPENING_MARGIN && o.a < c.b + OPENING_MARGIN)
+        } else if (closed && w > len - OPENING_MARGIN)
+            || cuts.iter().any(|o| {
+                let shifts: &[f64] = if closed { &[-len, 0.0, len] } else { &[0.0] };
+                shifts
+                    .iter()
+                    .any(|s| c.a < o.b + s + OPENING_MARGIN && o.a + s < c.b + OPENING_MARGIN)
+            })
         {
             issues.push(GenIssue::warning(
                 "ferro.opening.overlap",
@@ -957,6 +980,20 @@ pub fn wall_curve_issue(doc: &Document, e: &Element, w: &Wall) -> Option<GenIssu
 }
 
 /// Display geometry of an opening: a door leaf or a glass pane.
+/// Station range `a..b` as pieces inside `0..len`: on a closed curve a
+/// range past either end is split at the seam.
+fn wrapped(a: f64, b: f64, closed: bool, len: f64) -> Vec<(f64, f64)> {
+    if !closed {
+        vec![(a, b)]
+    } else if a < 0.0 {
+        vec![(a + len, len), (0.0, b)]
+    } else if b > len {
+        vec![(a, len), (0.0, b - len)]
+    } else {
+        vec![(a, b)]
+    }
+}
+
 fn opening_body(lay: &WallLayout, c: &Cut) -> Option<Body> {
     // Rigid in the tangent frame at the centre station (ADR 0001 am. 1 §4).
     let uc = (c.a + c.b) * 0.5;
@@ -1252,6 +1289,13 @@ fn generate_full(
                 let mut issues = Vec::new();
                 let cuts = resolve_cuts(hosted, lay, range, &mut issues, &family_cuts);
                 out.issues.append(&mut issues);
+                let (cuts, faces) = if lay.curve.is_closed() {
+                    let (cuts, s0) = super::curved_wall::seam_cuts(lay, &cuts);
+                    let full = (s0, s0 + lay.length());
+                    (cuts, [full, full])
+                } else {
+                    (cuts, faces)
+                };
                 let joined_end = ends.iter().any(Option::is_some);
                 if cuts.is_empty() && !joined_end {
                     plain()

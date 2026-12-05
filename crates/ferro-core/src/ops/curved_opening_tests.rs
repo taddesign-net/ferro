@@ -602,3 +602,164 @@ fn self_crossing_and_hairpin_nurbs_walls_refuse_with_or_without_cuts() {
         }
     }
 }
+
+/// A session opened on a document holding one full-circle wall of radius
+/// 5 m placed by `deg` / `x0` (no tool draws a closed wall; files hold
+/// them): (session, wall, its curve).
+fn ring_wall(deg: f64, x0: f64) -> (Session, ElementId, Curve) {
+    let mut s = session();
+    let w = id(&run(
+        &mut s,
+        "create_wall",
+        json!({"start": p(x0, 0.0, 0.0), "end": p(x0 + 4000.0, 0.0, 0.0), "height": H}),
+    ));
+    let (sn, cs) = Angle::from_deg(deg).rad().sin_cos();
+    let pl = crate::geom::Plane::from_frame(
+        Point3::new(x0, 0.0, 0.0),
+        Vec3::new(cs, sn, 0.0),
+        Vec3::new(-sn, cs, 0.0),
+    )
+    .expect("plane");
+    let curve = Curve::Arc(crate::geom::Arc::circle(pl, 5000.0).expect("circle"));
+    let mut doc = s.doc().clone();
+    let mut e = doc.get(w).expect("wall").clone();
+    if let crate::model::ElementBody::Wall(wall) = &mut e.body {
+        wall.curve = curve.clone();
+    }
+    doc.put(e);
+    for (id, b) in crate::model::generate::regenerate(&doc).updates {
+        let mut e = doc.get(id).expect("element").clone();
+        crate::model::generate::set_geometry(&mut e, b);
+        doc.put(e);
+    }
+    let s = Session::new(doc, Box::new(SequentialIds::new(1_765_000_000_000)));
+    assert!(wall_curve(&s, w).is_closed());
+    (s, w, curve)
+}
+
+#[test]
+fn doors_straddling_the_seam_of_a_full_circle_wall_are_one_opening() {
+    for (deg, x0) in PLACEMENTS {
+        let (s0, w, c) = ring_wall(deg, x0);
+        let len = c.length();
+        let v0 = solid_volume(&s0, w);
+        // Centred on the seam, mostly before / after it, a jamb on it, and
+        // a position past the length or before 0 (taken modulo the length).
+        for pos in [
+            0.0,
+            300.0,
+            len - 300.0,
+            450.0,
+            len - 450.0,
+            len + 300.0,
+            -300.0,
+        ] {
+            let at = format!("{deg}° / {x0} / {pos:.1}");
+            let mut s = Session::new(
+                s0.doc().clone(),
+                Box::new(SequentialIds::new(1_766_000_000_000)),
+            );
+            let door = opening(&mut s, w, "door", pos);
+            let cut = v0 - solid_volume(&s, w);
+            // The same door half a turn away (same facet alignment: the
+            // ring has an even number of facets) cuts the same volume.
+            let mut far = Session::new(
+                s0.doc().clone(),
+                Box::new(SequentialIds::new(1_767_000_000_000)),
+            );
+            opening(&mut far, w, "door", pos.rem_euclid(len) + len * 0.5);
+            let cut_far = v0 - solid_volume(&far, w);
+            assert!(
+                (cut - cut_far).abs() / cut_far < 1e-6,
+                "{at}: {cut} vs {cut_far} half a turn away"
+            );
+            // 1 %: the cut body's jamb stations lie on the circle, between
+            // the uncut ring's facet points (a missing piece is ~50 %).
+            let exact = 900.0 * 2100.0 * T;
+            assert!(
+                (cut - exact).abs() / exact < 0.01,
+                "{at}: cut {cut} vs {exact}"
+            );
+            // Both jambs cut, one each side of the seam.
+            let uc = pos.rem_euclid(len);
+            let mut corners = Vec::new();
+            for u in [uc - 450.0, uc + 450.0] {
+                corners.extend(jamb(&c, u.rem_euclid(len), 0.0, 2100.0));
+            }
+            assert_vertices(&s, w, &corners, &at);
+            // One instance, rigid at the wrapped centre station.
+            let instances = s
+                .doc()
+                .elements()
+                .filter(|e| e.as_family_instance().is_some())
+                .count();
+            assert_eq!(instances, 1, "{at}");
+            let fi = s
+                .doc()
+                .get(door)
+                .and_then(|e| e.as_family_instance())
+                .expect("instance")
+                .clone();
+            let (q, d, _) = frame(&c, uc);
+            assert!(
+                fi.point.distance_to(q) <= tol::VERTEX_TOL,
+                "{at}: {:?} vs {q:?}",
+                fi.point
+            );
+            assert!(
+                hand_of(Vec3::Z, fi.rotation).dot(d) > 1.0 - 1e-9,
+                "{at}: hand"
+            );
+        }
+    }
+}
+
+#[test]
+fn checks_on_a_full_circle_wall_use_the_wrapped_range() {
+    for (deg, x0) in PLACEMENTS {
+        let at = format!("{deg}° / {x0}");
+        let (mut s, w, c) = ring_wall(deg, x0);
+        let len = c.length();
+        // A door just before the seam; a window across it overlaps it.
+        opening(&mut s, w, "door", len - 600.0);
+        let win = |pos: f64| json!({"wall": w, "kind": "window", "position": pos});
+        refused(
+            &mut s,
+            "create_opening",
+            win(300.0),
+            "ferro.opening.overlap",
+        );
+        // 650 mm clear of the door across the seam: fine.
+        opening_with(&mut s, win(1100.0));
+        // Too tall across the seam.
+        refused(
+            &mut s,
+            "create_opening",
+            json!({"wall": w, "kind": "window", "position": len * 0.5, "height": H}),
+            "ferro.opening.too_tall",
+        );
+        // An opening as long as the wall, or within the margin of it,
+        // meets itself across the seam.
+        let (mut s, w, _) = ring_wall(deg, x0);
+        for width in [len, len - 0.5] {
+            refused(
+                &mut s,
+                "create_opening",
+                json!({"wall": w, "kind": "window", "position": 0.0, "width": width}),
+                "ferro.opening.overlap",
+            );
+        }
+        // Most of the ring, across the seam: one cut in two pieces.
+        let v0 = solid_volume(&s, w);
+        opening_with(
+            &mut s,
+            json!({"wall": w, "kind": "window", "position": 0.0, "width": len - 2000.0}),
+        );
+        let cut = v0 - solid_volume(&s, w);
+        let exact = (len - 2000.0) * 1200.0 * T;
+        assert!(
+            (cut - exact).abs() / exact < 0.01,
+            "{at}: cut {cut} vs {exact}"
+        );
+    }
+}
