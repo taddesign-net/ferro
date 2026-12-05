@@ -680,8 +680,10 @@ fn bundled_furniture_and_casework_flex_all_types_and_extremes_at_every_level() {
         proud.is_empty(),
         "fine parts more than {FINE_PROUD} mm proud of the medium box:
 {}",
-        proud.join("
-")
+        proud.join(
+            "
+"
+        )
     );
 }
 
@@ -757,11 +759,20 @@ fn assert_count_thresholds(name: &str, key: &str, thresholds: [f64; 2], step: us
         for mm in [t - 1.0, t - 2.0 * tol::VERTEX_TOL] {
             assert_eq!(count(mm), below, "{name} {key} {mm}: below {t}");
         }
-        for mm in [t - tol::VERTEX_TOL / 2.0, t, t + tol::VERTEX_TOL / 2.0, t + 1.0] {
+        for mm in [
+            t - tol::VERTEX_TOL / 2.0,
+            t,
+            t + tol::VERTEX_TOL / 2.0,
+            t + 1.0,
+        ] {
             assert_eq!(count(mm), from, "{name} {key} {mm}: from {t}");
         }
     }
-    assert_eq!(count(bound(&p.max)), lo_count + 2 * step, "{name} {key} max");
+    assert_eq!(
+        count(bound(&p.max)),
+        lo_count + 2 * step,
+        "{name} {key} max"
+    );
 }
 
 #[test]
