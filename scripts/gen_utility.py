@@ -316,6 +316,10 @@ def patio_umbrella():
     ]
     for k in range(8):
         forms.append(radial_bar(f"rib_{k + 1}", 0.0, CY, "30mm", f"{RAD} - 20mm", "6mm", 45 * k + 22.5,
+        box("tray_bracket", "-10mm", "10mm", f"{cy} + 21mm", f"{cy} + 121mm", "0.75 * Height - 40mm",
+            "0.75 * Height - 1mm", FINE, MAT),
+        box("trouser_bar_bracket", "-10mm", "10mm", f"{cy} + 21mm", f"{cy} + 45mm", "0.55 * Height - 50mm",
+            "0.55 * Height - 13mm", FINE, MAT),
                                 f"{c0} - 14mm", f"{c0} - 4mm", FINE, FRAME))
     return package("patio_umbrella", "Patio Umbrella", ((1500, 3500), (2000, 3000)), (2700, 2450), forms,
                    [(2000, 2300), (2500, 2400), (2700, 2450), (3000, 2500)])

@@ -260,6 +260,64 @@
         "detail": [
           "fine"
         ]
+      },
+      {
+        "name": "tray_bracket",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-10mm",
+            "Depth / 2 + 21mm"
+          ],
+          [
+            "10mm",
+            "Depth / 2 + 21mm"
+          ],
+          [
+            "10mm",
+            "Depth / 2 + 121mm"
+          ],
+          [
+            "-10mm",
+            "Depth / 2 + 121mm"
+          ]
+        ],
+        "start": "0.75 * Height - 40mm",
+        "end": "0.75 * Height - 1mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "trouser_bar_bracket",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-10mm",
+            "Depth / 2 + 21mm"
+          ],
+          [
+            "10mm",
+            "Depth / 2 + 21mm"
+          ],
+          [
+            "10mm",
+            "Depth / 2 + 45mm"
+          ],
+          [
+            "-10mm",
+            "Depth / 2 + 45mm"
+          ]
+        ],
+        "start": "0.55 * Height - 50mm",
+        "end": "0.55 * Height - 13mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
       }
     ]
   },
@@ -289,5 +347,5 @@
       }
     }
   ],
-  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAC3klEQVR42u3dTU7DMBAFYG6WXQ6RfVdBuUIkpBwgC8oJegZ2ZNVjdIkQpzC2J2nsNEkNCAnPe9MFEmXzvrb+azI8PLBYLBaLxfq7KtvSlC1m9MKFP5jOlAYSQeKf/QMSoWxrU9vYHSpC2fbmYl5xEQTggoswA4AiuEEwJABE8GuAVYSDORGBCBHCAQBh2Ec4ASAURCACESYEHzgBoVALcLHx92YH5dOjADTmycesbfAlQmWfa/QDHP3b3I0JMUJpnzmiAMwDY40LsJwdBKDCAggRSvfq658FbgFmBPXrgG0AiCIAFoDdDLfxcAYEIMchfmE7zAggAFP44Bh0RAAAiMOfwx2eRVAO4AIuw88P2ee9qgbwr/60s99GUA1Qjzv78y5CpXUMkPdA/P3w5jthULro/RaCAUC4PyYo3fulIKj/gmwPQQbDBuML8yWChK9wrhyJEcDCxyc+9bgKAL2OUADk5I8HIgQggOqow9owBwPgpr3nlbEeCKAx7+ZDvgQNEMAORXszmE/zEiDgHYubR/NmEd7sT4cAOAssEXrEaXCJUCGuA24+DogLoZUxoUAj8BdBRAgDFILMAhUuQnSV2IhwRBoR4nWAu5ZcBkRQAP8buTKogAXgeQABCEAAAhCAAAQgAAEIQAACEIAABCAAAQhAAAIQgAAEIAABCEAA5QB4/Wb9jbUzAEDjrCC8b6vXRQAg3cPi+8mXAPG95crDbwGoRVjrJLAFoA5hLfw9ADUIW+FTALJHmFrrb4VLAcgWQcKfdoOlAmSHkBJeAOR+gSYBIKN7y1PjX1/VhL+euo00eQDcb5UQIqSGz6a5YvhPFdIQ0sIfc+ku4D4CU2fQ/hcIK+FzmQekgc5vELqxo2yG4WOE/gcICsLHq8DvIIThn/IOv4fQJYSvNO0HbxGWuwPF4e8jAITfQ4AJv45Qj/M8SPj4ULS/9pav8G6ZDPsIAYaPEFDDs1gsFov1H+oLLU6kPv9jFhEAAAAASUVORK5CYII="
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAC60lEQVR42u3du23jQBQFUHfGjEUwV0SDLRAwwAIYrLYC1eDMjFSGQsPYKmbnK87wp7ENA55371PgQE7ukTw/ks9PTywWi8VisX6u6r5WdY8ZvTLhT2pQtYJEcPGv9gWJUPetanXsARWh7kd1U6+4CA7ghoswA4AimEEwJgBEsGuATYSTuhCBCAnCCQBhOka4ACBURCACEQKCDZyBUIkFuOn4R7OD8OnRAXTqxcZsdfAlQqPf6+QDnO3X3IwJKUKt3zmjAMwDY4sLsJwdHECDBRAj1ObTlz8LrAFmBPHrgH0AiCIAFoDeDPfpcAYE4I5D7MJ2mhFAAEL46BjUIwAApOGv8Q5PIwgHMAGX4eeX2+e9igawn37Y2e8jiAZo/c7+eojQSB0D3HcgvT68+02YhC56P4WgABAejwlC9345COIvkB0huMGwk39xrFVrBBe+QblfILwCAkz4dE8YDkBrpPDr84DWrwV5IEIAAgiPOm0NczAAZvL7szHWAwF06l19uIugEQLYoeioJvVP/Y0Q8I7F1bN60whv+qdBAJwFlggj4jS4RGgQ1wGrPwe8hZDbFy7GhAoKYPQ7wQRhgkFwAB0uwnw04u8S8whnnBHBXDqLL42Ze8mfPQrsbtDfGVTBAvA8gAAEIAABCEAAAhCAAAQgAAEIQAACEIAABCAAAQhAAAIQgAAEIIBwALx+s/bB2hkAoHFWFN621RsSAJDuYenz5EuA9Nly4eH3AMQibHUS2AMQh7AV/hGAGIS98DkAxSOE1vp74XIAikVw4S+HwXIBikPICe8A3PMCXQZAQc+W58a/f6oZvx26jXRlADxulRAj5IYvprli/E8V8hDywp9L6S5g/gRCZ9DxGwgb4UuZB1wDne8gDL6jbIHhU4TxCwgCwqerwM8gxOFfyg5/hDBkhG8k7QfXCMvdgeDwjxEAwh8hwITfRmj9PA8SPj0UHe+95RusRyY9wr2PEGD4BAE1PIvFYrFYv6H+A6gQsguA+W+EAAAAAElFTkSuQmCC"
 }
