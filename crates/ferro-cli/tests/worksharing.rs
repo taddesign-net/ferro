@@ -511,9 +511,17 @@ fn a_sync_process_killed_at_a_random_moment_is_recovered() {
             .spawn()
             .expect("child starts");
         std::thread::sleep(Duration::from_millis(300 + 150 * rng.below(8) as u64));
+        let root = o.central.root().to_path_buf();
+        // Odd rounds wait for the child to hold `sync.lock`, so a slow runner
+        // still kills inside a sync.
+        if round % 2 == 1 {
+            let until = std::time::Instant::now() + Duration::from_secs(10);
+            while !root.join("sync.lock").exists() && std::time::Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
         child.kill().expect("kill");
         let _ = child.wait();
-        let root = o.central.root().to_path_buf();
         if root.join("sync.lock").exists() {
             // A dead holder blocks others until its lock is stale.
             let options = SyncOptions {
@@ -540,6 +548,7 @@ fn a_sync_process_killed_at_a_random_moment_is_recovered() {
     let d = diff(c2.s.doc(), o.a.s.doc()).expect("diff");
     assert!(d.is_empty(), "the killed copy converges too: {d:?}");
     eprintln!("killed syncs that left sync.lock: {busy_seen} of 6");
+    assert!(busy_seen >= 1, "no kill landed inside a sync");
 }
 
 #[test]
