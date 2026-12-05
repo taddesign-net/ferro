@@ -46,6 +46,10 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 
 - M7-14.17: a family can name a TCVN size that the project cannot connect: TCVN 4474 lists a 75 mm floor drain, but the pipe size list rounds 75 to 80, so the drain's connector refused every default pipe (`sizes differ (80 and 75 mm)`). Test that each connector connects to a pipe or duct of its size through the commands (`create_pipe` / `create_duct` with `start`), not only that the family validates; and check that every connector sits on a face at coarse too (the one-box coarse sink hid its supply connectors).
 
+- M7-7.12.12: a new pack is a new library root of compiled-in families, so every test that derives "the bundled doors / windows" from `BUILTIN_DOORS_WINDOWS` alone broke (ferro-io's query test, ferro-tools' library listing), and a VN copy kept at `vn/doors/basic_door` matched the query "BASIC door" by its id. Before adding a pack, grep every `BUILTIN_*` reader outside the team and give a copy a file name of its own.
+
+- M7-7.12.12 verify (qa-release): the VN pack's types met the codes, but the parameter defaults and bounds it copied from the standard families did not (a 900 × 2100 default single door has 760 mm clear; window max 3000 > TCVN 9366-2's 1600), and the double door counted both leaves where QCVN 06 §3.2.9 counts only the opening one. A family that names a standard checks its defaults and min / max corners as well as its types, and reads the clause in full before turning it into a check.
+
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.
 - [interop](interop.md): `.ffa`, the Revit family operation, IFC type objects.
@@ -72,6 +76,8 @@ python3 scripts/gen_doors_windows.py --check      # bundled doors and windows ar
 python3 scripts/gen_furniture.py --check          # bundled furniture is current
 python3 scripts/gen_casework.py --check           # bundled casework is current
 python3 scripts/gen_mep_terminals.py --check      # bundled terminals and plumbing fixtures are current
+
+python3 scripts/gen_vn_pack.py --check            # the Vietnam pack (library/vn/) is current
 cargo test -p ferro-cli --test corpus             # after any bundled family geometry change
 scripts/ferro-check                               # FULL, not --quick, before handing off any bundled-content change
 python3 -I scripts/library_index.py --check   # after any change under library/

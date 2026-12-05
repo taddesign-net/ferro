@@ -1,0 +1,470 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "ccd42844-7192-8e20-99bd-072383542891",
+    "name": "VN Double Swing Door",
+    "category": "doors",
+    "kind": "model",
+    "host": "wall",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1800.0,
+        "min": 1800.0,
+        "max": 3200.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 2200.0,
+        "min": 1950.0,
+        "max": 3000.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Leaf thickness",
+        "key": "family.leaf_thickness",
+        "uid": "082f8df1-3c0c-88b6-a15b-6b86b27d4a80",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 40.0
+      },
+      {
+        "name": "Inset",
+        "key": "family.inset",
+        "uid": "82a5be52-4258-8e18-9b46-d515029abe3e",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "if(Width > 40mm and Height > 40mm, 10mm, 0mm)"
+      }
+    ],
+    "reference_planes": [
+      {
+        "name": "left",
+        "normal": "x",
+        "from": "center_lr",
+        "value": "-Width / 2",
+        "equal": "w"
+      },
+      {
+        "name": "right",
+        "normal": "x",
+        "from": "center_lr",
+        "value": "Width / 2",
+        "equal": "w"
+      },
+      {
+        "name": "top",
+        "normal": "z",
+        "from": "ref_level",
+        "value": "Height"
+      }
+    ],
+    "forms": [
+      {
+        "name": "panel",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "-Width / 2 + Inset",
+            "if([Offset] < 0.5mm, 0mm, Inset)"
+          ],
+          [
+            "Width / 2 - Inset",
+            "if([Offset] < 0.5mm, 0mm, Inset)"
+          ],
+          [
+            "Width / 2 - Inset",
+            "Height - Inset"
+          ],
+          [
+            "-Width / 2 + Inset",
+            "Height - Inset"
+          ]
+        ],
+        "start": "-[Leaf thickness] / 2",
+        "end": "[Leaf thickness] / 2",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "frame",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "-Width / 2 + min(50mm, Width / 4, Height / 4)",
+            0.0
+          ],
+          [
+            "-Width / 2 + min(50mm, Width / 4, Height / 4)",
+            "Height - min(50mm, Width / 4, Height / 4)"
+          ],
+          [
+            "Width / 2 - min(50mm, Width / 4, Height / 4)",
+            "Height - min(50mm, Width / 4, Height / 4)"
+          ],
+          [
+            "Width / 2 - min(50mm, Width / 4, Height / 4)",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Height"
+          ],
+          [
+            "-Width / 2",
+            "Height"
+          ]
+        ],
+        "start": "-50mm",
+        "end": "50mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leaf_left",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "-Width / 2 + min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)",
+            "if([Offset] < 0.5mm, 0mm, Inset)"
+          ],
+          [
+            "-min(3mm, Width / 20, Height / 20)",
+            "if([Offset] < 0.5mm, 0mm, Inset)"
+          ],
+          [
+            "-min(3mm, Width / 20, Height / 20)",
+            "Height - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)"
+          ],
+          [
+            "-Width / 2 + min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)",
+            "Height - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)"
+          ]
+        ],
+        "start": "-[Leaf thickness] / 2",
+        "end": "[Leaf thickness] / 2",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leaf_right",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "min(3mm, Width / 20, Height / 20)",
+            "if([Offset] < 0.5mm, 0mm, Inset)"
+          ],
+          [
+            "Width / 2 - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)",
+            "if([Offset] < 0.5mm, 0mm, Inset)"
+          ],
+          [
+            "Width / 2 - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)",
+            "Height - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)"
+          ],
+          [
+            "min(3mm, Width / 20, Height / 20)",
+            "Height - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)"
+          ]
+        ],
+        "start": "-[Leaf thickness] / 2",
+        "end": "[Leaf thickness] / 2",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_left_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "(-min(3mm, Width / 20, Height / 20)) - (min(50mm, Width / 16) + min(20mm, Width / 40))",
+            "([Leaf thickness] / 2 + 1mm)"
+          ],
+          [
+            "(-min(3mm, Width / 20, Height / 20)) - min(50mm, Width / 16)",
+            "([Leaf thickness] / 2 + 1mm)"
+          ],
+          [
+            "(-min(3mm, Width / 20, Height / 20)) - min(50mm, Width / 16)",
+            "([Leaf thickness] / 2 + 60mm)"
+          ],
+          [
+            "(-min(3mm, Width / 20, Height / 20)) - (min(50mm, Width / 16) + min(130mm, Width / 6))",
+            "([Leaf thickness] / 2 + 60mm)"
+          ],
+          [
+            "(-min(3mm, Width / 20, Height / 20)) - (min(50mm, Width / 16) + min(130mm, Width / 6))",
+            "([Leaf thickness] / 2 + 40mm)"
+          ],
+          [
+            "(-min(3mm, Width / 20, Height / 20)) - (min(50mm, Width / 16) + min(20mm, Width / 40))",
+            "([Leaf thickness] / 2 + 40mm)"
+          ]
+        ],
+        "start": "min(1000mm, Height / 2) - min(10mm, Height / 40)",
+        "end": "min(1000mm, Height / 2) + min(10mm, Height / 40)",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_left_back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "(-min(3mm, Width / 20, Height / 20)) - (min(50mm, Width / 16) + min(20mm, Width / 40))",
+            "-([Leaf thickness] / 2 + 1mm)"
+          ],
+          [
+            "(-min(3mm, Width / 20, Height / 20)) - min(50mm, Width / 16)",
+            "-([Leaf thickness] / 2 + 1mm)"
+          ],
+          [
+            "(-min(3mm, Width / 20, Height / 20)) - min(50mm, Width / 16)",
+            "-([Leaf thickness] / 2 + 60mm)"
+          ],
+          [
+            "(-min(3mm, Width / 20, Height / 20)) - (min(50mm, Width / 16) + min(130mm, Width / 6))",
+            "-([Leaf thickness] / 2 + 60mm)"
+          ],
+          [
+            "(-min(3mm, Width / 20, Height / 20)) - (min(50mm, Width / 16) + min(130mm, Width / 6))",
+            "-([Leaf thickness] / 2 + 40mm)"
+          ],
+          [
+            "(-min(3mm, Width / 20, Height / 20)) - (min(50mm, Width / 16) + min(20mm, Width / 40))",
+            "-([Leaf thickness] / 2 + 40mm)"
+          ]
+        ],
+        "start": "min(1000mm, Height / 2) - min(10mm, Height / 40)",
+        "end": "min(1000mm, Height / 2) + min(10mm, Height / 40)",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_right_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "(min(3mm, Width / 20, Height / 20)) + (min(50mm, Width / 16) + min(20mm, Width / 40))",
+            "([Leaf thickness] / 2 + 1mm)"
+          ],
+          [
+            "(min(3mm, Width / 20, Height / 20)) + min(50mm, Width / 16)",
+            "([Leaf thickness] / 2 + 1mm)"
+          ],
+          [
+            "(min(3mm, Width / 20, Height / 20)) + min(50mm, Width / 16)",
+            "([Leaf thickness] / 2 + 60mm)"
+          ],
+          [
+            "(min(3mm, Width / 20, Height / 20)) + (min(50mm, Width / 16) + min(130mm, Width / 6))",
+            "([Leaf thickness] / 2 + 60mm)"
+          ],
+          [
+            "(min(3mm, Width / 20, Height / 20)) + (min(50mm, Width / 16) + min(130mm, Width / 6))",
+            "([Leaf thickness] / 2 + 40mm)"
+          ],
+          [
+            "(min(3mm, Width / 20, Height / 20)) + (min(50mm, Width / 16) + min(20mm, Width / 40))",
+            "([Leaf thickness] / 2 + 40mm)"
+          ]
+        ],
+        "start": "min(1000mm, Height / 2) - min(10mm, Height / 40)",
+        "end": "min(1000mm, Height / 2) + min(10mm, Height / 40)",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_right_back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "(min(3mm, Width / 20, Height / 20)) + (min(50mm, Width / 16) + min(20mm, Width / 40))",
+            "-([Leaf thickness] / 2 + 1mm)"
+          ],
+          [
+            "(min(3mm, Width / 20, Height / 20)) + min(50mm, Width / 16)",
+            "-([Leaf thickness] / 2 + 1mm)"
+          ],
+          [
+            "(min(3mm, Width / 20, Height / 20)) + min(50mm, Width / 16)",
+            "-([Leaf thickness] / 2 + 60mm)"
+          ],
+          [
+            "(min(3mm, Width / 20, Height / 20)) + (min(50mm, Width / 16) + min(130mm, Width / 6))",
+            "-([Leaf thickness] / 2 + 60mm)"
+          ],
+          [
+            "(min(3mm, Width / 20, Height / 20)) + (min(50mm, Width / 16) + min(130mm, Width / 6))",
+            "-([Leaf thickness] / 2 + 40mm)"
+          ],
+          [
+            "(min(3mm, Width / 20, Height / 20)) + (min(50mm, Width / 16) + min(20mm, Width / 40))",
+            "-([Leaf thickness] / 2 + 40mm)"
+          ]
+        ],
+        "start": "min(1000mm, Height / 2) - min(10mm, Height / 40)",
+        "end": "min(1000mm, Height / 2) + min(10mm, Height / 40)",
+        "detail": [
+          "fine"
+        ]
+      }
+    ],
+    "symbolic_lines": [
+      {
+        "name": "swing_left_leaf",
+        "plane": "plan",
+        "points": [
+          [
+            "-Width / 2 + min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)",
+            0.0
+          ],
+          [
+            "-Width / 2 + min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)",
+            "((-min(3mm, Width / 20, Height / 20)) - (-Width / 2 + min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)))"
+          ]
+        ]
+      },
+      {
+        "name": "swing_left_arc",
+        "plane": "plan",
+        "points": [
+          [
+            "-Width / 2 + min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)",
+            "((-min(3mm, Width / 20, Height / 20)) - (-Width / 2 + min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)))"
+          ],
+          {
+            "at": [
+              "-min(3mm, Width / 20, Height / 20)",
+              0.0
+            ],
+            "through": [
+              "(-Width / 2 + min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)) + ((-min(3mm, Width / 20, Height / 20)) - (-Width / 2 + min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20))) * cos(45°)",
+              "((-min(3mm, Width / 20, Height / 20)) - (-Width / 2 + min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20))) * sin(45°)"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "swing_right_leaf",
+        "plane": "plan",
+        "points": [
+          [
+            "Width / 2 - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)",
+            0.0
+          ],
+          [
+            "Width / 2 - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)",
+            "((Width / 2 - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)) - (min(3mm, Width / 20, Height / 20)))"
+          ]
+        ]
+      },
+      {
+        "name": "swing_right_arc",
+        "plane": "plan",
+        "points": [
+          [
+            "Width / 2 - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)",
+            "((Width / 2 - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)) - (min(3mm, Width / 20, Height / 20)))"
+          ],
+          {
+            "at": [
+              "min(3mm, Width / 20, Height / 20)",
+              0.0
+            ],
+            "through": [
+              "(Width / 2 - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)) - ((Width / 2 - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)) - (min(3mm, Width / 20, Height / 20))) * cos(45°)",
+              "((Width / 2 - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)) - (min(3mm, Width / 20, Height / 20))) * sin(45°)"
+            ]
+          }
+        ]
+      }
+    ],
+    "host_cut": {
+      "kind": "rectangle",
+      "left": "left",
+      "right": "right",
+      "bottom": "ref_level",
+      "top": "top"
+    },
+    "standards": [
+      "QCVN 06:2022/BXD",
+      "QCVN 10:2024/BXD"
+    ]
+  },
+  "types": [
+    {
+      "name": "1800 × 2200",
+      "values": {
+        "Height": 2200.0,
+        "Width": 1800.0
+      }
+    },
+    {
+      "name": "2000 × 2200",
+      "values": {
+        "Height": 2200.0,
+        "Width": 2000.0
+      }
+    },
+    {
+      "name": "2000 × 2400",
+      "values": {
+        "Height": 2400.0,
+        "Width": 2000.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACJUlEQVR42u3dsY2DMBiG4WxG5yGuT4V0KyCdlAHc3AY3A2WqjJFZfASHMzkggUCk+P/ezy0p/Og3NnYQux0hhBBC1sYVLrhKtfNV0/lwCPsgihC7f2rajyaCC3UoBwiuEAPwQ4SjCIJrOn8ZBrIIEaBsO98h7BsAGYQI4MP5ei+QQ0gAZ02EWwBBhCGAGMI4QETwIwgHawjTALENEU62EB4BmEeYA9BH8NYQ5gIkhNoWwhIAkwhLAToENz4cKgmAuwi57Sg8C3AOzgbCGoBhJRzyQ1gL8B/B5YawBUDWCFsBZIuwJUBEKPNC2BogPUxngvAKgCmEtzx5eBVANgivBLhFiJvuV4AgA9CfHSLGR/hSA+gjuPDdNEGA7hcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD2APW/6+QA4vFm94KV5BDoCJwqQPcWSbw+1oLsTbCrhloVoP4bDOVsBHPTYFcFXnkd4Nv//rAQAgAAAAAAAAAAAAAAAAAAAAAAAAAAAIB8AEpxgGrp5rYxgCtD4Y5LEUwBpGpYdsxhDGAZglGA+QiGAeYhGAdICF4XIE2TXhdgGkEIYBxBDGCIIAhwiyAK0H9+kAW4PzuIADyDYA5gKYJJgCUIZgGuCMdHCKYB0raK1wV4hCABcA9BBmAKQQqgj1CrAiSEuLckCdBHkAVICBHgUxGgRWirwAXZrxs2VXBZNBc7QgghhKzNLy7UsaKIxg3lAAAAAElFTkSuQmCC"
+}

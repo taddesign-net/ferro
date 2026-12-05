@@ -1754,6 +1754,7 @@ mod tests {
         let fams = r["families"].as_array().unwrap();
         let doors = ferro_core::model::family::BUILTIN_DOORS_WINDOWS
             .iter()
+            .chain(&ferro_core::model::family::BUILTIN_VN_PACK)
             .filter(|(folder, _, _)| *folder == "doors")
             .count();
         assert_eq!(fams.len(), doors, "the user door replaces Basic Door: {r}");

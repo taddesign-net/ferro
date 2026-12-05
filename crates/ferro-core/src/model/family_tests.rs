@@ -1475,3 +1475,128 @@ fn bundled_fixture_drains_follow_tcvn_4474_and_nothing_else_claims_a_standard() 
         }
     }
 }
+
+#[test]
+fn vn_pack_types_defaults_and_bounds_meet_the_standards_their_family_names() {
+    let standard = |name: &str| {
+        BUILTIN_DOORS_WINDOWS
+            .iter()
+            .find(|f| f.1 == name)
+            .map(|f| builtin(f.2).expect("standard family").family)
+            .expect(name)
+    };
+    for (_, file, text) in BUILTIN_VN_PACK {
+        let name = if file == "single_door" {
+            "basic_door"
+        } else {
+            file
+        };
+        let pkg = builtin(text).unwrap_or_else(|| panic!("{name} parses"));
+        let def = &pkg.family;
+        def.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        assert!(!def.standards.is_empty(), "{name} names a standard");
+        let base = standard(name);
+        assert_ne!(def.uid, base.uid, "{name}: its own uid");
+        assert_eq!(
+            (&def.forms, &def.symbolic_lines, &def.host_cut, def.category),
+            (
+                &base.forms,
+                &base.symbolic_lines,
+                &base.host_cut,
+                base.category
+            ),
+            "{name}: the standard family's geometry"
+        );
+        let door = def.category == Category::Doors;
+        let length = |n: &str, v: Option<&FamilyValue>| {
+            let p = def.parameter(n).expect(n);
+            value_of(
+                p,
+                v.unwrap_or_else(|| panic!("{name}: {n} has a value, min and max")),
+            )
+            .ok()
+            .and_then(|e| e.mm())
+            .expect("a length")
+        };
+        let bound = |n: &str| {
+            let p = def.parameter(n).expect(n);
+            (
+                length(n, p.default.as_ref()),
+                length(n, p.min.as_ref()),
+                length(n, p.max.as_ref()),
+            )
+        };
+        let ((w0, w_lo, w_hi), (h0, h_lo, h_hi)) = (bound("Width"), bound("Height"));
+        let leaf = def
+            .parameter("Leaf thickness")
+            .map_or(0.0, |p| length("Leaf thickness", p.default.as_ref()));
+        let mut cases: Vec<(String, f64, f64)> = pkg
+            .types
+            .iter()
+            .map(|t| {
+                let (w, h) = (
+                    length("Width", t.values.get("Width")),
+                    length("Height", t.values.get("Height")),
+                );
+                (t.name.clone(), w, h)
+            })
+            .collect();
+        cases.push(("default".into(), w0, h0));
+        for (w, h) in [(w_lo, h_lo), (w_lo, h_hi), (w_hi, h_lo), (w_hi, h_hi)] {
+            cases.push((format!("bound {w} × {h}"), w, h));
+        }
+        for (case, w, h) in cases {
+            let what = format!("{} {case}", def.name);
+            let mut inputs = with_type("ferro.family.width", w);
+            inputs
+                .type_values
+                .extend(with_type("ferro.family.height", h).type_values);
+            let frame = 50.0_f64.min(w / 4.0).min(h / 4.0);
+            let clear_height = h - frame;
+            // Clear width with the leaves open (QCVN 06 §3.2.9): a swing leaf at 90°
+            // takes its thickness; a double door counts its one opening leaf (jamb to
+            // the middle); a sliding leaf covers the other half less the lap.
+            let clear_width = match name {
+                "basic_door" => w - 2.0 * frame - leaf,
+                "double_swing_door" => w / 2.0 - frame - leaf,
+                "sliding_door" => (w - 2.0 * frame) / 2.0 - 25.0_f64.min(w / 20.0),
+                _ => 0.0,
+            };
+            for s in &def.standards {
+                let ok = match (s.as_str(), door) {
+                    ("QCVN 06:2022/BXD", true) => clear_width >= 800.0 && clear_height >= 1900.0,
+                    ("QCVN 10:2024/BXD", true) => clear_width >= 800.0,
+                    ("TCVN 9366-2:2012", true) => w <= 2000.0 && h <= 2400.0,
+                    ("TCVN 9366-2:2012", false) => {
+                        w <= 1600.0 && h <= 1800.0 && 2.0 * (w + h) <= 8800.0
+                    }
+                    other => panic!("{what}: no check for {other:?}"),
+                };
+                assert!(ok, "{what}: {s} (clear {clear_width} × {clear_height})");
+            }
+            for detail in [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine] {
+                let r = regenerate_family(def, &inputs, detail, None)
+                    .unwrap_or_else(|e| panic!("{what} {detail:?}: {e:?}"));
+                assert!(r.body.is_closed(), "{what} {detail:?}");
+                r.body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{what} {detail:?}: {e:?}"));
+                let c = r.cut.expect("host cut");
+                assert!(
+                    tol::eq_len(c.x1 - c.x0, w) && tol::eq_len(c.z1 - c.z0, h),
+                    "{what}: the opening is Width × Height"
+                );
+            }
+        }
+        if name == "basic_door" {
+            let entrance = pkg
+                .types
+                .iter()
+                .any(|t| length("Width", t.values.get("Width")) - 100.0 - leaf >= 900.0);
+            assert!(
+                entrance,
+                "a type for an accessible entrance (QCVN 10 §2.3.1)"
+            );
+        }
+    }
+}

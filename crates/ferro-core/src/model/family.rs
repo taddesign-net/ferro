@@ -2572,6 +2572,41 @@ pub const BUILTIN_MEP_EQUIPMENT: [(&str, &str, &str); 4] = [
     ),
 ];
 
+/// The Vietnam pack compiled in (D-67), as `(folder, name, .ffa text)` of
+/// `library/vn/<folder>/<name>.ffa`.
+pub const BUILTIN_VN_PACK: [(&str, &str, &str); 6] = [
+    (
+        "doors",
+        "single_door",
+        include_str!("../../../../library/vn/doors/single_door.ffa"),
+    ),
+    (
+        "doors",
+        "double_swing_door",
+        include_str!("../../../../library/vn/doors/double_swing_door.ffa"),
+    ),
+    (
+        "doors",
+        "sliding_door",
+        include_str!("../../../../library/vn/doors/sliding_door.ffa"),
+    ),
+    (
+        "windows",
+        "fixed_window",
+        include_str!("../../../../library/vn/windows/fixed_window.ffa"),
+    ),
+    (
+        "windows",
+        "casement_window",
+        include_str!("../../../../library/vn/windows/casement_window.ffa"),
+    ),
+    (
+        "windows",
+        "sliding_window",
+        include_str!("../../../../library/vn/windows/sliding_window.ffa"),
+    ),
+];
+
 /// A built-in family package parsed from its `.ffa` text; `None` only if
 /// the compiled-in text is broken (a test guards it).
 pub fn builtin(text: &str) -> Option<FamilyPackage> {
