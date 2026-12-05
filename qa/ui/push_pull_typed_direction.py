@@ -8,7 +8,7 @@ import json,sys
 # 3. Undo; click the top, move down, type -300: the minus flips it, 2300 (05).
 # 4. Undo; click the top and type 300 without moving: pulls out, 2300 (06).
 # Box 3000 x 3000 x 2000 from the origin, default 3D view.
-TOP=[675,470]; DOWN=[675,560]; UP=[675,390]; AWAY=[700,700]
+TOP=[675,470]; DOWN=[675,495]; UP=[675,390]; AWAY=[700,700]
 def W(n=6): return {"do":"wait_frames","n":n}
 def typed(v): return [{"do":"text","text":v},W(4),{"do":"key","name":"Enter"},W(6)]
 def shot(name): return [{"do":"move","at":AWAY},W(4),{"do":"screenshot","name":name}]
