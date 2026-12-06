@@ -20310,6 +20310,669 @@
       "type": 17,
       "volume": 122921.511
     },
+    "84": {
+      "body": "mep_curve",
+      "bounding_box": [
+        [
+          1969.85,
+          12000.0,
+          3169.85
+        ],
+        [
+          2030.15,
+          13000.0,
+          3230.15
+        ]
+      ],
+      "category": "pipe_curves",
+      "closed": true,
+      "connectors": [
+        {
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "domain": "piping",
+          "index": 0,
+          "origin": [
+            2000.0,
+            13000.0,
+            3200.0
+          ],
+          "shape": {
+            "diameter": 50.0,
+            "shape": "round"
+          }
+        },
+        {
+          "direction": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "domain": "piping",
+          "index": 1,
+          "origin": [
+            2000.0,
+            12000.0,
+            3200.0
+          ],
+          "shape": {
+            "diameter": 50.0,
+            "shape": "round"
+          }
+        }
+      ],
+      "counts": {
+        "edges": 72,
+        "faces": 26,
+        "vertices": 48
+      },
+      "faces": [
+        {
+          "area": 7870.729,
+          "face": 49,
+          "normal": [
+            -0.991,
+            0.0,
+            0.131
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 55,
+          "normal": [
+            -0.924,
+            0.0,
+            0.383
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 61,
+          "normal": [
+            -0.793,
+            0.0,
+            0.609
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 67,
+          "normal": [
+            -0.609,
+            0.0,
+            0.793
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 73,
+          "normal": [
+            -0.383,
+            0.0,
+            0.924
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 79,
+          "normal": [
+            -0.131,
+            0.0,
+            0.991
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 85,
+          "normal": [
+            0.131,
+            0.0,
+            0.991
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 91,
+          "normal": [
+            0.383,
+            0.0,
+            0.924
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 97,
+          "normal": [
+            0.609,
+            0.0,
+            0.793
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 103,
+          "normal": [
+            0.793,
+            0.0,
+            0.609
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 109,
+          "normal": [
+            0.924,
+            0.0,
+            0.383
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 115,
+          "normal": [
+            0.991,
+            0.0,
+            0.131
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 121,
+          "normal": [
+            0.991,
+            0.0,
+            -0.131
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 127,
+          "normal": [
+            0.924,
+            0.0,
+            -0.383
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 133,
+          "normal": [
+            0.793,
+            0.0,
+            -0.609
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 139,
+          "normal": [
+            0.609,
+            0.0,
+            -0.793
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 145,
+          "normal": [
+            0.383,
+            0.0,
+            -0.924
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 151,
+          "normal": [
+            0.131,
+            0.0,
+            -0.991
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 157,
+          "normal": [
+            -0.131,
+            0.0,
+            -0.991
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 163,
+          "normal": [
+            -0.383,
+            0.0,
+            -0.924
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 169,
+          "normal": [
+            -0.609,
+            0.0,
+            -0.793
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 175,
+          "normal": [
+            -0.793,
+            0.0,
+            -0.609
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 181,
+          "normal": [
+            -0.924,
+            0.0,
+            -0.383
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7870.729,
+          "face": 187,
+          "normal": [
+            -0.991,
+            0.0,
+            -0.131
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2823.268,
+          "face": 193,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 24
+        },
+        {
+          "area": 2823.268,
+          "face": 219,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 24
+        }
+      ],
+      "level": 1,
+      "name": "Pipe stub at a duct end",
+      "size": {
+        "diameter": 50.0
+      },
+      "type": 12,
+      "volume": 2823268.025
+    },
+    "85": {
+      "body": "mep_curve_type",
+      "category": "conduits",
+      "name": "Conduit"
+    },
+    "86": {
+      "body": "mep_curve",
+      "bounding_box": [
+        [
+          -1000.0,
+          19987.5,
+          2987.5
+        ],
+        [
+          0.0,
+          20012.5,
+          3012.5
+        ]
+      ],
+      "category": "conduits",
+      "closed": true,
+      "connectors": [
+        {
+          "direction": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "domain": "conduit",
+          "index": 0,
+          "origin": [
+            -1000.0,
+            20000.0,
+            3000.0
+          ],
+          "shape": {
+            "diameter": 25.0,
+            "shape": "round"
+          }
+        },
+        {
+          "direction": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "domain": "conduit",
+          "index": 1,
+          "origin": [
+            0.0,
+            20000.0,
+            3000.0
+          ],
+          "shape": {
+            "diameter": 25.0,
+            "shape": "round"
+          }
+        }
+      ],
+      "counts": {
+        "edges": 72,
+        "faces": 26,
+        "vertices": 48
+      },
+      "faces": [
+        {
+          "area": 3263.155,
+          "face": 49,
+          "normal": [
+            0.0,
+            -0.991,
+            0.131
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 55,
+          "normal": [
+            0.0,
+            -0.924,
+            0.383
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 61,
+          "normal": [
+            0.0,
+            -0.793,
+            0.609
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 67,
+          "normal": [
+            0.0,
+            -0.609,
+            0.793
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 73,
+          "normal": [
+            0.0,
+            -0.383,
+            0.924
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 79,
+          "normal": [
+            0.0,
+            -0.131,
+            0.991
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 85,
+          "normal": [
+            0.0,
+            0.131,
+            0.991
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 91,
+          "normal": [
+            0.0,
+            0.383,
+            0.924
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 97,
+          "normal": [
+            0.0,
+            0.609,
+            0.793
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 103,
+          "normal": [
+            0.0,
+            0.793,
+            0.609
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 109,
+          "normal": [
+            0.0,
+            0.924,
+            0.383
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 115,
+          "normal": [
+            0.0,
+            0.991,
+            0.131
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 121,
+          "normal": [
+            0.0,
+            0.991,
+            -0.131
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 127,
+          "normal": [
+            0.0,
+            0.924,
+            -0.383
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 133,
+          "normal": [
+            0.0,
+            0.793,
+            -0.609
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 139,
+          "normal": [
+            0.0,
+            0.609,
+            -0.793
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 145,
+          "normal": [
+            0.0,
+            0.383,
+            -0.924
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 151,
+          "normal": [
+            0.0,
+            0.131,
+            -0.991
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 157,
+          "normal": [
+            0.0,
+            -0.131,
+            -0.991
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 163,
+          "normal": [
+            0.0,
+            -0.383,
+            -0.924
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 169,
+          "normal": [
+            0.0,
+            -0.609,
+            -0.793
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 175,
+          "normal": [
+            0.0,
+            -0.793,
+            -0.609
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 181,
+          "normal": [
+            0.0,
+            -0.924,
+            -0.383
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3263.155,
+          "face": 187,
+          "normal": [
+            0.0,
+            -0.991,
+            -0.131
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 485.286,
+          "face": 193,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 24
+        },
+        {
+          "area": 485.286,
+          "face": 219,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 24
+        }
+      ],
+      "level": 1,
+      "name": "Conduit stub at a tray end",
+      "size": {
+        "diameter": 25.0
+      },
+      "type": 85,
+      "volume": 485285.71
+    },
     "9": {
       "body": "family_instance",
       "bounding_box": [

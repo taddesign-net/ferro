@@ -12,6 +12,8 @@
 //! An argument `{"$ref": "<step>.<path>"}` is replaced by a value from the
 //! result of an earlier successful step: `<step>` is its `id` or its 0-based
 //! index, `<path>` walks object keys and array indices (`result.elements.0`).
+//! `"expect_error": "<code>"` makes a step pass only when the call is refused
+//! with that code and nothing changed.
 
 use crate::{codes, CliError, Io};
 use ferro_core::ops::Actor;
@@ -31,6 +33,9 @@ pub struct Step {
     pub tool: String,
     /// Tool arguments (same as MCP; units as strings allowed).
     pub args: Value,
+    /// The failure code this call must be refused with; it then counts as
+    /// passed only when refused with that code and nothing changed.
+    pub expect_error: Option<String>,
 }
 
 /// How `run` treats failures.
@@ -93,10 +98,10 @@ pub fn parse(text: &str) -> Result<Vec<Step>, CliError> {
         };
         if let Some(k) = o
             .keys()
-            .find(|k| !["tool", "args", "id"].contains(&k.as_str()))
+            .find(|k| !["tool", "args", "id", "expect_error"].contains(&k.as_str()))
         {
             return Err(bad(format!(
-                "step {i}: unknown key {k:?} (use tool, args, id)"
+                "step {i}: unknown key {k:?} (use tool, args, id, expect_error)"
             )));
         }
         let tool = match o.get("tool") {
@@ -124,7 +129,21 @@ pub fn parse(text: &str) -> Result<Vec<Step>, CliError> {
                 )))
             }
         };
-        steps.push(Step { id, tool, args });
+        let expect_error = match o.get("expect_error") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(c)) if !c.is_empty() => Some(c.clone()),
+            Some(_) => {
+                return Err(bad(format!(
+                    "step {i}: \"expect_error\" must be a failure code"
+                )))
+            }
+        };
+        steps.push(Step {
+            id,
+            tool,
+            args,
+            expect_error,
+        });
     }
     Ok(steps)
 }
@@ -205,6 +224,75 @@ impl Runner {
             v = n;
         }
         Ok(v.clone())
+    }
+}
+
+/// Whether `r` is a refusal carrying failure `code`.
+pub fn refused_with(r: &Result<Value, Value>, code: &str) -> bool {
+    r.as_ref().err().is_some_and(|e| {
+        e["failures"]
+            .as_array()
+            .is_some_and(|f| f.iter().any(|x| x["code"] == code))
+    })
+}
+
+/// What a refused call must leave unchanged: undo depth, version, fingerprint.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Snapshot {
+    undo_depth: usize,
+    version: u64,
+    fingerprint: Value,
+}
+
+impl Snapshot {
+    /// The current state of `server`'s session.
+    pub fn of(server: &Server) -> Self {
+        let doc = server.session.doc();
+        Snapshot {
+            undo_depth: server.session.undo_depth(),
+            version: doc.version(),
+            fingerprint: crate::fingerprint::fingerprint(doc),
+        }
+    }
+
+    /// What changed from `self` to `after`, one line each; empty = nothing.
+    pub fn changes(&self, after: &Snapshot) -> Vec<String> {
+        let mut out = Vec::new();
+        if after.undo_depth != self.undo_depth {
+            out.push(format!(
+                "undo depth: {} → {}",
+                self.undo_depth, after.undo_depth
+            ));
+        }
+        if after.version != self.version {
+            out.push(format!("version: {} → {}", self.version, after.version));
+        }
+        out.extend(crate::fingerprint::differences(
+            &self.fingerprint,
+            &after.fingerprint,
+            0.0,
+        ));
+        out
+    }
+}
+
+/// Check an `expect_error` step: refused with `code` and nothing changed.
+/// `Err` lists what is wrong, one line each.
+pub fn check_refusal(
+    r: &Result<Value, Value>,
+    code: &str,
+    before: &Snapshot,
+    after: &Snapshot,
+) -> Result<(), Vec<String>> {
+    let mut wrong = Vec::new();
+    if !refused_with(r, code) {
+        wrong.push(format!("not refused with {code}"));
+    }
+    wrong.extend(before.changes(after));
+    if wrong.is_empty() {
+        Ok(())
+    } else {
+        Err(wrong)
     }
 }
 
@@ -293,10 +381,24 @@ pub fn run(steps: &[Step], io: &Io, opts: &RunOpts) -> ExitCode {
     let mut failed = 0;
     let mut calls = 0;
     for (i, step) in steps.iter().enumerate() {
+        let before = step.expect_error.as_ref().map(|_| Snapshot::of(&server));
         let r = runner.step(&mut server, step);
         calls += 1;
-        crate::outln!("{}", line(Some(i), &step.tool, &r));
-        if r.is_err() {
+        let mut out = line(Some(i), &step.tool, &r);
+        let passed = match (&step.expect_error, &before) {
+            (Some(code), Some(before)) => {
+                let check = check_refusal(&r, code, before, &Snapshot::of(&server));
+                out["expected_error"] = json!(code);
+                out["as_expected"] = json!(check.is_ok());
+                if let Err(wrong) = &check {
+                    out["unexpected"] = json!(wrong);
+                }
+                check.is_ok()
+            }
+            _ => r.is_ok(),
+        };
+        crate::outln!("{}", out);
+        if !passed {
             failed += 1;
             if !opts.keep_going {
                 break;
@@ -335,6 +437,7 @@ pub fn call_one(tool: &str, args: Value, io: &Io) -> ExitCode {
         id: None,
         tool: tool.into(),
         args,
+        expect_error: None,
     };
     let r = Runner::default().step(&mut server, &step);
     crate::outln!("{}", line(None, tool, &r));
@@ -401,6 +504,83 @@ mod tests {
         // A step cannot refer to itself.
         let own = parse(r#"[{"tool":"get_element","args":{"element":{"$ref":"6.x"}}}]"#).unwrap();
         assert!(r.step(&mut server, &own[0]).is_err());
+    }
+
+    fn ok(server: &mut Server, tool: &str, args: Value) -> Value {
+        server
+            .call(tool, &args)
+            .unwrap_or_else(|e| panic!("{tool}: {e}"))
+    }
+
+    fn bad_ref(server: &mut Server) -> Result<Value, Value> {
+        let s =
+            parse(r#"[{"tool":"get_element","args":{"element":{"$ref":"x.result"}}}]"#).unwrap();
+        Runner::default().step(server, &s[0])
+    }
+
+    #[test]
+    fn a_clean_refusal_passes_the_check() {
+        let mut server = Server::headless(actor());
+        ok(
+            &mut server,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        );
+        let before = Snapshot::of(&server);
+        let r = bad_ref(&mut server);
+        let after = Snapshot::of(&server);
+        assert_eq!(check_refusal(&r, codes::BAD_REF, &before, &after), Ok(()));
+        let wrong = check_refusal(&r, codes::TOOL_ERROR, &before, &after).unwrap_err();
+        assert_eq!(wrong, [format!("not refused with {}", codes::TOOL_ERROR)]);
+        // A refusal on an empty document (no elements, version 0).
+        let mut empty = Server::headless(actor());
+        let before = Snapshot::of(&empty);
+        let r = bad_ref(&mut empty);
+        assert!(check_refusal(&r, codes::BAD_REF, &before, &Snapshot::of(&empty)).is_ok());
+    }
+
+    #[test]
+    fn a_half_applied_refusal_fails_the_check() {
+        let mut server = Server::headless(actor());
+        ok(
+            &mut server,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        );
+        let before = Snapshot::of(&server);
+        let r = bad_ref(&mut server);
+        // The refused call left an element behind.
+        ok(
+            &mut server,
+            "create_level",
+            json!({"name": "L2", "elevation": 3000}),
+        );
+        let wrong = check_refusal(&r, codes::BAD_REF, &before, &Snapshot::of(&server)).unwrap_err();
+        assert!(
+            wrong.iter().any(|w| w.starts_with("undo depth")),
+            "{wrong:?}"
+        );
+        assert!(
+            wrong.iter().any(|w| w.starts_with("/elements/")),
+            "{wrong:?}"
+        );
+
+        // The undo depth and element count stay the same (L2 undone, L1
+        // replaced by another level): only the fingerprint shows it.
+        ok(&mut server, "undo", json!({}));
+        let before = Snapshot::of(&server);
+        let shape = |s: &Server| (s.session.undo_depth(), s.session.doc().len());
+        let old = shape(&server);
+        let r = bad_ref(&mut server);
+        ok(&mut server, "undo", json!({}));
+        ok(
+            &mut server,
+            "create_level",
+            json!({"name": "Other", "elevation": 0}),
+        );
+        assert_eq!(shape(&server), old);
+        let wrong = check_refusal(&r, codes::BAD_REF, &before, &Snapshot::of(&server)).unwrap_err();
+        assert_eq!(wrong, [r#"/elements/1/name: "L1" → "Other""#], "{wrong:?}");
     }
 
     #[test]

@@ -535,3 +535,85 @@ fn subtract_script_cuts_an_opening_and_passes_check() {
     assert_eq!(code(&o), 0, "{}", String::from_utf8_lossy(&o.stdout));
     assert_eq!(json(&o)["ok"], true);
 }
+
+#[test]
+fn expect_error_passes_only_a_refusal_with_that_code() {
+    let d = tmp("expect-error");
+    let run = |name: &str, steps: &str| {
+        let p = d.join(name);
+        std::fs::write(&p, steps).unwrap();
+        cli(&["run", s(&p)])
+    };
+    let level = r#"{"id": "l1", "tool": "create_level", "args": {"name": "L1", "elevation": 0}}"#;
+    let pipe = |len: f64, expect: &str| {
+        format!(
+            r#"{{"tool": "create_pipe", "args": {{"level": {{"$ref": "l1.result.element"}}, "points": [[0, 0, 0], [{len}, 0, 0]], "size": {{"diameter": 50}}}}, "expect_error": "{expect}"}}"#
+        )
+    };
+    // Refused with that code, nothing changed: the run passes.
+    let o = run(
+        "refused.json",
+        &format!("[{level}, {}]", pipe(0.4, "ferro.mep.curve_too_short")),
+    );
+    assert_eq!(code(&o), 0, "{}", String::from_utf8_lossy(&o.stdout));
+    let l = lines(&o);
+    assert_eq!(l[1]["ok"], false);
+    assert_eq!(l[1]["as_expected"], true);
+    assert_eq!(l[1]["expected_error"], "ferro.mep.curve_too_short");
+    assert!(l[1].get("unexpected").is_none(), "{}", l[1]);
+    let summary = &l[l.len() - 1]["summary"];
+    assert_eq!(
+        (summary["failed"].clone(), summary["elements"].clone()),
+        (0.into(), 1.into())
+    );
+    // Refused with another code, or not refused at all: the run fails.
+    for (name, len, expect) in [
+        ("other-code.json", 0.4, "ferro.mep.size_out_of_range"),
+        ("not-refused.json", 3000.0, "ferro.mep.curve_too_short"),
+    ] {
+        let o = run(name, &format!("[{level}, {}]", pipe(len, expect)));
+        assert_eq!(code(&o), 1, "{name}");
+        let l = lines(&o);
+        assert_eq!(l[1]["as_expected"], false, "{name}");
+        assert_eq!(l[l.len() - 1]["summary"]["failed"], 1, "{name}");
+        let wrong = l[1]["unexpected"].to_string();
+        assert!(
+            wrong.contains(&format!("not refused with {expect}")),
+            "{name}: {wrong}"
+        );
+    }
+    // A call that went through also changed the document: both are named.
+    let o = run(
+        "changed.json",
+        &format!("[{level}, {}]", pipe(3000.0, "ferro.mep.curve_too_short")),
+    );
+    let wrong = lines(&o)[1]["unexpected"].to_string();
+    assert!(
+        wrong.contains("undo depth: 1 → 2") && wrong.contains("/elements/"),
+        "{wrong}"
+    );
+    // `bench` checks the same: the refusal passes, the call that went
+    // through stops it with the same line.
+    let o = cli(&["bench", s(&d.join("refused.json")), "--repeat", "2"]);
+    assert_eq!(code(&o), 0, "{}", String::from_utf8_lossy(&o.stdout));
+    let o = cli(&["bench", s(&d.join("not-refused.json")), "--repeat", "2"]);
+    assert_eq!(code(&o), 1);
+    let l = lines(&o);
+    assert_eq!(l[0]["as_expected"], false, "{}", l[0]);
+    assert!(
+        l[0]["unexpected"].to_string().contains("undo depth"),
+        "{}",
+        l[0]
+    );
+    // Only a code string is accepted.
+    let o = run(
+        "bad.json",
+        r#"[{"tool": "list_elements", "expect_error": 3}]"#,
+    );
+    assert_eq!(code(&o), 2);
+    assert!(
+        String::from_utf8_lossy(&o.stderr).contains("ferro.cli.script")
+            || String::from_utf8_lossy(&o.stdout).contains("ferro.cli.script")
+    );
+    let _ = std::fs::remove_dir_all(&d);
+}
