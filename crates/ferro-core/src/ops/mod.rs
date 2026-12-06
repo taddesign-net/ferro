@@ -137,6 +137,8 @@ mod family_push_pull_tests;
 #[cfg(test)]
 mod family_tests;
 #[cfg(test)]
+mod family_type_swap_tests;
+#[cfg(test)]
 mod foundation_tests;
 #[cfg(test)]
 mod mep_tests;

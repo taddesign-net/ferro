@@ -3107,7 +3107,7 @@ Milestone 2 commands: materials, system family types, walls, floors and hosted o
 - struct `CreateWalls` — Create a chain of joined straight walls through `points`; `closed` adds
 - struct `CreateArcWall` — Create a curved wall along the arc from `start` through `mid` to `end`.
 - struct `SetWallHeight` — Set a wall to a fixed (unconnected) height.
-- struct `SetElementType` — Change the type of a wall or floor (Revit: `ChangeTypeId`).
+- struct `SetElementType` — Change the type of an element (Revit: `ChangeTypeId`): a wall, floor,
 - struct `CreateFloor` — Create a floor from a plan outline (mm). Its top sits at level + `offset`
 - struct `CreateOpening` — Place a door or window in a straight wall: an instance of the built-in
 - struct `SetOpening` — Change a door's or window's placement or size; omitted fields keep
