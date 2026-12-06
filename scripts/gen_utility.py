@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the bundled bathroom, support and utility objects (ADR 0039 wave 4).
+"""Write the bundled bathroom, support and utility objects (ADR 0040 wave 4).
 
 Round pedal and swing-lid trash cans, a rectangular pedal trash can, bath
 mat, soap dispenser, toothbrush tumbler, clothes rack, drying rack, floor

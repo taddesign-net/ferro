@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the bundled chairs and seating (ADR 0039 wave 3, ADR 0013 §12).
+"""Write the bundled chairs and seating (ADR 0040 wave 3, ADR 0013 §12).
 
 Loveseat, armchair, club chair, recliner, three modular sofa units, an
 L-shaped sectional sofa, chaise longue, dining chair and armchair, office

@@ -1,5 +1,5 @@
 //! Family instances face-hosted on other family instances follow their host
-//! in the same regeneration, whatever the document order (M7-7.12.40).
+//! in the same regeneration, whatever the document order (M7-7.12.62).
 
 use super::family_tests::{instance, load};
 use super::scenario_common_tests::*;

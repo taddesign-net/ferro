@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the bundled kitchen and dining tableware (ADR 0039 wave 5, plan row 7).
+"""Write the bundled kitchen and dining tableware (ADR 0040 wave 5, plan row 7).
 
 Plates, bowls, a mug, a cup and saucer, drinking, wine, beer and cocktail
 glasses, a carafe, a pitcher, a teapot, a kettle, a cooking pot, a frying

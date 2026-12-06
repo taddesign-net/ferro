@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the bundled beds and sleepers (ADR 0039 wave 2, ADR 0013 §12).
+"""Write the bundled beds and sleepers (ADR 0040 wave 2, ADR 0013 §12).
 
 Platform, upholstered, bunk, loft, divan, toddler and day beds, a crib, a
 sofa bed and a headboard into library/standard/furniture/<name>.ffa. The

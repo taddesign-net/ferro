@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the bundled tables and desks (ADR 0039 wave 1, ADR 0013 §12).
+"""Write the bundled tables and desks (ADR 0040 wave 1, ADR 0013 §12).
 
 Pedestal, trestle, coffee, side, conference, outdoor, bistro, children's,
 changing and display tables, nightstands, a writing desk and an L desk into

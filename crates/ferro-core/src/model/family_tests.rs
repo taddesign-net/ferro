@@ -1977,11 +1977,11 @@ fn bundled_decor_flexes_all_types_and_extremes_at_every_level() {
         let wall = WALL_DECOR.contains(&name);
         assert!(
             level || def.host == FamilyHost::Face,
-            "{name}: decor is face hosted (ADR 0039 §6), floor items level"
+            "{name}: decor is face hosted (ADR 0040 §6), floor items level"
         );
         assert!(
             !name.contains("vase") || def.forms.iter().any(|f| f.kind == FormKind::Revolve),
-            "{name}: a vase is a revolve (ADR 0039 §5)"
+            "{name}: a vase is a revolve (ADR 0040 §5)"
         );
         let keys = size_keys(def);
         let range = |key: &str| {

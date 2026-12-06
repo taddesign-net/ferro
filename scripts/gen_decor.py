@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the bundled living room decor (ADR 0039 wave 5, plan row 6).
+"""Write the bundled living room decor (ADR 0040 wave 5, plan row 6).
 
 Bottle, globe, cylinder, trumpet and amphora vases, a floor vase, round and
 square plant pots, a picture frame, rectangular, round and arched wall
@@ -9,7 +9,7 @@ library/standard/decor/<name>.ffa.
     python3 scripts/gen_decor.py           # write the files
     python3 scripts/gen_decor.py --check   # fail if a file is stale
 
-Hosts (ADR 0039 §6): decor is `face` hosted, so it sits on a table top, a
+Hosts (ADR 0040 §6): decor is `face` hosted, so it sits on a table top, a
 shelf or a wall face and follows it. Its origin is the placement point on
 the face and local z the face normal.
 - Table-top decor (vases, pots, the table mirror): centred on x and y,
@@ -20,7 +20,7 @@ the face and local z the face normal.
 - The Floor Vase is a level family in the furniture frame (its centre at
   y = Diameter / 2, so its back edge is on the point).
 
-Round objects are `revolve` forms (ADR 0039 §5): the profile lies in the
+Round objects are `revolve` forms (ADR 0040 §5): the profile lies in the
 plane through the axis, the axis is the line where two planes meet
 (`center_lr` and `center_fb`, the vertical through the origin, or a plane
 at y = Diameter / 2 for the Floor Vase). A revolve profile may not touch

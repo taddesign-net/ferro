@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the bundled storage furniture (ADR 0039 wave 3, ADR 0013 §12).
+"""Write the bundled storage furniture (ADR 0040 wave 3, ADR 0013 §12).
 
 Ladder bookcase, cube storage, three-door and sliding-door wardrobes,
 dresser, tall chest, TV stand, entertainment centre, sideboard, display,
