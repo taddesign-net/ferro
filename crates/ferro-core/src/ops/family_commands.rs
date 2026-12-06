@@ -923,7 +923,8 @@ impl Command for PlaceFamilyInstance {
 
 /// Change a family instance: re-host it at its current place (`host`),
 /// flip it, or set instance values (`null` resets one). Moving stays
-/// `move_elements`; the type stays `set_element_type`.
+/// `move_elements`; the type stays `set_element_type`. A host that is the
+/// instance or an instance it hosts fails with `ferro.family.wrong_host`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetFamilyInstance {
     pub element: ElementId,
@@ -949,6 +950,18 @@ impl Command for SetFamilyInstance {
             .cloned()
             .ok_or_else(|| not_a_family(self.element, "family instance"))?;
         let params = params_of(&def, &self.values)?;
+        if let Some(h) = &self.host {
+            if family_instance::would_host_cycle(tx.doc(), self.element, h.element) {
+                return Err(err(
+                    codes::WRONG_HOST,
+                    format!(
+                        "{} cannot be hosted by itself or by an instance it hosts",
+                        e.label()
+                    ),
+                )
+                .on(h.element));
+            }
+        }
         let rehost = match &self.host {
             Some(h) => Some(resolve_host(tx, &def, Some(h), fi.point)?),
             None => None,

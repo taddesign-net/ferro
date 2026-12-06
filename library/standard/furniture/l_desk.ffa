@@ -1,0 +1,338 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "3b8063cd-0525-8de2-9533-f814cd93d705",
+    "name": "L-Shaped Desk",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1600.0,
+        "min": 1200.0,
+        "max": 2400.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1600.0,
+        "min": 1200.0,
+        "max": 2000.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 750.0,
+        "min": 720.0,
+        "max": 780.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "a91ca02b-8b8b-8503-8031-145231f4f346",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 600mm",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 600mm",
+            "600mm"
+          ],
+          [
+            "-Width / 2",
+            "600mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "top",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 600mm",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 600mm",
+            "600mm"
+          ],
+          [
+            "-Width / 2",
+            "600mm"
+          ]
+        ],
+        "start": "Height - 25mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "panel_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "-Width / 2 + 25mm",
+            0.0
+          ],
+          [
+            "-Width / 2 + 25mm",
+            "600mm"
+          ],
+          [
+            "-Width / 2",
+            "600mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height - 25mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "panel_return",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 600mm",
+            "Depth - 25mm"
+          ],
+          [
+            "Width / 2",
+            "Depth - 25mm"
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 600mm",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height - 25mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "corner_leg",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 60mm",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "60mm"
+          ],
+          [
+            "Width / 2 - 60mm",
+            "60mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height - 25mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "modesty_back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 26mm",
+            "20mm"
+          ],
+          [
+            "Width / 2 - 61mm",
+            "20mm"
+          ],
+          [
+            "Width / 2 - 61mm",
+            "38mm"
+          ],
+          [
+            "-Width / 2 + 26mm",
+            "38mm"
+          ]
+        ],
+        "start": "Height - 426mm",
+        "end": "Height - 27mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "modesty_side",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 38mm",
+            "61mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "61mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "Depth - 26mm"
+          ],
+          [
+            "Width / 2 - 38mm",
+            "Depth - 26mm"
+          ]
+        ],
+        "start": "Height - 426mm",
+        "end": "Height - 27mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "1400 × 1400 × 750",
+      "values": {
+        "Depth": 1400.0,
+        "Height": 750.0,
+        "Width": 1400.0
+      }
+    },
+    {
+      "name": "1600 × 1200 × 750",
+      "values": {
+        "Depth": 1200.0,
+        "Height": 750.0,
+        "Width": 1600.0
+      }
+    },
+    {
+      "name": "1600 × 1600 × 750",
+      "values": {
+        "Depth": 1600.0,
+        "Height": 750.0,
+        "Width": 1600.0
+      }
+    },
+    {
+      "name": "1800 × 1600 × 750",
+      "values": {
+        "Depth": 1600.0,
+        "Height": 750.0,
+        "Width": 1800.0
+      }
+    },
+    {
+      "name": "2000 × 1800 × 750",
+      "values": {
+        "Depth": 1800.0,
+        "Height": 750.0,
+        "Width": 2000.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACcElEQVR42u3cz1HCQBiGcTvzliK4c2ImLTjDjAV4oQNq4MjJMqhlRZdMEkjcbzf759vkeXPW+PxkFEL07Y0xxhhjjDHGGGOMMcYYY4ylX/PeXO/H+3bjzef9aMzmELr478exKYTn+E0hzMVvAsEVv2qE5kMW/4TwsZZ44xM/QjCVI4TGrwJhaXzVCLHiq0SIHV8VQqr4KhBSx6tG+I3fZ4jvEfZ6EGz8OVt8d5w1IJSKV4FQOr4ogpb4Igja4jMi2Be0GuOfEFK8mNYfnxChnvgECPXFR0RIH2+f1n5qRMgV3x2qEHLGH8xOF0J37TbPd/5mvkxrTpkeCaLrzVlezz+esAwBupfTOc7vBEh6RWfwbG0M0F9TSH1+B8AhwcPxNX4aIBVCf/6dG+BmLlERpuPnAWIjDOOPE+eaALhFQnj87J29hDUPMEYI/330HH+SAyxFcMW7AZYiTMV7AoQiSOJlAKEIc/EBAL4I0ng5gC/Cf/GBAFIEn3g/ACmCK34BgD2+ZhF84/0BXAh9fDuTHgFgGiEk3p7r8gdwFAPMIUjjowCMEfaB8eOU8I8cnt8dHw1gjLDkbo57SvhHXhvP+KgAA4Ri787YR4I8PjrAg6AogF8+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAjAAO5rJagKP7Fhn7SeUI9QDYeOHXKkeoA8Ar3g9BP0BQvBxBN8CieBmCXoAo8cMTNffYWgDaFO9aTyPoA2hTvmX/iqALoM1xv8IYQQ9Am/NmjR5BB0Bb4k4Vi3AoDrAreZvOH0LB//lj/75lJf9uhzHGGGOMMcYYY4wxxhhjLPV+AMoYjdaNtnu5AAAAAElFTkSuQmCC"
+}

@@ -1,0 +1,282 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "c885470f-a2b2-844c-895c-821c8de01cf8",
+    "name": "Rectangular Pedal Trash Can",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 300.0,
+        "min": 200.0,
+        "max": 600.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 250.0,
+        "min": 150.0,
+        "max": 450.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 500.0,
+        "min": 300.0,
+        "max": 800.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "aff01d35-1dd9-8d1e-821a-a572571c3983",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "can",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height - 30mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "lid",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": "Height - 29mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "lid_cap",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": "Height - 24mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "hinge",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-30mm",
+            "5mm"
+          ],
+          [
+            "30mm",
+            "5mm"
+          ],
+          [
+            "30mm",
+            "25mm"
+          ],
+          [
+            "-30mm",
+            "25mm"
+          ]
+        ],
+        "start": "Height - 29mm",
+        "end": "Height - 25mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "pedal",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-60mm",
+            "Depth + 1mm"
+          ],
+          [
+            "60mm",
+            "Depth + 1mm"
+          ],
+          [
+            "60mm",
+            "Depth + 25mm"
+          ],
+          [
+            "-60mm",
+            "Depth + 25mm"
+          ]
+        ],
+        "start": "15mm",
+        "end": "35mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "260 × 200 × 400",
+      "values": {
+        "Depth": 200.0,
+        "Height": 400.0,
+        "Width": 260.0
+      }
+    },
+    {
+      "name": "300 × 250 × 500",
+      "values": {
+        "Depth": 250.0,
+        "Height": 500.0,
+        "Width": 300.0
+      }
+    },
+    {
+      "name": "400 × 300 × 650",
+      "values": {
+        "Depth": 300.0,
+        "Height": 650.0,
+        "Width": 400.0
+      }
+    },
+    {
+      "name": "500 × 350 × 700",
+      "values": {
+        "Depth": 350.0,
+        "Height": 700.0,
+        "Width": 500.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACrElEQVR42u3dPbKCMBSGYXdGdxZBb8UMW2DGGRaQhh24Bkorl+FacoHI5S9ESSS/36GxfR+diAXHywWDwWAwGIzNoYo4VQnHX3nNiSeIIOLv/DlcSSFQRo95/DMlhL34CeEaL8Kn+PG6x4jwbXyUCEfjo0LQjY8CwTQ+aAQRXxumB4rw6/g1AmUJxq8QHl4inB3vNYKteC8RunhuM947hOXvugQRqGKc8YQReoBXdyWLMAIki0BVwdt/Ai8QKuuHIHEfEN75bgD2EGqr8Tm/8dI+gPgW2EM4/x5him+6ywlAH9t28fYRlvFOAewjbOOHfJcA9hBEfLmNdw9wPsIY38jiu0+EBwDnIajjS9dnwLkIn+Mb3wB+h7CNv0nivQRQIxRfIMjic2m8twAqhFaJUG8iVfFeAxxHOB7vPcD3CKr4fDc+CIA1ApMgqOJvivhgAJYItELQjw8KYB+BtOODA5AjkHZ8kAACgc0QSDs+WID5vSHNftYcjQ8cYI6gFx8BgDgDdOOjAWgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIcAjLN0AcT+mP7BlzYNgP5Jr1ayQajePB4bJcC4TVCkrrcC6CAEBzBHKIZPQ2GEECTAhMCkD8TXm2eEIwQQJ8L0XguE9RJ9djJA7nr97nQe6CKQybvfX86XbGZmCKQf78+uWRMECj1+eY+whyAIzAFKf1ctyxHErZJYjGMK4H28HOHVvc6HABOAYOKXCOMG2tIA4L1eIaT4OQINvxTL4R0sDgMEHL9EUH0RUrzxM4RsfS6oASKKVx2OcoBI42WH4xYg8vj14bgESCR+i0BTfIr/QfdejJr2vxAmG4/BYDAYjKv5A/AzawkZLzisAAAAAElFTkSuQmCC"
+}

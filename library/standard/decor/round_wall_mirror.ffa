@@ -1,0 +1,359 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "29570004-de5e-87da-a542-90d09df60371",
+    "name": "Round Wall Mirror",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Diameter",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 300.0,
+        "max": 1500.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 30.0,
+        "min": 20.0,
+        "max": 80.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "5244ed1c-da14-874a-8538-a242fa956b3a",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Glass material",
+        "key": "family.glass_material",
+        "uid": "2b0cc4b2-8a5f-85aa-96b9-0fafac0068dd",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "-(Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              0.0
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              0.0
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Depth",
+        "material": "Frame material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "frame",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter)))",
+            0.0
+          ],
+          [
+            "Diameter / 2",
+            0.0
+          ],
+          [
+            "Diameter / 2",
+            "Depth"
+          ],
+          [
+            "Diameter / 2 - (min(60mm, 0.08 * Diameter))",
+            "Depth"
+          ],
+          [
+            "Diameter / 2 - (min(60mm, 0.08 * Diameter))",
+            "0.2 * Depth + 5mm"
+          ],
+          [
+            "Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter)))",
+            "0.2 * Depth + 5mm"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Frame material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "frame_moulded",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter)))",
+            0.0
+          ],
+          [
+            "Diameter / 2",
+            0.0
+          ],
+          [
+            "Diameter / 2",
+            "0.8 * Depth"
+          ],
+          [
+            "Diameter / 2 - (0.15 * (min(60mm, 0.08 * Diameter)))",
+            "Depth"
+          ],
+          [
+            "Diameter / 2 - (min(60mm, 0.08 * Diameter)) + (0.1 * (min(60mm, 0.08 * Diameter)))",
+            "Depth"
+          ],
+          [
+            "Diameter / 2 - (min(60mm, 0.08 * Diameter))",
+            "0.85 * Depth"
+          ],
+          [
+            "Diameter / 2 - (min(60mm, 0.08 * Diameter))",
+            "0.2 * Depth + 5mm"
+          ],
+          [
+            "Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter)))",
+            "0.2 * Depth + 5mm"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "glass",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "-(Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2))"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2))",
+              "-(0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2)))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2)",
+              0.0
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2))",
+              "0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2)))",
+              "0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2))",
+              0.0
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2)))",
+              "-(0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2)))"
+            ]
+          }
+        ],
+        "start": "0.2 * Depth",
+        "end": "0.2 * Depth + 4mm",
+        "material": "Glass material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "-(Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2))"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2))",
+              "-(0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2)))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2)",
+              0.0
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2))",
+              "0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2)))",
+              "0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2))",
+              0.0
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2)))",
+              "-(0.70710678 * (Diameter / 2 - (0.4 * (min(60mm, 0.08 * Diameter))) - (5mm + 0.02 * Diameter / 2)))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "0.2 * Depth - 1mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "Ø400",
+      "values": {
+        "Depth": 30.0,
+        "Diameter": 400.0
+      }
+    },
+    {
+      "name": "Ø500",
+      "values": {
+        "Depth": 30.0,
+        "Diameter": 500.0
+      }
+    },
+    {
+      "name": "Ø600",
+      "values": {
+        "Depth": 30.0,
+        "Diameter": 600.0
+      }
+    },
+    {
+      "name": "Ø800",
+      "values": {
+        "Depth": 30.0,
+        "Diameter": 800.0
+      }
+    },
+    {
+      "name": "Ø900",
+      "values": {
+        "Depth": 30.0,
+        "Diameter": 900.0
+      }
+    },
+    {
+      "name": "Ø1000",
+      "values": {
+        "Depth": 30.0,
+        "Diameter": 1000.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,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"
+}

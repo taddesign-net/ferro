@@ -1231,14 +1231,29 @@ fn generate_full(
             .extend(super::mep::system::system_issues(doc, &m));
     }
 
-    // Other family instances, on the bodies generated above.
-    for e in doc.elements() {
-        if e.as_family_instance().is_none() || wall_hosted(e) {
-            continue;
+    // Other family instances, on the bodies generated above; a host
+    // instance comes before the instances it hosts.
+    let others: Vec<&Element> = doc
+        .elements()
+        .filter(|e| e.as_family_instance().is_some() && !wall_hosted(e))
+        .collect();
+    let (order, in_cycle) = family_instance::host_order(&others);
+    for i in order {
+        let e = others[i];
+        if in_cycle[i] {
+            out.issues.push(GenIssue::warning(
+                family::codes::WRONG_HOST,
+                format!(
+                    "{} is in a hosting cycle; re-host it with set_family_instance",
+                    e.label()
+                ),
+                e.id,
+            ));
         }
-        let bodies = &out.bodies;
+        let (bodies, done) = (&out.bodies, &instances);
         let host_body = |id: ElementId| -> Option<Body> {
-            bodies.get(&id).cloned().or_else(|| {
+            let fresh = done.get(&id).map(|r| r.body.clone());
+            fresh.or_else(|| bodies.get(&id).cloned()).or_else(|| {
                 let h = doc.get(id)?;
                 match &h.body {
                     ElementBody::Form(f) => Some(f.body.clone()),

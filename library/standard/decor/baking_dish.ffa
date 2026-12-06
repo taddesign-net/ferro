@@ -1,0 +1,405 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "cbadefd2-d252-8eef-b9d1-c8621bf41e47",
+    "name": "Baking Dish",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 350.0,
+        "min": 200.0,
+        "max": 450.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 250.0,
+        "min": 150.0,
+        "max": 320.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 65.0,
+        "min": 40.0,
+        "max": 90.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "-Width / 2",
+            "Depth / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "dish",
+        "kind": "blend",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2 - (min(10mm, 0.12 * Height))) + (min(15mm, 0.1 * Depth))",
+            "-(Depth / 2 - (min(10mm, 0.12 * Height)))"
+          ],
+          [
+            "Width / 2 - (min(10mm, 0.12 * Height)) - (min(15mm, 0.1 * Depth))",
+            "-(Depth / 2 - (min(10mm, 0.12 * Height)))"
+          ],
+          [
+            "Width / 2 - (min(10mm, 0.12 * Height))",
+            "-(Depth / 2 - (min(10mm, 0.12 * Height))) + (min(15mm, 0.1 * Depth))"
+          ],
+          [
+            "Width / 2 - (min(10mm, 0.12 * Height))",
+            "Depth / 2 - (min(10mm, 0.12 * Height)) - (min(15mm, 0.1 * Depth))"
+          ],
+          [
+            "Width / 2 - (min(10mm, 0.12 * Height)) - (min(15mm, 0.1 * Depth))",
+            "Depth / 2 - (min(10mm, 0.12 * Height))"
+          ],
+          [
+            "-(Width / 2 - (min(10mm, 0.12 * Height))) + (min(15mm, 0.1 * Depth))",
+            "Depth / 2 - (min(10mm, 0.12 * Height))"
+          ],
+          [
+            "-(Width / 2 - (min(10mm, 0.12 * Height)))",
+            "Depth / 2 - (min(10mm, 0.12 * Height)) - (min(15mm, 0.1 * Depth))"
+          ],
+          [
+            "-(Width / 2 - (min(10mm, 0.12 * Height)))",
+            "-(Depth / 2 - (min(10mm, 0.12 * Height))) + (min(15mm, 0.1 * Depth))"
+          ]
+        ],
+        "top_profile": [
+          [
+            "-(Width / 2) + (min(15mm, 0.1 * Depth))",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2 - (min(15mm, 0.1 * Depth))",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2) + (min(15mm, 0.1 * Depth))"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2 - (min(15mm, 0.1 * Depth))"
+          ],
+          [
+            "Width / 2 - (min(15mm, 0.1 * Depth))",
+            "Depth / 2"
+          ],
+          [
+            "-(Width / 2) + (min(15mm, 0.1 * Depth))",
+            "Depth / 2"
+          ],
+          [
+            "-(Width / 2)",
+            "Depth / 2 - (min(15mm, 0.1 * Depth))"
+          ],
+          [
+            "-(Width / 2)",
+            "-(Depth / 2) + (min(15mm, 0.1 * Depth))"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "dish_sides",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "-(Depth / 2 - (min(10mm, 0.12 * Height)))",
+            0.0
+          ],
+          [
+            "Depth / 2 - (min(10mm, 0.12 * Height))",
+            0.0
+          ],
+          [
+            "Depth / 2",
+            "Height"
+          ],
+          [
+            "Depth / 2 - (min(min(6mm, 0.08 * Height), 0.03 * Depth))",
+            "Height"
+          ],
+          [
+            "Depth / 2 - (min(10mm, 0.12 * Height)) - (min(min(6mm, 0.08 * Height), 0.03 * Depth))",
+            "min(6mm, 0.1 * Height)"
+          ],
+          [
+            "-(Depth / 2 - (min(10mm, 0.12 * Height)) - (min(min(6mm, 0.08 * Height), 0.03 * Depth)))",
+            "min(6mm, 0.1 * Height)"
+          ],
+          [
+            "-(Depth / 2 - (min(min(6mm, 0.08 * Height), 0.03 * Depth)))",
+            "Height"
+          ],
+          [
+            "-(Depth / 2)",
+            "Height"
+          ]
+        ],
+        "start": "-(Width / 2 - (min(10mm, 0.12 * Height)) - (min(min(6mm, 0.08 * Height), 0.03 * Depth) + 1mm))",
+        "end": "Width / 2 - (min(10mm, 0.12 * Height)) - (min(min(6mm, 0.08 * Height), 0.03 * Depth) + 1mm)",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "dish_end_right",
+        "kind": "blend",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - (min(10mm, 0.12 * Height)) - (min(min(6mm, 0.08 * Height), 0.03 * Depth) + 1mm) + 1mm",
+            "-(Depth / 2 - (min(10mm, 0.12 * Height)))"
+          ],
+          [
+            "Width / 2 - (min(10mm, 0.12 * Height))",
+            "-(Depth / 2 - (min(10mm, 0.12 * Height)))"
+          ],
+          [
+            "Width / 2 - (min(10mm, 0.12 * Height))",
+            "Depth / 2 - (min(10mm, 0.12 * Height))"
+          ],
+          [
+            "Width / 2 - (min(10mm, 0.12 * Height)) - (min(min(6mm, 0.08 * Height), 0.03 * Depth) + 1mm) + 1mm",
+            "Depth / 2 - (min(10mm, 0.12 * Height))"
+          ]
+        ],
+        "top_profile": [
+          [
+            "Width / 2 - (min(10mm, 0.12 * Height)) - (min(min(6mm, 0.08 * Height), 0.03 * Depth) + 1mm) + 1mm",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "Width / 2 - (min(10mm, 0.12 * Height)) - (min(min(6mm, 0.08 * Height), 0.03 * Depth) + 1mm) + 1mm",
+            "Depth / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "dish_end_left",
+        "kind": "blend",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2 - (min(10mm, 0.12 * Height)))",
+            "-(Depth / 2 - (min(10mm, 0.12 * Height)))"
+          ],
+          [
+            "-(Width / 2 - (min(10mm, 0.12 * Height)) - (min(min(6mm, 0.08 * Height), 0.03 * Depth) + 1mm) + 1mm)",
+            "-(Depth / 2 - (min(10mm, 0.12 * Height)))"
+          ],
+          [
+            "-(Width / 2 - (min(10mm, 0.12 * Height)) - (min(min(6mm, 0.08 * Height), 0.03 * Depth) + 1mm) + 1mm)",
+            "Depth / 2 - (min(10mm, 0.12 * Height))"
+          ],
+          [
+            "-(Width / 2 - (min(10mm, 0.12 * Height)))",
+            "Depth / 2 - (min(10mm, 0.12 * Height))"
+          ]
+        ],
+        "top_profile": [
+          [
+            "-Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "-(Width / 2 - (min(10mm, 0.12 * Height)) - (min(min(6mm, 0.08 * Height), 0.03 * Depth) + 1mm) + 1mm)",
+            "-(Depth / 2)"
+          ],
+          [
+            "-(Width / 2 - (min(10mm, 0.12 * Height)) - (min(min(6mm, 0.08 * Height), 0.03 * Depth) + 1mm) + 1mm)",
+            "Depth / 2"
+          ],
+          [
+            "-Width / 2",
+            "Depth / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "lug_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 + 1mm",
+            "-(min(60mm, 0.3 * Depth))"
+          ],
+          [
+            "Width / 2 + 18mm",
+            "-(min(60mm, 0.3 * Depth))"
+          ],
+          [
+            "Width / 2 + 18mm",
+            "min(60mm, 0.3 * Depth)"
+          ],
+          [
+            "Width / 2 + 1mm",
+            "min(60mm, 0.3 * Depth)"
+          ]
+        ],
+        "start": "Height - (min(12mm, 0.25 * Height))",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "lug_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 - 18mm",
+            "-(min(60mm, 0.3 * Depth))"
+          ],
+          [
+            "-Width / 2 - 1mm",
+            "-(min(60mm, 0.3 * Depth))"
+          ],
+          [
+            "-Width / 2 - 1mm",
+            "min(60mm, 0.3 * Depth)"
+          ],
+          [
+            "-Width / 2 - 18mm",
+            "min(60mm, 0.3 * Depth)"
+          ]
+        ],
+        "start": "Height - (min(12mm, 0.25 * Height))",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "300 × 200 × 60",
+      "values": {
+        "Depth": 200.0,
+        "Height": 60.0,
+        "Width": 300.0
+      }
+    },
+    {
+      "name": "350 × 250 × 65",
+      "values": {
+        "Depth": 250.0,
+        "Height": 65.0,
+        "Width": 350.0
+      }
+    },
+    {
+      "name": "400 × 280 × 70",
+      "values": {
+        "Depth": 280.0,
+        "Height": 70.0,
+        "Width": 400.0
+      }
+    },
+    {
+      "name": "250 × 250 × 60",
+      "values": {
+        "Depth": 250.0,
+        "Height": 60.0,
+        "Width": 250.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADxElEQVR42u2cP27zIByGe7NsHMJ7Fn8qV4hkyaulSlFukAt07ZApZ8iUJRfhM8H/IAaDDTE474uaKq0S9XnsYAw/+vWFIAiCIAiCIAiCIAiCIAiCIAiCIAjiLeRAGDl8Mjwr2Z59gAQVkOzIhcNf2VkI2LIEcaR7QBU+q7++tyqhPc27I31R4Qt2qr8/2N/2JPTwopVMliHgT/UjF/DYlgQOvzfA0waeN1pjP7o2kHAhu4Thzwb4k9QoOw4EJC5BnPYtfNvD6+HHBSQqQf7Mv8JnI/B6AYlJmIYvNPin+nc6AYlIkDs8N/hTcxE0t4glyB2eO7ydgEglTMHTSXQXAZFJGIMXz93g3QREIsEn/HAcmIiE195+Prz5IhipBMJ+mOj1l8MvESAkHN8vgbB73UgHLwa68+A5Pn/1fAW8vVkCYf88wvP3KdORIKYyfMLLN0xRSwgHH0iC3xmF0PBBJPicVhECwsJHLYEcKlZ1b+qqoLCGj1YCOeTsVr9VPkNC5ggfqQTyFFDVjy5nAp0J30vYxyKhF3CzlLAU/ioNuFeXwOGrTsCUBF/wEUkQ3eBQgE6Cb/hIJPBusGK5IkCVEAo+Agn1SPCJehttvYR9MPjVJZgEyBLKbUqYEsDbbzdSeJ+Ev4UKrCsUeDc4JWAdCd8zJByVKVzCLAX8WiiIXcLxZfI+szoDdmQwFEpVwpG1yzjDibzMrh9wEyBLCHlxtJVw1M5i1n/hzkpA7iggHgkqPFHWJqxXBNwFrC9BhW/ntNsyDWorQCjILTvCOCS8wp+l2+1GgNOYMBkJ6uS9up5FGwHZnDuDuCUMj7YOXnz2HbrAVCSY4Eup96edgEULpTFJMMMTBV48o0sE9BLWvzrMgZ/RBZpqhNaT4AYv161Qf1Pna0lQ4Utr+AVdYAgJlbMEsbQqw8uXQTP8wi7Qv4Sbg4TzyJG/Ohz5vkIlWN1gOAm28MVzWUZfq1bMGQStLcH+yFvAB68o8CxBhc+0tSp0fXi/EsigKuncwIvNFvdn1ZIz/Ht3JIjyCj9nQinhiZqle3d/HyG8HwntWaDi8Z/+PAUUMcMvl0CacUKhqTQj8cMvkyBeQQwlGEnAz5dgFqBfos/i3YLlJqFyFkBT2H9mL8FNAE1p852QMDWtIpbmydbg7SWIdUmyRXg7CdMC6Bb2nJokmATQLe061knQCaAhaoNjlCAKNEbhd19bjCpBFbBp+DEJQwEfAa9KyBsBHwWvLr9s/L+NWM0tfSo8giAIgiAIgiAIgiAIgiAIgiAIgiBB8h+iuA9lOAzimAAAAABJRU5ErkJggg=="
+}

@@ -1,0 +1,344 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "a71c81a6-2c1b-82a2-88ef-1e3fae40de11",
+    "name": "Serving Tray",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 450.0,
+        "min": 250.0,
+        "max": 700.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 300.0,
+        "min": 200.0,
+        "max": 500.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 45.0,
+        "min": 20.0,
+        "max": 80.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Handle material",
+        "key": "family.handle_material",
+        "uid": "6377651e-2fb0-806f-a002-e310c3ea16b5",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "-Width / 2",
+            "Depth / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "base",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2 - (min(12mm, 0.04 * Depth) + 1mm))",
+            "-(Depth / 2 - (min(12mm, 0.04 * Depth) + 1mm))"
+          ],
+          [
+            "Width / 2 - (min(12mm, 0.04 * Depth) + 1mm)",
+            "-(Depth / 2 - (min(12mm, 0.04 * Depth) + 1mm))"
+          ],
+          [
+            "Width / 2 - (min(12mm, 0.04 * Depth) + 1mm)",
+            "Depth / 2 - (min(12mm, 0.04 * Depth) + 1mm)"
+          ],
+          [
+            "-(Width / 2 - (min(12mm, 0.04 * Depth) + 1mm))",
+            "Depth / 2 - (min(12mm, 0.04 * Depth) + 1mm)"
+          ]
+        ],
+        "start": 0.0,
+        "end": "min(8mm, 0.2 * Height)",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "rim_top",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2)",
+            "Depth / 2 - (min(12mm, 0.04 * Depth))"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2 - (min(12mm, 0.04 * Depth))"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "-(Width / 2)",
+            "Depth / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "rim_bottom",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2)",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2 - (min(12mm, 0.04 * Depth)))"
+          ],
+          [
+            "-(Width / 2)",
+            "-(Depth / 2 - (min(12mm, 0.04 * Depth)))"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "rim_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2)",
+            "-(Depth / 2 - (min(12mm, 0.04 * Depth)) - 1mm)"
+          ],
+          [
+            "-(Width / 2 - (min(12mm, 0.04 * Depth)))",
+            "-(Depth / 2 - (min(12mm, 0.04 * Depth)) - 1mm)"
+          ],
+          [
+            "-(Width / 2 - (min(12mm, 0.04 * Depth)))",
+            "Depth / 2 - (min(12mm, 0.04 * Depth)) - 1mm"
+          ],
+          [
+            "-(Width / 2)",
+            "Depth / 2 - (min(12mm, 0.04 * Depth)) - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "rim_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - (min(12mm, 0.04 * Depth))",
+            "-(Depth / 2 - (min(12mm, 0.04 * Depth)) - 1mm)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2 - (min(12mm, 0.04 * Depth)) - 1mm)"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2 - (min(12mm, 0.04 * Depth)) - 1mm"
+          ],
+          [
+            "Width / 2 - (min(12mm, 0.04 * Depth))",
+            "Depth / 2 - (min(12mm, 0.04 * Depth)) - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "grip_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 + 1mm",
+            "-(min(60mm, 0.2 * Depth))"
+          ],
+          [
+            "Width / 2 + 18mm",
+            "-(min(60mm, 0.2 * Depth))"
+          ],
+          [
+            "Width / 2 + 18mm",
+            "min(60mm, 0.2 * Depth)"
+          ],
+          [
+            "Width / 2 + 1mm",
+            "min(60mm, 0.2 * Depth)"
+          ]
+        ],
+        "start": "Height - (min(20mm, 0.5 * Height))",
+        "end": "Height",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "grip_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 - 18mm",
+            "-(min(60mm, 0.2 * Depth))"
+          ],
+          [
+            "-Width / 2 - 1mm",
+            "-(min(60mm, 0.2 * Depth))"
+          ],
+          [
+            "-Width / 2 - 1mm",
+            "min(60mm, 0.2 * Depth)"
+          ],
+          [
+            "-Width / 2 - 18mm",
+            "min(60mm, 0.2 * Depth)"
+          ]
+        ],
+        "start": "Height - (min(20mm, 0.5 * Height))",
+        "end": "Height",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "350 × 250 × 40",
+      "values": {
+        "Depth": 250.0,
+        "Height": 40.0,
+        "Width": 350.0
+      }
+    },
+    {
+      "name": "450 × 300 × 45",
+      "values": {
+        "Depth": 300.0,
+        "Height": 45.0,
+        "Width": 450.0
+      }
+    },
+    {
+      "name": "500 × 350 × 50",
+      "values": {
+        "Depth": 350.0,
+        "Height": 50.0,
+        "Width": 500.0
+      }
+    },
+    {
+      "name": "600 × 400 × 50",
+      "values": {
+        "Depth": 400.0,
+        "Height": 50.0,
+        "Width": 600.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADTUlEQVR42u2cTXKDIBiGc7PuOIR7V5nxCplxhgNkkxt4hiyz6jF6Fqt+EkVARVF+fB+maVfG9xHQwJfebgAAAAAAAAAAAAAAAAAAAAAAAABwB3uwmj2uHL7Om9ZKYD+XDE+vnP76XETC+Mpnzc/9ShLa8CJsVpf1q/n9V79TldDEfcyFf/UC/lKUMBrlzQSnDz8WQBKeaUig8Lz+bRqXJrpCCj8VQC1yCXStqy581YUYwr80TRUQsQTb8CTgrVUQnQTq9nbhi254tDfCJQk8bAnmMZ8pY34cnnoL6VqSUIUqQczv28KLFqkEeczPz/bUSk14OwnBDAf7Ca/sHnz14QcJfFECC0OCGPXcWfihRSGBNSdy/56Ku/DRSKBPcbzv/m7Db5Bw7rJK82z/OTp8sBJEeHrLY8MHJ8EmPHcUXpbw9Cehue1ZhP89pNF7e5DQXPnad/h1Et791OxUAl15FkB4TxKYdMDCc3gPEphywOKg2T5QCUx7wMJzeDsJVb86uUuAxqrX6KdJYMaulXsY+2YJ+arhsEECW7QaioRqhYTcXgJb1bXCkcBcSzAJCHk4OJVgXrjWHTBBCe3i1z0xCe9+MUe0VSuAqUiYXP1uc2b1MqidBN8PSerdQT6/9mHOQkAKEtTlW0sBsUowL9xvEBCbBPGcol/B3CggFgnz4XcKGLZFn7MS5I3u8ySI8GK212/Y7RQQqoQhPPsu0Fb9Tc+5gNAkTMMPzwOZIqCkvvFxWCXgVwKXwudS+LK/3kqBhsuNNRsJtBPsTgKXlsVF8QWfFOVJ4T9H7SCcLqHShtcV5Y3CH7mleqYE/ZhXwxf9neC0/eT1EsTp20uYm/BKTTnW6ZvpR0oIPry8pepWgjzbU/zK2O1ZAAU1GyTwFbN91t3JRa1KoOG3S1CXVabhh2Lbp/SkH1x4FxJ04XUCgg2/T8L4WyalptqYBAQffo8EU/Vp0dcbZ7GEn0p4L0i4f3tAuVh2Hd03DEjC8rIK65cvX7MFGpF++W6NBKZ8klPD32JmSYJJQBLh10jQCUgq/JKEqYAkw89JGAtIOrxJghBQnF8YHYYEEnCh8CMJD6pTzOqr/6eBq4YHAAAAAAAAAAAAAAAAAAAAAAAAjuEftZvYX2PyDggAAAAASUVORK5CYII="
+}

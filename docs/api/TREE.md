@@ -2341,8 +2341,9 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - const `BASIC_DOOR_FFA` — The built-in *Basic Door* (ADR 0013 §8), the same file as
 - const `BASIC_WINDOW_FFA` — The built-in *Basic Window*, the same file as
 - const `BUILTIN_DOORS_WINDOWS` — The bundled doors and windows compiled in, as `(folder, name, .ffa text)`
-- const `BUILTIN_FURNITURE` — The bundled furniture compiled in, as `(name, .ffa text)` of
+- const `BUILTIN_FURNITURE` — The bundled furniture compiled in, from beds and tables to utility objects.
 - const `BUILTIN_CASEWORK` — The bundled casework compiled in, as `(name, .ffa text)` of
+- const `BUILTIN_DECOR` — The bundled decor and tableware compiled in, as `(name, .ffa text)` of
 - const `BUILTIN_ACCESSORIES` — The bundled MEP accessories compiled in, as `(folder, name, .ffa text)`
 - const `BUILTIN_MEP_TERMINALS` — The bundled MEP terminals and plumbing fixtures compiled in, as
 - const `BUILTIN_MEP_EQUIPMENT` — The bundled MEP equipment and lighting fixtures compiled in, as
@@ -2381,6 +2382,8 @@ The `FamilyInstance` body (ADR 0013 §4): one placement of a family type (Revit 
 - fn `instance_symbolic_lines_at` — The symbolic lines of instance `e` at `detail`, placed in the model,
 - fn `varies_by_detail` — Whether instance `e`'s family shows different forms at different
 - fn `hosts_any` — `true` when one of `ids` hosts a family instance by reference (face and
+- fn `host_order` — The regeneration order of `instances`: indices into it, every host
+- fn `would_host_cycle` — `true` when hosting `instance` on `host` would make a hosting cycle:
 - fn `is_wall_hosted` — `true` for an instance of a wall-hosted family.
 
 ### `ferro_core::model::family_type`

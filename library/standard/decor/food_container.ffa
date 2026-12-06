@@ -1,0 +1,427 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "94c6f157-bc7b-8330-b484-9544166d19dc",
+    "name": "Food Container with Lid",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0,
+        "min": 100.0,
+        "max": 400.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 150.0,
+        "min": 80.0,
+        "max": 300.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 80.0,
+        "min": 40.0,
+        "max": 200.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Front material",
+        "key": "family.front_material",
+        "uid": "bcec111e-ca5b-833f-b1da-a3e294973665",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "-Width / 2",
+            "Depth / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "container",
+        "kind": "blend",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2 - (min(8mm, 0.05 * Depth) + (min(6mm, 0.04 * Depth))))",
+            "-(Depth / 2 - (min(8mm, 0.05 * Depth) + (min(6mm, 0.04 * Depth))))"
+          ],
+          [
+            "Width / 2 - (min(8mm, 0.05 * Depth) + (min(6mm, 0.04 * Depth)))",
+            "-(Depth / 2 - (min(8mm, 0.05 * Depth) + (min(6mm, 0.04 * Depth))))"
+          ],
+          [
+            "Width / 2 - (min(8mm, 0.05 * Depth) + (min(6mm, 0.04 * Depth)))",
+            "Depth / 2 - (min(8mm, 0.05 * Depth) + (min(6mm, 0.04 * Depth)))"
+          ],
+          [
+            "-(Width / 2 - (min(8mm, 0.05 * Depth) + (min(6mm, 0.04 * Depth))))",
+            "Depth / 2 - (min(8mm, 0.05 * Depth) + (min(6mm, 0.04 * Depth)))"
+          ]
+        ],
+        "top_profile": [
+          [
+            "-(Width / 2 - (min(8mm, 0.05 * Depth)))",
+            "-(Depth / 2 - (min(8mm, 0.05 * Depth)))"
+          ],
+          [
+            "Width / 2 - (min(8mm, 0.05 * Depth))",
+            "-(Depth / 2 - (min(8mm, 0.05 * Depth)))"
+          ],
+          [
+            "Width / 2 - (min(8mm, 0.05 * Depth))",
+            "Depth / 2 - (min(8mm, 0.05 * Depth))"
+          ],
+          [
+            "-(Width / 2 - (min(8mm, 0.05 * Depth)))",
+            "Depth / 2 - (min(8mm, 0.05 * Depth))"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height - (min(12mm, 0.15 * Height) + 1mm)",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "lid",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "-Width / 2",
+            "Depth / 2"
+          ]
+        ],
+        "start": "Height - (min(12mm, 0.15 * Height) + 1mm) + 1mm",
+        "end": "Height",
+        "material": "Front material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "lid_fine",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "-Width / 2",
+            "Depth / 2"
+          ]
+        ],
+        "start": "Height - (min(12mm, 0.15 * Height) + 1mm) + 1mm",
+        "end": "Height - (min(4mm, 0.05 * Height) + 1mm)",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "lid_panel",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2 - (min(8mm, 0.05 * Depth) + 10mm)) + (min(10mm, 0.05 * Depth))",
+            "-(Depth / 2 - (min(8mm, 0.05 * Depth) + 10mm))"
+          ],
+          {
+            "at": [
+              "Width / 2 - (min(8mm, 0.05 * Depth) + 10mm) - (min(10mm, 0.05 * Depth))",
+              "-(Depth / 2 - (min(8mm, 0.05 * Depth) + 10mm))"
+            ],
+            "through": [
+              "Width / 2 - (min(8mm, 0.05 * Depth) + 10mm) - (0.29289322 * (min(10mm, 0.05 * Depth)))",
+              "-(Depth / 2 - (min(8mm, 0.05 * Depth) + 10mm)) + (0.29289322 * (min(10mm, 0.05 * Depth)))"
+            ]
+          },
+          [
+            "Width / 2 - (min(8mm, 0.05 * Depth) + 10mm)",
+            "-(Depth / 2 - (min(8mm, 0.05 * Depth) + 10mm)) + (min(10mm, 0.05 * Depth))"
+          ],
+          {
+            "at": [
+              "Width / 2 - (min(8mm, 0.05 * Depth) + 10mm)",
+              "Depth / 2 - (min(8mm, 0.05 * Depth) + 10mm) - (min(10mm, 0.05 * Depth))"
+            ],
+            "through": [
+              "Width / 2 - (min(8mm, 0.05 * Depth) + 10mm) - (0.29289322 * (min(10mm, 0.05 * Depth)))",
+              "Depth / 2 - (min(8mm, 0.05 * Depth) + 10mm) - (0.29289322 * (min(10mm, 0.05 * Depth)))"
+            ]
+          },
+          [
+            "Width / 2 - (min(8mm, 0.05 * Depth) + 10mm) - (min(10mm, 0.05 * Depth))",
+            "Depth / 2 - (min(8mm, 0.05 * Depth) + 10mm)"
+          ],
+          {
+            "at": [
+              "-(Width / 2 - (min(8mm, 0.05 * Depth) + 10mm)) + (min(10mm, 0.05 * Depth))",
+              "Depth / 2 - (min(8mm, 0.05 * Depth) + 10mm)"
+            ],
+            "through": [
+              "-(Width / 2 - (min(8mm, 0.05 * Depth) + 10mm)) + (0.29289322 * (min(10mm, 0.05 * Depth)))",
+              "Depth / 2 - (min(8mm, 0.05 * Depth) + 10mm) - (0.29289322 * (min(10mm, 0.05 * Depth)))"
+            ]
+          },
+          [
+            "-(Width / 2 - (min(8mm, 0.05 * Depth) + 10mm))",
+            "Depth / 2 - (min(8mm, 0.05 * Depth) + 10mm) - (min(10mm, 0.05 * Depth))"
+          ],
+          {
+            "at": [
+              "-(Width / 2 - (min(8mm, 0.05 * Depth) + 10mm))",
+              "-(Depth / 2 - (min(8mm, 0.05 * Depth) + 10mm)) + (min(10mm, 0.05 * Depth))"
+            ],
+            "through": [
+              "-(Width / 2 - (min(8mm, 0.05 * Depth) + 10mm)) + (0.29289322 * (min(10mm, 0.05 * Depth)))",
+              "-(Depth / 2 - (min(8mm, 0.05 * Depth) + 10mm)) + (0.29289322 * (min(10mm, 0.05 * Depth)))"
+            ]
+          }
+        ],
+        "start": "Height - (min(4mm, 0.05 * Height))",
+        "end": "Height",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "clip_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(min(20mm, 0.15 * Width))",
+            "Depth / 2 + 1mm"
+          ],
+          [
+            "min(20mm, 0.15 * Width)",
+            "Depth / 2 + 1mm"
+          ],
+          [
+            "min(20mm, 0.15 * Width)",
+            "Depth / 2 + 4mm"
+          ],
+          [
+            "-(min(20mm, 0.15 * Width))",
+            "Depth / 2 + 4mm"
+          ]
+        ],
+        "start": "Height - (min(12mm, 0.15 * Height) + 1mm) - (min(15mm, 0.15 * Height))",
+        "end": "Height",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "clip_back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(min(20mm, 0.15 * Width))",
+            "-(Depth / 2 + 4mm)"
+          ],
+          [
+            "min(20mm, 0.15 * Width)",
+            "-(Depth / 2 + 4mm)"
+          ],
+          [
+            "min(20mm, 0.15 * Width)",
+            "-(Depth / 2 + 1mm)"
+          ],
+          [
+            "-(min(20mm, 0.15 * Width))",
+            "-(Depth / 2 + 1mm)"
+          ]
+        ],
+        "start": "Height - (min(12mm, 0.15 * Height) + 1mm) - (min(15mm, 0.15 * Height))",
+        "end": "Height",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "clip_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 + 1mm",
+            "-(min(20mm, 0.15 * Width))"
+          ],
+          [
+            "Width / 2 + 4mm",
+            "-(min(20mm, 0.15 * Width))"
+          ],
+          [
+            "Width / 2 + 4mm",
+            "min(20mm, 0.15 * Width)"
+          ],
+          [
+            "Width / 2 + 1mm",
+            "min(20mm, 0.15 * Width)"
+          ]
+        ],
+        "start": "Height - (min(12mm, 0.15 * Height) + 1mm) - (min(15mm, 0.15 * Height))",
+        "end": "Height",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "clip_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2 + 4mm)",
+            "-(min(20mm, 0.15 * Width))"
+          ],
+          [
+            "-(Width / 2 + 1mm)",
+            "-(min(20mm, 0.15 * Width))"
+          ],
+          [
+            "-(Width / 2 + 1mm)",
+            "min(20mm, 0.15 * Width)"
+          ],
+          [
+            "-(Width / 2 + 4mm)",
+            "min(20mm, 0.15 * Width)"
+          ]
+        ],
+        "start": "Height - (min(12mm, 0.15 * Height) + 1mm) - (min(15mm, 0.15 * Height))",
+        "end": "Height",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "150 × 100 × 60",
+      "values": {
+        "Depth": 100.0,
+        "Height": 60.0,
+        "Width": 150.0
+      }
+    },
+    {
+      "name": "200 × 150 × 80",
+      "values": {
+        "Depth": 150.0,
+        "Height": 80.0,
+        "Width": 200.0
+      }
+    },
+    {
+      "name": "250 × 180 × 100",
+      "values": {
+        "Depth": 180.0,
+        "Height": 100.0,
+        "Width": 250.0
+      }
+    },
+    {
+      "name": "300 × 200 × 120",
+      "values": {
+        "Depth": 200.0,
+        "Height": 120.0,
+        "Width": 300.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEm0lEQVR42u2cO47bMBCG92bu5hDq3ViAriDAALsAghoX6dWkXsClqz2Eiz0LY5qi9eJL4lDP+YUgwSaI9X2i+Bhy9+uLQqFQKBQKhUKhUCgUCoVCoVAoFORADhzyI8Nzxs/8gBLgBA8B//O+qmNJ6ML/7FuCbOav62SD36mED3wNNYRnn2t3EgT8+Y2S8CvPuEDvw8uvsLob1ElQ7WazT17A3wS+Ab6PzF6/9yQ8NiZhCnwX+bxdCSHw4yS8PmltrwcGvK+Ez2etpWVgwvtIgDxtRpelJTTwGRq8UwIv+e/r1yokKPhbDd++XQl/ngTvkpDy+zokiA+3wVcB8DYJbC0S5POPB2/7P9sS0qUkwCzwPhLubQn5bB3gfPAjJcRdTYihSNc1xYYfKyHiar778dWM8H4SxJwkggAdvLhgZnjzMCsllK8rwxZggpcCllKgm2ixelaKKsAMLwWkC7wEbgmIHSFYAWXD27UEqOdcJkA1QU2DJ78rlSDgfj8TT+aUAHuTILvAkiSQhJNaj29BQjWoNyNsxAH/5pfeYpQ5R4c1SQjceQBe8OcmJVQ4EiAXAp6bkyDuAWUjrhFgk1ANQNUsPV1EgoRF2Y3sCuhLuNdTIf3McRkJqpSa4GzJinHgObi6EppNUZOEdCYJEi57L43ODkEjusGn9mokQKdYqZcA0SUo+Mw5hRdVbQQBjQR4zxPa1Zm5JYyDv42rHtgEyEsJ+O2VqJhVQoUKn9TN3g9+VEcIj2KEgDESwhfTdnhWiw6A148DLgHzSFCVoMTyyvV3sprDO9EFxJVgg1e9vNrEUfBiK3dS2Qzyy0QBfQkVigR/+Nu7t88++9hTBZwgQEBbAnPWlipUeClAwtftIJ+4IAoTIC5xU34FtsoD3nDqsAcvBTR/jihA1QzsAsC7ylihwCMK+HYoKJwSxM2Vn7WDTULZK8eyGs0MfzbA9wVMrgq4xwG3BNkCytYCyi2hOYpje/JnI/xQwOR9YR8BUsLFIEHc5IV3C2x2CX/4X/7PuLBhlma/oIBmfVBqBBS9dmKXwOrnq580s3c7ssMjCriMEKCXoAQ8R0iwD4dlB05/XVv/Jmj7FEYKGEpoCwiTwOpewSXg+n55svAxYKqALmZfQF9R6T0RUqcTbQL68IsJaNcMEl442knpnAipKW1ieQV08AgCLgEKBGbBC6+XRVdvrj4H8Rs8fQswwdezgOknyuQOUREkwb/H6EpgA/ib9hXIHINi8AEKeUx2bgk6+KEA25NHE7CMhKuxS1MCfOAnL4WXlCDrzeYuLbX87U3XBT7QT43Hl2B+q69eE2GkMWA5CeCJt4iAOSTgCUjiHaaVJ0mKlQsImgUsJwFTQPzT5BEkbEpADAlYAq5zCcCWACjwSeweIJ4EwIFf5luzMSTAVuG7Ei7Osjq2gFXAY0iAaXO+9f1EgqkSYA/wIRJgL/BTJcCe4KdIgL3Bj5UAe4QfIwH2Ct+SkNskwJ7hu2UVvQQwwT82+iN3xkqAY8CbJcB+m72fBDgW/FACHA++KwGOCd8puh8VnkKhUCgUCoVCoVAoFAqFQqFQKBHzHzLfaG+RmnjAAAAAAElFTkSuQmCC"
+}

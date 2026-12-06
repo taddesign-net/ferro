@@ -1196,6 +1196,56 @@ fn bundled_furniture_places_on_a_floor_at_its_level() {
 }
 
 #[test]
+fn bundled_tabletop_objects_stand_on_a_table_top_by_their_offset() {
+    use crate::model::family::{builtin, BUILTIN_FURNITURE};
+    let mut s = kernel_session();
+    let text = |name: &str| {
+        BUILTIN_FURNITURE
+            .iter()
+            .find(|(n, _)| *n == name)
+            .expect("compiled in")
+            .1
+    };
+    let l = id(&run(
+        &mut s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    ));
+    let table = builtin(text("coffee_table")).expect("table parses");
+    let (_, tt) = load(&mut s, serde_json::to_value(&table).unwrap());
+    let t = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": tt[3], "point": p(0.0, 0.0, 0.0), "level": l}),
+    ));
+    let top_z = geometry(&s, t).bounding_box().expect("table").max.z;
+    for (k, name) in ["soap_dispenser", "tumbler", "storage_box"]
+        .into_iter()
+        .enumerate()
+    {
+        let pkg = builtin(text(name)).expect("family parses");
+        let (_, types) = load(&mut s, serde_json::to_value(&pkg).unwrap());
+        for (j, ty) in types.iter().enumerate() {
+            let what = format!("{} {}", pkg.family.name, pkg.types[j].name);
+            let y = 20.0 + 5.0 * j as f64;
+            let at = p(-450.0 + 300.0 * k as f64, y, top_z);
+            let e = id(&run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": ty, "point": at, "level": l}),
+            ));
+            let b = geometry(&s, e).bounding_box().expect("body");
+            assert!(
+                tol::eq_len(b.min.z, top_z),
+                "{what}: on the top, not {}",
+                b.min.z
+            );
+            assert!(tol::eq_len(b.min.y, y), "{what}: back on the point");
+        }
+    }
+}
+
+#[test]
 fn bundled_base_cabinets_run_along_a_wall_with_backs_on_its_face() {
     use crate::model::family::{builtin, BUILTIN_CASEWORK};
     let mut s = kernel_session();
@@ -1653,5 +1703,130 @@ fn bundled_mep_families_connect_every_pipe_and_duct_connector_to_a_curve_of_its_
                 );
             }
         }
+    }
+}
+
+#[test]
+fn bundled_decor_sits_on_a_table_top_and_a_wall_face_and_follows_a_moved_table() {
+    use crate::math::{Point3, Vec3};
+    use crate::model::family::{builtin, FamilyHost, BUILTIN_DECOR, BUILTIN_FURNITURE};
+    let mut s = kernel_session();
+    let l = id(&run(
+        &mut s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    ));
+    let coffee = BUILTIN_FURNITURE
+        .iter()
+        .find(|(n, _)| *n == "coffee_table")
+        .expect("compiled in")
+        .1;
+    let (_, tt) = load(
+        &mut s,
+        serde_json::to_value(builtin(coffee).expect("table parses")).unwrap(),
+    );
+    let table = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": tt[3], "point": p(0.0, 0.0, 0.0), "level": l}),
+    ));
+    let top = face_towards(&geometry(&s, table), Vec3::Z);
+    let top_z = geometry(&s, table).bounding_box().expect("table").max.z;
+    let wall = id(&run(
+        &mut s,
+        "create_wall",
+        json!({"start": p(0.0, 5000.0, 0.0),
+               "end": p(2000.0 + 1500.0 * BUILTIN_DECOR.len() as f64, 5000.0, 0.0),
+               "height": 3000}),
+    ));
+    let side = face_towards(&geometry(&s, wall), -Vec3::Y);
+    let face_y = geometry(&s, wall).bounding_box().expect("wall").min.y;
+    let mut on_table = Vec::new();
+    for (k, (name, text)) in BUILTIN_DECOR.iter().enumerate() {
+        let pkg = builtin(text).expect("decor parses");
+        let (_, types) = load(&mut s, serde_json::to_value(&pkg).unwrap());
+        let what = |t: &str| format!("{} {}: {t}", pkg.family.name, pkg.types[0].name);
+        if pkg.family.host == FamilyHost::Level {
+            let at = p(-2000.0, 1000.0 + 1000.0 * k as f64, 0.0);
+            let e = id(&run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": types[0], "point": at, "level": l}),
+            ));
+            let b = geometry(&s, e).bounding_box().expect("body");
+            assert!(tol::eq_len(b.min.z, 0.0), "{}", what("on the level"));
+            assert!(
+                tol::eq_len(b.min.y, 1000.0 + 1000.0 * k as f64),
+                "{}",
+                what("back on the point")
+            );
+            continue;
+        }
+        let at = Point3::new(
+            -450.0 + 900.0 * k as f64 / BUILTIN_DECOR.len() as f64,
+            300.0,
+            top_z,
+        );
+        let e = id(&run(
+            &mut s,
+            "place_family_instance",
+            json!({"type": types[0], "point": p(at.x, at.y, at.z),
+                   "host": {"element": table, "face": top}}),
+        ));
+        let b = geometry(&s, e).bounding_box().expect("body");
+        assert!(
+            tol::eq_len(b.min.z, top_z),
+            "{}",
+            what(&format!("on the table top {top_z}, not {}", b.min.z))
+        );
+        assert!(
+            instance(&s, e).point.is_almost_equal(at),
+            "{}",
+            what("at the point")
+        );
+        on_table.push((e, at, what("on the table")));
+        let x = 1000.0 + 1500.0 * k as f64;
+        let w = id(&run(
+            &mut s,
+            "place_family_instance",
+            json!({"type": types[0], "point": p(x, face_y, 1500.0),
+                   "host": {"element": wall, "face": side}}),
+        ));
+        let b = geometry(&s, w).bounding_box().expect("body");
+        assert!(
+            tol::eq_len(b.max.y, face_y),
+            "{}",
+            what(&format!("back on the wall face {face_y}, not {}", b.max.y))
+        );
+        assert!(b.min.y < face_y - 1.0, "{}", what("out of the wall"));
+        if name.contains("wall") || *name == "picture_frame" {
+            let up = instance(&s, w).to_model_vector(Vec3::Y);
+            assert!(up.is_almost_equal(Vec3::Z), "{}", what("upright"));
+            assert!(
+                tol::eq_len((b.min.z + b.max.z) / 2.0, 1500.0),
+                "{}",
+                what("centred on the point")
+            );
+        }
+    }
+    let shift = Vec3::new(300.0, -200.0, 300.0);
+    run(
+        &mut s,
+        "move_elements",
+        json!({"elements": [table], "vector": {"x": shift.x, "y": shift.y, "z": shift.z}}),
+    );
+    let new_top = geometry(&s, table).bounding_box().expect("table").max.z;
+    assert!(tol::eq_len(new_top, top_z + 300.0), "the table moved up");
+    for (e, at, what) in on_table {
+        let b = geometry(&s, e).bounding_box().expect("body");
+        assert!(
+            tol::eq_len(b.min.z, new_top),
+            "{what}: follows the table top to {new_top}, not {}",
+            b.min.z
+        );
+        assert!(
+            instance(&s, e).point.is_almost_equal(at + shift),
+            "{what}: moved with the table in the same transaction"
+        );
     }
 }

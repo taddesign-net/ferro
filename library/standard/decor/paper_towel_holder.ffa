@@ -1,0 +1,342 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "42c15029-504d-8358-8f79-6e7168a8eec5",
+    "name": "Paper Towel Holder",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Diameter",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 150.0,
+        "min": 100.0,
+        "max": 200.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 330.0,
+        "min": 250.0,
+        "max": 400.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "e5403c43-dc09-8a6a-a19c-fe13fb173806",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Front material",
+        "key": "family.front_material",
+        "uid": "2e386bc1-6e8e-8a70-8157-14bc77842dd4",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "-(Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              0.0
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              0.0
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Frame material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "base",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "Diameter / 2",
+            0.0
+          ],
+          [
+            "Diameter / 2",
+            "min(15mm, 0.06 * Height)"
+          ],
+          [
+            "1mm",
+            "min(15mm, 0.06 * Height)"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Frame material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "base_fine",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "Diameter / 2",
+            0.0
+          ],
+          [
+            "Diameter / 2",
+            "0.5 * (min(15mm, 0.06 * Height))"
+          ],
+          [
+            "0.45 * Diameter",
+            "min(15mm, 0.06 * Height)"
+          ],
+          [
+            "1mm",
+            "min(15mm, 0.06 * Height)"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "roll",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "min(22mm, 0.3 * Diameter / 2)",
+            "min(15mm, 0.06 * Height) + 1mm"
+          ],
+          [
+            "0.45 * Diameter",
+            "min(15mm, 0.06 * Height) + 1mm"
+          ],
+          [
+            "0.45 * Diameter",
+            "Height - (min(20mm, 0.08 * Height))"
+          ],
+          [
+            "min(22mm, 0.3 * Diameter / 2)",
+            "Height - (min(20mm, 0.08 * Height))"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Front material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "core",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "min(22mm, 0.3 * Diameter / 2) - 4mm",
+            "min(15mm, 0.06 * Height) + 1mm"
+          ],
+          [
+            "min(22mm, 0.3 * Diameter / 2) - 1mm",
+            "min(15mm, 0.06 * Height) + 1mm"
+          ],
+          [
+            "min(22mm, 0.3 * Diameter / 2) - 1mm",
+            "Height - (min(20mm, 0.08 * Height)) + 3mm"
+          ],
+          [
+            "min(22mm, 0.3 * Diameter / 2) - 4mm",
+            "Height - (min(20mm, 0.08 * Height)) + 3mm"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "post",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            "min(15mm, 0.06 * Height) + 1mm"
+          ],
+          [
+            "min(8mm, 0.08 * Diameter / 2)",
+            "min(15mm, 0.06 * Height) + 1mm"
+          ],
+          [
+            "min(8mm, 0.08 * Diameter / 2)",
+            "Height"
+          ],
+          [
+            "1mm",
+            "Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Frame material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "post_fine",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            "min(15mm, 0.06 * Height) + 1mm"
+          ],
+          [
+            "0.7 * (min(8mm, 0.08 * Diameter / 2))",
+            "min(15mm, 0.06 * Height) + 1mm"
+          ],
+          [
+            "0.7 * (min(8mm, 0.08 * Diameter / 2))",
+            "Height - (2.5 * (min(8mm, 0.08 * Diameter / 2)))"
+          ],
+          [
+            "min(8mm, 0.08 * Diameter / 2)",
+            "Height - (2.5 * (min(8mm, 0.08 * Diameter / 2)))"
+          ],
+          [
+            "1.6 * (min(8mm, 0.08 * Diameter / 2))",
+            "Height - (min(8mm, 0.08 * Diameter / 2))"
+          ],
+          [
+            "min(8mm, 0.08 * Diameter / 2)",
+            "Height"
+          ],
+          [
+            "1mm",
+            "Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "Ø150 × 300",
+      "values": {
+        "Diameter": 150.0,
+        "Height": 300.0
+      }
+    },
+    {
+      "name": "Ø160 × 330",
+      "values": {
+        "Diameter": 160.0,
+        "Height": 330.0
+      }
+    },
+    {
+      "name": "Ø170 × 350",
+      "values": {
+        "Diameter": 170.0,
+        "Height": 350.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEOklEQVR42u2dz0sbQRTH/c9ymz9i8dAe1oIlq+ihUNDFpasV2tBDjNZQ2st6KaUgtQd/NJSiPZUKPQgiFISCUGrxL3h9M7OZTGzqbjUrM+H7vqAmWWHfZ95787KHN2NjMBgMBoPBbstETcRGHUGsjvVObbTdlu5SSKlRxuq9CklfMWIotOPa7f0SslDE/q+7CvJyjv8NIk8QX2NBOi+DfP8GyjSGjpdhHxY4n3UzvvC60Ld0kGufFa6tyDM9pHJXexMHcvWLAz+kNkUKQMC/wxLJ4EkUcOErdF+XtwP6Tof0hl5QQmVKpULgfkEsdkRYWqL5vtfF4DxY/2L3A17zhO5RTLMc/hG/3qQtqpdA4HwMiDgtUfkTarECuksPlPsTdEQntFtiR0hdrwNFAHT2RwpAi/9aoGn++VkBaJaoBN4D6O79gYoCQXu0rgBs0mSpnsADAKJw+7OLno6AnsLiGuA+gHKb4CCl/vcCIl6lMm1QeglDmW+KmaoezgM4K9XXXUchV46WDwDOVIubDdX5TBXOli8AzlRTkw7N/dS47w2AU9ohMRQIqdU6eQVAqtvaZDd5GGLaJg8BnHKHp1uc8k8E7aeCgbXy3gLQatAi9T8THuR077lwdGndvQdwxO2u1AaDWKC5gW3QDHeF0YA1HykAUnv0ztJLS+sFzgMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFTtfk1Q5QDcnSkpatO0VjkAOYHSUQQiXmcXqgfg7EQ5Qee3AqDl5mxZmf+/qU2rlQKIcgAOJoGI23RBB3yDVQLQw7WcTAI5TPOCJVQMVANAzinMdwJ3ARzw7XUqAZCYsXrOAmgrBG2+webQAURmsF7k6mhVPTBdIpCjcutDBRCYmZJ6ELuj22DErksA5/Rc3WZzKACivrGKgYLhaCMUKQTn9EtpSt14gzavDSAxJxC0LPcDd78PiI684Sn6lCP4mE+Mn2QM/wtAtbyscXpkcOhEcPikCdkM7Sqnp9j9n/RDacWMTFxkbVwJINGtbq5ZeqW0ZqpA4vqAfYmgSTsKQicHILVNz1j2/Mi7NKc0ozTe99lD1tPceaml3PnIhzMmJII6I9ATZVd4vSWAEzrOtUVPaNlIj8ztap7/622u18r1ZY4CXQJ1Anhy5pDsCepmoqzEcGzpG32x9MHSe+O+1Kw1iD/w7qCdWm8HaOQY7qs0OKbDfwLYZrdl+N8xp8/0dgIPz5vqHrTVoK+q+ssSOGFluk4CHfy9dwNrpG7k+2FbeTp0ejuABKGr/1xfEZzJ94Hu7m9c9/24NSsauqcLGtel1uixQSAljOOje/JgfOWBi/EYDAaDwWCw27I/RuMvRVCHqzYAAAAASUVORK5CYII="
+}

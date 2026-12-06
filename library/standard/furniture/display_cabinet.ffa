@@ -1,0 +1,883 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "556cd6be-daf9-8f82-9d84-b9e4bbaafcf6",
+    "name": "Display Cabinet",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1000.0,
+        "min": 600.0,
+        "max": 1200.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 400.0,
+        "min": 350.0,
+        "max": 500.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1800.0,
+        "min": 1600.0,
+        "max": 2100.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Front material",
+        "key": "family.front_material",
+        "uid": "edde4b00-a300-8ad8-9b46-5b656bad4e9b",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Handle material",
+        "key": "family.handle_material",
+        "uid": "5e517534-22f4-8d3d-85a8-b2e78818f3fc",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Glass material",
+        "key": "family.glass_material",
+        "uid": "2d500198-86d5-86da-8362-3fba74951112",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "plinth",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 20mm",
+            "20mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "20mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "Depth - 41mm"
+          ],
+          [
+            "-Width / 2 + 20mm",
+            "Depth - 41mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "80mm",
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "plinth_core",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 20mm",
+            "20mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "20mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "Depth - 41mm - 19mm"
+          ],
+          [
+            "-Width / 2 + 20mm",
+            "Depth - 41mm - 19mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "80mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "kick_board",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 20mm",
+            "Depth - 41mm - 18mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "Depth - 41mm - 18mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "Depth - 41mm"
+          ],
+          [
+            "-Width / 2 + 20mm",
+            "Depth - 41mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "80mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "bottom",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth - 21mm"
+          ],
+          [
+            "-Width / 2",
+            "Depth - 21mm"
+          ]
+        ],
+        "start": "81mm",
+        "end": "119mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "top",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": "Height - 30mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "side_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "-Width / 2 + 20mm",
+            0.0
+          ],
+          [
+            "-Width / 2 + 20mm",
+            "Depth - 21mm"
+          ],
+          [
+            "-Width / 2",
+            "Depth - 21mm"
+          ]
+        ],
+        "start": "120mm",
+        "end": "Height - 31mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "side_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 20mm",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth - 21mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "Depth - 21mm"
+          ]
+        ],
+        "start": "120mm",
+        "end": "Height - 31mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "back_panel",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 21mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 21mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 21mm",
+            "10mm"
+          ],
+          [
+            "-Width / 2 + 21mm",
+            "10mm"
+          ]
+        ],
+        "start": "120mm",
+        "end": "Height - 31mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "glass_shelf_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 21mm",
+            "11mm"
+          ],
+          [
+            "Width / 2 - 21mm",
+            "11mm"
+          ],
+          [
+            "Width / 2 - 21mm",
+            "Depth - 22mm"
+          ],
+          [
+            "-Width / 2 + 21mm",
+            "Depth - 22mm"
+          ]
+        ],
+        "start": "120mm + 1 * (Height - 151mm) / 4 - 4mm",
+        "end": "120mm + 1 * (Height - 151mm) / 4 + 4mm",
+        "material": "Glass material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "glass_shelf_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 21mm",
+            "11mm"
+          ],
+          [
+            "Width / 2 - 21mm",
+            "11mm"
+          ],
+          [
+            "Width / 2 - 21mm",
+            "Depth - 22mm"
+          ],
+          [
+            "-Width / 2 + 21mm",
+            "Depth - 22mm"
+          ]
+        ],
+        "start": "120mm + 2 * (Height - 151mm) / 4 - 4mm",
+        "end": "120mm + 2 * (Height - 151mm) / 4 + 4mm",
+        "material": "Glass material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "glass_shelf_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 21mm",
+            "11mm"
+          ],
+          [
+            "Width / 2 - 21mm",
+            "11mm"
+          ],
+          [
+            "Width / 2 - 21mm",
+            "Depth - 22mm"
+          ],
+          [
+            "-Width / 2 + 21mm",
+            "Depth - 22mm"
+          ]
+        ],
+        "start": "120mm + 3 * (Height - 151mm) / 4 - 4mm",
+        "end": "120mm + 3 * (Height - 151mm) / 4 + 4mm",
+        "material": "Glass material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "door_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 2mm",
+            "Depth - 20mm"
+          ],
+          [
+            "-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2 - 2mm",
+            "Depth - 20mm"
+          ],
+          [
+            "-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2 - 2mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 2mm",
+            "Depth"
+          ]
+        ],
+        "start": "83mm",
+        "end": "Height - 33mm",
+        "material": "Glass material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "door_left_stile_a",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 2mm",
+            "Depth - 20mm"
+          ],
+          [
+            "(-Width / 2 + 2mm) + 50mm",
+            "Depth - 20mm"
+          ],
+          [
+            "(-Width / 2 + 2mm) + 50mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 2mm",
+            "Depth"
+          ]
+        ],
+        "start": "83mm",
+        "end": "Height - 33mm",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "door_left_stile_b",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2 - 2mm) - 50mm",
+            "Depth - 20mm"
+          ],
+          [
+            "-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2 - 2mm",
+            "Depth - 20mm"
+          ],
+          [
+            "-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2 - 2mm",
+            "Depth"
+          ],
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2 - 2mm) - 50mm",
+            "Depth"
+          ]
+        ],
+        "start": "83mm",
+        "end": "Height - 33mm",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "door_left_rail_bottom",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "(-Width / 2 + 2mm) + 51mm",
+            "Depth - 20mm"
+          ],
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2 - 2mm) - 51mm",
+            "Depth - 20mm"
+          ],
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2 - 2mm) - 51mm",
+            "Depth"
+          ],
+          [
+            "(-Width / 2 + 2mm) + 51mm",
+            "Depth"
+          ]
+        ],
+        "start": "83mm",
+        "end": "83mm + 50mm",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "door_left_rail_top",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "(-Width / 2 + 2mm) + 51mm",
+            "Depth - 20mm"
+          ],
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2 - 2mm) - 51mm",
+            "Depth - 20mm"
+          ],
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2 - 2mm) - 51mm",
+            "Depth"
+          ],
+          [
+            "(-Width / 2 + 2mm) + 51mm",
+            "Depth"
+          ]
+        ],
+        "start": "(Height - 33mm) - 50mm",
+        "end": "Height - 33mm",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "door_left_pane",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "(-Width / 2 + 2mm) + 51mm",
+            "(Depth - 20mm) + 6mm"
+          ],
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2 - 2mm) - 51mm",
+            "(Depth - 20mm) + 6mm"
+          ],
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2 - 2mm) - 51mm",
+            "Depth - 6mm"
+          ],
+          [
+            "(-Width / 2 + 2mm) + 51mm",
+            "Depth - 6mm"
+          ]
+        ],
+        "start": "83mm + 51mm",
+        "end": "(Height - 33mm) - 51mm",
+        "material": "Glass material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "door_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2",
+            "Depth - 20mm"
+          ],
+          [
+            "Width / 2 - 2mm",
+            "Depth - 20mm"
+          ],
+          [
+            "Width / 2 - 2mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2",
+            "Depth"
+          ]
+        ],
+        "start": "83mm",
+        "end": "Height - 33mm",
+        "material": "Glass material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "door_right_stile_a",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2",
+            "Depth - 20mm"
+          ],
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2) + 50mm",
+            "Depth - 20mm"
+          ],
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2) + 50mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2",
+            "Depth"
+          ]
+        ],
+        "start": "83mm",
+        "end": "Height - 33mm",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "door_right_stile_b",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "(Width / 2 - 2mm) - 50mm",
+            "Depth - 20mm"
+          ],
+          [
+            "Width / 2 - 2mm",
+            "Depth - 20mm"
+          ],
+          [
+            "Width / 2 - 2mm",
+            "Depth"
+          ],
+          [
+            "(Width / 2 - 2mm) - 50mm",
+            "Depth"
+          ]
+        ],
+        "start": "83mm",
+        "end": "Height - 33mm",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "door_right_rail_bottom",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2) + 51mm",
+            "Depth - 20mm"
+          ],
+          [
+            "(Width / 2 - 2mm) - 51mm",
+            "Depth - 20mm"
+          ],
+          [
+            "(Width / 2 - 2mm) - 51mm",
+            "Depth"
+          ],
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2) + 51mm",
+            "Depth"
+          ]
+        ],
+        "start": "83mm",
+        "end": "83mm + 50mm",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "door_right_rail_top",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2) + 51mm",
+            "Depth - 20mm"
+          ],
+          [
+            "(Width / 2 - 2mm) - 51mm",
+            "Depth - 20mm"
+          ],
+          [
+            "(Width / 2 - 2mm) - 51mm",
+            "Depth"
+          ],
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2) + 51mm",
+            "Depth"
+          ]
+        ],
+        "start": "(Height - 33mm) - 50mm",
+        "end": "Height - 33mm",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "door_right_pane",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2) + 51mm",
+            "(Depth - 20mm) + 6mm"
+          ],
+          [
+            "(Width / 2 - 2mm) - 51mm",
+            "(Depth - 20mm) + 6mm"
+          ],
+          [
+            "(Width / 2 - 2mm) - 51mm",
+            "Depth - 6mm"
+          ],
+          [
+            "(-Width / 2 + 2mm + 1 * (Width / 2 - 2mm - (-Width / 2 + 2mm) + 2mm) / 2) + 51mm",
+            "Depth - 6mm"
+          ]
+        ],
+        "start": "83mm + 51mm",
+        "end": "(Height - 33mm) - 51mm",
+        "material": "Glass material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "knob_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-30mm - 12mm",
+            "Depth + 1mm"
+          ],
+          [
+            "-30mm + 12mm",
+            "Depth + 1mm"
+          ],
+          [
+            "-30mm + 12mm",
+            "Depth + 21mm"
+          ],
+          [
+            "-30mm - 12mm",
+            "Depth + 21mm"
+          ]
+        ],
+        "start": "(Height / 2) - 12mm",
+        "end": "(Height / 2) + 12mm",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "knob_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "30mm - 12mm",
+            "Depth + 1mm"
+          ],
+          [
+            "30mm + 12mm",
+            "Depth + 1mm"
+          ],
+          [
+            "30mm + 12mm",
+            "Depth + 21mm"
+          ],
+          [
+            "30mm - 12mm",
+            "Depth + 21mm"
+          ]
+        ],
+        "start": "(Height / 2) - 12mm",
+        "end": "(Height / 2) + 12mm",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "800 × 400 × 1800",
+      "values": {
+        "Depth": 400.0,
+        "Height": 1800.0,
+        "Width": 800.0
+      }
+    },
+    {
+      "name": "1000 × 400 × 1800",
+      "values": {
+        "Depth": 400.0,
+        "Height": 1800.0,
+        "Width": 1000.0
+      }
+    },
+    {
+      "name": "1000 × 450 × 2000",
+      "values": {
+        "Depth": 450.0,
+        "Height": 2000.0,
+        "Width": 1000.0
+      }
+    },
+    {
+      "name": "1200 × 450 × 2000",
+      "values": {
+        "Depth": 450.0,
+        "Height": 2000.0,
+        "Width": 1200.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAC20lEQVR42u3dMW7DIBQG4NzMG4fI3gnJV4gUKQdg6Q16BsZOOYbPQh1jDBhIk7SKxPv/56FSu/T/aniEUOdwYLFYLBaL9Y5Sg/qerwE3vLu4D6ccHEIIf12uLywEdUrDX7EQ5vCuDB8RLpIR7oePl0iER8OLRHg2vDCE18ILQlBO/4mge4TbHaCREZQzS3yP8DG3uj8hOHXqDmBaCLT/9fEQAsDkLCaCB7j9ygYTIQD46IAIAWDaopv56/8idAMQEfS/IKz3QF8AKYJ+uTv4F8/H+eoSIB0OoUU+vk5Ydw6W8Ed37hVgWr4frkcRQni1hv+cLyEANhkYdYRaeDEAKpsYS4RWeEEA++4QEe6FFwRQa5Fpj6iHFwbQXie0wgsEqK0TxmZ4oQD5OgEUIP6cAAQQAWDRAfTS2qCHgC0QAOeAHAF0EowI0F3A7wGAt0HNdQABkv0Aiw7g3zYBHgJ2+WrQ54AUAXYSDAjQXcC/fgBvg5rrAAIQgAAEIICUPUGLvitcbovCDYE9AuQckCLAToIBAboLxHd/2QYJAAug1lPk4bU/KIC/pu00OdQbI2o7CJVOjGBzQATYI8BOgvsWCXpKzPCUGNcBBCAAAQjAg5JCABQPSvKg5IYw8aCkQe8CNjkjCNsGLQ9KciFEgAigeVDSFgiAQyBHAJ0DIgLwJBj+eRa6C1gelOQ6gAAEIAD3BLkn2D2A3vq5QtwTDM8VNpU7AQTgRqBdDQEIwGQP1gwIGgZgCKfA9gggALWZwCANgfZ0GAHMSwDn5bGKh54qRUhf86un9wTP6zMlOwNo3wklQhsghB/7BGjPCTlCHSAP392zxp9BKAHy8GOvf/0dwneJoLOhMSbhxy18Zx3gl3VCgZA/Ti+EPyfhP2XcATWE/ba4Kv7yPry8z6LZEPJt8aOPKzt8G0El4f0QkP95VMP+8wiAwtcnRrDwOcI6CKA/lRA1PIvFYrFY764f1+TQ0EYaROMAAAAASUVORK5CYII="
+}

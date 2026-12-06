@@ -1,0 +1,712 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "a5da8c00-230c-8ff5-9397-b2540a5d67b1",
+    "name": "Wall Clock",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Diameter",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 300.0,
+        "min": 200.0,
+        "max": 900.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 40.0,
+        "min": 25.0,
+        "max": 80.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "b5687c4b-d306-8856-8995-4413980e5b7a",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "-(Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              0.0
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              0.0
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Depth",
+        "material": "Frame material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "case",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "Diameter / 2",
+            0.0
+          ],
+          [
+            "Diameter / 2",
+            "Depth"
+          ],
+          [
+            "Diameter / 2 - (min(25mm, 0.08 * Diameter))",
+            "Depth"
+          ],
+          [
+            "Diameter / 2 - (min(25mm, 0.08 * Diameter))",
+            "0.15 * Depth"
+          ],
+          [
+            "1mm",
+            "0.15 * Depth"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "dial",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "-(Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))",
+              "-(0.70710678 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)",
+              0.0
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))",
+              "0.70710678 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)))",
+              "0.70710678 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))",
+              0.0
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)))",
+              "-(0.70710678 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)))"
+            ]
+          }
+        ],
+        "start": "0.15 * Depth + 1mm",
+        "end": "0.15 * Depth + 3mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "tick_12",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "1.6 * (min(3mm, 0.01 * Diameter))",
+            "0.8 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))"
+          ],
+          [
+            "1.6 * (min(3mm, 0.01 * Diameter))",
+            "0.92 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))"
+          ],
+          [
+            "-(1.6 * (min(3mm, 0.01 * Diameter)))",
+            "0.92 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))"
+          ],
+          [
+            "-(1.6 * (min(3mm, 0.01 * Diameter)))",
+            "0.8 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))"
+          ]
+        ],
+        "start": "0.15 * Depth + 4mm",
+        "end": "0.15 * Depth + 5mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "tick_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ]
+        ],
+        "start": "0.15 * Depth + 4mm",
+        "end": "0.15 * Depth + 5mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "tick_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ]
+        ],
+        "start": "0.15 * Depth + 4mm",
+        "end": "0.15 * Depth + 5mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "tick_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "0.8 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))",
+            "-(1.6 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "0.92 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))",
+            "-(1.6 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "0.92 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))",
+            "1.6 * (min(3mm, 0.01 * Diameter))"
+          ],
+          [
+            "0.8 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))",
+            "1.6 * (min(3mm, 0.01 * Diameter))"
+          ]
+        ],
+        "start": "0.15 * Depth + 4mm",
+        "end": "0.15 * Depth + 5mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "tick_4",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ]
+        ],
+        "start": "0.15 * Depth + 4mm",
+        "end": "0.15 * Depth + 5mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "tick_5",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ]
+        ],
+        "start": "0.15 * Depth + 4mm",
+        "end": "0.15 * Depth + 5mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "tick_6",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(1.6 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.8 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)))"
+          ],
+          [
+            "-(1.6 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.92 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)))"
+          ],
+          [
+            "1.6 * (min(3mm, 0.01 * Diameter))",
+            "-(0.92 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)))"
+          ],
+          [
+            "1.6 * (min(3mm, 0.01 * Diameter))",
+            "-(0.8 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)))"
+          ]
+        ],
+        "start": "0.15 * Depth + 4mm",
+        "end": "0.15 * Depth + 5mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "tick_7",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "-(0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "-(0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "-(0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ]
+        ],
+        "start": "0.15 * Depth + 4mm",
+        "end": "0.15 * Depth + 5mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "tick_8",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "-(0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "-(0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "-(0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "-(0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ]
+        ],
+        "start": "0.15 * Depth + 4mm",
+        "end": "0.15 * Depth + 5mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "tick_9",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(0.8 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)))",
+            "1.6 * (min(3mm, 0.01 * Diameter))"
+          ],
+          [
+            "-(0.92 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)))",
+            "1.6 * (min(3mm, 0.01 * Diameter))"
+          ],
+          [
+            "-(0.92 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)))",
+            "-(1.6 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "-(0.8 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)))",
+            "-(1.6 * (min(3mm, 0.01 * Diameter)))"
+          ]
+        ],
+        "start": "0.15 * Depth + 4mm",
+        "end": "0.15 * Depth + 5mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "tick_10",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "-(0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "-(0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "-(0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.5 * (min(3mm, 0.01 * Diameter)))",
+            "0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.8660254 * (min(3mm, 0.01 * Diameter)))"
+          ]
+        ],
+        "start": "0.15 * Depth + 4mm",
+        "end": "0.15 * Depth + 5mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "tick_11",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "-(0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "-(0.46 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "0.79674337 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ],
+          [
+            "-(0.4 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.8660254 * (min(3mm, 0.01 * Diameter)))",
+            "0.69282032 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.5 * (min(3mm, 0.01 * Diameter)))"
+          ]
+        ],
+        "start": "0.15 * Depth + 4mm",
+        "end": "0.15 * Depth + 5mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "hour_hand",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "0.09829825 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.57357644 * (min(4mm, 0.012 * Diameter)))",
+            "-(0.06882917 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.81915204 * (min(4mm, 0.012 * Diameter)))"
+          ],
+          [
+            "-(0.40957602 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.57357644 * (min(4mm, 0.012 * Diameter)))",
+            "0.28678822 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.81915204 * (min(4mm, 0.012 * Diameter)))"
+          ],
+          [
+            "-(0.40957602 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.57357644 * (min(4mm, 0.012 * Diameter)))",
+            "0.28678822 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.81915204 * (min(4mm, 0.012 * Diameter)))"
+          ],
+          [
+            "0.09829825 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.57357644 * (min(4mm, 0.012 * Diameter)))",
+            "-(0.06882917 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.81915204 * (min(4mm, 0.012 * Diameter)))"
+          ]
+        ],
+        "start": "0.15 * Depth + 4mm",
+        "end": "0.15 * Depth + 5mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "minute_hand",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(0.12990381 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.5 * (0.7 * (min(4mm, 0.012 * Diameter))))",
+            "-(0.075 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.8660254 * (0.7 * (min(4mm, 0.012 * Diameter))))"
+          ],
+          [
+            "0.64951905 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.5 * (0.7 * (min(4mm, 0.012 * Diameter))))",
+            "0.375 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.8660254 * (0.7 * (min(4mm, 0.012 * Diameter))))"
+          ],
+          [
+            "0.64951905 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) - (0.5 * (0.7 * (min(4mm, 0.012 * Diameter))))",
+            "0.375 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2)) + (0.8660254 * (0.7 * (min(4mm, 0.012 * Diameter))))"
+          ],
+          [
+            "-(0.12990381 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) - (0.5 * (0.7 * (min(4mm, 0.012 * Diameter))))",
+            "-(0.075 * (Diameter / 2 - (min(25mm, 0.08 * Diameter)) - (5mm + 0.02 * Diameter / 2))) + (0.8660254 * (0.7 * (min(4mm, 0.012 * Diameter))))"
+          ]
+        ],
+        "start": "0.15 * Depth + 6mm",
+        "end": "0.15 * Depth + 7mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "hub",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "-(min(8mm, 0.03 * Diameter))"
+            ],
+            "through": [
+              "0.70710678 * (min(8mm, 0.03 * Diameter))",
+              "-(0.70710678 * (min(8mm, 0.03 * Diameter)))"
+            ]
+          },
+          {
+            "at": [
+              "min(8mm, 0.03 * Diameter)",
+              0.0
+            ],
+            "through": [
+              "0.70710678 * (min(8mm, 0.03 * Diameter))",
+              "0.70710678 * (min(8mm, 0.03 * Diameter))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "min(8mm, 0.03 * Diameter)"
+            ],
+            "through": [
+              "-(0.70710678 * (min(8mm, 0.03 * Diameter)))",
+              "0.70710678 * (min(8mm, 0.03 * Diameter))"
+            ]
+          },
+          {
+            "at": [
+              "-(min(8mm, 0.03 * Diameter))",
+              0.0
+            ],
+            "through": [
+              "-(0.70710678 * (min(8mm, 0.03 * Diameter)))",
+              "-(0.70710678 * (min(8mm, 0.03 * Diameter)))"
+            ]
+          }
+        ],
+        "start": "0.15 * Depth + 8mm",
+        "end": "0.15 * Depth + 10mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "Ø250",
+      "values": {
+        "Depth": 40.0,
+        "Diameter": 250.0
+      }
+    },
+    {
+      "name": "Ø300",
+      "values": {
+        "Depth": 40.0,
+        "Diameter": 300.0
+      }
+    },
+    {
+      "name": "Ø350",
+      "values": {
+        "Depth": 40.0,
+        "Diameter": 350.0
+      }
+    },
+    {
+      "name": "Ø400",
+      "values": {
+        "Depth": 40.0,
+        "Diameter": 400.0
+      }
+    },
+    {
+      "name": "Ø500",
+      "values": {
+        "Depth": 40.0,
+        "Diameter": 500.0
+      }
+    },
+    {
+      "name": "Ø600",
+      "values": {
+        "Depth": 40.0,
+        "Diameter": 600.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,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"
+}

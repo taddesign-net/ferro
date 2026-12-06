@@ -2,7 +2,7 @@
 """Write the preview PNG of every bundled library family (ADR 0013 §12).
 
 Each family under library/ is loaded and placed by ferro-cli (on a wall, on
-a box face, or at the origin, by its host) and exported as OBJ. The family
+a box's top or side face, or at the origin, by its host) and exported as OBJ. The family
 instance's mesh is then drawn here: an isometric view from the front right,
 flat grey shading, crease and outline edges, a transparent background. The
 PNG goes into the family file's `preview` key as a data URL.
@@ -37,6 +37,14 @@ PREFIX = "data:image/png;base64,"
 VIEW = (-1.0, 1.0, -0.8)
 LIGHT = (-0.45, -0.75, 0.5)
 CREASE_COS = math.cos(math.radians(30.0))
+# Face-hosted families drawn hung on a wall face, not lying on a top face.
+ON_WALL = {
+    "standard/decor/arched_wall_mirror",
+    "standard/decor/picture_frame",
+    "standard/decor/round_wall_mirror",
+    "standard/decor/wall_clock",
+    "standard/decor/wall_mirror",
+}
 
 
 def norm(v):
@@ -66,6 +74,15 @@ def scene(library_id, family):
         steps.append({"id": "h", "tool": "create_wall",
                       "args": {"start": [-5000, 0, 0], "end": [5000, 0, 0], "height": 4000}})
         place["host"] = {"element": {"$ref": "h.result.element"}}
+    elif library_id in ON_WALL:
+        # A wall box whose faces.2 looks to -y: local y is up, the front at the camera.
+        steps.append({"id": "h", "tool": "create_box",
+                      "args": {"origin": [-5000, 0, -5000], "width": 10000,
+                               "depth": 200, "height": 10000}})
+        steps.append({"id": "g", "tool": "get_element",
+                      "args": {"element": {"$ref": "h.result.element"}}})
+        place["host"] = {"element": {"$ref": "h.result.element"},
+                         "face": {"$ref": "g.faces.2.face"}}
     elif host in ("face", "work_plane"):
         steps.append({"id": "h", "tool": "create_box",
                       "args": {"origin": [-5000, -5000, -200], "width": 10000,
@@ -74,6 +91,9 @@ def scene(library_id, family):
                       "args": {"element": {"$ref": "h.result.element"}}})
         place["host"] = {"element": {"$ref": "h.result.element"},
                          "face": {"$ref": "g.faces.0.face"}}
+        if host == "face":
+            # Face-hosted decor faces +y like furniture: turn the front to the camera.
+            place["rotation"] = 180  # degrees at the tool layer
     elif host == "level":
         # Level families face +y (their back goes on a wall): turn the front to the camera.
         place["rotation"] = 180  # degrees at the tool layer
@@ -278,7 +298,8 @@ def main():
             stale.append(name)
             continue
         doc["preview"] = url
-        path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+        path.write_bytes(text.encode("utf-8"))  # LF on every OS (.gitattributes)
         print(f"wrote {name} ({len(url)} bytes)")
     if stale:
         print("stale family previews (run scripts/gen_family_previews.py):")
