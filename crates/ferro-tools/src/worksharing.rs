@@ -11,8 +11,8 @@ use ferro_core::ops::{ActorKind, ExecContext, Failure, OwnershipCheck, TouchedUi
 use ferro_core::Session;
 use ferro_io::LocalCopy;
 use ferro_worksharing::{
-    BlameLine, Central, CentralOwnership, Conflict, EditingRequest, HistoryEntry, OwnershipRecord,
-    Relinquish, Side, SyncError, SyncOptions, Synced, REQUEST_EXPIRES_AFTER,
+    Central, CentralOwnership, Conflict, EditingRequest, OwnershipRecord, Relinquish, Side,
+    SyncError, SyncOptions, Synced, REQUEST_EXPIRES_AFTER,
 };
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -197,8 +197,8 @@ pub fn tools() -> Vec<Value> {
         json!({"type": "array", "items": {"type": "integer"}, "description": "Element ids"});
     let resolutions = json!({"type": "object", "additionalProperties": {"type": "string", "enum": ["mine", "theirs"]}, "description": "How each conflicting path is resolved, from a previous sync_conflict's conflicts: {\"/elements/<uid>/name\": \"mine\"}"});
     vec![
-        crate::tool("create_central", "Save the open model as a central (Revit Save as Central, ADR 0020): `central` becomes the central folder and `path` the first local copy, which stays open. The open model is then workshared: edits borrow elements, and other users work in their own local copies (create_local). Refused while a proposal is open or when the model already is a local copy.",
-            json!({"central": {"type": "string", "description": "Central folder to create on a shared drive"}, "path": {"type": "string", "description": "Local copy .fro file to write"}, "user": {"type": "string", "description": "User name owning edits (default: FERRO_USER, else the OS user)"}}),
+        crate::tool("create_central", "Save the open model as a central (Revit Save as Central, ADR 0020): `central` becomes the central folder and `path` the first local copy, which stays open. The open model is then workshared: edits borrow elements, and other users work in their own local copies (create_local). The central keeps the archived data of its newest `retain_compactions` compactions (default 10; null keeps everything); compact_central deletes older archived change sets and bases. Refused while a proposal is open or when the model already is a local copy. Returns central, path, user, local_copy, synced_seq, retain_compactions.",
+            json!({"central": {"type": "string", "description": "Central folder to create on a shared drive"}, "path": {"type": "string", "description": "Local copy .fro file to write"}, "user": {"type": "string", "description": "User name owning edits (default: FERRO_USER, else the OS user)"}, "retain_compactions": {"type": ["integer", "null"], "minimum": 0, "default": ferro_worksharing::DEFAULT_RETAIN_COMPACTIONS, "description": "How many past compactions keep their archived change sets and base (default 10; 0 keeps no archive; null keeps everything and never deletes). Cannot be changed later"}}),
             &["central", "path"]),
         crate::tool("create_local", "Make a local copy of a central and open it (Revit Create Local): the central's latest state, a fresh local copy, empty undo. Unsaved changes of the open model are dropped.",
             json!({"central": {"type": "string", "description": "Central folder"}, "path": {"type": "string", "description": "Local copy .fro file to write"}, "user": {"type": "string", "description": "User name owning edits (default: FERRO_USER, else the OS user)"}}),
@@ -209,7 +209,7 @@ pub fn tools() -> Vec<Value> {
         crate::tool("reload_central", "Reload Latest (ADR 0020 §4.5): pull and merge the others' changes as a sync does, write nothing to the central, and save the local copy; this copy's changes stay unsynchronised. Undo is cleared. Conflicts as synchronize_central.",
             json!({"resolutions": resolutions}),
             &[]),
-        crate::tool("compact_central", "Compact Central (ADR 0020 §4.8): under the central's sync lock, move the change sets and bases older than the central's current base into its archive/ folder. It archives, never deletes: copies synced before the base still pull from archive/, and get_element_history and get_blame still read archived sets. The open model and its undo are unchanged. Calling it again with nothing new before the base moves nothing. Refused with ferro.worksharing.central_busy, moving nothing, while another sync holds the lock past `wait_s` or is still writing a change set. Returns base_seq, change_sets (archived seqs), bases (archived seqs).",
+        crate::tool("compact_central", "Compact Central (ADR 0020 §4.8, §13): under the central's sync lock, move the change sets and bases older than the central's current base into its archive/ folder, then DELETE the oldest archived compactions beyond the central's retain_compactions (set by create_central; a central with null, or one made before retention, never deletes). Deleted data is gone for good: get_element_history and get_blame show an archived_and_removed row (through_seq) in its place, and a copy synced before it syncs from its own sync base. Only this tool deletes; the automatic compaction during a sync only archives. The open model and its undo are unchanged. Calling it again with nothing new before the base moves nothing (and finishes a deletion an earlier call left unfinished). Refused with ferro.worksharing.central_busy, moving and deleting nothing, while another sync holds the lock past `wait_s` or is still writing a change set. Returns base_seq, change_sets (archived seqs), bases (archived seqs), removed {change_sets, bases} (deleted seqs).",
             json!({"wait_s": {"type": "number", "minimum": 0, "description": "Seconds to wait for another sync to finish (default 30)"}}),
             &[]),
         crate::tool("relinquish_elements", "Give back ownership of `elements`, or of everything this copy holds when omitted. Refused with ferro.worksharing.unsynced_changes, releasing nothing, when one has changes not yet synchronised. Returns released (ownership keys) and through_workset (elements held only through an editable workset, kept).",
@@ -227,10 +227,10 @@ pub fn tools() -> Vec<Value> {
         crate::tool("list_editing_requests", "Every editing request in the central, oldest first, with to_me / from_me flags.",
             json!({}),
             &[]),
-        crate::tool("get_element_history", "The change sets that touched an element, newest first: seq, author {user, local_copy, agent}, time, comment, paths.",
+        crate::tool("get_element_history", "The change sets that touched an element, newest first: seq, change_set, author {user, local_copy, agent}, time, comment, paths. When older change sets were deleted by compact_central, the last row is {archived_and_removed: {through_seq}} (the history before that seq is gone).",
             json!({"element": element.clone()}),
             &["element"]),
-        crate::tool("get_blame", "For each property path of an element, the change set that last set it: path, seq, author, time, comment, removed. Paths no change set touched have no line.",
+        crate::tool("get_blame", "For each property path of an element, sorted by path, the change set that last set it: path, seq, author, time, comment, removed. A path whose last setter was deleted by compact_central is {path, archived_and_removed: {through_seq}}. Paths no change set touched have no line.",
             json!({"element": element}),
             &["element"]),
     ]
@@ -283,12 +283,14 @@ fn create(
         if ws.is_some() {
             return err("the model is already a local copy of a central".into());
         }
-        let (_, local) = ferro_worksharing::create_central(
+        let retain = retain_compactions(args)?;
+        let (_, local) = ferro_worksharing::create_central_retaining(
             &central,
             session.doc(),
             session.journal(),
             &path,
             &user,
+            retain,
         )
         .map_err(|f| refused(&f))?;
         local
@@ -301,12 +303,19 @@ fn create(
     };
     let w = Worksharing::new(&path, local).map_err(|f| refused(&f))?;
     session.set_ownership(Some(w.check()));
+    let retain = w
+        .check
+        .central()
+        .info()
+        .map(|i| i.retain_compactions)
+        .map_err(|f| refused(&f))?;
     let out = json!({
         "central": central,
         "path": path,
         "user": w.local.user,
         "local_copy": w.local.local_copy,
         "synced_seq": w.local.synced_seq,
+        "retain_compactions": retain,
     });
     *ws = Some(w);
     Ok(out)
@@ -375,6 +384,7 @@ fn on_local(
                 "base_seq": done.base_seq,
                 "change_sets": done.change_sets,
                 "bases": done.bases,
+                "removed": done.removed,
             }))
         }
         "relinquish_elements" => {
@@ -443,16 +453,13 @@ fn on_local(
         }
         "get_element_history" => {
             let (uid, id) = element_arg(session.doc(), args)?;
-            let h =
-                ferro_worksharing::get_element_history(&central, uid).map_err(|f| refused(&f))?;
-            let entries: Vec<Value> = h.iter().map(history_json).collect();
-            Ok(json!({"element": id, "uid": uid, "history": entries}))
+            let h = ferro_worksharing::element_history(&central, uid).map_err(|f| refused(&f))?;
+            Ok(json!({"element": id, "uid": uid, "history": h.to_rows()}))
         }
         "get_blame" => {
             let (uid, id) = element_arg(session.doc(), args)?;
-            let b = ferro_worksharing::get_blame(&central, uid).map_err(|f| refused(&f))?;
-            let lines: Vec<Value> = b.iter().map(blame_json).collect();
-            Ok(json!({"element": id, "uid": uid, "blame": lines}))
+            let b = ferro_worksharing::element_blame(&central, uid).map_err(|f| refused(&f))?;
+            Ok(json!({"element": id, "uid": uid, "blame": b.to_rows()}))
         }
         other => err(format!("unknown tool: {other}")),
     }
@@ -633,12 +640,17 @@ fn request_json(doc: &Document, r: &EditingRequest, me: &ferro_worksharing::Owne
     })
 }
 
-fn history_json(h: &HistoryEntry) -> Value {
-    json!({"seq": h.seq, "change_set": h.uid, "author": h.author, "time": h.time, "comment": h.comment, "paths": h.paths})
-}
-
-fn blame_json(b: &BlameLine) -> Value {
-    json!({"path": b.path, "seq": b.seq, "author": b.author, "time": b.time, "comment": b.comment, "removed": b.removed})
+/// `create_central`'s `retain_compactions`: absent is the default (10),
+/// null keeps everything, otherwise an integer 0 or more.
+fn retain_compactions(args: &Value) -> Result<Option<u32>, Value> {
+    match args.get("retain_compactions") {
+        None => Ok(Some(ferro_worksharing::DEFAULT_RETAIN_COMPACTIONS)),
+        Some(Value::Null) => Ok(None),
+        Some(v) => match v.as_u64().and_then(|n| u32::try_from(n).ok()) {
+            Some(n) => Ok(Some(n)),
+            None => err("retain_compactions must be an integer 0 or more, or null".into()),
+        },
+    }
 }
 
 fn conflict_json(c: &Conflict) -> Value {

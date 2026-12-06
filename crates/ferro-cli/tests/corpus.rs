@@ -419,6 +419,31 @@ fn edge_cleanup_oracles() {
         (2.into(), 2.into()),
         "{s}"
     );
+    // The fingerprint keeps counts; the saved body names the edges.
+    let saved = dir.join("edge-cleanup.fro.json");
+    let o = cli(&[
+        "run",
+        corpus().join("edge-cleanup.json").to_str().unwrap(),
+        "--out",
+        saved.to_str().unwrap(),
+    ]);
+    assert!(o.status.success(), "{}", out(&o));
+    let model: Value = serde_json::from_slice(&std::fs::read(&saved).unwrap()).unwrap();
+    let body = model["elements"]
+        .as_array()
+        .and_then(|v| v.iter().find(|e| e["name"] == "Split box"))
+        .map(|e| e["body"]["body"].clone())
+        .unwrap_or(Value::Null);
+    let ids = |key: &str| -> Vec<u64> {
+        let mut v: Vec<u64> = body[key]
+            .as_array()
+            .map(|a| a.iter().filter_map(Value::as_u64).collect())
+            .unwrap_or_default();
+        v.sort_unstable();
+        v
+    };
+    assert_eq!(ids("soft_edges"), [49, 54], "{body}");
+    assert_eq!(ids("hidden_edges"), [50, 99], "{body}");
     // The same box without its bottom, given a face again: closed, 2 m³,
     // the new face 2 m² facing down.
     let o = el("2");
@@ -688,6 +713,30 @@ fn mep_oracles() {
     );
     let (ta, tb) = (5_003_000.0 - a[0], b[1] - 5_000_000.0);
     assert!(ta > 0.0 && close(ta, tb), "{ta} {tb}");
+
+    // Cross-domain refusals (M7-14.30 / .31): a pipe stub ends on the open
+    // end of the duct "Main upsized", a conduit stub on the open start of
+    // the tray; connecting them, or starting a pipe on the duct end, is
+    // refused with ferro.mep.cannot_connect and changes nothing (the run
+    // fails otherwise): the stubs stay unconnected, the duct keeps only
+    // its transition.
+    let at = |id: u64, i: usize| [0, 1, 2].map(|k| connector(id, i, "origin", k));
+    let same = |a: [f64; 3], b: [f64; 3]| (0..3).all(|k| close(a[k], b[k]));
+    let (pipe, duct) = (one("Pipe stub at a duct end"), one("Main upsized"));
+    assert!(
+        same(at(pipe, 1), at(duct, 1)),
+        "coincident pipe and duct ends"
+    );
+    assert!(neighbours(pipe).is_empty() && neighbours(duct).len() == 1);
+    let conduit = one("Conduit stub at a tray end");
+    let tray_start = [0.0, 20000.0, 3000.0];
+    assert!(same(at(conduit, 1), tray_start));
+    assert!(neighbours(conduit).is_empty());
+    let tray = named("Tray")
+        .into_iter()
+        .find(|t| same(at(*t, 0), tray_start))
+        .expect("the tray's open start");
+    assert!(neighbours(tray).iter().all(|n| *n != conduit));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -716,5 +765,107 @@ fn view_projection_oracles() {
     ] {
         assert_eq!(projection(name), p, "{name}");
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Symbolic lines in a plan (M7-7.12.25, ADR 0013 amendment *symbolic
+/// lines*): a Basic Door and a Casement Window in a box of walls, and the
+/// same turned 45° and 5 km out, list their lines at the plan's detail
+/// level: the door its swing leaf and arc in the plan frame at level
+/// height, the window its dashed sash marks in its front frame.
+#[test]
+fn plan_symbolic_lines_oracles() {
+    use ferro_core::model::family::{self, FamilyCache, SymbolicEdge, SymbolicPlane};
+    use ferro_core::model::family_instance::instance_symbolic_lines_at;
+    use ferro_core::model::Category;
+    let dir = tmp("plan-symbolic");
+    let model = build(&corpus().join("plan-symbolic.json"), &dir);
+    let (doc, _) = ferro_io::load_fro(&model).expect("the saved plan");
+    let plan = doc
+        .elements()
+        .find_map(|e| {
+            e.as_view()
+                .filter(|_| e.name.as_deref() == Some("Plan Ground"))
+        })
+        .expect("the plan view");
+    let detail: family::DetailLevel =
+        serde_json::from_value(serde_json::to_value(plan.detail_level).unwrap()).unwrap();
+    let cache = FamilyCache::new();
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    let mut seen = Vec::new();
+    for e in doc.elements() {
+        let Some(fi) = e.as_family_instance() else {
+            continue;
+        };
+        let name = e.name.clone().unwrap_or_default();
+        let (lines, issues) = instance_symbolic_lines_at(&doc, e, detail, None, &cache);
+        let lines = lines.unwrap_or_else(|| panic!("{}: {issues:?}", name));
+        let mut names: Vec<&str> = lines.iter().map(|l| l.name.as_str()).collect();
+        names.sort_unstable();
+        let points: Vec<_> = lines
+            .iter()
+            .flat_map(|l| &l.edges)
+            .flat_map(|x| match x {
+                SymbolicEdge::Line { start, end } => vec![*start, *end],
+                SymbolicEdge::Arc {
+                    start,
+                    through,
+                    end,
+                } => vec![*start, *through, *end],
+            })
+            .collect();
+        assert!(!points.is_empty(), "{}", name);
+        let local: Vec<_> = points.iter().map(|p| fi.to_family_point(*p)).collect();
+        match e.category {
+            Category::Doors => {
+                assert_eq!(names, ["swing_arc", "swing_leaf"], "{}", name);
+                assert!(lines
+                    .iter()
+                    .all(|l| l.plane == SymbolicPlane::Plan && !l.dashed));
+                // At the level (z = 0), within a door width of the door.
+                assert!(
+                    points.iter().all(|p| near(p.z, 0.0)),
+                    "{}: {points:?}",
+                    name
+                );
+                assert!(
+                    local
+                        .iter()
+                        .all(|p| p.x.abs() <= 1000.0 && p.y.abs() <= 1000.0),
+                    "{}: {local:?}",
+                    name
+                );
+            }
+            Category::Windows => {
+                assert_eq!(names, ["sash_left", "sash_right"], "{}", name);
+                assert!(lines
+                    .iter()
+                    .all(|l| l.plane == SymbolicPlane::Front && l.dashed));
+                // One vertical plane through the window, turned with it.
+                assert!(
+                    local.iter().all(|p| near(p.y, local[0].y)),
+                    "{}: {local:?}",
+                    name
+                );
+                let b = e
+                    .geometry()
+                    .and_then(|g| g.bounding_box())
+                    .expect("window body");
+                assert!(
+                    points.iter().all(|p| {
+                        (b.min.x - 1e-3..=b.max.x + 1e-3).contains(&p.x)
+                            && (b.min.y - 1e-3..=b.max.y + 1e-3).contains(&p.y)
+                            && (b.min.z - 1e-3..=b.max.z + 1e-3).contains(&p.z)
+                    }),
+                    "{}: {points:?} outside {b:?}",
+                    name
+                );
+            }
+            _ => continue,
+        }
+        seen.push(name);
+    }
+    seen.sort();
+    assert_eq!(seen, ["Door A", "Door B", "Window A", "Window B"]);
     let _ = std::fs::remove_dir_all(&dir);
 }

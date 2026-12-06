@@ -1,0 +1,301 @@
+[
+  {
+    "args": {
+      "snapshot": {
+        "annotation": {
+          "dimensions": [
+            {
+              "ferro_uid": null,
+              "line": [
+                [
+                  0.0,
+                  10.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  10.0,
+                  0.0
+                ]
+              ],
+              "prefix": "W=",
+              "references": [
+                {
+                  "anchor": "face_exterior",
+                  "element_unique_id": "w1"
+                },
+                {
+                  "anchor": "face_interior",
+                  "element_unique_id": "w1"
+                }
+              ],
+              "shape": "linear",
+              "suffix": "",
+              "unique_id": "dm1",
+              "view_unique_id": "v1"
+            }
+          ],
+          "tags": [
+            {
+              "end": [
+                0.5,
+                5.0,
+                0.0
+              ],
+              "ferro_uid": null,
+              "head": [
+                3.0,
+                5.0,
+                0.0
+              ],
+              "leader": true,
+              "tagged_unique_id": "d1",
+              "unique_id": "g1",
+              "vertical": false,
+              "view_unique_id": "v1"
+            }
+          ],
+          "text_note_types": [
+            {
+              "arrowhead": "dot",
+              "background": "opaque",
+              "bold": false,
+              "ferro_uid": null,
+              "font": "Arial",
+              "italic": false,
+              "name": "2.5mm Arial",
+              "size": 0.008202099737532808,
+              "underline": false,
+              "unique_id": "tt"
+            }
+          ],
+          "text_notes": [
+            {
+              "all_caps": false,
+              "bold": true,
+              "ferro_uid": null,
+              "horizontal": "center",
+              "italic": false,
+              "leaders": [
+                {
+                  "elbow": [
+                    6.0,
+                    6.0,
+                    0.0
+                  ],
+                  "end": [
+                    2.0,
+                    5.0,
+                    0.0
+                  ]
+                }
+              ],
+              "position": [
+                10.0,
+                4.0,
+                0.0
+              ],
+              "rotation": 0.0,
+              "text": "Phòng khách",
+              "type_unique_id": "tt",
+              "underline": false,
+              "unique_id": "n1",
+              "vertical": "middle",
+              "view_unique_id": "v1",
+              "width": 0.25
+            }
+          ],
+          "views": [
+            {
+              "kind": "plan",
+              "level_unique_id": "l1",
+              "name": "Plan l1",
+              "scale": 100,
+              "unique_id": "v1"
+            },
+            {
+              "kind": "section",
+              "name": "Section 1",
+              "scale": 50,
+              "unique_id": "s1"
+            }
+          ]
+        },
+        "family_instances": [],
+        "floor_types": [
+          {
+            "ferro_uid": null,
+            "layers": [
+              {
+                "function": "Structure",
+                "material_name": null,
+                "width": 1.0
+              }
+            ],
+            "name": "Generic 12\"",
+            "unique_id": "ft"
+          }
+        ],
+        "floors": [
+          {
+            "ferro_uid": null,
+            "level_unique_id": "l1",
+            "loops": [
+              [
+                [
+                  5.0,
+                  5.0,
+                  0.0
+                ],
+                [
+                  6.0,
+                  5.0,
+                  0.0
+                ],
+                [
+                  6.0,
+                  6.0,
+                  0.0
+                ],
+                [
+                  5.0,
+                  6.0,
+                  0.0
+                ]
+              ],
+              [
+                [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  30.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  30.0,
+                  20.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  20.0,
+                  0.0
+                ]
+              ]
+            ],
+            "name": null,
+            "offset": 0.0,
+            "type_unique_id": "ft",
+            "unique_id": "f1"
+          }
+        ],
+        "known_ferro_uids": [],
+        "levels": [
+          {
+            "elevation": 0.0,
+            "ferro_uid": null,
+            "name": "Level 1",
+            "pinned": false,
+            "unique_id": "l1"
+          },
+          {
+            "elevation": 10.0,
+            "ferro_uid": null,
+            "name": "Level 2",
+            "pinned": false,
+            "unique_id": "l2"
+          }
+        ],
+        "openings": [
+          {
+            "ferro_uid": null,
+            "height": 7.0,
+            "host_unique_id": "w1",
+            "kind": "door",
+            "name": null,
+            "point": [
+              0.0,
+              5.0,
+              0.0
+            ],
+            "sill": 0.0,
+            "unique_id": "d1",
+            "width": 3.0
+          }
+        ],
+        "wall_types": [
+          {
+            "ferro_uid": null,
+            "layers": [
+              {
+                "function": "Structure",
+                "material_name": "Concrete",
+                "width": 0.6666666666666666
+              }
+            ],
+            "name": "Generic - 8\"",
+            "unique_id": "wt"
+          }
+        ],
+        "walls": [
+          {
+            "base_offset": 0.0,
+            "curve": {
+              "end": [
+                0.0,
+                20.0,
+                0.0
+              ],
+              "mid": null,
+              "start": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "ferro_uid": null,
+            "height": 0.0,
+            "level_unique_id": "l1",
+            "location_line": 0,
+            "name": null,
+            "top_level_unique_id": "l2",
+            "top_offset": 0.0,
+            "type_unique_id": "wt",
+            "unique_id": "w1"
+          },
+          {
+            "base_offset": 0.0,
+            "curve": {
+              "end": [
+                30.0,
+                20.0,
+                0.0
+              ],
+              "mid": null,
+              "start": [
+                0.0,
+                20.0,
+                0.0
+              ]
+            },
+            "ferro_uid": null,
+            "height": 0.0,
+            "level_unique_id": "l1",
+            "location_line": 0,
+            "name": null,
+            "top_level_unique_id": "l2",
+            "top_offset": 0.0,
+            "type_unique_id": "wt",
+            "unique_id": "w2"
+          }
+        ],
+        "worksets": []
+      }
+    },
+    "id": "import",
+    "tool": "revit_import"
+  }
+]

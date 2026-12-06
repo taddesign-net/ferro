@@ -14,7 +14,8 @@
 //!   bound under their group's `GroupTypeId`.
 //! * [`worksets`]: user worksets and element assignments to and from a
 //!   workshared Revit document (ADR 0020 §10).
-//! * `annotation`: text notes, dimensions and tags in plan views (ADR 0016 §7).
+//! * `annotation`: text notes, dimensions and tags in plan views (ADR 0016 §7);
+//!   [`import`] brings them back from Revit plan views.
 //!
 //! This module is a unit edge (D-01): Revit works in decimal **feet** and
 //! radians; everything crossing to the add-in is in feet.
@@ -36,8 +37,10 @@ pub use annotation::{
 pub use direct_family::{OpDirectFamily, OpFamilyInstance, OpMesh};
 pub use envelope::{OpRoofEdge, OpSlope};
 pub use import::{
-    import, ImportReport, RevitCurve, RevitFamilyInstance, RevitFloor, RevitLayer, RevitLevel,
-    RevitOpening, RevitSnapshot, RevitType, RevitWall, RevitWorkset,
+    import, ImportReport, RevitAnnotation, RevitCurve, RevitDimension, RevitDimensionReference,
+    RevitFamilyInstance, RevitFloor, RevitLayer, RevitLeader, RevitLevel, RevitOpening,
+    RevitSnapshot, RevitTag, RevitTextNote, RevitTextNoteType, RevitType, RevitView, RevitWall,
+    RevitWorkset,
 };
 pub use mep::{
     OpConnectorRef, OpMepConnection, OpMepCurve, OpMepFitting, OpMepSystem, OpMepSystemType,

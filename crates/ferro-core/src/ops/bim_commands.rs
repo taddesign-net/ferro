@@ -724,20 +724,13 @@ impl Command for CreateFloor {
 
 // ---------------------------------------------------------------- openings
 
-fn straight_layout(tx: &Transaction, wall: ElementId) -> Result<WallLayout, CommandError> {
+fn host_layout(tx: &Transaction, wall: ElementId) -> Result<WallLayout, CommandError> {
     let e = tx.element(wall)?;
     let w = e
         .as_wall()
         .ok_or_else(|| err("ferro.model.not_a_wall", format!("{wall} is not a wall")).on(wall))?;
     let lay = generate::wall_layout(tx.doc(), e, w)
         .map_err(|i| CommandError::new(i.code, i.message).on(wall))?;
-    if lay.frame().is_none() {
-        return Err(err(
-            "ferro.opening.curved_host",
-            "openings in curved walls are not supported yet",
-        )
-        .on(wall));
-    }
     Ok(lay)
 }
 
@@ -1004,7 +997,7 @@ pub struct CreateOpening {
 impl Command for CreateOpening {
     const NAME: &'static str = "create_opening";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
-        let lay = straight_layout(tx, self.wall)?;
+        let lay = host_layout(tx, self.wall)?;
         let (dw, dh, ds) = match self.kind {
             OpeningKind::Door => (900.0, 2100.0, 0.0),
             OpeningKind::Window => (1200.0, 1200.0, 900.0),
@@ -1026,14 +1019,8 @@ impl Command for CreateOpening {
             Some(_) => direct_type(tx, fam)?,
             None => sized_type(tx, fam, width, height, None)?,
         };
-        let (s, d, _) = lay.frame().ok_or_else(|| {
-            err(
-                "ferro.opening.curved_host",
-                "openings in curved walls are not supported yet",
-            )
-            .on(self.wall)
-        })?;
-        let c = s + d * self.position.mm();
+        let c = generate::point_on_wall(&lay, self.position.mm())
+            .ok_or_else(|| err("ferro.wall.too_short", "wall curve is degenerate").on(self.wall))?;
         // Like the file migration: no offset value for a sill of 0 when
         // the family default is 0 (doors); a window keeps its 0.
         let written_sill = sill.abs() >= tol::PARAM_TOL || self.kind == OpeningKind::Window;
@@ -1435,8 +1422,10 @@ pub(super) fn semantic_push_pull(
                 let host = o
                     .host
                     .ok_or_else(|| err("ferro.opening.no_host", "opening has no host").on(id))?;
-                let lay = straight_layout(tx, host)?;
-                let (_, d, _) = lay.frame().ok_or_else(|| unsupported(id, "curved host"))?;
+                let lay = host_layout(tx, host)?;
+                let (_, d, _) = lay
+                    .station(o.position)
+                    .ok_or_else(|| unsupported(id, "degenerate host"))?;
                 let h = Vec2::new(n.x, n.y);
                 if n.z > 0.9 {
                     let edit = OpeningEdit {
@@ -1476,10 +1465,7 @@ pub(super) fn semantic_push_pull(
 }
 
 fn wall_u(lay: &WallLayout, p: Point3) -> f64 {
-    match lay.frame() {
-        Some((s, d, _)) => (Point2::new(p.x, p.y) - s).dot(d),
-        None => 0.0,
-    }
+    lay.station_of(Point2::new(p.x, p.y)).unwrap_or(0.0)
 }
 
 fn covers(o: &OpeningSize, u: f64) -> bool {

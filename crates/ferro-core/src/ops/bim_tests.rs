@@ -457,12 +457,16 @@ fn arc_walls_are_faceted_solids() {
     let v = volume(&s, w);
     let exact = std::f64::consts::PI * 5000.0 * T * H; // half annulus
     assert!((v - exact).abs() / exact < 0.01, "{v} vs {exact}");
-    let r = try_run(
+    // A window cuts it along the curve (ADR 0001 am. 1): its station width
+    // on the centreline times the thickness.
+    run(
         &mut s,
         "create_opening",
         json!({"wall": w, "kind": "window", "position": 2000}),
     );
-    assert_eq!(r.unwrap_err()[0].code, "ferro.opening.curved_host");
+    let cut = v - volume(&s, w);
+    let exact = 1200.0 * 1200.0 * T;
+    assert!((cut - exact).abs() / exact < 0.01, "{cut} vs {exact}");
 }
 
 #[test]

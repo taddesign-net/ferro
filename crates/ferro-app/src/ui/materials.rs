@@ -40,7 +40,14 @@ impl FerroApp {
                         ..Default::default()
                     },
                     |ui| {
-                        if panel::icon_button(ui, "Edit", "Edit material").clicked() {
+                        let r = panel::icon_button(ui, "Edit", "Edit material");
+                        crate::ui::drawn::note(
+                            ui,
+                            &format!("material_edit:{name}"),
+                            "Edit",
+                            r.rect,
+                        );
+                        if r.clicked() {
                             edit = Some(*id);
                         }
                     },
@@ -60,7 +67,7 @@ impl FerroApp {
         self.material_editor_ui(ui);
         panel::section(ui, "new_material", "New material", None, true, |ui| {
             panel::toolbar(ui, |ui| {
-                ui.color_edit_button_rgb(&mut self.new_material_color);
+                crate::theme::colour_button(ui, &mut self.new_material_color);
                 ui.add(
                     egui::TextEdit::singleline(&mut self.new_material_name).desired_width(110.0),
                 );

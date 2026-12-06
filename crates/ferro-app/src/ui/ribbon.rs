@@ -1486,7 +1486,7 @@ pub fn plugin_commands_widget(app: &mut FerroApp, ui: &mut egui::Ui, _: &Registr
 
 /// *Recent*: the recently opened projects (File menu).
 pub fn recent_widget(app: &mut FerroApp, ui: &mut egui::Ui, e: &RegistryEntry) {
-    ui.menu_button(e.label, |ui| {
+    let head = ui.menu_button(e.label, |ui| {
         let recent: Vec<std::path::PathBuf> = app
             .settings
             .recent_projects
@@ -1501,12 +1501,12 @@ pub fn recent_widget(app: &mut FerroApp, ui: &mut egui::Ui, e: &RegistryEntry) {
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_else(|| p.display().to_string());
-            if ui
-                .add_enabled(p.exists(), egui::Button::new(name))
+            let r = ui
+                .add_enabled(p.exists(), egui::Button::new(&name))
                 .on_hover_text(p.display().to_string())
-                .on_disabled_hover_text(format!("Not found: {}", p.display()))
-                .clicked()
-            {
+                .on_disabled_hover_text(format!("Not found: {}", p.display()));
+            super::drawn::note(ui, &format!("recent:{name}"), &name, r.rect);
+            if r.clicked() {
                 ui.close();
                 if app.confirm_discard() {
                     app.open_path(p);
@@ -1514,6 +1514,7 @@ pub fn recent_widget(app: &mut FerroApp, ui: &mut egui::Ui, e: &RegistryEntry) {
             }
         }
     });
+    super::drawn::note_in(ui, "file_menu", e.id, e.label, head.response.rect);
 }
 
 /// *Quit*: close the window (File menu).

@@ -1,0 +1,259 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "open",
+   "path": "fixtures/phased_house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "00-start"
+  },
+  {
+   "do": "assert",
+   "undo_label": ""
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:temporary_view_properties"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "01-menu"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:enable_temporary_view_properties"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "02-temporary-on"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.592,
+     0.47
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:modify"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "click_registry",
+   "id": "group:view",
+   "unless_shown": "hide_in_view:arrow"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "click_registry",
+   "id": "hide_in_view:arrow"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "ribbon:hide_category"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "03-temp-walls-hidden"
+  },
+  {
+   "do": "assert",
+   "undo_label": ""
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:display_style"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:wireframe"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "04-temp-wireframe"
+  },
+  {
+   "do": "assert",
+   "undo_label": ""
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:temporary_view_properties"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:restore_view_properties"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "05-restored"
+  },
+  {
+   "do": "assert",
+   "undo_label": ""
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:temporary_view_properties"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:enable_temporary_view_properties"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:phase_picker"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "06-phase-menu"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:show_new"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "07-temp-show-new"
+  },
+  {
+   "do": "assert",
+   "undo_label": ""
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "click_registry",
+   "id": "ribbon:plan_section"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "07b-temp-plan-cut"
+  },
+  {
+   "do": "assert",
+   "undo_label": ""
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:temporary_view_properties"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:apply_temporary_properties_to_view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "08-applied"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set view"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

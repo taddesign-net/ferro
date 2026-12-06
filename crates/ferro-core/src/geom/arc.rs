@@ -186,7 +186,7 @@ impl Arc {
     /// Polyline approximation with segments subtending at most `max_angle`
     /// radians. Includes both end points.
     pub fn tessellate(&self, max_angle: f64) -> Vec<Point3> {
-        let n = ((self.sweep / max_angle.max(1e-3)).ceil() as usize).max(1);
+        let n = crate::math::tol::angle_segments(self.sweep, max_angle.max(1e-3));
         (0..=n)
             .map(|i| self.point_at(i as f64 / n as f64))
             .collect()
@@ -212,6 +212,41 @@ fn circumcenter(a: Point2, b: Point2, c: Point2) -> Option<Point2> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Arcs of whole multiples of the tessellation angle, from three points
+    /// and from their centre, turned 0° / 30° / 45° and 5 km out, and a
+    /// sweep 1e-12 or 1e-9 rad off: always `sweep / 7.5°` segments.
+    #[test]
+    fn whole_step_sweeps_tessellate_the_same_in_every_placement() {
+        let step = crate::geom::TESSELLATION_ANGLE;
+        for deg in [0.0_f64, 30.0, 45.0] {
+            for x0 in [0.0, 5_000_000.0] {
+                let rot = deg.to_radians();
+                let c = Point3::new(x0, 0.4 * x0, 0.0);
+                let on = |t: f64| c + Vec3::new((rot + t).cos(), (rot + t).sin(), 0.0) * 5000.0;
+                for k in [1_usize, 2, 12, 24, 48] {
+                    let sweep = step * k as f64;
+                    let at = format!("{deg}° / {x0} / {k} steps");
+                    let pl = Plane::from_frame(c, Vec3::X, Vec3::Y).expect("plane");
+                    for d in [0.0, 1e-12, -1e-12, 1e-9, -1e-9] {
+                        let a = Arc::from_center(
+                            pl,
+                            5000.0,
+                            Angle::from_rad(rot),
+                            Angle::from_rad(sweep + d),
+                        )
+                        .expect("arc");
+                        assert_eq!(a.tessellate(step).len(), k + 1, "{at} {d:+e}");
+                    }
+                    if k < 48 {
+                        let a = Arc::from_three_points(on(0.0), on(sweep * 0.5), on(sweep))
+                            .expect("arc");
+                        assert_eq!(a.tessellate(step).len(), k + 1, "{at}, three points");
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn circle_is_closed_and_has_correct_length() {

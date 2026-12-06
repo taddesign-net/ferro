@@ -1173,8 +1173,8 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
         ),
         (
             "create_opening",
-            json!({"wall": arc, "kind": "window", "position": 2000}),
-            "ferro.opening.curved_host",
+            json!({"wall": arc, "kind": "window", "position": 99999}),
+            "ferro.opening.outside_host",
         ),
         (
             "create_opening",

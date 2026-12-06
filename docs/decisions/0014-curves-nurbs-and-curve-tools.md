@@ -205,6 +205,7 @@ from phase 2; on planar faces they stay core algorithms (imprint exists).
    today). A base path that is not horizontal is refused with text until a
    sloped-base wall model exists (ADR 0012 §9); a vertical free sketch is
    ADR 0015's wall profile (wave C).
+   *Closed location curves: see amendment 1 (2026-12-06).*
 2. **Rails.** Railings, beams, kerbs, gutters, pipes and sweeps follow a
    **rail**: a `CurveChain` in 3D. The profile frame is Roadlike (§5 phase
    2). These elements are defined by ADR 0015; this ADR fixes only the rail
@@ -382,3 +383,33 @@ Amendment (wave 4, M7-7.11.8 to .11, drawing-tools / viewport-render).
   kernel sweeps in phase 2 without a file change (the rail is the source).
 - Revit export of spline walls is approximate by design (Revit limit).
 - D-register entry: D-83.
+
+## Amendment 1 (ACCEPTED 2026-12-06, Brain for the director): closed NURBS walls
+
+Until now a closed NURBS location curve was refused (`create_wall` /
+`set_wall` failed with `ferro.algo.unsupported`); the only closed walls were
+full-circle arc walls. From this amendment a wall may follow a closed
+horizontal NURBS curve too.
+
+1. **Body.** The uncut body of a wall on a closed location curve (closed
+   NURBS or full-circle arc) is a **ring**: the region between its two
+   closed offset curves (`algo::offset` both sides), extruded by the height.
+   It has no end faces. Side faces are faceted at the facet preset with a
+   smooth group, as in §6.1; length and area stay exact.
+2. **No ends, no end joins.** A closed wall has no start or end: it takes no
+   part in end joins (ADR 0001 amendment 2), its join states and `join`
+   rows at ends do not apply, and other walls may still T-join onto it.
+3. **Openings.** Stations are taken modulo the curve length and an opening
+   across the seam is cut in two pieces (ADR 0001 amendment 1, closed walls;
+   M7-7.11.21).
+4. **Failure.** If either offset curve folds or self-intersects (radius of
+   curvature smaller than half the thickness somewhere, or a waist narrower
+   than the thickness), the wall fails as an open wall does today, with the
+   existing `ferro.geom.*` codes; nothing is created or changed.
+5. **Unchanged.** No new key, failure code, unit or file format: a closed
+   curve is already representable in `.fro` (the refusal was in the
+   generator). `ferro.algo.unsupported` is no longer reported for a closed
+   horizontal NURBS location curve. Revit export stays approximate (§9).
+6. **Owners.** bim-model (`model/generate.rs` and the wall validation),
+   core-geometry reviews the closed offset; kernel verifies (TREE
+   M7-7.11.24).

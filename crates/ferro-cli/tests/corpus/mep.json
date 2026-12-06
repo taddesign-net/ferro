@@ -45,5 +45,13 @@
   {"id": "sys2", "tool": "create_mep_system", "args": {"system_type": {"$ref": "sa.result.element"}, "elements": [{"$ref": "at1.result.element"}, {"$ref": "at2.result.element"}], "name": "Supply 1"}},
 
   {"tool": "create_mep_caps", "args": {"elements": [{"$ref": "p3.result.curves.0"}, {"$ref": "t1.result.curves.1"}]}},
-  {"tool": "regenerate_mep_fittings", "args": {"elements": [{"$ref": "p4.result.curves.0"}, {"$ref": "p4.result.curves.1"}, {"$ref": "p4.result.curves.2"}]}}
+  {"tool": "regenerate_mep_fittings", "args": {"elements": [{"$ref": "p4.result.curves.0"}, {"$ref": "p4.result.curves.1"}, {"$ref": "p4.result.curves.2"}]}},
+
+  {"id": "xp", "tool": "create_pipe", "args": {"level": {"$ref": "l1.result.element"}, "points": [[2000, 13000, 3200], [2000, 12000, 3200]], "size": {"diameter": 50}, "name": "Pipe stub at a duct end"}},
+  {"id": "xc", "tool": "create_conduit", "args": {"level": {"$ref": "l1.result.element"}, "points": [[-1000, 20000, 3000], [0, 20000, 3000]], "size": {"diameter": 25}, "name": "Conduit stub at a tray end"}},
+  {"tool": "create_pipe", "args": {"level": {"$ref": "l1.result.element"}, "points": [[2000, 12000, 3200], [2000, 12000, 4200]], "size": {"diameter": 50}, "start": {"element": {"$ref": "d3.result.curves.0"}, "connector": 1}}, "expect_error": "ferro.mep.cannot_connect"},
+  {"tool": "create_pipe", "args": {"level": {"$ref": "l1.result.element"}, "points": [[2000, 12000, 3200], [2000, 12000, 4200]], "size": {"diameter": 50}, "start": {"element": {"$ref": "d3.result.curves.0"}}}, "expect_error": "ferro.mep.cannot_connect"},
+  {"tool": "connect_mep", "args": {"a": {"element": {"$ref": "xp.result.curves.0"}, "connector": 1}, "b": {"element": {"$ref": "d3.result.curves.0"}, "connector": 1}}, "expect_error": "ferro.mep.cannot_connect"},
+  {"tool": "connect_mep", "args": {"a": {"element": {"$ref": "d3.result.curves.0"}, "connector": 1}, "b": {"element": {"$ref": "xp.result.curves.0"}, "connector": 1}}, "expect_error": "ferro.mep.cannot_connect"},
+  {"tool": "connect_mep", "args": {"a": {"element": {"$ref": "xc.result.curves.0"}, "connector": 1}, "b": {"element": {"$ref": "t1.result.curves.0"}, "connector": 0}}, "expect_error": "ferro.mep.cannot_connect"}
 ]

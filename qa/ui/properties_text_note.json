@@ -1,0 +1,10 @@
+{"steps": [
+ {"do": "open", "path": "fixtures/empty.fro"},
+ {"do": "wait_idle"},
+ {"do": "run_command", "command": {"command": "create_text_note", "content": "NORTH", "scope": "model", "origin": [0, 0, 0]}},
+ {"do": "wait_idle"},
+ {"do": "select", "category": "text_notes"},
+ {"do": "wait_frames", "n": 10},
+ {"do": "assert", "selection_count": 1},
+ {"do": "screenshot", "name": "01-text-note-properties"}
+]}

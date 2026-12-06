@@ -2,7 +2,7 @@
 //! fresh session (with `--in` reopened), for performance budgets (D-62).
 //! Times are wall-clock milliseconds; the opening of `--in` is not timed.
 
-use crate::script::{self, Runner, Step};
+use crate::script::{self, Runner, Snapshot, Step};
 use crate::CliError;
 use serde_json::{json, Value};
 use std::path::Path;
@@ -30,7 +30,8 @@ fn stats(samples: &[f64]) -> Value {
 
 /// Run the script `repeat` times; prints
 /// `{"repeat", "calls": [{step, tool, median_ms, max_ms}], "total": {…}}`.
-/// A failing call stops the bench: its line is printed and the exit code is 1.
+/// A failing call (or an `expect_error` call that is not refused with its
+/// code, or that changed the document) stops the bench: its line is printed and the exit code is 1.
 pub fn bench(steps: &[Step], input: Option<&Path>, repeat: usize) -> Result<ExitCode, CliError> {
     let mut times: Vec<Vec<f64>> = vec![Vec::with_capacity(repeat); steps.len()];
     let mut totals = Vec::with_capacity(repeat);
@@ -39,11 +40,24 @@ pub fn bench(steps: &[Step], input: Option<&Path>, repeat: usize) -> Result<Exit
         let mut runner = Runner::default();
         let mut total = 0.0;
         for (i, step) in steps.iter().enumerate() {
+            let before = step.expect_error.as_ref().map(|_| Snapshot::of(&server));
             let t = Instant::now();
             let r = runner.step(&mut server, step);
             let ms = t.elapsed().as_secs_f64() * 1000.0;
-            if r.is_err() {
-                crate::outln!("{}", script::line(Some(i), &step.tool, &r));
+            let check = match (&step.expect_error, &before) {
+                (Some(code), Some(before)) => {
+                    script::check_refusal(&r, code, before, &Snapshot::of(&server))
+                }
+                _ => r.as_ref().map(|_| ()).map_err(|_| Vec::new()),
+            };
+            if let Err(wrong) = check {
+                let mut out = script::line(Some(i), &step.tool, &r);
+                if let Some(code) = &step.expect_error {
+                    out["expected_error"] = json!(code);
+                    out["as_expected"] = json!(false);
+                    out["unexpected"] = json!(wrong);
+                }
+                crate::outln!("{}", out);
                 return Ok(ExitCode::from(1));
             }
             times[i].push(ms);

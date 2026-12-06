@@ -12,6 +12,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
+#[path = "import_annotation.rs"]
+mod annotation;
+pub use annotation::{
+    RevitAnnotation, RevitDimension, RevitDimensionReference, RevitLeader, RevitTag, RevitTextNote,
+    RevitTextNoteType, RevitView,
+};
+
 /// Lengths in the snapshot are Revit feet.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RevitSnapshot {
@@ -37,6 +44,10 @@ pub struct RevitSnapshot {
     /// User worksets of a workshared Revit document; empty otherwise.
     #[serde(default)]
     pub worksets: Vec<RevitWorkset>,
+    /// Text notes, dimensions and tags (ADR 0016 §7); `None` from add-ins
+    /// that do not read annotation (Ferro's annotation is then left as it is).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub annotation: Option<RevitAnnotation>,
 }
 
 /// A Revit user workset (view, family and standards worksets are not sent).
@@ -696,7 +707,7 @@ impl Importer<'_> {
 
     /// Free-standing instances of a Direct family (ADR 0030 §1): the flips
     /// come back; a family or type swapped in Revit is reported and Ferro
-    /// keeps its own.
+    /// keeps its own instance unchanged, flips included.
     fn family_instances(&mut self, instances: &[RevitFamilyInstance]) {
         for r in instances {
             let Some(id) = self.by_uid(&r.ferro_uid) else {
@@ -722,6 +733,7 @@ impl Importer<'_> {
                     d.family_name,
                     d.type_name
                 ));
+                continue;
             }
             if cur != (r.flip_hand, r.flip_facing) {
                 self.update(
@@ -765,6 +777,9 @@ impl Importer<'_> {
                 i.pinned
                     .map(|p| (i.unique_id.as_str(), i.ferro_uid.as_deref(), p)),
             );
+        }
+        if let Some(a) = &snap.annotation {
+            out.extend(annotation::pins(a));
         }
         out
     }
@@ -877,7 +892,7 @@ impl Importer<'_> {
     }
 
     fn deletions(&mut self, snap: &RevitSnapshot) {
-        let present: HashSet<&str> = snap
+        let mut present: HashSet<&str> = snap
             .levels
             .iter()
             .map(|x| &x.ferro_uid)
@@ -889,6 +904,10 @@ impl Importer<'_> {
             .chain(snap.family_instances.iter().map(|x| &x.ferro_uid))
             .filter_map(|u| u.as_deref())
             .collect();
+        let with_annotation = snap.annotation.is_some();
+        if let Some(a) = &snap.annotation {
+            present.extend(annotation::present(a));
+        }
         let mut kept = Vec::new();
         let doc = self.session.doc();
         // Types and materials are not deleted from Revit's side: a type
@@ -903,6 +922,7 @@ impl Importer<'_> {
                     e.body,
                     ElementBody::Wall(_) | ElementBody::Floor(_) | ElementBody::Level(_)
                 ) || opening_kind(doc, e).is_some()
+                    || (with_annotation && annotation::deletable(&e.body))
             })
             .filter(|e| {
                 // A pinned element stays (ADR 0008): unpin it in Ferro first.
@@ -916,14 +936,23 @@ impl Importer<'_> {
             })
             .map(|e| e.id)
             .collect();
-        // Openings of deleted walls go with them.
+        // Openings of deleted walls go with them, and annotation of
+        // deleted elements too.
+        let goes = |id: &ElementId| {
+            gone.contains(id)
+                || doc
+                    .get(*id)
+                    .and_then(|e| e.host_id)
+                    .is_some_and(|h| gone.contains(&h))
+        };
         let gone: Vec<ElementId> = gone
             .iter()
             .copied()
             .filter(|id| {
-                doc.get(*id)
-                    .and_then(|e| e.host_id)
-                    .is_none_or(|h| !gone.contains(&h))
+                doc.get(*id).is_some_and(|e| {
+                    e.host_id.is_none_or(|h| !gone.contains(&h))
+                        && !annotation::refers(&e.body).iter().any(goes)
+                })
             })
             .collect();
         self.report.warnings.extend(kept);
@@ -955,6 +984,9 @@ pub fn import(session: &mut Session, ctx: &ExecContext, snap: &RevitSnapshot) ->
     imp.floors(&snap.floors);
     imp.openings(&snap.openings);
     imp.family_instances(&snap.family_instances);
+    if let Some(a) = &snap.annotation {
+        imp.annotation(a);
+    }
     imp.worksets(snap);
     imp.pins(snap);
     imp.deletions(snap);
@@ -1067,6 +1099,7 @@ pub(crate) mod tests {
                 pinned: None,
                 workset: None,
             }],
+            annotation: None,
         }
     }
 

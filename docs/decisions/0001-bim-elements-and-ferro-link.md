@@ -4,6 +4,7 @@
 - **Date:** 2026-11-23
 - **Affects:** D-14, D-16, D-18, D-26, D-41, D-65, D-70, D-73; chapters 3, 4, 5, 7
 - **Amendment 1:** 2026-12-05, openings in arc and NURBS walls (Brain for the director; §6, §10)
+- **Amendment 2:** 2026-12-06, joins of arc and NURBS walls (Brain for the director; §9, with ADR 0002 T-joins and ADR 0004 §5)
 
 ## Context
 
@@ -55,6 +56,7 @@ data or how agents reach a running app.
    geometry, like Revit's automatic joins; explicit join relationships
    (§3.8: allow / disallow join, join order) come with T-joins in a later
    milestone.
+   Arc and NURBS walls: see amendment 2.
 10. An opening that does not fit (outside the wall, taller than the wall,
     overlapping another) is an **error** in the transaction that creates it,
     and a **warning** afterwards (e.g. the wall was shortened); a warned
@@ -126,6 +128,12 @@ amendment arc and NURBS walls cut their openings as straight walls do.
    opening's centre, in mm (on a straight wall that is the distance it
    already is). `width` is measured along the location curve too, so the
    opening spans stations `position ± width / 2`.
+   *Closed walls (2026-12-06, Brain):* on a closed location curve (a full
+   circle or a closed NURBS curve) stations are taken modulo the curve
+   length. An opening whose range crosses the seam (station 0) is still one
+   opening: its cut is made in two pieces, one each side of the seam, and
+   the checks of §3 use the wrapped range ("outside the wall" cannot happen
+   on a closed curve).
 2. **Cut.** The hole (or the notch, for a sill below 0.5 mm) is the part of
    the wall body between the two stations and between `sill` and
    `sill + height` above the wall base. Its sides are the planes through the
@@ -137,8 +145,8 @@ amendment arc and NURBS walls cut their openings as straight walls do.
    own tessellation.
 3. **Checks.** The straight-wall checks of §10 apply with stations:
    outside the wall (a station before 0 or past the curve length),
-   too small, too tall, overlap (station ranges overlap at heights that
-   overlap). They use the existing codes `ferro.opening.outside_host`,
+   too small, too tall, overlap (station ranges overlap; heights are not
+   compared, as on straight walls). They use the existing codes `ferro.opening.outside_host`,
    `too_small`, `too_tall`, `overlap`: an error in the transaction that
    creates or moves the opening, a warning afterwards (the wall was
    shortened, reshaped or re-curved), and a warned opening is not cut.
@@ -151,10 +159,12 @@ amendment arc and NURBS walls cut their openings as straight walls do.
    is accepted, as in Revit.
 5. **`ferro.opening.curved_host` stays** (a stable string). It is no longer
    reported for arc and NURBS walls whose cut can be built. It remains a
-   warning for a host curve the cut cannot follow at that opening (for
-   example a curve whose radius of curvature within the opening's station
-   range is smaller than half the wall thickness, so the offset body folds),
-   and the opening is not cut, as before.
+   warning for a host curve the cut cannot follow at that opening: where,
+   within the opening's station range, the wall's inner face lies at least
+   the radius of curvature away from the location curve, so the offset body
+   folds; the opening is not cut, as before. In practice the wall itself
+   already fails to build there with a `ferro.geom.*` code, so tools do not
+   reach `curved_host`; it stays as a guard (bim-model, M7-7.11.17).
 6. **Unchanged.** No new element, key, unit, failure code or file format.
    `.fro` files keep `position` as stored: on an existing straight wall it
    means what it meant; on arc and NURBS walls no opening was cut before, and
@@ -164,4 +174,47 @@ amendment arc and NURBS walls cut their openings as straight walls do.
    (`model/generate.rs`, `family_instance.rs`, `ops/bim_commands.rs`) with
    spec 03's openings text and the door / window tool brief in the same
    change (TREE M7-7.11.17); core-geometry reviews the cut; kernel verifies.
+
+## Amendment 2 (ACCEPTED 2026-12-06, Brain for the director): joins of curved walls
+
+Until now only straight walls joined: an arc or NURBS wall end was always
+square, whatever met it. From this amendment arc and NURBS walls join by the
+same rules as straight walls (§9 here, ADR 0002 T-joins, ADR 0004 §5 join
+rows), using the location curve's **end tangent** where the straight rules
+use the wall direction.
+
+1. **Same rules.** Two walls whose ends meet (within 1 mm) and no third wall
+   there: L mitre. A `join` row between them: butt corner, the row order is
+   the join order (first runs through). Three or more walls at a point:
+   square ends. A wall end with `disallow`: square. A mitre point more than
+   5 × thickness away: square. Parallel end tangents (within `math::tol`):
+   no join. All tests that straight walls use (angle, distance, order) read
+   the end tangent of an arc or NURBS location curve.
+2. **Exact corners.** A curved wall's faces are offset curves of its location
+   curve. A mitre or butt corner is the exact intersection of the two faces
+   concerned (offset curve with a line, or with another offset curve), found
+   by Newton iteration seeded at the corner the two end tangents give. If it
+   does not converge (within the iteration limit, or to a point off either
+   face's parameter range) the end stays square; this is not an error and has
+   no new failure code.
+3. **T-joins.** A wall end (straight, arc or NURBS) that lies on the location
+   curve of a curved wall away from its ends stops at that wall's face on its
+   own side: the exact intersection of its two faces with the through wall's
+   offset curve (same Newton rule; no convergence = square end at the
+   location curve). The through wall is not cut (ADR 0002).
+4. **Tangent-continuous ends.** Two walls whose end tangents are parallel and
+   whose curves continue smoothly (e.g. an arc wall followed by a straight
+   wall along its tangent) stay square-ended, as rule 1's parallel case says;
+   the faces already line up.
+5. **Frozen walls.** The extension of a wall end that touches a frozen wall
+   (ADR 0004 §5) stays straight walls only; a curved wall end touching a
+   frozen wall stays square.
+6. **Unchanged.** No new element, key, failure code, unit or file format.
+   Joins stay inferred (plus `join` rows and `disallow`), so files keep
+   their data; walls that met at an arc or NURBS end regenerate with the new
+   corners. IFC (`IfcRelConnectsPathElements`) and Revit export map these
+   joins like straight ones.
+7. **Owners.** bim-model in `ferro-core` (`model/generate.rs` wall joins,
+   with core-geometry reviewing the offset-curve intersection); spec 03
+   (§3.8 joins) in the same change; kernel verifies (TREE M7-7.11.18).
 

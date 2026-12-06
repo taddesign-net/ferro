@@ -61,6 +61,11 @@ Elements, types, parameters, relationships, phases, options, views, pins, workse
 - M7-14.30: `connect_end` (the `start` / `end` of a create command and `connect_mep`) compared domains only on the family-connector path (`sizes_match`); a pipe onto a duct's end or body went to the node resolver, which makes nothing across domains, and the call returned `ok` with no row, fitting or warning. Check every precondition before the resolver: a resolver that finds no rule must never be the only refusal. Test a connection by its rows (`connections`) and the document snapshot, not by `ok`.
 - M7-14.22.1: a rule that fittings take from their curves goes in `apply_plan`, where every node resolve passes, not in one command. M7-14.22 put the covering only in `set_<noun>`, so fittings from create, connect and regenerate came out bare (found in kernel's verify).
 - M7-14.22.1 fix: a rule applied on every resolve must skip fittings the resolve keeps (`PlannedFitting::reuse`) when they already carry the value, or it overwrites `set_parameter` overrides on the next move (kernel's probe).
+- M7-7.11.17: the leaf said "openings in NURBS walls as in arc walls", but arc walls never cut openings; `resolve_cuts` warned `ferro.opening.curved_host` for every non-straight host. Read the code a leaf cites as precedent before designing from it, and send a wrong premise to Brain before coding.
+- M7-7.11.17: a curved wall cut with openings (`model::curved_wall`) must facet at the uncut wall's own stations (the arc's angle rule of `Curve::tessellate`, the facet preset for NURBS). With different stations, adding a window changed the facets of the whole wall, and the cut volume came out 8 % off on a 5 m arc. Measure a cut as the volume difference, and give its jamb corners exact stations (`algo::param_at_length`), not facet points.
+- M7-7.11.18: when a rule widens to new inputs (joins for arc and NURBS walls), keep the old code path for the old inputs: straight–straight pairs still run the original `miter` / `butt` / `tee`, and only pairs with a curved wall go through `*_curved` + `refine`. Even the same lines written another way change the last bits of a corner, which changes every corpus fingerprint with a straight join.
+- M7-7.11.22: skipping a builder skips its refusals. Building a curved wall with openings straight from exact offsets lost the uncut path's `ferro.geom.self_intersecting_profile` for a self-crossing curve (core-geometry's review). The cut path now checks its own plan outline (`polygon_is_simple`) and refuses with the same code. One asymmetry is accepted: the offset-curve fit failure of the uncut path is not reported for a wall with openings or joined ends, because the cut path uses exact offsets and needs no fit. Before skipping work, list every error the skipped code can return and re-check each one.
+- M7-7.11.21: a closed wall's body may start anywhere, but put the start on a facet point. Starting it in the middle of a gap between openings added a vertex the uncut ring lacks, and the cut volume then depended on where the seam fell (0.2 %). The test that caught it compares a door across the seam with the same door half a turn away (same facet alignment); that check is stronger than a volume tolerance.
 
 ## Element recipe
 
@@ -123,5 +128,5 @@ the element's TREE leaf.
 ## Verify
 ```
 cargo test -p ferro-core
-cargo test -p ferro-core scenario_tests undo_and_redo_restore_exact_documents_for_every_command
+cargo test -p ferro-core scenario_tests::undo_and_redo_restore_exact_documents_for_every_command
 ```

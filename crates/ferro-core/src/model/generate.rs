@@ -8,7 +8,7 @@
 //! document always yields the same bodies with the same ids.
 
 use super::bim::{CompoundStructure, Floor, LocationLine, OpeningKind, Wall, WallTop};
-use super::join::{self, EndCorners, StraightWall};
+use super::join::{self, EndCorners, PlanWall};
 use super::{
     cut, family, family_instance, Category, Document, Element, ElementBody, ElementId,
     RelationshipKind,
@@ -165,6 +165,78 @@ impl WallLayout {
             Curve::Nurbs(_) => self.curve.length(),
         }
     }
+    /// Curve parameter at station `u` (mm along the location curve), clamped.
+    ///
+    /// `None` for a degenerate curve.
+    pub fn param_at(&self, u: f64) -> Option<f64> {
+        let len = self.length();
+        crate::algo::param_at_length(&self.curve, u.clamp(0.0, len)).ok()
+    }
+    /// Plan point and unit tangent of the location curve at parameter `t`.
+    fn tangent_point(&self, t: f64) -> Option<(Point2, Vec2)> {
+        let p = self.curve.point_at(t);
+        let d = self.curve.derivatives_at(t, 1).first().copied()?;
+        let d = Vec2::new(d.x, d.y);
+        let l = d.length();
+        if l < tol::PARAM_TOL {
+            return None;
+        }
+        Some((Point2::new(p.x, p.y), d * (1.0 / l)))
+    }
+    /// Plan point, unit tangent and left normal at station `u` (mm) of any wall.
+    ///
+    /// A station is the plan arc length from the curve start; past either
+    /// end the curve is extended along its end tangent, or, on a closed
+    /// curve, taken modulo the curve length.
+    pub fn station(&self, u: f64) -> Option<(Point2, Vec2, Vec2)> {
+        if let Some((s, d, n)) = self.frame() {
+            return Some((s + d * u, d, n));
+        }
+        if matches!(self.curve, Curve::Line(_)) {
+            return None;
+        }
+        let len = self.length();
+        let u = if self.curve.is_closed() && len > tol::SHORT_CURVE_TOL {
+            u.rem_euclid(len)
+        } else {
+            u
+        };
+        let (p, d) = if u <= 0.0 {
+            let (p, d) = self.tangent_point(0.0)?;
+            (p + d * u, d)
+        } else if u >= len {
+            let (p, d) = self.tangent_point(1.0)?;
+            (p + d * (u - len), d)
+        } else {
+            self.tangent_point(self.param_at(u)?)?
+        };
+        Some((p, d, Vec2::new(-d.y, d.x)))
+    }
+    /// Station (mm) of the location-curve point nearest to plan point `p`.
+    ///
+    /// Past the ends of an open curve it is extended along the end tangents.
+    pub fn station_of(&self, p: Point2) -> Option<f64> {
+        if let Some((s, d, _)) = self.frame() {
+            return Some((p - s).dot(d));
+        }
+        if matches!(self.curve, Curve::Line(_)) {
+            return None;
+        }
+        let z = self.curve.start().z;
+        let t = self.curve.closest_param(Point3::new(p.x, p.y, z));
+        let len = self.length();
+        if !self.curve.is_closed() {
+            if t <= tol::PARAM_TOL {
+                let (s, d) = self.tangent_point(0.0)?;
+                return Some((p - s).dot(d).min(0.0));
+            }
+            if t >= 1.0 - tol::PARAM_TOL {
+                let (e, d) = self.tangent_point(1.0)?;
+                return Some(len + (p - e).dot(d).max(0.0));
+            }
+        }
+        Some(self.curve.length_between(0.0, t))
+    }
 }
 
 /// Placement of a wall element. Fails with `ferro.wall.*` codes.
@@ -237,10 +309,11 @@ pub fn wall_layout(doc: &Document, e: &Element, w: &Wall) -> Result<WallLayout, 
 /// Collects faces given as world-space loops and builds a body, merging
 /// coincident vertices and orienting loops by the intended outward normal.
 #[derive(Default)]
-struct Builder {
+pub(super) struct Builder {
     points: Vec<Point3>,
     index: HashMap<(i64, i64, i64), usize>,
     faces: Vec<(Vec<usize>, Vec<Vec<usize>>, Vec3)>,
+    groups: Vec<Option<u32>>,
 }
 
 impl Builder {
@@ -259,7 +332,20 @@ impl Builder {
         })
     }
 
-    fn face(&mut self, outer: &[Point3], holes: &[Vec<Point3>], normal: Vec3) {
+    pub(super) fn face(&mut self, outer: &[Point3], holes: &[Vec<Point3>], normal: Vec3) {
+        self.face_in(outer, holes, normal, None);
+    }
+
+    /// A face of smooth group `group`: edges between two faces of one group
+    /// come out soft (facets of one curved face).
+    pub(super) fn face_in(
+        &mut self,
+        outer: &[Point3],
+        holes: &[Vec<Point3>],
+        normal: Vec3,
+        group: Option<u32>,
+    ) {
+        self.groups.push(group);
         let outer: Vec<usize> = outer.iter().map(|p| self.vertex(*p)).collect();
         let holes = holes
             .iter()
@@ -268,7 +354,7 @@ impl Builder {
         self.faces.push((outer, holes, normal));
     }
 
-    fn build(self) -> Result<Body, crate::topo::TopoError> {
+    pub(super) fn build(self) -> Result<Body, crate::topo::TopoError> {
         let mut body = Body::default();
         let vids: Vec<VertexId> = self.points.iter().map(|p| body.add_vertex(*p)).collect();
         let orient = |lp: &[usize], normal: Vec3, ccw: bool| -> Vec<VertexId> {
@@ -292,13 +378,16 @@ impl Builder {
             })
             .collect();
         let vertices = body.vertex_map();
-        body.rebuild(vertices, specs)?;
+        let ids = body.rebuild(vertices, specs)?;
+        if self.groups.iter().any(Option::is_some) {
+            body.soften_spec_groups(&ids, &self.groups, &Default::default());
+        }
         Ok(body)
     }
 
     /// Axis-aligned box in a local frame (origin, u, v unit plan axes, z up).
     #[allow(clippy::too_many_arguments)]
-    fn frame_box(
+    pub(super) fn frame_box(
         &mut self,
         o: Point2,
         u: Vec2,
@@ -348,7 +437,7 @@ impl Builder {
     }
 }
 
-fn topo_issue(e: crate::topo::TopoError, id: ElementId) -> GenIssue {
+pub(super) fn topo_issue(e: crate::topo::TopoError, id: ElementId) -> GenIssue {
     GenIssue::error(e.code(), e.to_string(), id)
 }
 
@@ -356,21 +445,31 @@ fn topo_issue(e: crate::topo::TopoError, id: ElementId) -> GenIssue {
 
 /// An opening resolved against its host, in wall-local coordinates.
 #[derive(Debug, Clone, Copy)]
-struct Cut {
-    id: ElementId,
+pub(super) struct Cut {
+    pub(super) id: ElementId,
     /// `None` for a family instance: it draws its own geometry.
-    kind: Option<OpeningKind>,
-    a: f64,
-    b: f64,
+    pub(super) kind: Option<OpeningKind>,
+    /// Stations of the two sides (mm along the location curve).
+    pub(super) a: f64,
+    pub(super) b: f64,
     /// Bottom and top above the wall base.
-    zb: f64,
-    zt: f64,
+    pub(super) zb: f64,
+    pub(super) zt: f64,
 }
 
 impl Cut {
-    fn is_notch(&self) -> bool {
+    pub(super) fn is_notch(&self) -> bool {
         self.zb < NOTCH_SILL
     }
+}
+
+/// The warning for an opening its curved wall cannot cut (not cut).
+fn curved_host(id: ElementId) -> GenIssue {
+    GenIssue::warning(
+        "ferro.opening.curved_host",
+        "the wall curves tighter than its inside face can follow: the opening is not cut",
+        id,
+    )
 }
 
 fn resolve_cuts(
@@ -381,6 +480,8 @@ fn resolve_cuts(
     family_cuts: &BTreeMap<ElementId, (f64, f64, f64, f64)>,
 ) -> Vec<Cut> {
     let mut cuts: Vec<Cut> = Vec::new();
+    let len = lay.length();
+    let closed = lay.curve.is_closed() && len > tol::SHORT_CURVE_TOL;
     for e in hosted.iter().copied() {
         let (kind, (a, b, zb, zt)) = match &e.body {
             ElementBody::Opening(o) => {
@@ -409,15 +510,15 @@ fn resolve_cuts(
             },
             _ => continue,
         };
-        if lay.frame().is_none() {
-            issues.push(GenIssue::warning(
-                "ferro.opening.curved_host",
-                "openings in curved walls are not supported yet",
-                e.id,
-            ));
-            continue;
-        }
         let (w, h) = (b - a, zt - zb);
+        // On a closed curve the centre station is taken modulo the length.
+        let shift = if closed {
+            let m = (a + b) * 0.5;
+            m.rem_euclid(len) - m
+        } else {
+            0.0
+        };
+        let (a, b) = (a + shift, b + shift);
         let c = Cut {
             id: e.id,
             kind,
@@ -432,21 +533,30 @@ fn resolve_cuts(
                 "opening width and height must be positive",
                 e.id,
             ));
-        } else if c.a < range.0 + OPENING_MARGIN || c.b > range.1 - OPENING_MARGIN {
+        } else if !closed && (c.a < range.0 + OPENING_MARGIN || c.b > range.1 - OPENING_MARGIN) {
             issues.push(GenIssue::warning(
                 "ferro.opening.outside_host",
                 format!("{} does not fit along its wall", e.label()),
                 e.id,
             ));
+        } else if wrapped(c.a, c.b, closed, len)
+            .iter()
+            .any(|&(a, b)| super::curved_wall::too_tight(lay, a, b))
+        {
+            issues.push(curved_host(e.id));
         } else if c.zt > lay.height() - OPENING_MARGIN {
             issues.push(GenIssue::warning(
                 "ferro.opening.too_tall",
                 format!("{} is taller than its wall", e.label()),
                 e.id,
             ));
-        } else if cuts
-            .iter()
-            .any(|o| c.a < o.b + OPENING_MARGIN && o.a < c.b + OPENING_MARGIN)
+        } else if (closed && w > len - OPENING_MARGIN)
+            || cuts.iter().any(|o| {
+                let shifts: &[f64] = if closed { &[-len, 0.0, len] } else { &[0.0] };
+                shifts
+                    .iter()
+                    .any(|s| c.a < o.b + s + OPENING_MARGIN && o.a + s < c.b + OPENING_MARGIN)
+            })
         {
             issues.push(GenIssue::warning(
                 "ferro.opening.overlap",
@@ -803,24 +913,8 @@ fn nurbs_wall(lay: &WallLayout, id: ElementId) -> Result<Body, GenIssue> {
         ));
     };
     let geo = |e: crate::geom::GeomError| GenIssue::error(e.code(), e.to_string(), id);
+    nurbs_precheck(lay, id)?;
     let z = n.control_points().first().map_or(0.0, |p| p.z);
-    if n.control_points()
-        .iter()
-        .any(|p| (p.z - z).abs() > tol::VERTEX_TOL)
-    {
-        return Err(GenIssue::error(
-            "ferro.wall.not_horizontal",
-            "wall curve must lie in a horizontal plane",
-            id,
-        ));
-    }
-    if n.is_closed() {
-        return Err(GenIssue::error(
-            "ferro.algo.unsupported",
-            "a wall on a closed NURBS curve is not supported; split the curve",
-            id,
-        ));
-    }
     let lift = crate::math::Transform::translation(Vec3::new(0.0, 0.0, lay.z0 - z));
     let c = lay.curve.transformed(&lift).map_err(geo)?;
     let plane = Plane::horizontal(lay.z0);
@@ -846,6 +940,28 @@ fn nurbs_wall(lay: &WallLayout, id: ElementId) -> Result<Body, GenIssue> {
     Ok(body)
 }
 
+/// The cheap refusals of [`nurbs_wall`]: a tilted or a closed NURBS curve.
+fn nurbs_precheck(lay: &WallLayout, id: ElementId) -> Result<(), GenIssue> {
+    let Curve::Nurbs(n) = &lay.curve else {
+        return Ok(());
+    };
+    if !is_horizontal(&lay.curve) {
+        return Err(GenIssue::error(
+            "ferro.wall.not_horizontal",
+            "wall curve must lie in a horizontal plane",
+            id,
+        ));
+    }
+    if n.is_closed() {
+        return Err(GenIssue::error(
+            "ferro.algo.unsupported",
+            "a wall on a closed NURBS curve is not supported; split the curve",
+            id,
+        ));
+    }
+    Ok(())
+}
+
 /// Why the location curve of wall `e` (with body `w`) gives no wall body,
 /// before joins and openings: the layout's issue, or the arc / NURBS
 /// side's (`ferro.geom.offset_too_large`, `ferro.algo.unsupported`).
@@ -863,9 +979,26 @@ pub fn wall_curve_issue(doc: &Document, e: &Element, w: &Wall) -> Option<GenIssu
     r.err()
 }
 
+/// Station range `a..b` as pieces inside `0..len`: on a closed curve a
+/// range past either end is split at the seam.
+fn wrapped(a: f64, b: f64, closed: bool, len: f64) -> Vec<(f64, f64)> {
+    if !closed {
+        vec![(a, b)]
+    } else if a < 0.0 {
+        vec![(a + len, len), (0.0, b)]
+    } else if b > len {
+        vec![(a, len), (0.0, b - len)]
+    } else {
+        vec![(a, b)]
+    }
+}
+
 /// Display geometry of an opening: a door leaf or a glass pane.
 fn opening_body(lay: &WallLayout, c: &Cut) -> Option<Body> {
-    let (s, d, n) = lay.frame()?;
+    // Rigid in the tangent frame at the centre station (ADR 0001 am. 1 §4).
+    let uc = (c.a + c.b) * 0.5;
+    let (pc, d, n) = lay.station(uc)?;
+    let s = pc + d * -uc;
     let mid = (lay.ext + lay.int) * 0.5;
     let (half, inset) = match c.kind? {
         OpeningKind::Door => (20.0_f64, 10.0_f64),
@@ -972,38 +1105,62 @@ pub fn affects_bim(e: &Element) -> bool {
     )
 }
 
-/// The straight walls of `layouts` as end joins see them.
-fn straight_walls_of(doc: &Document, layouts: &[(ElementId, WallLayout)]) -> Vec<StraightWall> {
+fn is_horizontal(c: &Curve) -> bool {
+    match c {
+        Curve::Nurbs(n) => {
+            let z = n.control_points().first().map_or(0.0, |p| p.z);
+            n.control_points()
+                .iter()
+                .all(|p| (p.z - z).abs() <= tol::VERTEX_TOL)
+        }
+        _ => true,
+    }
+}
+
+/// Every wall with ends, reduced to what end joins need: straight walls
+/// and open arc and NURBS walls (by their end tangents, ADR 0001 am. 2).
+fn plan_walls_of(doc: &Document, layouts: &[(ElementId, WallLayout)]) -> Vec<PlanWall> {
     layouts
         .iter()
         .filter_map(|(id, l)| {
-            let (s, d, _) = l.frame()?;
             let e = doc.get(*id)?;
-            Some(StraightWall {
+            let disallow = [true, false]
+                .map(|at_start| join::wall_join_at(e, at_start) == super::bim::WallJoin::Disallow);
+            let (s, d, ed, de, curve) = match l.frame() {
+                Some((s, d, _)) => (s, d, s + d * l.length(), d, None),
+                None if matches!(l.curve, Curve::Line(_)) || l.curve.is_closed() => return None,
+                // A tilted NURBS wall has no body to join.
+                None if !is_horizontal(&l.curve) => return None,
+                None => {
+                    let (s, d, _) = l.station(0.0)?;
+                    let (ed, de, _) = l.station(l.length())?;
+                    (s, d, ed, de, Some(l.clone()))
+                }
+            };
+            Some(PlanWall {
                 id: *id,
                 s,
-                e: s + d * l.length(),
+                e: ed,
                 d,
+                de,
+                curve,
                 ext: l.ext,
                 int: l.int,
                 z0: l.z0,
                 z1: l.z1,
-                disallow: [true, false].map(|at_start| {
-                    join::wall_join_at(e, at_start) == super::bim::WallJoin::Disallow
-                }),
+                disallow,
             })
         })
         .collect()
 }
 
-/// Every straight wall of `doc` whose layout resolves, as end joins see it
-/// (`model::join`).
-pub(crate) fn straight_walls(doc: &Document) -> Vec<StraightWall> {
+/// Every wall of `doc` with ends whose layout resolves, as end joins see it.
+pub(crate) fn plan_walls(doc: &Document) -> Vec<PlanWall> {
     let layouts: Vec<(ElementId, WallLayout)> = doc
         .by_category(Category::Walls)
         .filter_map(|e| Some((e.id, wall_layout(doc, e, e.as_wall()?).ok()?)))
         .collect();
-    straight_walls_of(doc, &layouts)
+    plan_walls_of(doc, &layouts)
 }
 
 /// Generated geometry of every wall, floor and opening of `doc`, before
@@ -1030,7 +1187,7 @@ fn generate_full(
             Err(i) => out.issues.push(i),
         }
     }
-    let straight = straight_walls_of(doc, &layouts);
+    let straight = plan_walls_of(doc, &layouts);
     let joined = join::wall_ends(doc, &straight).corners;
 
     // Wall-hosted family instances first: their rectangle cuts shape walls.
@@ -1121,17 +1278,62 @@ fn generate_full(
                     body
                 })
             }
-            Curve::Arc(_) => {
+            Curve::Arc(_) | Curve::Nurbs(_) => {
+                let plain = || match lay.curve {
+                    Curve::Arc(_) => arc_wall(lay, *id),
+                    _ => nurbs_wall(lay, *id),
+                };
+                let ends = joined.get(id).copied().unwrap_or([None, None]);
+                let faces = super::curved_wall::face_ranges(lay, ends);
+                let range = (faces[0].0.max(faces[1].0), faces[0].1.min(faces[1].1));
                 let mut issues = Vec::new();
-                resolve_cuts(hosted, lay, (0.0, 0.0), &mut issues, &family_cuts);
+                let cuts = resolve_cuts(hosted, lay, range, &mut issues, &family_cuts);
                 out.issues.append(&mut issues);
-                arc_wall(lay, *id)
-            }
-            Curve::Nurbs(_) => {
-                let mut issues = Vec::new();
-                resolve_cuts(hosted, lay, (0.0, 0.0), &mut issues, &family_cuts);
-                out.issues.append(&mut issues);
-                nurbs_wall(lay, *id)
+                let (cuts, faces) = if lay.curve.is_closed() {
+                    let (cuts, s0) = super::curved_wall::seam_cuts(lay, &cuts);
+                    let full = (s0, s0 + lay.length());
+                    (cuts, [full, full])
+                } else {
+                    (cuts, faces)
+                };
+                let joined_end = ends.iter().any(Option::is_some);
+                if cuts.is_empty() && !joined_end {
+                    plain()
+                } else {
+                    // The uncut body is built only for its refusal (a wall
+                    // close to folding) or as the fallback of a failed cut.
+                    let checked = nurbs_precheck(lay, *id).and_then(|()| {
+                        if super::curved_wall::near_fold(lay) {
+                            plain().map(|_| ())
+                        } else {
+                            Ok(())
+                        }
+                    });
+                    match checked {
+                        Err(i) => Err(i),
+                        Ok(()) => match super::curved_wall::curved_wall(lay, &cuts, faces) {
+                            Ok(cut) => {
+                                for c in &cuts {
+                                    if let Some(ob) = opening_body(lay, c) {
+                                        opening_geom.insert(c.id, ob);
+                                    }
+                                }
+                                Ok(cut)
+                            }
+                            // Refused as the uncut builders refuse it.
+                            Err(super::curved_wall::CutFailure::NotSimple) => {
+                                let e = crate::geom::GeomError::SelfIntersecting;
+                                plain().and(Err(GenIssue::error(e.code(), e.to_string(), *id)))
+                            }
+                            // Never lose the wall: keep it uncut, its openings warned.
+                            Err(super::curved_wall::CutFailure::Build) => plain().inspect(|_| {
+                                for c in &cuts {
+                                    out.issues.push(curved_host(c.id));
+                                }
+                            }),
+                        },
+                    }
+                }
             }
         };
         match result {
@@ -1494,9 +1696,7 @@ pub fn set_instance_location(e: &mut Element, p: family_instance::InstanceLocati
     }
 }
 
-/// Opening geometry helper for commands: plan point and wall-local frame of
-/// a position along a straight wall.
+/// Plan point on the location curve at station `u` (mm) of any wall.
 pub fn point_on_wall(lay: &WallLayout, u: f64) -> Option<Point2> {
-    let (s, d, _) = lay.frame()?;
-    Some(s + d * u)
+    lay.station(u).map(|(p, _, _)| p)
 }

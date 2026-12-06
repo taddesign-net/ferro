@@ -183,6 +183,7 @@ namespace Ferro.Revit
                 ["openings"] = openings,
                 ["family_instances"] = familyInstances,
                 ["worksets"] = worksets,
+                ["annotation"] = AnnotationSnapshot.Read(doc),
             };
         }
 

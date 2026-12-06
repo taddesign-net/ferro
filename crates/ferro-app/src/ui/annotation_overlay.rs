@@ -363,15 +363,18 @@ pub(crate) fn property_rows(ui: &mut egui::Ui, doc: &Document, e: &Element) {
     let Some(r) = ferro_scene::annotation::annotation_record(doc, e) else {
         return;
     };
-    let shown: Vec<String> = r.texts.iter().map(|t| t.lines.join(" / ")).collect();
-    let what = match &e.body {
-        ElementBody::Dimension(_) => "Value",
-        ElementBody::AnnotationTag(_) => "Label",
-        _ => "Text",
-    };
-    ui.label(what);
-    ui.label(shown.join(", "));
-    ui.end_row();
+    // A text note's Text is the grid's editable row.
+    if !matches!(e.body, ElementBody::TextNote(_)) {
+        let shown: Vec<String> = r.texts.iter().map(|t| t.lines.join(" / ")).collect();
+        let what = match &e.body {
+            ElementBody::Dimension(_) => "Value",
+            ElementBody::AnnotationTag(_) => "Label",
+            _ => "Text",
+        };
+        ui.label(what);
+        ui.label(shown.join(", "));
+        ui.end_row();
+    }
     ui.label("Height");
     let basis = match r.basis {
         TextSizeBasis::Paper => "paper",

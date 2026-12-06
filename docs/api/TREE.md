@@ -199,6 +199,7 @@ Views in the app (D-33, M5-22): the screen shows the *active view*, an element o
 - fn `same_camera` — `true` if two cameras are the same within the tolerances (VERTEX_TOL on
 - fn `style_of` — Display style from the app's three style switches (hidden line wins,
 - fn `unique_view_name` — `base`, or `base 2`, `base 3`… : the first name no view has.
+- fn `view_difference` — The `set_view` that turns view `id`'s state `from` into `to` (camera,
 
 ### `ferro_app::app_settings`
 
@@ -403,8 +404,10 @@ The Ferro logo (ADR 0010 §1, ADR 0011): the isometric block of option F-01, an 
 
 ### `ferro_app::material_editor`
 
-Minimal material editor for the Materials panel (ADR 0004 §3): colour, roughness and the thermal / physical / environmental / cost numbers. The panel edits a draft; Apply turns it into one `set_material` command (and `set_name` if the name changed). Values are typed in the units shown and converted to the stored SI units here, at the UI edge.
+The material editor of the Materials panel in Revit's Material Browser tabs (ADR 0029 §5): Identity · Graphics · Appearance · Physical · Thermal · Cost · Environmental, each a grouped grid. The panel edits a draft; Apply turns it into one `set_material` command (and `set_name` if the name changed). Values are typed in the units shown and converted to the stored SI units here, at the UI edge.
 
+- enum `MaterialTab` — A tab of the material editor (Revit's Material Browser).
+- fn `MaterialTab::label` — Tab title.
 - enum `DraftAction` — What the user did in the editor this frame.
 - struct `MaterialDraft` — Editable copy of a material; numbers are kept as typed text.
 - fn `MaterialDraft::from_material` — A draft showing the current values of material `id`.
@@ -461,9 +464,13 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - const `REVEALED` — Elements hidden in the view, drawn while Reveal Hidden Elements is on
 - const `REVEALED_EDGE`
 - const `REVEAL_GHOST` — Ghost opacity of shown elements while Reveal Hidden Elements is on.
+- const `OPEN_CONNECTOR` — Cross glyph on an open MEP connector (ADR 0019 §3).
+- const `OPEN_CONNECTOR_MIN_PT` — Smallest width of the open-connector cross on screen, points.
 - struct `SceneCache`
 - fn `SceneCache::update` — Bring the vertex lists up to date with `doc`, the selection and the
+- fn `SceneCache::open_connector_lines` — Line vertices of the open-connector crosses for this frame, relative
 - fn `SceneCache::mesh` — The element's mesh in model coordinates (a copy; instanced meshes
+- fn `SceneCache::drawn_mesh` — The element's draw record at the view's detail level and its local mesh.
 - fn `wide_lines` — Segments (model mm) as screen-width bands of `width` points: two
 - fn `cut_planes` — The cuts of a view: its section plane, then the six faces of its
 - fn `clip_to_kept` — The part of segment `a`–`b` on the kept side of every cut (within
@@ -507,6 +514,7 @@ The app's brand colours (ADR 0011): one [`Theme`] for light mode and one for dar
 - fn `of_painter` — The theme a painter's context is drawn with (icons, viewport overlays).
 - fn `install` — Give `ctx` the Ferro fonts, type scale, grid and visuals for both light
 - fn `slider` — Add `slider` with a rail that shows on the window fill: the rail in the
+- fn `colour_button` — A colour button (sRGB 0..1) with a thin outline in the line colour, so
 
 ### `ferro_app::theme::spacing`
 
@@ -964,6 +972,7 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - enum `StandardView` — One of the six standard 3D view directions of the View tab.
 - fn `StandardView::yaw_pitch` — Camera yaw and pitch, degrees.
 - enum `WorkPlaneAction` — What the Work Plane panel does to the active view's work plane.
+- enum `CollaborateAction` — A Collaborate command of a workshared model (ADR 0020 §4, Revit's *Collaborate* tab).
 - enum `AppCommand` — An app function that is neither a tool nor a keymap target.
 - const `DRAW_GATE` — Disabled reason of drawing tools outside a Form with a selection.
 - fn `single_selected` — The one selected element, if exactly one is selected.
@@ -1194,7 +1203,8 @@ The View Control Bar (ADR 0021 §1): a one-row strip at the bottom of the Viewpo
 - const `SCALES` — View scales offered in the menu (Revit's list).
 - const `SUN_REASON` — Reasons shown on disabled controls (app-ui rule).
 - const `ANALYTICAL_REASON`
-- const `TEMPORARY_PROPERTIES_REASON`
+- const `TEMPLATE_REASON`
+- const `TEMPORARY_PROPERTIES_FRAME` — The frame of temporary view properties (purple, ADR 0021 §6).
 - fn `frame` — The bar's frame.
 - fn `view_control_bar` — Draw the bar for the active View.
 - fn `frames` — The frames of the temporary modes over the viewport `rect` (ADR 0021
@@ -1265,6 +1275,7 @@ The viewport (Viewport dock tab): navigation, snapping, selection, tool interact
 - struct `SceneText` — Scene text of one frame: glyph quads (model mm, atlas uv, colour), the
 - fn `frame_outline` — The closed outline (block points) of tag frame `frame` around a block at
 - fn `plane_point` — The model point of text-block point (`u`, `v`) (points, `v` down) on a
+- fn `free_label_rect` — Where a label of `size` with its bottom-left at `at` goes so it does not
 
 ### `ferro_app::ui::visibility_graphics`
 
@@ -1288,6 +1299,16 @@ Worksets window (Revit *Worksets…*, ADR 0020 §2): the active workset, one row
 - struct `WorksetsDraft` — The Worksets window's state while it is open.
 - fn `swatch_color` — The swatch colour of user workset `ws`: the colour the scene gives its
 - fn `display_color` — A scene colour as the viewport shows it: its channels are written to
+
+### `ferro_app::ui::worksharing_window`
+
+The Collaborate commands of a workshared model (ADR 0020 §4, Revit's *Collaborate* tab): Save as Central, Create Local, Synchronize with Central (comment and relinquish checkboxes), Synchronize Now, Reload Latest, Relinquish All Mine, Compact Central and Editing Requests. Each runs the worksharing tool of the same name through `ferro_tools::worksharing::call`, the path agents take, so the app and MCP share one implementation; the app holds the local copy (`FerroApp::worksharing`).
+
+- struct `CollaborateWindows` — Open state and edit buffers of the Collaborate dialogs.
+- fn `retain_arg` — `create_central`'s `retain_compactions` from the dialog: `null` for
+- fn `expand_home` — `p` with a leading `~/` read as the home folder.
+- fn `local_copy_path` — The local copy Save as Central and Create Local propose: `<stem>_<user>.fro` by the central.
+- fn `central_path` — The central Save as Central proposes: `<stem>.ferro-central` by `path`, else in `home`.
 
 ### `ferro_app::ui_script`
 
@@ -1415,6 +1436,11 @@ Scripts: a JSON array of tool calls run in order in a headless session.
 - fn `parse` — Parse a script (JSON array of `{"tool", "args"?, "id"?}`). Unknown keys,
 - struct `Runner` — Runs steps against a server and remembers results for `$ref`.
 - fn `Runner::step` — Run the next step (steps must be given in order). Ok = tool result,
+- fn `refused_with` — Whether `r` is a refusal carrying failure `code`.
+- struct `Snapshot` — What a refused call must leave unchanged: undo depth, version, fingerprint.
+- fn `Snapshot::of` — The current state of `server`'s session.
+- fn `Snapshot::changes` — What changed from `self` to `after`, one line each; empty = nothing.
+- fn `check_refusal` — Check an `expect_error` step: refused with `code` and nothing changed.
 - fn `failure` — A failure entry in the kernel's JSON shape.
 - fn `line` — One output line for a call: `{tool, ok, result}` or
 - fn `open` — Open a model into a headless server. Fails with the file's `ferro.io.*`
@@ -1961,6 +1987,7 @@ Global tolerances (D-06). Never compare `f64` with `==`; use these.
 - fn `eq_angle` — `true` if two angles (radians) are equal within [`ANGLE_TOL`].
 - fn `eq_param` — `true` if two normalised curve parameters are equal within [`PARAM_TOL`].
 - fn `eq_quantity` — `true` if two quantity values in the same storage unit are equal within
+- fn `angle_segments` — Segments of at most `step` radians that cover a turn of `sweep` radians,
 
 ### `ferro_core::math::transform`
 
@@ -2129,6 +2156,11 @@ Columns (ADR 0015 §5): architectural (`columns`) and structural (`structural_co
 - fn `column_body` — Build a column body: its type's section on the base plane (u along
 - fn `column_top_refers_to` — `true` when a column's top refers to `level`.
 - fn `release_level` — Keep a column where it is when `level` (at `elevation`, mm) is deleted:
+
+### `ferro_core::model::curved_wall`
+
+Arc and NURBS wall bodies with their openings cut (ADR 0001 amendment 1): the wall's side faces are faceted between stations along the location curve, the openings' side stations among them, so every jamb is square to the curve and head and sill follow it through the whole thickness.
+
 
 ### `ferro_core::model::cut`
 
@@ -2456,11 +2488,14 @@ Regeneration of derived BIM geometry (Foundation Spec §4.4, D-41).
 - fn `WallLayout::height`
 - fn `WallLayout::frame` — Straight walls only: start, unit direction and left normal in plan.
 - fn `WallLayout::length` — Plan length of the location curve, mm.
+- fn `WallLayout::param_at` — Curve parameter at station `u` (mm along the location curve), clamped.
+- fn `WallLayout::station` — Plan point, unit tangent and left normal at station `u` (mm) of any wall.
+- fn `WallLayout::station_of` — Station (mm) of the location-curve point nearest to plan point `p`.
 - fn `wall_layout` — Placement of a wall element. Fails with `ferro.wall.*` codes.
 - fn `wall_curve_issue` — Why the location curve of wall `e` (with body `w`) gives no wall body,
 - fn `floor_body` — Build a floor body: the sketch at level + offset, extruded down by the
 - fn `affects_bim` — `true` if a change to this element can affect derived BIM geometry.
-- fn `straight_walls` — Every straight wall of `doc` whose layout resolves, as end joins see it
+- fn `plan_walls` — Every wall of `doc` with ends whose layout resolves, as end joins see it.
 - fn `uncut_bodies` — Uncut bodies of every element with geometry: generated walls, floors
 - fn `uncut_body` — The uncut body of one element ([`uncut_bodies`]); `None` without
 - fn `regenerate` — Rebuild the geometry of every wall, floor and opening in `doc`, without
@@ -2468,7 +2503,7 @@ Regeneration of derived BIM geometry (Foundation Spec §4.4, D-41).
 - fn `regenerate_cached` — [`regenerate_with`] through a [`cut::CutCache`] (M5-5.7): `cut` rows
 - fn `set_geometry` — Replace an element's derived geometry (used by `ops::Transaction`).
 - fn `set_instance_location` — Write a derived family instance placement (used by `ops::Transaction`).
-- fn `point_on_wall` — Opening geometry helper for commands: plan point and wall-local frame of
+- fn `point_on_wall` — Plan point on the location curve at station `u` (mm) of any wall.
 
 ### `ferro_core::model::grid`
 
@@ -2498,10 +2533,12 @@ Joins (ADR 0004 §5, M5-5.2; Foundation §3.8): wall-end joins and geometry join
 - fn `join_between` — The `join` row linking `a` and `b` in either order, if any (one row per
 - fn `joins_of` — The `join` rows whose `second` is `id` (the rows that trim it), in uid
 - fn `wall_join_at` — The join state of the end of wall `e` (`at_start` = the curve start);
-- type `EndCorners` — Corner points of a straight wall end in plan: (exterior corner, interior
-- struct `StraightWall` — A straight wall reduced to what end joins need (plan, mm).
+- type `EndCorners` — Corner points of a wall end in plan: (exterior corner, interior corner).
+- const `CORNER_ITERS` — Newton iterations allowed for one curved-wall corner (ADR 0001 am. 2 §2).
+- struct `PlanWall` — A wall reduced to what end joins need (plan, mm).
 - struct `WallEnds` — End corners of every straight wall, and the wall pairs whose overlap
-- fn `wall_ends` — Infer the end shape of every straight wall (module doc): L mitres (or
+- fn `wall_ends` — Infer the end shape of every wall (module doc): L mitres (or
+- fn `wall_ends_with` — [`wall_ends`] with at most `iters` Newton steps per curved corner.
 - fn `wall_join_partners` — The walls joined to wall `id` by its ends (L or T, either wall's end),
 - fn `settled_wall_pairs` — The wall pairs (lower id first) whose end shapes already settle their
 - enum `WallConnectionAt` — Where a wall connection sits on a wall (IFC `IfcConnectionTypeEnum`).
@@ -4611,6 +4648,19 @@ Revit → Ferro: apply a snapshot of the Revit model to a session as ordinary co
 - struct `ImportReport` — What an import did.
 - fn `import` — Apply a Revit snapshot to the session. Each change is a normal command,
 
+### `ferro_revit::import_annotation`
+
+Revit → Ferro for annotation (ADR 0016 §7): text notes of plan views as view text notes in the Ferro plan view of the same level; dimensions and tags when every reference resolves to an imported element. Everything else is reported in `ImportReport.warnings`, never skipped silently.
+
+- struct `RevitAnnotation` — Annotation read from Revit; lengths in feet, text sizes on paper.
+- struct `RevitView` — A Revit view that owns annotation.
+- struct `RevitTextNoteType` — A Revit `TextNoteType`.
+- struct `RevitLeader` — A text note leader: end and optional elbow, feet.
+- struct `RevitTextNote` — A Revit `TextNote`.
+- struct `RevitDimensionReference` — One reference of a Revit dimension: its element and the Ferro anchor
+- struct `RevitDimension` — A Revit `Dimension`.
+- struct `RevitTag` — A Revit `IndependentTag` or room tag.
+
 ### `ferro_revit::mep`
 
 Revit link for MEP (ADR 0019 §11): system types, pipes, ducts, cable trays, conduits and flex curves, fittings, connections and systems as add-in operations. Lengths in feet.
@@ -4679,12 +4729,15 @@ Display scene derived from a `Document` snapshot (ADR 0004 §6).
 - struct `MeshId` — Id of a mesh in the scene's shared store. Local to one [`DisplayScene`];
 - struct `SharedMesh` — A mesh in local coordinates, shared by every element drawn with it.
 - struct `DrawRecord` — What to draw for one element. Derived data, never saved.
+- struct `PartMesh` — One extra mesh of a record, with its own translation (mm).
+- struct `MepParts` — Detail-level parts of an MEP curve or fitting (ADR 0019 §7.1, §8).
 - struct `SyncStats` — What one [`DisplayScene::sync`] did.
 - struct `DisplayScene` — Scene derived from a document snapshot. See the crate docs.
 - fn `DisplayScene::new` — Empty scene.
 - fn `DisplayScene::from_document` — Scene of `doc`, built from scratch.
 - fn `DisplayScene::sync` — Move the scene to `doc`. Elements whose storage is shared with the
-- fn `DisplayScene::revision` — Increases whenever a sync changed any record; unchanged otherwise.
+- fn `DisplayScene::open_connectors` — Connectors of MEP curves, fittings and equipment that connect to
+- fn `DisplayScene::revision` — Increases whenever a sync changed any record or the open connectors;
 - fn `DisplayScene::document` — The document last synced, if any.
 - fn `DisplayScene::records` — Draw records in `ElementId` order.
 - fn `DisplayScene::len` — Number of draw records.
@@ -4716,6 +4769,7 @@ Annotation draw records (ADR 0016 §8): what a renderer needs to draw a text not
 Display colour of an element (the compiled material, for now a colour).
 
 - fn `element_color` — Display colour (sRGB + alpha, 0–1): the element's material parameter, else
+- fn `category_color` — The neutral colour of a category (sRGB + alpha).
 
 ### `ferro_scene::crop`
 
@@ -4748,6 +4802,16 @@ Datum draw records: what a renderer needs to draw a grid or a reference plane, w
 - fn `datum_record` — The record of one element (`ground` from [`ground_z`]), or `None` when it
 - fn `datum_records` — Records of every grid and reference plane of `doc`, ordered by id.
 
+### `ferro_scene::detail`
+
+Family instances drawn at a view's detail level (D-69, M7-7.12.15).
+
+- struct `DetailStore` — Meshes of family instances at the levels other than their stored one.
+- fn `DisplayScene::prepare_detail` — Mesh the family instances a view at `level` draws differently from
+- fn `DisplayScene::record_at` — Draw record of one element as a view at `level` draws it (after
+- fn `DisplayScene::records_at` — Draw records as a view at `level` draws them, in `ElementId` order.
+- fn `DisplayScene::section_segments_at` — [`DisplayScene::section_segments`] of the meshes a view at `level`
+
 ### `ferro_scene::edges`
 
 Edges to draw for a body.
@@ -4770,6 +4834,31 @@ Layer lines in a cut (ADR 0021 §3 `detail_level`, D-69): at medium and fine det
 - fn `boundary_depths` — Offsets (mm from the exterior side) of the boundaries between layers of
 - fn `inside` — The pieces of segment `a`–`b` inside the closed `outline` (segments in
 
+### `ferro_scene::mep`
+
+MEP display parts (ADR 0019 §7.1, §8, §13).
+
+- const `MIN_TICK` — Shortest tick across a fitting connector (mm).
+- const `INSULATION_COLOR` — Default insulation colour when no material is set (sRGB + alpha).
+- const `LINING_COLOR` — Default lining colour when no material is set (sRGB + alpha).
+- const `SHELL_ALPHA` — Opacity of an insulation or lining shell drawn with its material's colour.
+- type `Part` — A mesh with its edges, in model coordinates (mm).
+- struct `Parts` — The display parts of one MEP element, in model coordinates.
+- struct `OpenConnector` — An open connector to mark: an end that connects to nothing.
+- fn `parts` — The display parts of `e` when it is an MEP curve or a fitting;
+- fn `offset_shell` — `mesh` offset by `t` mm along its outward normals (negative: inward),
+- fn `mitre` — The shortest offset lying `t` off every plane with a normal in `ns`
+- type `MediumCache` — Medium family bodies by family and inputs (local, before placement),
+- fn `medium_body` — A family instance's body regenerated at the family's medium detail
+- fn `axes_meet` — The point nearest to every connector axis (least squares), pulled
+- struct `Systems` — What colours MEP elements by system, computed once per sync.
+- fn `systems` — The system context of `doc`; `None` when it has no system and no MEP
+- fn `system_color` — Display colour of an MEP element from its system (ADR 0019 §13): the
+- fn `element_connectors` — The connectors of `e` that could be open, in model coordinates: a
+- fn `used_connectors` — `(element, connector index)` of every connector used by a connection row.
+- fn `has_connectors` — Whether `e` may have connectors worth caching.
+- fn `open_connector_glyph` — The glyph of an open connector: a cross in the plane across its
+
 ### `ferro_scene::section`
 
 Section cut of a mesh by a plane.
@@ -4791,13 +4880,16 @@ Symbolic lines of family instances in plan and section views (ADR 0013 amendment
 
 ### `ferro_scene::work_plane`
 
-The *Show Work Plane* grid (ADR 0037 §1): the active view's work plane drawn as a light grid over the part of it the view can see. View geometry only: never a draw record, so never picked or snapped.
+The *Show Work Plane* grid (ADR 0037 §1): the active view's work plane drawn as a light grid over the part of it the view can see; and the frame (outline, axes, name) of a selected work plane element. View geometry only: never a draw record, so never snapped.
 
 - const `GRID_STEP` — Grid spacing in the work plane's frame (mm).
 - const `MAX_LINES` — Most grid lines per direction: a plane seen edge-on is cut to this.
 - fn `view_work_plane` — The plane of the work plane set on `view` (`None` = the default 3D view,
 - fn `visible_region` — Where rays from the view (origin, unit direction) meet `plane`, in its
 - fn `plane_grid` — Grid segments (model mm) on `plane`: lines every [`GRID_STEP`] of its
+- struct `WorkPlaneFrame` — What a selected work plane element draws: a square outline in its plane
+- fn `work_plane_frame` — The frame of work plane element `id`, its outline `half` mm from the
+- fn `work_plane_frames` — Frames of the work planes among `ids` (others are skipped), in order.
 
 ### `ferro_scene::workset`
 
@@ -5247,13 +5339,16 @@ Strict ownership at commit (ADR 0020 §3.5), workset claims and relinquish (§4.
 ### `ferro_worksharing::central`
 
 - const `CENTRAL_FORMAT` — `format` key of `central.json`.
-- const `CENTRAL_FORMAT_VERSION` — Central folder format this crate reads and writes.
+- const `CENTRAL_FORMAT_VERSION` — Central folder format this crate writes; version 1 is still read.
+- const `DEFAULT_RETAIN_COMPACTIONS` — `retain_compactions` of a new central (ADR 0020 §13.1).
 - enum `OwnershipMode` — How edits are guarded (ADR 0020 §3.8); a folder central is always strict.
 - struct `CentralInfo` — The contents of `central.json`.
 - struct `Central` — A central folder `<project>.ferro-central/` on a file share (ADR 0020 §4.1).
 - struct `Compacted` — What [`Central::compact`] archived.
+- struct `Removed` — Seqs of the archived change sets and bases a compaction deleted.
 - struct `ReadSets` — What [`Central::read_after`] read.
-- fn `Central::create` — Make a new central at `root` (absent or empty) with `base` as `base/0.fro`.
+- fn `Central::create` — Make a new central at `root` (absent or empty) with `base` as
+- fn `Central::create_retaining` — [`Central::create`] keeping `retain_compactions` archive generations
 - fn `Central::open` — Open the central at `root`, checking the share and `central.json`.
 - fn `Central::root` — The central's folder.
 - fn `Central::info` — Read and check `central.json`.
@@ -5299,6 +5394,14 @@ History and blame of an element (ADR 0020 §6), read from the central's change s
 
 - struct `HistoryEntry` — One change set that touched an element (`get_element_history`).
 - struct `BlameLine` — The change set that last set one path of an element (`get_blame`).
+- struct `ArchivedAndRemoved` — Marker for change sets deleted from the archive (ADR 0020 §13.5).
+- struct `ArchivedPath` — A path whose last setter was deleted from the archive (`get_blame`).
+- struct `ElementHistory` — An element's history with the archive-removal marker
+- struct `ElementBlame` — An element's blame with the paths whose setters were removed
+- fn `ElementHistory::to_rows` — The tool result rows: one per entry, newest first, then the marker.
+- fn `ElementBlame::to_rows` — The tool result rows, by path: blame lines and removed paths.
+- fn `element_history` — [`get_element_history`] with the `archived_and_removed` marker
+- fn `element_blame` — [`get_blame`] with the paths whose last setter was deleted from the
 - fn `get_element_history` — The change sets that touched `element`, newest first, with the paths
 - fn `get_blame` — For each path of `element`, the change set that last set it, by path
 
@@ -5308,6 +5411,7 @@ Save as central, local copies and detach (ADR 0020 §4.2, §4.3, §4.9).
 
 - fn `central_state` — The central's state now: the newest base with every change set after it
 - fn `create_central` — Save as central (`create_central`): `doc` becomes `base/0.fro` of a new
+- fn `create_central_retaining` — [`create_central`] keeping `retain_compactions` archive generations
 - fn `create_local` — A new local copy of `central` at `local_path` (`create_local`): the
 - fn `local_changes` — This copy's unsynchronised changes: `diff_results(sync base, current)`
 - fn `detach` — Detach the local copy at `local_path` from its central; its elements and

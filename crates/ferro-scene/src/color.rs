@@ -44,7 +44,8 @@ pub fn element_color(doc: &Document, e: &Element) -> [f32; 4] {
     }
 }
 
-fn category_color(c: Category) -> [f32; 4] {
+/// The neutral colour of a category (sRGB + alpha).
+pub(crate) fn category_color(c: Category) -> [f32; 4] {
     match c {
         Category::Walls => [0.93, 0.90, 0.84, 1.0],
         Category::Floors => [0.82, 0.80, 0.76, 1.0],

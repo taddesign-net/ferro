@@ -55,6 +55,9 @@ stable names, so re-exports are identical. Validated with IfcOpenShell
 straight wall, away from its ends, stops at that wall's face on its own side.
 A collinear neighbour at the same point does not prevent it. The crossed wall
 is not cut.
+*Amendment (ADR 0001 amendment 2, 2026-12-06):* the wall ending in the T and
+the through wall may also be arc or NURBS walls; the stop is the exact
+intersection of the ending wall's faces with the through wall's face.
 
 ## Alternatives considered
 
