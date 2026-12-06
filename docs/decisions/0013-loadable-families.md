@@ -238,6 +238,11 @@ The definition's `host` (the Revit template) is one of:
 - **Wrong host.** Placing a `wall` family without a wall fails with
   `ferro.family.host_required`. A host whose category the family does not
   accept fails with `ferro.family.wrong_host`.
+  A family instance may host another on a face; hosts regenerate before
+  the instances they host. A host that would close a cycle (the instance
+  itself, or one it hosts) also fails with `ferro.family.wrong_host`; a
+  cycle read from a file regenerates once with that code as a warning
+  (M7-7.12.62).
 - **Mirror** (ADR 0017) of an instance toggles `flip_hand` and moves the
   point. It never mirrors the local body, as in Revit.
 
@@ -519,7 +524,9 @@ and an `IfcRelDefinesByType`:
   can go into any project or deliverable without attribution. The app stays
   MPL-2.0 (D-22). Third-party packs state their own licence in
   `pack.json`. No shipped family may derive from Revit or manufacturer
-  content (D-66).
+  content (D-66),
+  except content Ta.D owns, which ships only in the Ta.D pack
+  `library/tad/` (ADR 0040).
 - **Place and draw UX** is the plan in
   [`docs/families/README.md`](../families/README.md#place-and-draw-ux):
   - a Library dock panel (category → family → type thumbnails, search);

@@ -1,7 +1,8 @@
 # 0039. Revit family conversion (`.rfa` → `.ffa`)
 
-- **Status:** Proposed (coordinator for the director, 2026-12-05). The choices
-  marked *recommended* are the coordinator's; the open questions are at the end.
+- **Status:** Accepted (the director, 2026-12-06, in chat: "spec main + the
+  existing converter code"). Q1 is answered by ADR 0040; Q2 and Q3 take the
+  recommended answers (all three detail levels; flatten nested families).
 - **Date:** 2026-12-05
 - **Affects:** D-108 (this ADR); details D-66 (Revit library reuse) and D-43
   (`.rfa` only through the add-in); amends ADR 0013 §2 (definition settings),
@@ -180,3 +181,13 @@ pack, and families reads its report while curating.
 3. **Q3. Nested shared families.** Flatten (*recommended* now), or convert
    them as separate families and nest them later (needs nested families in
    Ferro, not yet specified)?
+
+## Answers (2026-12-06)
+
+- **Q1:** ADR 0040. The `.rfa` families Ta.D owns ship in the Ta.D pack
+  `library/tad/` (`LicenseRef-TaD-Library`, `redistributable: true`); all
+  other converted content stays in private packs.
+- **Q2:** all three detail levels.
+- **Q3:** flatten nested families.
+- The converter written before this ADR (`m7/interop-rfa-export`, M7-7.12.51)
+  is adapted to it under M7-7.12.33, not rewritten.
