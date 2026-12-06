@@ -1,0 +1,491 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "0f02ac20-eaca-8e5a-bd65-2d206ce86a3b",
+    "name": "Ladder Bookcase",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 450.0,
+        "max": 1000.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 350.0,
+        "min": 300.0,
+        "max": 500.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1800.0,
+        "min": 1500.0,
+        "max": 2200.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "7670dce6-b131-836c-8f2f-59b2819bf668",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "stile_left",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "Depth - 40mm",
+            0.0
+          ],
+          [
+            "Depth",
+            0.0
+          ],
+          [
+            "40mm",
+            "Height"
+          ],
+          [
+            0.0,
+            "Height"
+          ]
+        ],
+        "start": "-Width / 2",
+        "end": "-Width / 2 + 35mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "stile_right",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "Depth - 40mm",
+            0.0
+          ],
+          [
+            "Depth",
+            0.0
+          ],
+          [
+            "40mm",
+            "Height"
+          ],
+          [
+            0.0,
+            "Height"
+          ]
+        ],
+        "start": "Width / 2 - 35mm",
+        "end": "Width / 2",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "shelf_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 36mm",
+            "10mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "10mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 0 * (Height - 400mm) / 4) / Height - 1mm"
+          ],
+          [
+            "-Width / 2 + 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 0 * (Height - 400mm) / 4) / Height - 1mm"
+          ]
+        ],
+        "start": "150mm + 0 * (Height - 400mm) / 4",
+        "end": "150mm + 0 * (Height - 400mm) / 4 + 20mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "lip_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 36mm",
+            "(Depth - (Depth - 40mm) * (150mm + 0 * (Height - 400mm) / 4) / Height - 1mm) - 15mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "(Depth - (Depth - 40mm) * (150mm + 0 * (Height - 400mm) / 4) / Height - 1mm) - 15mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 0 * (Height - 400mm) / 4) / Height - 1mm"
+          ],
+          [
+            "-Width / 2 + 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 0 * (Height - 400mm) / 4) / Height - 1mm"
+          ]
+        ],
+        "start": "150mm + 0 * (Height - 400mm) / 4 + 20mm + 1mm",
+        "end": "150mm + 0 * (Height - 400mm) / 4 + 20mm + 31mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "shelf_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 36mm",
+            "10mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "10mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 1 * (Height - 400mm) / 4) / Height - 1mm"
+          ],
+          [
+            "-Width / 2 + 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 1 * (Height - 400mm) / 4) / Height - 1mm"
+          ]
+        ],
+        "start": "150mm + 1 * (Height - 400mm) / 4",
+        "end": "150mm + 1 * (Height - 400mm) / 4 + 20mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "lip_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 36mm",
+            "(Depth - (Depth - 40mm) * (150mm + 1 * (Height - 400mm) / 4) / Height - 1mm) - 15mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "(Depth - (Depth - 40mm) * (150mm + 1 * (Height - 400mm) / 4) / Height - 1mm) - 15mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 1 * (Height - 400mm) / 4) / Height - 1mm"
+          ],
+          [
+            "-Width / 2 + 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 1 * (Height - 400mm) / 4) / Height - 1mm"
+          ]
+        ],
+        "start": "150mm + 1 * (Height - 400mm) / 4 + 20mm + 1mm",
+        "end": "150mm + 1 * (Height - 400mm) / 4 + 20mm + 31mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "shelf_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 36mm",
+            "10mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "10mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 2 * (Height - 400mm) / 4) / Height - 1mm"
+          ],
+          [
+            "-Width / 2 + 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 2 * (Height - 400mm) / 4) / Height - 1mm"
+          ]
+        ],
+        "start": "150mm + 2 * (Height - 400mm) / 4",
+        "end": "150mm + 2 * (Height - 400mm) / 4 + 20mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "lip_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 36mm",
+            "(Depth - (Depth - 40mm) * (150mm + 2 * (Height - 400mm) / 4) / Height - 1mm) - 15mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "(Depth - (Depth - 40mm) * (150mm + 2 * (Height - 400mm) / 4) / Height - 1mm) - 15mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 2 * (Height - 400mm) / 4) / Height - 1mm"
+          ],
+          [
+            "-Width / 2 + 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 2 * (Height - 400mm) / 4) / Height - 1mm"
+          ]
+        ],
+        "start": "150mm + 2 * (Height - 400mm) / 4 + 20mm + 1mm",
+        "end": "150mm + 2 * (Height - 400mm) / 4 + 20mm + 31mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "shelf_4",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 36mm",
+            "10mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "10mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 3 * (Height - 400mm) / 4) / Height - 1mm"
+          ],
+          [
+            "-Width / 2 + 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 3 * (Height - 400mm) / 4) / Height - 1mm"
+          ]
+        ],
+        "start": "150mm + 3 * (Height - 400mm) / 4",
+        "end": "150mm + 3 * (Height - 400mm) / 4 + 20mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "lip_4",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 36mm",
+            "(Depth - (Depth - 40mm) * (150mm + 3 * (Height - 400mm) / 4) / Height - 1mm) - 15mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "(Depth - (Depth - 40mm) * (150mm + 3 * (Height - 400mm) / 4) / Height - 1mm) - 15mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 3 * (Height - 400mm) / 4) / Height - 1mm"
+          ],
+          [
+            "-Width / 2 + 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 3 * (Height - 400mm) / 4) / Height - 1mm"
+          ]
+        ],
+        "start": "150mm + 3 * (Height - 400mm) / 4 + 20mm + 1mm",
+        "end": "150mm + 3 * (Height - 400mm) / 4 + 20mm + 31mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "shelf_5",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 36mm",
+            "10mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "10mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 4 * (Height - 400mm) / 4) / Height - 1mm"
+          ],
+          [
+            "-Width / 2 + 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 4 * (Height - 400mm) / 4) / Height - 1mm"
+          ]
+        ],
+        "start": "150mm + 4 * (Height - 400mm) / 4",
+        "end": "150mm + 4 * (Height - 400mm) / 4 + 20mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "lip_5",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 36mm",
+            "(Depth - (Depth - 40mm) * (150mm + 4 * (Height - 400mm) / 4) / Height - 1mm) - 15mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "(Depth - (Depth - 40mm) * (150mm + 4 * (Height - 400mm) / 4) / Height - 1mm) - 15mm"
+          ],
+          [
+            "Width / 2 - 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 4 * (Height - 400mm) / 4) / Height - 1mm"
+          ],
+          [
+            "-Width / 2 + 36mm",
+            "Depth - (Depth - 40mm) * (150mm + 4 * (Height - 400mm) / 4) / Height - 1mm"
+          ]
+        ],
+        "start": "150mm + 4 * (Height - 400mm) / 4 + 20mm + 1mm",
+        "end": "150mm + 4 * (Height - 400mm) / 4 + 20mm + 31mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "600 × 350 × 1800",
+      "values": {
+        "Depth": 350.0,
+        "Height": 1800.0,
+        "Width": 600.0
+      }
+    },
+    {
+      "name": "800 × 400 × 1800",
+      "values": {
+        "Depth": 400.0,
+        "Height": 1800.0,
+        "Width": 800.0
+      }
+    },
+    {
+      "name": "600 × 350 × 2000",
+      "values": {
+        "Depth": 350.0,
+        "Height": 2000.0,
+        "Width": 600.0
+      }
+    },
+    {
+      "name": "800 × 450 × 2000",
+      "values": {
+        "Depth": 450.0,
+        "Height": 2000.0,
+        "Width": 800.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAD/0lEQVR42u2dS7qjIBBG784yYxHOHfVntsCIJbiErMNR1kUrBnnIo+i+/eAv8Lujmww4QarqWOrX1xhjjDHGGGOM8feGeIhNbHynL4U2h2QLYNmnPzEGsK07gCdjAHrZf3/OK0Cvx++vxYM5AL4hkDkAEwNYA+AeA+QIgtwBrI15oKkc9P73AAJgDuKUhIaqHTwAxGkd35hQABxBcPlM/QcRAlTecMYAcSGgQAAE8NRmWyNBONcMHgDpiZEihOsbIAB0mAbVIYAlTqlSuAwBTJ/kNrQ8BKjMsVwKZyAg6ZNLh+r8J+4QIINg+VMhhBUzCNY+6afLEwyAph39hEBZM13FgDYhDhoE6Ts6kyzgO9fMf70F/hoAvBigPxscwQhhugBTCqv9qEE4MC2YMkTptznKEOBK4SVIcesQAEvh2AaWIaC6gOgIIIQyBOsiitvRw0w/DwFQiLsNjQIBNguIa77MxsijFM5DmDWWEM+WNZ+LnwGEWb92EHbNYOwBlR39vicIBwABAaUUjiFAAqB5IHeAnAJtvWEWwsJJiH+HPeghCG5/Zs10mwW0JU5AWcB5y0Q5IsAK8TPxUXuyQ5IhEgjAEdD8ZPdVgAAoxG1kfwdHDgKcEF8SHsgddyME3BtGgwAIYGqAACnETXPclqv+Iwi2oxhJiD+9IFiDMGvQIJhXICpaBdeakSAA4vO5DMG6gBnDBmSb47IQ7DeUOR06R1Du9k1DsABeCGugXtakIARXkWTXUoRW1vgQPBsEocPIZY2DILBK4ZZLnGcWOHrD0HvDzO8sy2tmQu0QP8/0uSRDsDrEfblpdVhdhuCVwls4+bwRghPipfo/BQFOiLvk5rjo/a5CABTifpJLgKBhfTANAmhv2P1eoNyOcAlxhBvmfbkZZvp5CM4FADw1wPngVLmThmAB1HuJOy2FyxDUVQo7QdpxUZxtjsvKMHUJcT8u9AugENLSEKwPVm7yPZ8EVwyQLTJM+HGj722QktXHEBYHoP9ASG6Oi2UYShbQ0u1rIbDoDcsZIdTmOHn/pedkfAd71txdbtrJv/woLylrptMt0Jeb4eSjEliWE6fes4BHevJ3CHBC/EpmTGb3Lhw27wMT4sK7A+RdPV4aUIjTPFBcCoOkQW0yzF8BM5YMoUJwt0mV22i7CoLHjn5/OlAagiuF673EnQRB1+1LgRADSCdLHVeCNQh2zahbcAQBkIOgIiGuwsn3eRKUun33/22pJwk4Hwygw866TmTrursbnsMg2H0MIDwO+Q5hcTZwY/L+gRjCxGnyMQTWTx0/IKzjsetivHxlvHxlvHyFK4DmG+zhAEAJ8d8AwPsddIxfwmdaKje2IXCMMcYYY4wx/s34CSoNwRpD87shAAAAAElFTkSuQmCC"
+}

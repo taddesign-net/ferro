@@ -608,7 +608,10 @@ impl Command for SetWallHeight {
     }
 }
 
-/// Change the type of a wall or floor (Revit: `ChangeTypeId`).
+/// Change the type of an element (Revit: `ChangeTypeId`): a wall, floor,
+/// roof, ceiling, beam, column or foundation type, or a family type for a
+/// family instance (same family, or another family of its category that
+/// fits its host; see `family_commands::set_instance_type`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetElementType {
     pub element: ElementId,
@@ -620,6 +623,10 @@ impl Command for SetElementType {
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
         let t = tx.element(self.element_type)?;
         let e = tx.element(self.element)?;
+        if e.as_family_instance().is_some() {
+            super::family_commands::set_instance_type(tx, self.element, self.element_type)?;
+            return Ok(json!({ "element": self.element }));
+        }
         // Parametric walls / floors, or directly edited ones of that category.
         let ok = matches!(
             (&e.body, &t.body),

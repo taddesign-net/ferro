@@ -1,0 +1,209 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "ff07a9a0-1b87-847e-8dff-854dae5cec42",
+    "name": "Cylinder Vase",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Diameter",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 120.0,
+        "min": 60.0,
+        "max": 300.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 300.0,
+        "min": 100.0,
+        "max": 800.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Glass material",
+        "key": "family.glass_material",
+        "uid": "c60098c0-504b-802b-90b2-de252e88745e",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "-(Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              0.0
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              0.0
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Glass material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "vase",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "0.5 * Diameter",
+            0.0
+          ],
+          [
+            "0.5 * Diameter",
+            "Height"
+          ],
+          [
+            "1mm",
+            "Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Glass material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "vase_hollow",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "0.5 * Diameter",
+            0.0
+          ],
+          [
+            "0.5 * Diameter",
+            "Height"
+          ],
+          [
+            "0.5 * Diameter - (min(4mm, 0.04 * Diameter))",
+            "Height"
+          ],
+          [
+            "0.5 * Diameter - (min(4mm, 0.04 * Diameter))",
+            "0.06 * Height"
+          ],
+          [
+            "1mm",
+            "0.06 * Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Glass material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "Ø100 × 200",
+      "values": {
+        "Diameter": 100.0,
+        "Height": 200.0
+      }
+    },
+    {
+      "name": "Ø120 × 300",
+      "values": {
+        "Diameter": 120.0,
+        "Height": 300.0
+      }
+    },
+    {
+      "name": "Ø150 × 400",
+      "values": {
+        "Diameter": 150.0,
+        "Height": 400.0
+      }
+    },
+    {
+      "name": "Ø200 × 500",
+      "values": {
+        "Diameter": 200.0,
+        "Height": 500.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACzUlEQVR42u3dO27bQBCAYd9MHQ9BpEnBFAREGOkDwQQkGC5UCbKRJlV8ACOdEbAyUqZUk8qVbjHZB0ktJetFa4Nd5p/pDHih+XZIkVtorq4IgiAIgvhXkYySSZtVIior5y+jYZctJ+aQKEzpnfJS+dzmrTzIlzY/7ULEzdA2uSm7ULk0+c3JH07+MjlT6VCoCyTWnZesLqIpfHkSgM7fspJ5/d9mldg6Qe98Zva93Cr+dACdT5I3BFVUe//2zp8PsJI/sthcDqNIyv++d+/7ALzKs4zFrhoBgW7YTJW/PJDnAugszLqJBH/tHy+/H8C6IagC3/8XtUulF4BK7OpBf+9nMlUfcekFYK1WnuoemAQMMFUfsfAGcC96fQAmgV8CqTeAIvxLwN6m/N0DXswrUtAA3r8GwwaopHkOvPyDkF25DBvAfltPD7wH9ANY1KvqJ4zAAdZmr7KDbwPnAdg3gaztq+AB1jsf+T0A+Q5nBAC6acfOEVjZC8CeBTRrbP47EgD9Eps753uFc1c4BjCTu84ZYhcwGoBX08LzDoM9G9THodsA+lB0tnUsmr55K40MwB5s3anikjNS98u+W2iEACt1TdvmflQQN2qvP+6U/EF1xfWBsgcCoPNn57p37wdfjxYPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+AG49w5QSNAjNwrvAGnYP7CfVIVXgDT8URuJVN4AyvAHLNgRG89eAMqYpoyMDcLlAErd/DEN29FjdhYXAyjiGrOz6YNc5u8GKGLb++5zge6EXJ56AdRtH+uoLacTzLA1PUHs8SSA0vyo7iCGrW0x1FPnbpz5cg9y68yeux7iuL09FP/bwEWCIAiCCDH+ApjE/qlVShF9AAAAAElFTkSuQmCC"
+}

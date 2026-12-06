@@ -1,0 +1,714 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "98583521-3171-805e-910d-fb56b2d741b0",
+    "name": "Outdoor Lounge Chair",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 740.0,
+        "min": 650.0,
+        "max": 820.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 900.0,
+        "min": 800.0,
+        "max": 1000.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 950.0,
+        "min": 850.0,
+        "max": 1050.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "e52aa038-a081-8dd8-95f4-937d61dd112b",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "seat",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "300mm",
+            "300mm + (300mm - 300mm) * 70mm / (Depth - 360mm)"
+          ],
+          [
+            "Depth - 60mm",
+            "300mm + (Depth - 60mm - 300mm) * 70mm / (Depth - 360mm)"
+          ],
+          [
+            "Depth - 60mm",
+            "300mm + (Depth - 60mm - 300mm) * 70mm / (Depth - 360mm) + 30mm"
+          ],
+          [
+            "300mm",
+            "300mm + (300mm - 300mm) * 70mm / (Depth - 360mm) + 30mm"
+          ]
+        ],
+        "start": "-Width / 2 + 51mm",
+        "end": "Width / 2 - 51mm",
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "back",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "250mm",
+            "300mm"
+          ],
+          [
+            "280mm",
+            "300mm"
+          ],
+          [
+            "30mm",
+            "Height"
+          ],
+          [
+            0.0,
+            "Height"
+          ]
+        ],
+        "start": "-Width / 2 + 51mm",
+        "end": "Width / 2 - 51mm",
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "seat_slat_1",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "300mm",
+            "300mm + (300mm - 300mm) * 70mm / (Depth - 360mm)"
+          ],
+          [
+            "300mm + 1 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm",
+            "300mm + (300mm + 1 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm - 300mm) * 70mm / (Depth - 360mm)"
+          ],
+          [
+            "300mm + 1 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm",
+            "300mm + (300mm + 1 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm - 300mm) * 70mm / (Depth - 360mm) + 30mm"
+          ],
+          [
+            "300mm",
+            "300mm + (300mm - 300mm) * 70mm / (Depth - 360mm) + 30mm"
+          ]
+        ],
+        "start": "-Width / 2 + 51mm",
+        "end": "Width / 2 - 51mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "back_slat_1",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "250mm",
+            "300mm"
+          ],
+          [
+            "280mm",
+            "300mm"
+          ],
+          [
+            "30mm",
+            "Height"
+          ],
+          [
+            0.0,
+            "Height"
+          ]
+        ],
+        "start": "-Width / 2 + 51mm",
+        "end": "-Width / 2 + 51mm + 1 * (Width / 2 - 51mm - (-Width / 2 + 51mm) + 15mm) / 5 - 15mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "seat_slat_2",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "300mm + 1 * (Depth - 60mm - 300mm + 12mm) / 5",
+            "300mm + (300mm + 1 * (Depth - 60mm - 300mm + 12mm) / 5 - 300mm) * 70mm / (Depth - 360mm)"
+          ],
+          [
+            "300mm + 2 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm",
+            "300mm + (300mm + 2 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm - 300mm) * 70mm / (Depth - 360mm)"
+          ],
+          [
+            "300mm + 2 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm",
+            "300mm + (300mm + 2 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm - 300mm) * 70mm / (Depth - 360mm) + 30mm"
+          ],
+          [
+            "300mm + 1 * (Depth - 60mm - 300mm + 12mm) / 5",
+            "300mm + (300mm + 1 * (Depth - 60mm - 300mm + 12mm) / 5 - 300mm) * 70mm / (Depth - 360mm) + 30mm"
+          ]
+        ],
+        "start": "-Width / 2 + 51mm",
+        "end": "Width / 2 - 51mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "back_slat_2",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "250mm",
+            "300mm"
+          ],
+          [
+            "280mm",
+            "300mm"
+          ],
+          [
+            "30mm",
+            "Height"
+          ],
+          [
+            0.0,
+            "Height"
+          ]
+        ],
+        "start": "-Width / 2 + 51mm + 1 * (Width / 2 - 51mm - (-Width / 2 + 51mm) + 15mm) / 5",
+        "end": "-Width / 2 + 51mm + 2 * (Width / 2 - 51mm - (-Width / 2 + 51mm) + 15mm) / 5 - 15mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "seat_slat_3",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "300mm + 2 * (Depth - 60mm - 300mm + 12mm) / 5",
+            "300mm + (300mm + 2 * (Depth - 60mm - 300mm + 12mm) / 5 - 300mm) * 70mm / (Depth - 360mm)"
+          ],
+          [
+            "300mm + 3 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm",
+            "300mm + (300mm + 3 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm - 300mm) * 70mm / (Depth - 360mm)"
+          ],
+          [
+            "300mm + 3 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm",
+            "300mm + (300mm + 3 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm - 300mm) * 70mm / (Depth - 360mm) + 30mm"
+          ],
+          [
+            "300mm + 2 * (Depth - 60mm - 300mm + 12mm) / 5",
+            "300mm + (300mm + 2 * (Depth - 60mm - 300mm + 12mm) / 5 - 300mm) * 70mm / (Depth - 360mm) + 30mm"
+          ]
+        ],
+        "start": "-Width / 2 + 51mm",
+        "end": "Width / 2 - 51mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "back_slat_3",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "250mm",
+            "300mm"
+          ],
+          [
+            "280mm",
+            "300mm"
+          ],
+          [
+            "30mm",
+            "Height"
+          ],
+          [
+            0.0,
+            "Height"
+          ]
+        ],
+        "start": "-Width / 2 + 51mm + 2 * (Width / 2 - 51mm - (-Width / 2 + 51mm) + 15mm) / 5",
+        "end": "-Width / 2 + 51mm + 3 * (Width / 2 - 51mm - (-Width / 2 + 51mm) + 15mm) / 5 - 15mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "seat_slat_4",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "300mm + 3 * (Depth - 60mm - 300mm + 12mm) / 5",
+            "300mm + (300mm + 3 * (Depth - 60mm - 300mm + 12mm) / 5 - 300mm) * 70mm / (Depth - 360mm)"
+          ],
+          [
+            "300mm + 4 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm",
+            "300mm + (300mm + 4 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm - 300mm) * 70mm / (Depth - 360mm)"
+          ],
+          [
+            "300mm + 4 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm",
+            "300mm + (300mm + 4 * (Depth - 60mm - 300mm + 12mm) / 5 - 12mm - 300mm) * 70mm / (Depth - 360mm) + 30mm"
+          ],
+          [
+            "300mm + 3 * (Depth - 60mm - 300mm + 12mm) / 5",
+            "300mm + (300mm + 3 * (Depth - 60mm - 300mm + 12mm) / 5 - 300mm) * 70mm / (Depth - 360mm) + 30mm"
+          ]
+        ],
+        "start": "-Width / 2 + 51mm",
+        "end": "Width / 2 - 51mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "back_slat_4",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "250mm",
+            "300mm"
+          ],
+          [
+            "280mm",
+            "300mm"
+          ],
+          [
+            "30mm",
+            "Height"
+          ],
+          [
+            0.0,
+            "Height"
+          ]
+        ],
+        "start": "-Width / 2 + 51mm + 3 * (Width / 2 - 51mm - (-Width / 2 + 51mm) + 15mm) / 5",
+        "end": "-Width / 2 + 51mm + 4 * (Width / 2 - 51mm - (-Width / 2 + 51mm) + 15mm) / 5 - 15mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "seat_slat_5",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "300mm + 4 * (Depth - 60mm - 300mm + 12mm) / 5",
+            "300mm + (300mm + 4 * (Depth - 60mm - 300mm + 12mm) / 5 - 300mm) * 70mm / (Depth - 360mm)"
+          ],
+          [
+            "Depth - 60mm",
+            "300mm + (Depth - 60mm - 300mm) * 70mm / (Depth - 360mm)"
+          ],
+          [
+            "Depth - 60mm",
+            "300mm + (Depth - 60mm - 300mm) * 70mm / (Depth - 360mm) + 30mm"
+          ],
+          [
+            "300mm + 4 * (Depth - 60mm - 300mm + 12mm) / 5",
+            "300mm + (300mm + 4 * (Depth - 60mm - 300mm + 12mm) / 5 - 300mm) * 70mm / (Depth - 360mm) + 30mm"
+          ]
+        ],
+        "start": "-Width / 2 + 51mm",
+        "end": "Width / 2 - 51mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "back_slat_5",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "250mm",
+            "300mm"
+          ],
+          [
+            "280mm",
+            "300mm"
+          ],
+          [
+            "30mm",
+            "Height"
+          ],
+          [
+            0.0,
+            "Height"
+          ]
+        ],
+        "start": "-Width / 2 + 51mm + 4 * (Width / 2 - 51mm - (-Width / 2 + 51mm) + 15mm) / 5",
+        "end": "Width / 2 - 51mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_back_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm",
+            "200mm"
+          ],
+          [
+            "-Width / 2 + 50mm",
+            "200mm"
+          ],
+          [
+            "-Width / 2 + 50mm",
+            "250mm"
+          ],
+          [
+            "-Width / 2 + 10mm",
+            "250mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "580mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_front_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 10mm",
+            "Depth - 150mm"
+          ],
+          [
+            "-Width / 2 + 50mm",
+            "Depth - 150mm"
+          ],
+          [
+            "-Width / 2 + 50mm",
+            "Depth - 100mm"
+          ],
+          [
+            "-Width / 2 + 10mm",
+            "Depth - 100mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "580mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "arm_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "200mm"
+          ],
+          [
+            "-Width / 2 + 90mm",
+            "200mm"
+          ],
+          [
+            "-Width / 2 + 90mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": "580mm",
+        "end": "580mm + 25mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_back_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 50mm",
+            "200mm"
+          ],
+          [
+            "Width / 2 - 10mm",
+            "200mm"
+          ],
+          [
+            "Width / 2 - 10mm",
+            "250mm"
+          ],
+          [
+            "Width / 2 - 50mm",
+            "250mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "580mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_front_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 50mm",
+            "Depth - 150mm"
+          ],
+          [
+            "Width / 2 - 10mm",
+            "Depth - 150mm"
+          ],
+          [
+            "Width / 2 - 10mm",
+            "Depth - 100mm"
+          ],
+          [
+            "Width / 2 - 50mm",
+            "Depth - 100mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "580mm - 1mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "arm_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 90mm",
+            "200mm"
+          ],
+          [
+            "Width / 2",
+            "200mm"
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 90mm",
+            "Depth"
+          ]
+        ],
+        "start": "580mm",
+        "end": "580mm + 25mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "stretcher_back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 51mm",
+            "205mm"
+          ],
+          [
+            "Width / 2 - 51mm",
+            "205mm"
+          ],
+          [
+            "Width / 2 - 51mm",
+            "245mm"
+          ],
+          [
+            "-Width / 2 + 51mm",
+            "245mm"
+          ]
+        ],
+        "start": "150mm",
+        "end": "190mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "stretcher_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 51mm",
+            "Depth - 145mm"
+          ],
+          [
+            "Width / 2 - 51mm",
+            "Depth - 145mm"
+          ],
+          [
+            "Width / 2 - 51mm",
+            "Depth - 105mm"
+          ],
+          [
+            "-Width / 2 + 51mm",
+            "Depth - 105mm"
+          ]
+        ],
+        "start": "150mm",
+        "end": "190mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "700 × 850 × 900",
+      "values": {
+        "Depth": 850.0,
+        "Height": 900.0,
+        "Width": 700.0
+      }
+    },
+    {
+      "name": "740 × 900 × 950",
+      "values": {
+        "Depth": 900.0,
+        "Height": 950.0,
+        "Width": 740.0
+      }
+    },
+    {
+      "name": "800 × 950 × 1000",
+      "values": {
+        "Depth": 950.0,
+        "Height": 1000.0,
+        "Width": 800.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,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"
+}

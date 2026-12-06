@@ -1,0 +1,380 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "989e4349-4103-8996-9bc7-80553cffb922",
+    "name": "Soap Dispenser",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Diameter",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 80.0,
+        "min": 50.0,
+        "max": 120.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0,
+        "min": 120.0,
+        "max": 300.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Handle material",
+        "key": "family.handle_material",
+        "uid": "60aa19bb-a3de-8b53-ba10-7d5c653af040",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "bottle",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "0.7 * Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "pump",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (0.15 * Diameter)"
+            ],
+            "through": [
+              "0.70710678 * (0.15 * Diameter)",
+              "Diameter / 2 - (0.70710678 * (0.15 * Diameter))"
+            ]
+          },
+          {
+            "at": [
+              "0.15 * Diameter",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (0.15 * Diameter)",
+              "Diameter / 2 + (0.70710678 * (0.15 * Diameter))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (0.15 * Diameter)"
+            ],
+            "through": [
+              "-(0.70710678 * (0.15 * Diameter))",
+              "Diameter / 2 + (0.70710678 * (0.15 * Diameter))"
+            ]
+          },
+          {
+            "at": [
+              "-(0.15 * Diameter)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (0.15 * Diameter))",
+              "Diameter / 2 - (0.70710678 * (0.15 * Diameter))"
+            ]
+          }
+        ],
+        "start": "0.7 * Height + 1mm",
+        "end": "Height",
+        "material": "Handle material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "collar",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (0.2 * Diameter)"
+            ],
+            "through": [
+              "0.70710678 * (0.2 * Diameter)",
+              "Diameter / 2 - (0.70710678 * (0.2 * Diameter))"
+            ]
+          },
+          {
+            "at": [
+              "0.2 * Diameter",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (0.2 * Diameter)",
+              "Diameter / 2 + (0.70710678 * (0.2 * Diameter))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (0.2 * Diameter)"
+            ],
+            "through": [
+              "-(0.70710678 * (0.2 * Diameter))",
+              "Diameter / 2 + (0.70710678 * (0.2 * Diameter))"
+            ]
+          },
+          {
+            "at": [
+              "-(0.2 * Diameter)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (0.2 * Diameter))",
+              "Diameter / 2 - (0.70710678 * (0.2 * Diameter))"
+            ]
+          }
+        ],
+        "start": "0.7 * Height + 1mm",
+        "end": "0.7 * Height + 0.06 * Height",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "stem",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (0.06 * Diameter)"
+            ],
+            "through": [
+              "0.70710678 * (0.06 * Diameter)",
+              "Diameter / 2 - (0.70710678 * (0.06 * Diameter))"
+            ]
+          },
+          {
+            "at": [
+              "0.06 * Diameter",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (0.06 * Diameter)",
+              "Diameter / 2 + (0.70710678 * (0.06 * Diameter))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (0.06 * Diameter)"
+            ],
+            "through": [
+              "-(0.70710678 * (0.06 * Diameter))",
+              "Diameter / 2 + (0.70710678 * (0.06 * Diameter))"
+            ]
+          },
+          {
+            "at": [
+              "-(0.06 * Diameter)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (0.06 * Diameter))",
+              "Diameter / 2 - (0.70710678 * (0.06 * Diameter))"
+            ]
+          }
+        ],
+        "start": "0.7 * Height + 0.06 * Height + 1mm",
+        "end": "0.85 * Height - 1mm",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "head",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-0.1 * Diameter",
+            "Diameter / 2 - 0.2 * Diameter"
+          ],
+          [
+            "0.1 * Diameter",
+            "Diameter / 2 - 0.2 * Diameter"
+          ],
+          [
+            "0.1 * Diameter",
+            "Diameter"
+          ],
+          [
+            "-0.1 * Diameter",
+            "Diameter"
+          ]
+        ],
+        "start": "0.85 * Height",
+        "end": "Height",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "Ø70 × 180",
+      "values": {
+        "Diameter": 70.0,
+        "Height": 180.0
+      }
+    },
+    {
+      "name": "Ø80 × 200",
+      "values": {
+        "Diameter": 80.0,
+        "Height": 200.0
+      }
+    },
+    {
+      "name": "Ø90 × 220",
+      "values": {
+        "Diameter": 90.0,
+        "Height": 220.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADdUlEQVR42u3dv2vbQBQHcP9n3u6P0FaolrQcFDIWBA6GFgolFGwoXRrQ2iEdQjtUWdwtS6cMzZAl9L94Pd0vyZZ0lnHS8p6+700J8fD96CSd7+Aym6FQKBQKhfp/peaqMj2fbnjKaUmKJocQwpe0sW0RaCIILvwyhg+d1wTFRMJvOp27MVBMMnx9A2S0IC0XYCh8GcOvTAsFUEU9uPvC563wQgHGhxcIMDzs+8ILAzg8vDSAnoGfDi8O4JzaCC68ToQXB3BnOiC48Ku9LQ4gIIwJLxbgzgCsAAAAAIyKP10ALW1V6BAALXElYCyAv/LyvgSPAdB2YpyRzAWQPQB1+Gdmjuie/LbnkwHQdm74hb7Rp+YJELoSQqHoqgfArvrZxfAV/YoApV8UL+3qoJDFUbcSdNUCWJi7vdkJaAM0C6Pl1ndH5q9FR/DCICgfXrV2AroAdWzVWT1gOhLUPFxrv+Njf2rHU/SOPtIbe0u0f9u3hMJuHLj47VX/0scrd6O1Nsd2R8DWhgkvAlXlPUE2OzdBd7VQ9QJYgorVvZ8PRFybO97tBnd3htyakR74ZM7pWTB8ldf0QPf0Pj4Vls1Lz68Z6cToYASwSQLc0g39pM9U0Gs6pVdby6R68LNsAOqX31AI3QK4Ni/BS7qwL8KmswQAk5sgBZAbghRARrkMgDJBoMwzoA/ATZGTbwg+AMNjIEyMntNZfAZoP0tcJj6lOAGsTaQ8EcYxbHf6r3NDpDkB/BlBML7r+CtuAD/sPV0eHb6Mm6nMAB5Mf9iZ6R8evr2jyBDg3vT53sdb6lGpOW6ZbAP8Nm/9MPVdjhgNZfz6rLnuGXUBbu3U561pFSm6rWJwzXvTbAjgxk9/rs0M4MzMAFyf+tZ7N9AFAdR96fvCt6BtUwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACDpuNWnAphxKfUkAJzOESrWjw7A7Lxh5U8MeiyAjNP1twBzZU8MehyAjOuBei/p+9EAC57xPUKl6OQoABu+mvEt939GTujrwQD+yks4atsg2LOl6iM0xgDoeNC2qHOGA4M7RCscoVEDNEdoZOEckUL0/5zzp0jXXcWDlH3PUCgUCoVC/bv6C+3ceKGpIGXCAAAAAElFTkSuQmCC"
+}

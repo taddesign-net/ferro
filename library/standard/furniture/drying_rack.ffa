@@ -1,0 +1,534 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "7021248b-f14b-82d2-89bb-0d959afe92c0",
+    "name": "Drying Rack",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1400.0,
+        "min": 600.0,
+        "max": 2000.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 400.0,
+        "max": 800.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 950.0,
+        "min": 700.0,
+        "max": 1200.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "0f17d846-6446-8892-a1de-beeda4ba1d5b",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Frame material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "leg_1",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            "30mm",
+            0.0
+          ],
+          [
+            "Depth",
+            "Height - 21mm"
+          ],
+          [
+            "Depth - 30mm",
+            "Height - 21mm"
+          ]
+        ],
+        "start": "-Width / 2",
+        "end": "-Width / 2 + 20mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_2",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "Depth - 30mm",
+            0.0
+          ],
+          [
+            "Depth",
+            0.0
+          ],
+          [
+            "30mm",
+            "Height - 21mm"
+          ],
+          [
+            0.0,
+            "Height - 21mm"
+          ]
+        ],
+        "start": "-Width / 2 + 21mm",
+        "end": "-Width / 2 + 41mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_3",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "Depth - 30mm",
+            0.0
+          ],
+          [
+            "Depth",
+            0.0
+          ],
+          [
+            "30mm",
+            "Height - 21mm"
+          ],
+          [
+            0.0,
+            "Height - 21mm"
+          ]
+        ],
+        "start": "Width / 2 - 41mm",
+        "end": "Width / 2 - 21mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_4",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            "30mm",
+            0.0
+          ],
+          [
+            "Depth",
+            "Height - 21mm"
+          ],
+          [
+            "Depth - 30mm",
+            "Height - 21mm"
+          ]
+        ],
+        "start": "Width / 2 - 20mm",
+        "end": "Width / 2",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "rail_back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 42mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 42mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 42mm",
+            "20mm"
+          ],
+          [
+            "-Width / 2 + 42mm",
+            "20mm"
+          ]
+        ],
+        "start": "Height - 20mm",
+        "end": "Height",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "rail_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 42mm",
+            "Depth - 20mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "Depth - 20mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 42mm",
+            "Depth"
+          ]
+        ],
+        "start": "Height - 20mm",
+        "end": "Height",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "rod_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 42mm",
+            "30mm - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 4mm"
+          ],
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 4mm"
+          ]
+        ],
+        "start": "Height - 14mm",
+        "end": "Height - 6mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "rod_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 1 * (Depth - 60mm) / 7 - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 1 * (Depth - 60mm) / 7 - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 1 * (Depth - 60mm) / 7 + 4mm"
+          ],
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 1 * (Depth - 60mm) / 7 + 4mm"
+          ]
+        ],
+        "start": "Height - 14mm",
+        "end": "Height - 6mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "rod_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 2 * (Depth - 60mm) / 7 - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 2 * (Depth - 60mm) / 7 - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 2 * (Depth - 60mm) / 7 + 4mm"
+          ],
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 2 * (Depth - 60mm) / 7 + 4mm"
+          ]
+        ],
+        "start": "Height - 14mm",
+        "end": "Height - 6mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "rod_4",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 3 * (Depth - 60mm) / 7 - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 3 * (Depth - 60mm) / 7 - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 3 * (Depth - 60mm) / 7 + 4mm"
+          ],
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 3 * (Depth - 60mm) / 7 + 4mm"
+          ]
+        ],
+        "start": "Height - 14mm",
+        "end": "Height - 6mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "rod_5",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 4 * (Depth - 60mm) / 7 - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 4 * (Depth - 60mm) / 7 - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 4 * (Depth - 60mm) / 7 + 4mm"
+          ],
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 4 * (Depth - 60mm) / 7 + 4mm"
+          ]
+        ],
+        "start": "Height - 14mm",
+        "end": "Height - 6mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "rod_6",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 5 * (Depth - 60mm) / 7 - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 5 * (Depth - 60mm) / 7 - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 5 * (Depth - 60mm) / 7 + 4mm"
+          ],
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 5 * (Depth - 60mm) / 7 + 4mm"
+          ]
+        ],
+        "start": "Height - 14mm",
+        "end": "Height - 6mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "rod_7",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 6 * (Depth - 60mm) / 7 - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 6 * (Depth - 60mm) / 7 - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 6 * (Depth - 60mm) / 7 + 4mm"
+          ],
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 6 * (Depth - 60mm) / 7 + 4mm"
+          ]
+        ],
+        "start": "Height - 14mm",
+        "end": "Height - 6mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "rod_8",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 7 * (Depth - 60mm) / 7 - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 7 * (Depth - 60mm) / 7 - 4mm"
+          ],
+          [
+            "Width / 2 - 42mm",
+            "30mm + 7 * (Depth - 60mm) / 7 + 4mm"
+          ],
+          [
+            "-Width / 2 + 42mm",
+            "30mm + 7 * (Depth - 60mm) / 7 + 4mm"
+          ]
+        ],
+        "start": "Height - 14mm",
+        "end": "Height - 6mm",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "1000 × 550 × 900",
+      "values": {
+        "Depth": 550.0,
+        "Height": 900.0,
+        "Width": 1000.0
+      }
+    },
+    {
+      "name": "1400 × 600 × 950",
+      "values": {
+        "Depth": 600.0,
+        "Height": 950.0,
+        "Width": 1400.0
+      }
+    },
+    {
+      "name": "1800 × 650 × 1000",
+      "values": {
+        "Depth": 650.0,
+        "Height": 1000.0,
+        "Width": 1800.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAE20lEQVR42u1cbW7rIBDMzfjnQ3CFSskRVuohqtyGo7lJ8AeYT2PYJQDWU6X21YbZnWF2cXq7jTHGGGOMMcYYZcfEJvG6WK/Lh2lerh5B2BbfHwivyLPXNVuuPkCQi328/vH5owG9gDCBwf15k8L2QViW/VnaBI99sdA8CMYSP1+5utiWQVgib12iRodWQVD03swEdtCElkBwL1HuAM2D4InzcQNsC4TIZJe50CId/IzXHGBLmvCZtGl0zCUel9IKCNuEwyBIB8C8MNUPwrIAUKZ72O60BTBjASyYK/EgAH0x65iusQGK6cwGGHPXw0+QN7mf12VZUGgDnE/E2bwr2O5KAML62AMIJTbAuLtigyA5/2uC4I7ifCnZ6wPhPRU+32VahkGAyA2QJRGEAoQ1B7hM6iAISw8ILAuCLwXh/VAuabBNIpAJszPZPZlQMR3eU7h/aKCCYoKg9YDio7p/p1ZNUGgg9Mw4gDCr3aCmQJBSuNPAcuyh94BYcyDYcsDv2C6KHFQmjJIGf47bZwUhx+4AiDTwkKGMFYoBQaBJodEciwdBXC2Y/NUEgiPQwXl8SqB9mj+zxwplUQmbdBYFwOYIVmhWB6im9I8BQvZkB71XpQYC0RHIJjg/ZIZMR0cxnREEMxD3MhrglsI9tS2AFQchFIgijuCuoTyJh4d3pUDwnU8h1Id/6qSCvCsBgi07H3jF0U6DowAWBoH5c5OXjr9pjM/wbl3aBRDAvUnHBSI3DcRZ3snfTc2EcPyRThF2R5CCewIdIAbWCYcA6m6QzrtTIEA4IIgEUHf/9T2wZCoFQIgPxwNLAK0FELukJ24QIDYY1wJx9bD0cuKZICSGgiFngMQ9j/auIHDZD4JTv7m8kIN+eCp5d8+WfIdzYXYmEzn6ueHKu9URsHzATqcYjVICuaYpL1uP4HrRHekuYSIRQLUH5GmVXak24kAt3ANyP/apHoN72qW52/DuQJAI4LJji+w0gDgabMdx2AJ4ONL0nhpcqTZCOYBcArlbD+6OcQYphGAJRCeAesQyS2EQVLQeUIzzLkKDgM1C7AHFGI8CUsh8Nou8BErfvPI4AlIBtDtvTEdA0ANaJ/T0PBbPERD0gGJ4F7N5pTmCu+U4jiT+oVIVxxGQlkAh3DEcAXEPyJ/eRR3BXFEJFNq8fsv0CIC+ByTiIlbCEUgaUPeA4FTE8juCmbwHlLurc9oY05RAz1OP3ZxaxmnuNKhYAEtn4UYD2h4QGQS7I8BugpI4b0cO5K02CghgyUDITPzFPgonaT14tuLcRfcXCKAWiOw2Kyg8JKWnuwcE+auNLxHANRD5q40AAaqIv/IinP/l/WYFUA1Eif5jYg8I04px7R1lBEdQnwNQ3lLHoEFdAmgcx0FxGlTjAIS9B5S//xjgHaUAcsenlQo6gq0GrMUBCm99yMpAALdbDfH3fCYF1xjXIoD6z5GLIwoCeN8UEQQ9AnoB7IQGvvcRUB0BnQOI/FCWaDIH4q14YUdQowPoggabA2Bx/7sxGpz9KESJE8mvEMBmHUFKM64hGqQ146QU8hZyIPUYXP3bp104gFZrwEqacVWXQC0vfy2BRdcEmHolwBBAGALYtwASfRRiOIBqBPA5BJB37ABO9YAaBuB265YCU7/7/xhjjDHGGGNgjX+Qgc8ZPa47PgAAAABJRU5ErkJggg=="
+}

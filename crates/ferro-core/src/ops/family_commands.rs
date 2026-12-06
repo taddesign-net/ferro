@@ -920,7 +920,8 @@ impl Command for PlaceFamilyInstance {
 
 /// Change a family instance: re-host it at its current place (`host`),
 /// flip it, or set instance values (`null` resets one). Moving stays
-/// `move_elements`; the type stays `set_element_type`.
+/// `move_elements`; the type stays `set_element_type`. A host that is the
+/// instance or an instance it hosts fails with `ferro.family.wrong_host`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetFamilyInstance {
     pub element: ElementId,
@@ -946,6 +947,18 @@ impl Command for SetFamilyInstance {
             .cloned()
             .ok_or_else(|| not_a_family(self.element, "family instance"))?;
         let params = params_of(&def, &self.values)?;
+        if let Some(h) = &self.host {
+            if family_instance::would_host_cycle(tx.doc(), self.element, h.element) {
+                return Err(err(
+                    codes::WRONG_HOST,
+                    format!(
+                        "{} cannot be hosted by itself or by an instance it hosts",
+                        e.label()
+                    ),
+                )
+                .on(h.element));
+            }
+        }
         let rehost = match &self.host {
             Some(h) => Some(resolve_host(tx, &def, Some(h), fi.point)?),
             None => None,
@@ -967,6 +980,140 @@ impl Command for SetFamilyInstance {
         apply_params(tx, self.element, params)?;
         Ok(json!({ "element": self.element }))
     }
+}
+
+/// Give family instance `id` family type `ty` (`set_element_type`, ADR 0013
+/// §7). A type of another family must have the instance's category
+/// (`ferro.model.wrong_type`) and accept its current host as placement
+/// would: the same host kind, or a kind `place_family_instance` accepts
+/// with that host and that keeps it hosted (`ferro.family.wrong_host`).
+/// Instance values move to the new family's instance parameter of the same
+/// uid, then key; the rest are dropped with `ferro.family.parameter_dropped`.
+/// Uid, point, rotation, flips and host are kept.
+pub(super) fn set_instance_type(
+    tx: &mut Transaction,
+    id: ElementId,
+    ty: ElementId,
+) -> Result<(), CommandError> {
+    let e = tx.element(id)?.clone();
+    let fi = e
+        .as_family_instance()
+        .cloned()
+        .ok_or_else(|| not_a_family(id, "family instance"))?;
+    let te = tx.element(ty)?.clone();
+    let wrong_type = |why: &str| {
+        err(
+            "ferro.model.wrong_type",
+            format!("{} cannot take type {}: {why}", e.label(), te.label()),
+        )
+        .on(id)
+    };
+    let new_family = te
+        .as_family_type()
+        .map(|t| t.family)
+        .ok_or_else(|| wrong_type("not a family type"))?;
+    let new_def = family_def(tx, new_family)?;
+    if new_def.category != e.category {
+        return Err(wrong_type(&format!(
+            "{} is a {} family, not {}",
+            new_def.name, new_def.category, e.category
+        )));
+    }
+    let old_def = family_type::definition_of(tx.doc(), &e).cloned();
+    let same_family = family_type::family_of(tx.doc(), &e) == Some(new_family);
+    let (mut host, mut host_id) = (fi.host.clone(), e.host_id);
+    let mut moved: Vec<(String, String)> = Vec::new();
+    let mut dropped: Vec<(String, String)> = Vec::new();
+    if let (false, Some(old)) = (same_family, old_def.as_ref()) {
+        if old.host != new_def.host {
+            let wrong_host = |why: String| {
+                err(
+                    codes::WRONG_HOST,
+                    format!(
+                        "{} is placed on {}, {} on {}: {why}",
+                        old.name,
+                        old.host.name(),
+                        new_def.name,
+                        new_def.host.name()
+                    ),
+                )
+                .on(id)
+            };
+            let arg = fi.host.as_ref().map(|h| HostArgument {
+                element: h.element,
+                face: h.face,
+            });
+            let (h, hid) = resolve_host(tx, &new_def, arg.as_ref(), fi.point)
+                .map_err(|c| wrong_host(c.message))?;
+            if fi.host.is_some() && h.is_none() {
+                return Err(wrong_host("it would lose its host".into()));
+            }
+            if fi.host.is_none() && fi.up.is_some() && new_def.host != FamilyHost::WorkPlane {
+                return Err(wrong_host("only a work-plane family keeps its tilt".into()));
+            }
+            (host, host_id) = (h, hid);
+        }
+        for p in &old.parameters {
+            if p.key == family::keys::OFFSET {
+                continue;
+            }
+            let Some(v) = e.params.get(&p.key) else {
+                continue;
+            };
+            let q = p
+                .uid
+                .and_then(|u| new_def.parameters.iter().find(|q| q.uid == Some(u)))
+                .or_else(|| new_def.parameter_by_key(&p.key))
+                .filter(|q| {
+                    q.scope == family::ParameterScope::Instance
+                        && q.formula.is_none()
+                        && q.data_type.accepts(v)
+                });
+            match q {
+                Some(q) if q.key != p.key => moved.push((p.key.clone(), q.key.clone())),
+                Some(_) => {}
+                None => dropped.push((p.key.clone(), p.name.clone())),
+            }
+        }
+    }
+    let (m, d) = (moved, dropped.clone());
+    tx.modify(id, |e| {
+        e.type_id = Some(ty);
+        e.host_id = host_id;
+        if let ElementBody::FamilyInstance(i) = &mut e.body {
+            i.host = host;
+        }
+        for (k, _) in &d {
+            e.params.remove(k);
+        }
+        let values: Vec<(String, Option<ParamValue>)> = m
+            .iter()
+            .map(|(from, to)| (to.clone(), e.params.remove(from)))
+            .collect();
+        for (to, v) in values {
+            if let Some(v) = v {
+                e.params.insert(to, v);
+            }
+        }
+        Ok(())
+    })?;
+    if !dropped.is_empty() {
+        tx.warn(Failure::warning(
+            codes::PARAMETER_DROPPED,
+            format!(
+                "{}: {} has no instance parameter for these values, dropped: {}",
+                e.label(),
+                new_def.name,
+                dropped
+                    .iter()
+                    .map(|(_, n)| n.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            vec![id],
+        ));
+    }
+    Ok(())
 }
 
 /// Move an instance with a rigid transform (`move_elements`,

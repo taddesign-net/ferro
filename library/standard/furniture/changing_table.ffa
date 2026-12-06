@@ -1,0 +1,389 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "15fdcc9c-fad3-8e05-8c8b-bb4d1055339d",
+    "name": "Changing Table",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 900.0,
+        "min": 700.0,
+        "max": 1200.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 450.0,
+        "max": 800.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 950.0,
+        "min": 900.0,
+        "max": 1050.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "side_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "-Width / 2 + 18mm",
+            0.0
+          ],
+          [
+            "-Width / 2 + 18mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height - 120mm - 1mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "side_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 18mm",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 18mm",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height - 120mm - 1mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "deck",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": "Height - 120mm",
+        "end": "Height - 101mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "guard_back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "18mm"
+          ],
+          [
+            "-Width / 2",
+            "18mm"
+          ]
+        ],
+        "start": "Height - 100mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "guard_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "19mm"
+          ],
+          [
+            "-Width / 2 + 18mm",
+            "19mm"
+          ],
+          [
+            "-Width / 2 + 18mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": "Height - 100mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "guard_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 18mm",
+            "19mm"
+          ],
+          [
+            "Width / 2",
+            "19mm"
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 18mm",
+            "Depth"
+          ]
+        ],
+        "start": "Height - 100mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "bottom",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": "60mm",
+        "end": "78mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "shelf",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": "Height / 2 - 69mm",
+        "end": "Height / 2 - 51mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "back_panel",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 18mm + 1mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "6mm"
+          ],
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "6mm"
+          ]
+        ],
+        "start": "79mm",
+        "end": "Height - 120mm - 2mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "800 × 500 × 950",
+      "values": {
+        "Depth": 500.0,
+        "Height": 950.0,
+        "Width": 800.0
+      }
+    },
+    {
+      "name": "900 × 600 × 950",
+      "values": {
+        "Depth": 600.0,
+        "Height": 950.0,
+        "Width": 900.0
+      }
+    },
+    {
+      "name": "1000 × 700 × 1000",
+      "values": {
+        "Depth": 700.0,
+        "Height": 1000.0,
+        "Width": 1000.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADyUlEQVR42u3dy42rMBQG4OksOxfBPiskt4CERAGzSQfUMMusbhmphZvwCAaM8ePYPse2kbKZjDL/NwQbH8A/P6WVVlpppZVWmv/GGjawJufwy9ZkHL7ODWENz4fH+/U1/K0IT3bLKPxjBnjlgXAMLwIkjiAPvwdIFOE8vAwgMQR1+DOARBCuw7dDNXaDv+kh6Ia/D/3Qje9LCMEk/L95SwbBJnwyCEv46h3SNPwW4Y8eAkR4EaGmhAAZniSCTvhOO7rFMSH2eeTnT4AOTwpBDuAengzCEQAuPAmELQB8eD2E1/snX4RbJAB/4Y0RQvYOEwAfP9hneIs9oQkGECr8svXvUQUahGleN2R8ZAjT1DY+BLFvCDASxIWw6RhDAKyzO/ERxPBT5SEIgDjFxSIiLOHXs5OAACsCi4AwARxPzQIDiAjhvg5n4SMBPIIeE1ThIwKEQbgKHxnAL4JO+OXLGBHAD4J++Gp8jQxw7B16z+G58GkcB8Ae4W6FoBeeDdvqBBoANwS78OgA7BC67/uvwleSuhQ6ADOE3iD8dNg7doQIAfQROoPw/GQkgBTgs1XCt1aO0I1TG+rvfKUoxyIGWOYRmRLhDEB+wCMDsJ1E7b4XTdYHBBmAfniUAPzkPy1H2AOYhUcHwDUOeFsEEcA8PCoArtXv7xHuM4BdeDQA3Gjk1+0vpLYOjwKAW439O5Dw0QG49YnPHoFbjzUiAbSO4ZftrhgIoQUwvypItRcQA4AMTw4AOjwpAB/hyQD4Ck8GwFd4UgBd3gD+yqEkALhHBGK9ADwCwXEALALRkSAcQkf3XAAGgSQAJAJZACgE0gAQ146RB3DdE5IAcEFIBsAWISkAG4TkAPhc7tBFSApAnCfuBQT17bSJAMgmyXUQkgBQVQiuEMgDmJVEj+8lDWBXEt0/XIEkQOtcEl1+lyCA6yT5FoEYAFSFQKwLkwGArwqul0mgB/BXGJsQkANUHmtDRAoj/u4LIlMZ8lUcI1Ua87EnEOkG/RXHiAC0m+u+IRFIAIzhm89jK9iNPWER8AMcHo4Mi4Ae4IQFDIEoABwCYQAYBOIAK4JtcSwBALc9IREAe4SEAOwQEgMwR3AFaPEBmCG4AMwDdKwrF2wRemAA5OFlCOa3zhIPr4dgCkAs/O6kSoJgAkA2vApBF2AOT39Zhj2CDkArzEgk0USEq9vmyO/21wj1xbOqEl6haEKoFU8ry2B5Jvasz55Xl8faVKz5lT2xMJ/VyUQAnuPSbAsAz3Ndus3KdHmuTPg+U8h5WcbSSiuttNJKC9v+A/l2gTDZdkgYAAAAAElFTkSuQmCC"
+}

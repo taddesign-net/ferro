@@ -1,0 +1,339 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "2ae54099-5d72-8238-b25f-edac2b56ab5a",
+    "name": "Round Plant Pot with Saucer",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Diameter",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0,
+        "min": 100.0,
+        "max": 500.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 180.0,
+        "min": 90.0,
+        "max": 500.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Front material",
+        "key": "family.front_material",
+        "uid": "f45b732c-f7cb-82a5-adc6-4c134a80847f",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "-(Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              0.0
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "0.70710678 * (Diameter / 2)"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              0.0
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "-(0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "saucer",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "0.4 * Diameter",
+            0.0
+          ],
+          [
+            "0.4 * Diameter",
+            "0.08 * Height"
+          ],
+          [
+            "0.38 * Diameter",
+            "0.08 * Height"
+          ],
+          [
+            "0.38 * Diameter",
+            "0.025 * Height"
+          ],
+          [
+            "1mm",
+            "0.025 * Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "pot",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            "0.025 * Height + 1mm"
+          ],
+          [
+            "0.31 * Diameter",
+            "0.025 * Height + 1mm"
+          ],
+          [
+            "0.46 * Diameter",
+            "0.9 * Height"
+          ],
+          [
+            "Diameter / 2",
+            "0.9 * Height"
+          ],
+          [
+            "Diameter / 2",
+            "Height"
+          ],
+          [
+            "1mm",
+            "Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "pot_hollow",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            "0.025 * Height + 1mm"
+          ],
+          [
+            "0.31 * Diameter",
+            "0.025 * Height + 1mm"
+          ],
+          [
+            "0.46 * Diameter",
+            "0.9 * Height"
+          ],
+          [
+            "Diameter / 2",
+            "0.9 * Height"
+          ],
+          [
+            "Diameter / 2",
+            "Height"
+          ],
+          [
+            "Diameter / 2 - (min(6mm, 0.03 * Diameter))",
+            "Height"
+          ],
+          [
+            "Diameter / 2 - (min(6mm, 0.03 * Diameter))",
+            "0.9 * Height + (min(6mm, 0.03 * Diameter))"
+          ],
+          [
+            "0.46 * Diameter - (min(6mm, 0.03 * Diameter))",
+            "0.9 * Height + (min(6mm, 0.03 * Diameter))"
+          ],
+          [
+            "0.31 * Diameter - (min(6mm, 0.03 * Diameter))",
+            "0.025 * Height + (1mm + 0.05 * Height)"
+          ],
+          [
+            "1mm",
+            "0.025 * Height + (1mm + 0.05 * Height)"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "soil",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "-(0.42 * Diameter - (min(6mm, 0.03 * Diameter)) - 5mm)"
+            ],
+            "through": [
+              "0.70710678 * (0.42 * Diameter - (min(6mm, 0.03 * Diameter)) - 5mm)",
+              "-(0.70710678 * (0.42 * Diameter - (min(6mm, 0.03 * Diameter)) - 5mm))"
+            ]
+          },
+          {
+            "at": [
+              "0.42 * Diameter - (min(6mm, 0.03 * Diameter)) - 5mm",
+              0.0
+            ],
+            "through": [
+              "0.70710678 * (0.42 * Diameter - (min(6mm, 0.03 * Diameter)) - 5mm)",
+              "0.70710678 * (0.42 * Diameter - (min(6mm, 0.03 * Diameter)) - 5mm)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "0.42 * Diameter - (min(6mm, 0.03 * Diameter)) - 5mm"
+            ],
+            "through": [
+              "-(0.70710678 * (0.42 * Diameter - (min(6mm, 0.03 * Diameter)) - 5mm))",
+              "0.70710678 * (0.42 * Diameter - (min(6mm, 0.03 * Diameter)) - 5mm)"
+            ]
+          },
+          {
+            "at": [
+              "-(0.42 * Diameter - (min(6mm, 0.03 * Diameter)) - 5mm)",
+              0.0
+            ],
+            "through": [
+              "-(0.70710678 * (0.42 * Diameter - (min(6mm, 0.03 * Diameter)) - 5mm))",
+              "-(0.70710678 * (0.42 * Diameter - (min(6mm, 0.03 * Diameter)) - 5mm))"
+            ]
+          }
+        ],
+        "start": "0.8 * Height",
+        "end": "0.85 * Height",
+        "material": "Front material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "Ø120 × 110",
+      "values": {
+        "Diameter": 120.0,
+        "Height": 110.0
+      }
+    },
+    {
+      "name": "Ø150 × 140",
+      "values": {
+        "Diameter": 150.0,
+        "Height": 140.0
+      }
+    },
+    {
+      "name": "Ø200 × 180",
+      "values": {
+        "Diameter": 200.0,
+        "Height": 180.0
+      }
+    },
+    {
+      "name": "Ø250 × 230",
+      "values": {
+        "Diameter": 250.0,
+        "Height": 230.0
+      }
+    },
+    {
+      "name": "Ø300 × 280",
+      "values": {
+        "Diameter": 300.0,
+        "Height": 280.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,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"
+}

@@ -1,0 +1,704 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "50033c09-ac18-8f55-a633-4877884c10a1",
+    "name": "Coat Stand",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Diameter",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 450.0,
+        "min": 350.0,
+        "max": 600.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1800.0,
+        "min": 1650.0,
+        "max": 1950.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "0a5e2dce-84c5-822b-96d1-376d64de9b4a",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Handle material",
+        "key": "family.handle_material",
+        "uid": "cdc60ba4-72b7-86bc-abda-2c31e62a39e5",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "base",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - (Diameter / 2)"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "Diameter / 2",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * (Diameter / 2)",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + (Diameter / 2)"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 + (0.70710678 * (Diameter / 2))"
+            ]
+          },
+          {
+            "at": [
+              "-(Diameter / 2)",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * (Diameter / 2))",
+              "Diameter / 2 - (0.70710678 * (Diameter / 2))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "30mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "pole",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - 20mm"
+            ],
+            "through": [
+              "0.70710678 * 20mm",
+              "Diameter / 2 - (0.70710678 * 20mm)"
+            ]
+          },
+          {
+            "at": [
+              "20mm",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * 20mm",
+              "Diameter / 2 + (0.70710678 * 20mm)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + 20mm"
+            ],
+            "through": [
+              "-(0.70710678 * 20mm)",
+              "Diameter / 2 + (0.70710678 * 20mm)"
+            ]
+          },
+          {
+            "at": [
+              "-20mm",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * 20mm)",
+              "Diameter / 2 - (0.70710678 * 20mm)"
+            ]
+          }
+        ],
+        "start": "31mm",
+        "end": "Height - 31mm",
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "pole_lower",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - 20mm"
+            ],
+            "through": [
+              "0.70710678 * 20mm",
+              "Diameter / 2 - (0.70710678 * 20mm)"
+            ]
+          },
+          {
+            "at": [
+              "20mm",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * 20mm",
+              "Diameter / 2 + (0.70710678 * 20mm)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + 20mm"
+            ],
+            "through": [
+              "-(0.70710678 * 20mm)",
+              "Diameter / 2 + (0.70710678 * 20mm)"
+            ]
+          },
+          {
+            "at": [
+              "-20mm",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * 20mm)",
+              "Diameter / 2 - (0.70710678 * 20mm)"
+            ]
+          }
+        ],
+        "start": "31mm",
+        "end": "Height - 400mm - 1mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "hub",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - 35mm"
+            ],
+            "through": [
+              "0.70710678 * 35mm",
+              "Diameter / 2 - (0.70710678 * 35mm)"
+            ]
+          },
+          {
+            "at": [
+              "35mm",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * 35mm",
+              "Diameter / 2 + (0.70710678 * 35mm)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + 35mm"
+            ],
+            "through": [
+              "-(0.70710678 * 35mm)",
+              "Diameter / 2 + (0.70710678 * 35mm)"
+            ]
+          },
+          {
+            "at": [
+              "-35mm",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * 35mm)",
+              "Diameter / 2 - (0.70710678 * 35mm)"
+            ]
+          }
+        ],
+        "start": "Height - 400mm",
+        "end": "Height - 340mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "pole_upper",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - 20mm"
+            ],
+            "through": [
+              "0.70710678 * 20mm",
+              "Diameter / 2 - (0.70710678 * 20mm)"
+            ]
+          },
+          {
+            "at": [
+              "20mm",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * 20mm",
+              "Diameter / 2 + (0.70710678 * 20mm)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + 20mm"
+            ],
+            "through": [
+              "-(0.70710678 * 20mm)",
+              "Diameter / 2 + (0.70710678 * 20mm)"
+            ]
+          },
+          {
+            "at": [
+              "-20mm",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * 20mm)",
+              "Diameter / 2 - (0.70710678 * 20mm)"
+            ]
+          }
+        ],
+        "start": "Height - 340mm + 1mm",
+        "end": "Height - 31mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "knob",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 - 30mm"
+            ],
+            "through": [
+              "0.70710678 * 30mm",
+              "Diameter / 2 - (0.70710678 * 30mm)"
+            ]
+          },
+          {
+            "at": [
+              "30mm",
+              "Diameter / 2"
+            ],
+            "through": [
+              "0.70710678 * 30mm",
+              "Diameter / 2 + (0.70710678 * 30mm)"
+            ]
+          },
+          {
+            "at": [
+              0.0,
+              "Diameter / 2 + 30mm"
+            ],
+            "through": [
+              "-(0.70710678 * 30mm)",
+              "Diameter / 2 + (0.70710678 * 30mm)"
+            ]
+          },
+          {
+            "at": [
+              "-30mm",
+              "Diameter / 2"
+            ],
+            "through": [
+              "-(0.70710678 * 30mm)",
+              "Diameter / 2 - (0.70710678 * 30mm)"
+            ]
+          }
+        ],
+        "start": "Height - 30mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "hook_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "36mm",
+            "Diameter / 2 - 8mm"
+          ],
+          [
+            "150mm",
+            "Diameter / 2 - 8mm"
+          ],
+          [
+            "150mm",
+            "Diameter / 2 + 8mm"
+          ],
+          [
+            "36mm",
+            "Diameter / 2 + 8mm"
+          ]
+        ],
+        "start": "Height - 400mm + 10mm",
+        "end": "Height - 400mm + 30mm",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "hook_tip_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "131mm",
+            "Diameter / 2 - 8mm"
+          ],
+          [
+            "150mm",
+            "Diameter / 2 - 8mm"
+          ],
+          [
+            "150mm",
+            "Diameter / 2 + 8mm"
+          ],
+          [
+            "131mm",
+            "Diameter / 2 + 8mm"
+          ]
+        ],
+        "start": "Height - 400mm + 31mm",
+        "end": "Height - 400mm + 80mm",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "hook_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-150mm",
+            "Diameter / 2 - 8mm"
+          ],
+          [
+            "-36mm",
+            "Diameter / 2 - 8mm"
+          ],
+          [
+            "-36mm",
+            "Diameter / 2 + 8mm"
+          ],
+          [
+            "-150mm",
+            "Diameter / 2 + 8mm"
+          ]
+        ],
+        "start": "Height - 400mm + 10mm",
+        "end": "Height - 400mm + 30mm",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "hook_tip_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-150mm",
+            "Diameter / 2 - 8mm"
+          ],
+          [
+            "-131mm",
+            "Diameter / 2 - 8mm"
+          ],
+          [
+            "-131mm",
+            "Diameter / 2 + 8mm"
+          ],
+          [
+            "-150mm",
+            "Diameter / 2 + 8mm"
+          ]
+        ],
+        "start": "Height - 400mm + 31mm",
+        "end": "Height - 400mm + 80mm",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "hook_back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-8mm",
+            "Diameter / 2 + 36mm"
+          ],
+          [
+            "8mm",
+            "Diameter / 2 + 36mm"
+          ],
+          [
+            "8mm",
+            "Diameter / 2 + 150mm"
+          ],
+          [
+            "-8mm",
+            "Diameter / 2 + 150mm"
+          ]
+        ],
+        "start": "Height - 400mm + 10mm",
+        "end": "Height - 400mm + 30mm",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "hook_tip_back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-8mm",
+            "Diameter / 2 + 131mm"
+          ],
+          [
+            "8mm",
+            "Diameter / 2 + 131mm"
+          ],
+          [
+            "8mm",
+            "Diameter / 2 + 150mm"
+          ],
+          [
+            "-8mm",
+            "Diameter / 2 + 150mm"
+          ]
+        ],
+        "start": "Height - 400mm + 31mm",
+        "end": "Height - 400mm + 80mm",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "hook_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-8mm",
+            "Diameter / 2 - 150mm"
+          ],
+          [
+            "8mm",
+            "Diameter / 2 - 150mm"
+          ],
+          [
+            "8mm",
+            "Diameter / 2 - 36mm"
+          ],
+          [
+            "-8mm",
+            "Diameter / 2 - 36mm"
+          ]
+        ],
+        "start": "Height - 400mm + 10mm",
+        "end": "Height - 400mm + 30mm",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "hook_tip_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-8mm",
+            "Diameter / 2 - 150mm"
+          ],
+          [
+            "8mm",
+            "Diameter / 2 - 150mm"
+          ],
+          [
+            "8mm",
+            "Diameter / 2 - 131mm"
+          ],
+          [
+            "-8mm",
+            "Diameter / 2 - 131mm"
+          ]
+        ],
+        "start": "Height - 400mm + 31mm",
+        "end": "Height - 400mm + 80mm",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "Ø400 × 1750",
+      "values": {
+        "Diameter": 400.0,
+        "Height": 1750.0
+      }
+    },
+    {
+      "name": "Ø450 × 1800",
+      "values": {
+        "Diameter": 450.0,
+        "Height": 1800.0
+      }
+    },
+    {
+      "name": "Ø500 × 1800",
+      "values": {
+        "Diameter": 500.0,
+        "Height": 1800.0
+      }
+    },
+    {
+      "name": "Ø500 × 1900",
+      "values": {
+        "Diameter": 500.0,
+        "Height": 1900.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACMUlEQVR42u3dsUoDQRCA4bzZdfcQBxaCQQgSCFgKCwkRCxFsrLQRrrKzS7XVPde4s3ebi0mWxEZx559BNEk13272bk+YnUwIgiAIgviLqF0tIZ3Z8qfShpxaJRjG3+4cqN1MnCykMQtQbWdAZXUVEC+vAcDuVQAAAAAAAAAAAAAAAFs7AJcDCPvDysCoj9vf7wD99hgAACwADAS7AOn5kBUATZ8A9K+U5QO4HYLDdBYAXBrxJ7mSRubjjHAWAIZx1t/XsglfgWaY+pYWwe13ftOvATK+a2kRDHkpF3urgB0Ar4/Fl7KIj8XHOcF9gIHNUJXdDFXG/kXC8wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+c/HaUSr1EnNm+strP8m+Zc5U1pIA1nrIQmqmVZVcvO8L74ZMAOn1AOGLRNDix9KPAyQGRSiufD1PpDsLoOvPHfGFld8dyRyAZlEE9ZHRPwXQlnN51MtdlwF4kwfJf1rIxTEPEJe7g6WxSIBckflcl9RhVMe5/VH5bVmt9Wr/Eu/92jOL19uheVFXgXik0k38vrcnitep35R3/FJP8CyzYdnbh2jje3Usfl7q6VO6GM7kUT7kXlYHLZXnIZfhpym7vXLaC65COrmTT3mXW1nE8tN+0MqzgLHDtE+vJwRBEARB/GZ8AXr3MF9yYg/cAAAAAElFTkSuQmCC"
+}

@@ -1,0 +1,490 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "22a1fc33-43d7-832c-9bc9-c741f6e25d86",
+    "name": "Wall Mirror",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 300.0,
+        "max": 1500.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 900.0,
+        "min": 300.0,
+        "max": 2000.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 25.0,
+        "min": 15.0,
+        "max": 60.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "4dc11a47-3e3f-88a8-8fef-c34f7af765dd",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Glass material",
+        "key": "family.glass_material",
+        "uid": "6d567bae-9adb-8694-807c-6f211159f662",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Height / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Height / 2)"
+          ],
+          [
+            "Width / 2",
+            "Height / 2"
+          ],
+          [
+            "-Width / 2",
+            "Height / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Depth",
+        "material": "Frame material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "frame_top",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2)",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height))"
+          ],
+          [
+            "Width / 2",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height))"
+          ],
+          [
+            "Width / 2",
+            "Height / 2"
+          ],
+          [
+            "-(Width / 2)",
+            "Height / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Depth",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "frame_bottom",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2)",
+            "-(Height / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Height / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height)))"
+          ],
+          [
+            "-(Width / 2)",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height)))"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Depth",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "frame_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2)",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height)) - 1mm)"
+          ],
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height)))",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height)) - 1mm)"
+          ],
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height)))",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height)) - 1mm"
+          ],
+          [
+            "-(Width / 2)",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height)) - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Depth",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "frame_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height))",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height)) - 1mm)"
+          ],
+          [
+            "Width / 2",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height)) - 1mm)"
+          ],
+          [
+            "Width / 2",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height)) - 1mm"
+          ],
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height))",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height)) - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Depth",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "glass",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm))",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm))"
+          ],
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm)",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm))"
+          ],
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm)",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm)"
+          ],
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm))",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm)"
+          ]
+        ],
+        "start": "0.3 * Depth",
+        "end": "0.3 * Depth + 4mm",
+        "material": "Glass material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "bead_top",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm))",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)))"
+          ],
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm)",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)))"
+          ],
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm)",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm)"
+          ],
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm))",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm)"
+          ]
+        ],
+        "start": 0.0,
+        "end": "0.8 * Depth",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "bead_bottom",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm))",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm))"
+          ],
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm)",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm))"
+          ],
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm)",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height))))"
+          ],
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm))",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height))))"
+          ]
+        ],
+        "start": 0.0,
+        "end": "0.8 * Depth",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "bead_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm))",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height))) - 1mm)"
+          ],
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height))))",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height))) - 1mm)"
+          ],
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height))))",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height))) - 1mm"
+          ],
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm))",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height))) - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "0.8 * Depth",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "bead_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)))",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height))) - 1mm)"
+          ],
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm)",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height))) - 1mm)"
+          ],
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm)",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height))) - 1mm"
+          ],
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)))",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height))) - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "0.8 * Depth",
+        "material": "Frame material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "glass_inset",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm))",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm))"
+          ],
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm)",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm))"
+          ],
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm)",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm)"
+          ],
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm))",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm)"
+          ]
+        ],
+        "start": "0.3 * Depth",
+        "end": "0.3 * Depth + 4mm",
+        "material": "Glass material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm))",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm))"
+          ],
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm)",
+            "-(Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm))"
+          ],
+          [
+            "Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm)",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm)"
+          ],
+          [
+            "-(Width / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm))",
+            "Height / 2 - (min(min(60mm, 0.08 * Width), 0.08 * Height) + 1mm) - (0.25 * (min(min(60mm, 0.08 * Width), 0.08 * Height)) + 1mm)"
+          ]
+        ],
+        "start": 0.0,
+        "end": "0.3 * Depth - 1mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "400 × 600",
+      "values": {
+        "Depth": 25.0,
+        "Height": 600.0,
+        "Width": 400.0
+      }
+    },
+    {
+      "name": "500 × 700",
+      "values": {
+        "Depth": 25.0,
+        "Height": 700.0,
+        "Width": 500.0
+      }
+    },
+    {
+      "name": "600 × 900",
+      "values": {
+        "Depth": 25.0,
+        "Height": 900.0,
+        "Width": 600.0
+      }
+    },
+    {
+      "name": "800 × 1000",
+      "values": {
+        "Depth": 25.0,
+        "Height": 1000.0,
+        "Width": 800.0
+      }
+    },
+    {
+      "name": "900 × 1200",
+      "values": {
+        "Depth": 25.0,
+        "Height": 1200.0,
+        "Width": 900.0
+      }
+    },
+    {
+      "name": "600 × 1600",
+      "values": {
+        "Depth": 25.0,
+        "Height": 1600.0,
+        "Width": 600.0
+      }
+    },
+    {
+      "name": "1200 × 800",
+      "values": {
+        "Depth": 25.0,
+        "Height": 800.0,
+        "Width": 1200.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACF0lEQVR42u3dzY3CMBCGYTrj5iJy5xSJFiIhbQG+bAdbQ46cKCO1eANONg44f8SrXc+8X0QB8zAZYUs2hwMhhBBCUsVUxplKc/Huw52cUgRf/pe7tR+VCMbVrmwLP4UIV3NUBNC0j2IED6AYwbRlN5oR7kPQOKsX4f4KWM0I/QxQ2wljgGcE3x0e4db+XhCIEAKcNSI8A/QTQQ3CK0CjCyEOMEaoJSNMA4QI5QvCfQkVIFRCATYg5LqOXAYQjrAOQDDCegChCNsABCJsBxCG8B7ANIJfQvUIGewyvg+wDuHfb7XuA1hG6ACcYIAlhMJd5AN4hDKCYNxn+6gAGL7zEEEZwBjBdgCFLoB+JpTBNptKgL4XztpegQFA6QwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/hag1g7gz3ma6OlfJR0wPuKYAiG7GZAaIcMhGEeweobgFIJ5CyEngCp+7cE+hIwABgSbECEzgB7BJEPIECAtQqYA6RAyBkiDkDnAfgQBAFMIdhWCEIAO4Rq7XHUeQRDAA+G4FUEYwHYEgQDbEIQCrEco5QKsRxAMMCDErtRUArCMoABgHsH+AFwkAywhmMdlesIB5hEK+R0whyB+BiwhqAMIdxnrDuCsD2BAMDn/90CiHQWtxRNCCCG/kW9+k95pSuY8tQAAAABJRU5ErkJggg=="
+}
