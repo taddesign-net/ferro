@@ -280,13 +280,20 @@ fn curved_and_wrong_hosts_keep_their_codes() {
         ),
         "element",
     );
-    let before = snapshot(&s);
-    let c = code(
+    // Arc walls host doors (ADR 0001 am. 1); past the end is the straight code.
+    run(
         &mut s,
         "create_opening",
         json!({"wall": arc, "kind": "door", "position": 1000}),
     );
-    assert_eq!(c, "ferro.opening.curved_host");
+    let before = snapshot(&s);
+    let fams = families(&s);
+    let c = code(
+        &mut s,
+        "create_opening",
+        json!({"wall": arc, "kind": "door", "position": 9000}),
+    );
+    assert_eq!(c, "ferro.opening.outside_host");
     let c = code(
         &mut s,
         "create_opening",
@@ -295,7 +302,7 @@ fn curved_and_wrong_hosts_keep_their_codes() {
     assert_eq!(c, "ferro.model.not_a_wall");
     // Nothing was loaded by the failed calls.
     assert_eq!(snapshot(&s), before);
-    assert_eq!(families(&s), 0);
+    assert_eq!(families(&s), fams);
 }
 
 #[test]

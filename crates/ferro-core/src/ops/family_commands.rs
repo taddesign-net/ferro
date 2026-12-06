@@ -647,14 +647,11 @@ fn resolve_host(
             };
             let lay = generate::wall_layout(tx.doc(), he, w)
                 .map_err(|i| CommandError::new(i.code, i.message).on(h.element))?;
-            let (s, d, _) = lay.frame().ok_or_else(|| {
-                err(
-                    "ferro.opening.curved_host",
-                    "family instances in curved walls are not supported yet",
-                )
-                .on(h.element)
-            })?;
-            let u = (Point2::new(point.x, point.y) - s).dot(d);
+            let u = lay
+                .station_of(Point2::new(point.x, point.y))
+                .ok_or_else(|| {
+                    err("ferro.wall.too_short", "wall curve is degenerate").on(h.element)
+                })?;
             Ok((
                 Some(HostReference {
                     element: h.element,

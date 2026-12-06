@@ -219,8 +219,8 @@ pub fn face_plane(body: &Body, face: FaceId) -> Option<crate::geom::Plane> {
 }
 
 /// Resolve where an instance sits now (ADR 0013 §4). `host_body` gives the
-/// current geometry of a host element. Warnings (`host_lost`,
-/// `ferro.opening.curved_host`) come back with a placement that keeps the
+/// current geometry of a host element. Warnings (`host_lost`) come back
+/// with a placement that keeps the
 /// instance in place; errors (`host_required`) fail.
 pub fn resolve_placement(
     doc: &Document,
@@ -321,16 +321,13 @@ pub fn resolve_placement(
             let Ok(lay) = generate::wall_layout(doc, host, w) else {
                 return (Some(keep(fi, Some(h.clone()))), issues);
             };
-            let Some((s, d, n)) = lay.frame() else {
-                issues.push(GenIssue::warning(
-                    "ferro.opening.curved_host",
-                    "family instances in curved walls are not supported yet",
-                    e.id,
-                ));
+            // Rigid in the tangent frame at the station (ADR 0001 am. 1 §4).
+            let Some((s, d, n)) = lay.station(h.position.x) else {
+                lost(&mut issues, "its wall curve is degenerate");
                 return (Some(keep(fi, Some(h.clone()))), issues);
             };
             let mid = (lay.ext + lay.int) * 0.5;
-            let q = s + d * h.position.x + n * mid;
+            let q = s + n * mid;
             let p = Point3::new(q.x, q.y, lay.z0 + offset);
             let hand = Vec3::new(d.x, d.y, 0.0);
             let rotation = rotation_of(Vec3::Z, hand);

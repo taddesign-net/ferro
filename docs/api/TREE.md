@@ -2156,6 +2156,11 @@ Columns (ADR 0015 §5): architectural (`columns`) and structural (`structural_co
 - fn `column_top_refers_to` — `true` when a column's top refers to `level`.
 - fn `release_level` — Keep a column where it is when `level` (at `elevation`, mm) is deleted:
 
+### `ferro_core::model::curved_wall`
+
+Arc and NURBS wall bodies with their openings cut (ADR 0001 amendment 1): the wall's side faces are faceted between stations along the location curve, the openings' side stations among them, so every jamb is square to the curve and head and sill follow it through the whole thickness.
+
+
 ### `ferro_core::model::cut`
 
 Non-destructive cuts (ADR 0004 §5, M5-5.3) and phased cuts (ADR 0006 §5, M5-23.6).
@@ -2479,11 +2484,14 @@ Regeneration of derived BIM geometry (Foundation Spec §4.4, D-41).
 - fn `WallLayout::height`
 - fn `WallLayout::frame` — Straight walls only: start, unit direction and left normal in plan.
 - fn `WallLayout::length` — Plan length of the location curve, mm.
+- fn `WallLayout::param_at` — Curve parameter at station `u` (mm along the location curve), clamped.
+- fn `WallLayout::station` — Plan point, unit tangent and left normal at station `u` (mm) of any wall.
+- fn `WallLayout::station_of` — Station (mm) of the location-curve point nearest to plan point `p`.
 - fn `wall_layout` — Placement of a wall element. Fails with `ferro.wall.*` codes.
 - fn `wall_curve_issue` — Why the location curve of wall `e` (with body `w`) gives no wall body,
 - fn `floor_body` — Build a floor body: the sketch at level + offset, extruded down by the
 - fn `affects_bim` — `true` if a change to this element can affect derived BIM geometry.
-- fn `straight_walls` — Every straight wall of `doc` whose layout resolves, as end joins see it
+- fn `plan_walls` — Every wall of `doc` with ends whose layout resolves, as end joins see it.
 - fn `uncut_bodies` — Uncut bodies of every element with geometry: generated walls, floors
 - fn `uncut_body` — The uncut body of one element ([`uncut_bodies`]); `None` without
 - fn `regenerate` — Rebuild the geometry of every wall, floor and opening in `doc`, without
@@ -2491,7 +2499,7 @@ Regeneration of derived BIM geometry (Foundation Spec §4.4, D-41).
 - fn `regenerate_cached` — [`regenerate_with`] through a [`cut::CutCache`] (M5-5.7): `cut` rows
 - fn `set_geometry` — Replace an element's derived geometry (used by `ops::Transaction`).
 - fn `set_instance_location` — Write a derived family instance placement (used by `ops::Transaction`).
-- fn `point_on_wall` — Opening geometry helper for commands: plan point and wall-local frame of
+- fn `point_on_wall` — Plan point on the location curve at station `u` (mm) of any wall.
 
 ### `ferro_core::model::grid`
 
@@ -2521,10 +2529,12 @@ Joins (ADR 0004 §5, M5-5.2; Foundation §3.8): wall-end joins and geometry join
 - fn `join_between` — The `join` row linking `a` and `b` in either order, if any (one row per
 - fn `joins_of` — The `join` rows whose `second` is `id` (the rows that trim it), in uid
 - fn `wall_join_at` — The join state of the end of wall `e` (`at_start` = the curve start);
-- type `EndCorners` — Corner points of a straight wall end in plan: (exterior corner, interior
-- struct `StraightWall` — A straight wall reduced to what end joins need (plan, mm).
+- type `EndCorners` — Corner points of a wall end in plan: (exterior corner, interior corner).
+- const `CORNER_ITERS` — Newton iterations allowed for one curved-wall corner (ADR 0001 am. 2 §2).
+- struct `PlanWall` — A wall reduced to what end joins need (plan, mm).
 - struct `WallEnds` — End corners of every straight wall, and the wall pairs whose overlap
-- fn `wall_ends` — Infer the end shape of every straight wall (module doc): L mitres (or
+- fn `wall_ends` — Infer the end shape of every wall (module doc): L mitres (or
+- fn `wall_ends_with` — [`wall_ends`] with at most `iters` Newton steps per curved corner.
 - fn `wall_join_partners` — The walls joined to wall `id` by its ends (L or T, either wall's end),
 - fn `settled_wall_pairs` — The wall pairs (lower id first) whose end shapes already settle their
 - enum `WallConnectionAt` — Where a wall connection sits on a wall (IFC `IfcConnectionTypeEnum`).

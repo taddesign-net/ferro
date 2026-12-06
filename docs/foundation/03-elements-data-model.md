@@ -68,6 +68,22 @@ the built-in *Basic Door* or *Basic Window*, of the type named by its size
 with a sill of 0). `set_opening` moves it along the wall, sets the sill, and
 switches it to the type of that size (found or created). The `Opening` body
 remains only in files not yet migrated.
+On arc and NURBS walls (ADR 0001 amendment 1) an opening's position is its
+station, the arc length along the location curve to its centre, and its
+width is measured along the curve; the cut runs between the two end stations
+with sides square to the curve, through the whole thickness, and the door or
+window instance stays rigid in the tangent frame at the centre station.
+Out-of-range, too-small, too-tall and overlapping openings use the
+straight-wall codes; `ferro.opening.curved_host` is reported only where the
+cut cannot follow the curve (radius of curvature in the opening's range
+below the offset of the wall face on the inside of the bend, half the wall
+thickness on a centred wall), and that opening is not cut. On a closed wall
+(a full circle) stations are taken modulo the curve length: an opening
+across the seam (the curve start) is one opening, cut on both sides of the
+seam, its instance at the wrapped centre station; the checks use the
+wrapped range, so `outside_host` cannot happen, and an opening that meets
+itself across the seam (as long as the wall, less 1 mm) is refused
+`ferro.opening.overlap` (ADR 0001 am. 1 §1).
 
 Wave A (ADR 0015 §5) adds the envelope:
 - A floor may carry a `Slope` `{edge, angle}` (Revit slope arrow): outline
@@ -415,6 +431,14 @@ a command. Geometry is derived from location + parameters + type.
   `first` makes the stem run through and cuts the crossed wall through the
   kernel. Command: `set_wall` with `join_start` / `join_end`. Pinned walls
   may change join state (not a move, ADR 0008).
+  Arc and NURBS walls (ADR 0001 amendment 2) join by the same rules
+  through the end tangents of their location curves: a corner is the exact
+  intersection of the two faces concerned (an offset curve with a line or
+  another offset curve, found by Newton iteration from the tangent corner),
+  and the end stays square when that intersection is not found. A T stem
+  (straight, arc or NURBS) may end on a curved wall and stops at its face;
+  tangent-continuous ends stay square. The frozen-wall extension below is
+  for straight walls only.
 - **Geometry joins** (M5-5.2, Revit's Join Geometry): a row `join [first,
   second]` between walls, floors and Forms (of any category; openings join
   through their host) makes the overlap belong to `first`: `second`'s
