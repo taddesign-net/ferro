@@ -121,6 +121,7 @@
             }
           ]
         },
+        "family_instances": [],
         "floor_types": [
           {
             "ferro_uid": null,
