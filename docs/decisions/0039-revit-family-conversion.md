@@ -1,7 +1,8 @@
 # 0039. Revit family conversion (`.rfa` → `.ffa`)
 
-- **Status:** Proposed (coordinator for the director, 2026-12-05). The choices
-  marked *recommended* are the coordinator's; the open questions are at the end.
+- **Status:** Accepted (the director, 2026-12-06, in chat: "spec main + the
+  existing converter code"). Q1 is answered by ADR 0040; Q2 and Q3 take the
+  recommended answers (all three detail levels; flatten nested families).
 - **Date:** 2026-12-05
 - **Affects:** D-108 (this ADR); details D-66 (Revit library reuse) and D-43
   (`.rfa` only through the add-in); amends ADR 0013 §2 (definition settings),
@@ -55,7 +56,8 @@ converted families is checked.
 A second conversion of the same `.rfa` must reload the family (ADR 0013 §7.1,
 same `uid`), not add a copy. All uids are UUID v5, *recommended*:
 
-- family `uid` = v5(Ferro-Revit namespace, `"rfa:" + OwnerFamily.UniqueId`);
+- family `uid` = v5(Ferro-Revit namespace, `"rfa:" + <family name>`), the
+  family name being the `.rfa` file name without its extension (amendment 1);
 - `FamilyType` uid = v5(family uid, type name);
 - `ParameterDefinition` uid = the shared parameter GUID when the parameter is
   shared, otherwise v5(family uid, `"param:" + parameter name`);
@@ -180,3 +182,27 @@ pack, and families reads its report while curating.
 3. **Q3. Nested shared families.** Flatten (*recommended* now), or convert
    them as separate families and nest them later (needs nested families in
    Ferro, not yet specified)?
+
+## Answers (2026-12-06)
+
+- **Q1:** ADR 0040. The `.rfa` families Ta.D owns ship in the Ta.D pack
+  `library/tad/` (`LicenseRef-TaD-Library`, `redistributable: true`); all
+  other converted content stays in private packs.
+- **Q2:** all three detail levels.
+- **Q3:** flatten nested families.
+- The converter written before this ADR (`m7/interop-rfa-export`, M7-7.12.51)
+  is adapted to it under M7-7.12.33, not rewritten.
+
+## Amendment 1 (2026-12-06): family uid from the family name
+
+The first live run (12 Ta.D families, Revit 2026) gave all 12 families the
+same uid: in a family document `OwnerFamily.UniqueId` is the same constant
+(`da0cea1e-82fa-11d3-a7db-00105aa73639-00000011`) in every `.rfa`, so it
+cannot identify a family. The family uid is therefore
+v5(namespace, `"rfa:" + <family name>`), the family name being the `.rfa`
+file name without its extension (no folder, so no machine path). Renaming
+the `.rfa` makes a new family, as renaming a type already does.
+`provenance.revit_unique_id` is dropped from the uid inputs and is no longer
+written (it carried no information); the key stays readable in format 3
+files. Parameter and material uids are unchanged; a non-shared parameter's uid
+follows the new family uid.

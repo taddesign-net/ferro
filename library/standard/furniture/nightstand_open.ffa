@@ -1,0 +1,307 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "0078c6b4-b86a-827a-bef0-e75d187b0cc8",
+    "name": "Open Nightstand",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 450.0,
+        "min": 350.0,
+        "max": 600.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 400.0,
+        "min": 300.0,
+        "max": 450.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 550.0,
+        "min": 450.0,
+        "max": 650.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "side_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "-Width / 2 + 18mm",
+            0.0
+          ],
+          [
+            "-Width / 2 + 18mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height - 18mm - 1mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "side_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 18mm",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 18mm",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height - 18mm - 1mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "top",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": "Height - 18mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "bottom",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": "80mm",
+        "end": "98mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "shelf",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "7mm"
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": "Height / 2 - 9mm",
+        "end": "Height / 2 + 9mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "back_panel",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 18mm + 1mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 18mm - 1mm",
+            "6mm"
+          ],
+          [
+            "-Width / 2 + 18mm + 1mm",
+            "6mm"
+          ]
+        ],
+        "start": "99mm",
+        "end": "Height - 18mm - 2mm",
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "400 × 350 × 500",
+      "values": {
+        "Depth": 350.0,
+        "Height": 500.0,
+        "Width": 400.0
+      }
+    },
+    {
+      "name": "450 × 400 × 550",
+      "values": {
+        "Depth": 400.0,
+        "Height": 550.0,
+        "Width": 450.0
+      }
+    },
+    {
+      "name": "500 × 400 × 550",
+      "values": {
+        "Depth": 400.0,
+        "Height": 550.0,
+        "Width": 500.0
+      }
+    },
+    {
+      "name": "550 × 450 × 600",
+      "values": {
+        "Depth": 450.0,
+        "Height": 600.0,
+        "Width": 550.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADzElEQVR42u2dPZKrMAyA92bpOET6rZjRFZjJjA9AkxvkDFtulWPsWbzmLwQIYBsZS7JN8bZ6yfcFBJaE/fWVRx555JFHHnmcO4pL8WuOS7rw+lsrXejkJAzwD/1sj6QkzOGf7xJ0USUAr2boiUjYgxctwRZepARXeFESfOFFSCiq5sv7w7OWYH55FPjheJjbJhsJR0971hJCwbOQEBqetAQT8E6BJxkYsaK9uwQCZ0IseBKXQ2z4qBKowEeRQA3+ZAkd/oMc/lRCwNxSUZW61J8yOsQkhEqwNQL+9E+6ErpLoCYvIVhEKKq6BacsoYMHcwQSUJv/+qav5kNKo4CWhAH+3n3DcALuw0cQkqCm8OEugUHAXEIdUUI3PRrhr+ZfOEPAVMJfFAmf4JvvdZqAmBLW4E8XMJdwRkzYgo8i4MzAOMJD+9ccPpqA10cHlDCHhw/wkQWEuzss4Td/hngCQgRGF3gSAjAlzAOezTcgIQBDwl60Jy/giASbaM9CwPTuMEhQKNGekYClhLXsomp/bfuAx0RAO0HpW+PWJajXqe4PT1BAFwWmrXFLCVjwxATM4Z8rEvDgCQlYg5+GurqdQAEaPBEBe/BTCWWfx8GAJyDAFn5S8EaDjyzADb4TcPT2SkaAO7wgAX7wQgR08Mp7tsdawAB/ZK7PVsBxeMYCcOCZCsCDZyjgigrPUAB+mww7Adj5fnYCsGuADC8B3EIou7sAftGD4XMApgS2T4K3Rao7ybnA8WqwgNngMQlC8gH+MUFMRsi/BigmJeYnQZQAHwniBNz7KqCtBGEC4A1XWUkQJAA+YKrdkrgQAbD5G2+XxEU8CO2HujUJrAXcrOCfO30BbCdDV8++r7ItiQ8SGE+Hj3X+jRJYJkRwej8bCQW/lBhu9y9DAbhVgYJfVrhElcAuKzy+NajSLY1hvjrJtjiKJYF1eRxDAvsGiaMxQUSLTP3KCav00uLQP86UnmcCawHwelG5W03K53JgKwAWb2nPJdgFRpYCYHWZCncJjASUbVs77K7R4SaBj4AWy3aBEnsJbAT0WBdXZfVO2ZSVAN/zZqt2jC8AqK06uC0BVwBQXYh1XQKeAKC+Cu0o4b1YhiMAuCzBu5TwrTHeSGW1/vBcwtF3klmuQD1K8BfQP5LxXYPcSKh80+IgZ2eK4tdVAMjalsPtjVSQtyeJW+uNOaRtyGLfeiN0DxK71hvBW/Hst94I34dou/UmgU2Y1rvQE9mBaikA0tqDbNl6k9gGbNPWmwS34GvmA916xenuP1glvPliHnnkkUceecQc/0tPj+Az25C6AAAAAElFTkSuQmCC"
+}

@@ -1,0 +1,693 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "ba27c229-46ef-84df-88e3-cda93c065d94",
+    "name": "Loveseat",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1500.0,
+        "min": 1200.0,
+        "max": 1800.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 850.0,
+        "min": 750.0,
+        "max": 1000.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 850.0,
+        "min": 750.0,
+        "max": 950.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "8b2297a9-c45c-855c-93fd-82b33935e367",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Fabric material",
+        "key": "family.fabric_material",
+        "uid": "230375bc-73c0-84a4-91a6-f58907d0fd6b",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "leg_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 20mm",
+            "20mm"
+          ],
+          [
+            "-Width / 2 + 20mm + 40mm",
+            "20mm"
+          ],
+          [
+            "-Width / 2 + 20mm + 40mm",
+            "20mm + 40mm"
+          ],
+          [
+            "-Width / 2 + 20mm",
+            "20mm + 40mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "100mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 20mm - 40mm",
+            "20mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "20mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "20mm + 40mm"
+          ],
+          [
+            "Width / 2 - 20mm - 40mm",
+            "20mm + 40mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "100mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 20mm",
+            "Depth - 20mm - 40mm"
+          ],
+          [
+            "-Width / 2 + 20mm + 40mm",
+            "Depth - 20mm - 40mm"
+          ],
+          [
+            "-Width / 2 + 20mm + 40mm",
+            "Depth - 20mm"
+          ],
+          [
+            "-Width / 2 + 20mm",
+            "Depth - 20mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "100mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_4",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 20mm - 40mm",
+            "Depth - 20mm - 40mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "Depth - 20mm - 40mm"
+          ],
+          [
+            "Width / 2 - 20mm",
+            "Depth - 20mm"
+          ],
+          [
+            "Width / 2 - 20mm - 40mm",
+            "Depth - 20mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "100mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "arm_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "-Width / 2 + 150mm",
+            0.0
+          ],
+          [
+            "-Width / 2 + 150mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": "100mm + 1mm",
+        "end": "620mm",
+        "material": "Fabric material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "arm_left_body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "-Width / 2 + 150mm",
+            0.0
+          ],
+          [
+            "-Width / 2 + 150mm",
+            "Depth - 41mm"
+          ],
+          [
+            "-Width / 2",
+            "Depth - 41mm"
+          ]
+        ],
+        "start": "100mm + 1mm",
+        "end": "620mm - 61mm",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "arm_left_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "Depth - 40mm"
+          ],
+          [
+            "-Width / 2 + 150mm",
+            "Depth - 40mm"
+          ],
+          [
+            "-Width / 2 + 150mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": "100mm + 1mm",
+        "end": "620mm - 61mm",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "arm_left_pad",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "-Width / 2 + 150mm",
+            0.0
+          ],
+          [
+            "-Width / 2 + 150mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": "620mm - 60mm",
+        "end": "620mm",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "arm_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 150mm",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 150mm",
+            "Depth"
+          ]
+        ],
+        "start": "100mm + 1mm",
+        "end": "620mm",
+        "material": "Fabric material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "arm_right_body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 150mm",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth - 41mm"
+          ],
+          [
+            "Width / 2 - 150mm",
+            "Depth - 41mm"
+          ]
+        ],
+        "start": "100mm + 1mm",
+        "end": "620mm - 61mm",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "arm_right_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 150mm",
+            "Depth - 40mm"
+          ],
+          [
+            "Width / 2",
+            "Depth - 40mm"
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 150mm",
+            "Depth"
+          ]
+        ],
+        "start": "100mm + 1mm",
+        "end": "620mm - 61mm",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "arm_right_pad",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 150mm",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 150mm",
+            "Depth"
+          ]
+        ],
+        "start": "620mm - 60mm",
+        "end": "620mm",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 150mm + 1mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            "200mm"
+          ],
+          [
+            "-Width / 2 + 150mm + 1mm",
+            "200mm"
+          ]
+        ],
+        "start": "100mm + 1mm",
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "seat",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 150mm + 1mm",
+            "200mm + 1mm"
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            "200mm + 1mm"
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 150mm + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": "100mm + 1mm",
+        "end": "430mm",
+        "material": "Fabric material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "seat_base",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 150mm + 1mm",
+            "200mm + 1mm"
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            "200mm + 1mm"
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 150mm + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": "100mm + 1mm",
+        "end": "430mm - 121mm",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "seat_cushion_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 150mm + 1mm",
+            "200mm + 151mm"
+          ],
+          [
+            "-Width / 2 + 150mm + 1mm + 1 * (Width / 2 - 150mm - 1mm - (-Width / 2 + 150mm + 1mm) + 2mm) / 2 - 2mm",
+            "200mm + 151mm"
+          ],
+          [
+            "-Width / 2 + 150mm + 1mm + 1 * (Width / 2 - 150mm - 1mm - (-Width / 2 + 150mm + 1mm) + 2mm) / 2 - 2mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 150mm + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": "430mm - 120mm",
+        "end": "430mm",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "seat_cushion_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 150mm + 1mm + 1 * (Width / 2 - 150mm - 1mm - (-Width / 2 + 150mm + 1mm) + 2mm) / 2",
+            "200mm + 151mm"
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            "200mm + 151mm"
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 150mm + 1mm + 1 * (Width / 2 - 150mm - 1mm - (-Width / 2 + 150mm + 1mm) + 2mm) / 2",
+            "Depth"
+          ]
+        ],
+        "start": "430mm - 120mm",
+        "end": "430mm",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "back_cushion_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 150mm + 1mm",
+            "200mm + 1mm"
+          ],
+          [
+            "-Width / 2 + 150mm + 1mm + 1 * (Width / 2 - 150mm - 1mm - (-Width / 2 + 150mm + 1mm) + 2mm) / 2 - 2mm",
+            "200mm + 1mm"
+          ],
+          [
+            "-Width / 2 + 150mm + 1mm + 1 * (Width / 2 - 150mm - 1mm - (-Width / 2 + 150mm + 1mm) + 2mm) / 2 - 2mm",
+            "200mm + 150mm"
+          ],
+          [
+            "-Width / 2 + 150mm + 1mm",
+            "200mm + 150mm"
+          ]
+        ],
+        "start": "430mm - 120mm",
+        "end": "Height - 60mm",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "back_cushion_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 150mm + 1mm + 1 * (Width / 2 - 150mm - 1mm - (-Width / 2 + 150mm + 1mm) + 2mm) / 2",
+            "200mm + 1mm"
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            "200mm + 1mm"
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            "200mm + 150mm"
+          ],
+          [
+            "-Width / 2 + 150mm + 1mm + 1 * (Width / 2 - 150mm - 1mm - (-Width / 2 + 150mm + 1mm) + 2mm) / 2",
+            "200mm + 150mm"
+          ]
+        ],
+        "start": "430mm - 120mm",
+        "end": "Height - 60mm",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "1300 × 850 × 850",
+      "values": {
+        "Depth": 850.0,
+        "Height": 850.0,
+        "Width": 1300.0
+      }
+    },
+    {
+      "name": "1500 × 850 × 850",
+      "values": {
+        "Depth": 850.0,
+        "Height": 850.0,
+        "Width": 1500.0
+      }
+    },
+    {
+      "name": "1600 × 900 × 850",
+      "values": {
+        "Depth": 900.0,
+        "Height": 850.0,
+        "Width": 1600.0
+      }
+    },
+    {
+      "name": "1750 × 950 × 900",
+      "values": {
+        "Depth": 950.0,
+        "Height": 900.0,
+        "Width": 1750.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFeElEQVR42u2czXH0IAyG01luFLF3nzxDC57ZGRfAZTtIDTnm9JWRWvzZBoL/AEkIr38QlyS7k+V9FoQQwh8fxYoVK1asWLFixYoV28tEI7q+/YjPm4qvuq++VfeDYMX/M+1WEJbibwRBfPbyNsU7CO2VIQwOr/WKd+2yEESnuvAIuDgE0f327cYQNICbQtAOcJgEN4SgxbdWygoC2DF2ojmx+LmUOQRxTQhr8TeD4Iv5bgNBNHVXd1khfB4cwCDt20D4lwfCcVeHYQJYWRpCG9gDVGkQmqM5v3H2VxNJDsLFfcJ0x9fOAPxOpgMUQmzkHAzCcru7BnBhCFt7/W0AF4TgS3T4AcAgVGeAEMryhAHEIRghx4UQS3FVUQB+CHphbP+yxnX/Pvv+Q6wONs6HzuJYm26O25XEJQQFHgkm1dpkER8mL/sGB+Ag+L7fL7JPYIUAFf/qGxbA0MKOkQbBAOh2FT+0BwGAGhsfBP3uR/dMBQARP3yMFS+RPmAKIJ4wg0Fw4oceJQDoI3uCeEmaAgqcNVyvDtO9xlx8AgB9fosTb39PBUCFUI1/lZNeEQHgxD/7n5cw0gHE94VbEB4z6SQAqeI5AWAhqIkjpgMIfJz29mHx3AAwEJgAbCcw9Dcvo+JzAIBCEDwA1nE6ZNjnBhCD0PIBWHpWnHj9DueaOAH4ILgQnMkHzHdgWPGVKXfAQVDIDZSF0JqlT488Rh9guy+A4nUkMF25cRAUctroXs6HveT2AbUZAXjxeAiK5Dcei16wAZgzFsFhLyPH3bAMAQ2AjAJ4Ys+RxGKgifFfxOY8LEejdgZg+4c6RxKLDxHjIEoRD4PADUD3r8UX4kEA4MXHIXACkJvxAvBEMQaALj4MgQvAs4sG8z9kAOni/RB4AMQ3ctEUmQ8An/htCKkApnM+HCqTAHCLX6e4UgBAxLuNHBrAA5iEToNQEwHAxD8nCVs0gLzyp5tZRUil49N2aAAqKwQt3l2gUIQNES5zhQaAq9qgifelvbnFv6gA+CGsxcMgxDJD8eQNGQAfBL/4MARIWiyevEkCgDucpIn3ZXw5xLMAoENwZ//YJZJLPAnAdzAn0yLFU+LF2AkRJmf5osQB/pwOzCccRzxxBNQJEFoz548hnuwD4hBq3w6csIfIJz7JCcYgzH1CTvHLPSBcfPIqAIVAEf+1g3jGOCAEgSIfJ16O4iVSOnsc4IMwvFKTUqZtYM4v61BexMYCIAxBB7GxCxPr6tJ1ZLF0eKniWQH4IcAvTKzLa93hfA7xIAA1AsA2BLF5YSIGYFnxM3d4POIhAMayONcZgUhQuANV7IUJ6wOmRbGSweG9aGeFuk5Id0YgU1T6QBV/YcL5AP25GoBk/OZRAJQJcGsUADd4a3SZ/NwH1GPFF794FABp+GOrPSwE3K2RdlX/OU1lvw9As/QJuCoOOIR2VSjpK3nZGcCWY8RB+AZBOBgAWxjhzlJTIITCZvVXVXQgAOYKZLONhns6bL/+ZgCx8cEPoT4PgDwQ1LkA8EM4IQBeCPsAkDx3iLbWDJUIIT8AmfPCfTqEvAD0wfgj743StOmQD4A0ewsX2B0WAj8AM+x/5pHtISHwxwHyry5wGdofEgLvFJCzokj9VBuZ2wdsQ1A7A3guxLt9zFuePANfHTgA6KOSbZk9hHc9dgcGIRVASPxBni2EK5fHADi4eBgEKoCTiI9DoAA4mfgwBCyAk4r3Q8AAOLn4+eqskACM+OYiz5x1ECAArPiPa5nNN4cBXFT89nRYAri4eJ9PkOYS1C3Er49f3NnkbcRPIPxd2Y1ccbssAvNAFHm/b98C+N07g1MAFADHAqBLZB63BWBzePeUX6xYsWLFihUrVqzYPvYfYGzHPgcDh30AAAAASUVORK5CYII="
+}

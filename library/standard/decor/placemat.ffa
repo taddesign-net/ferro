@@ -1,0 +1,423 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "c809d500-9bfb-8330-af57-1a9ef24d1cff",
+    "name": "Placemat",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 450.0,
+        "min": 300.0,
+        "max": 500.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 300.0,
+        "min": 250.0,
+        "max": 380.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 3.0,
+        "min": 2.0,
+        "max": 8.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Fabric material",
+        "key": "family.fabric_material",
+        "uid": "52bd38a8-768e-83c5-ba75-23995dbead42",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "-Width / 2",
+            "Depth / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "mat",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-(Width / 2) + (min(20mm, 0.08 * Depth))",
+            "-(Depth / 2)"
+          ],
+          {
+            "at": [
+              "Width / 2 - (min(20mm, 0.08 * Depth))",
+              "-(Depth / 2)"
+            ],
+            "through": [
+              "Width / 2 - (0.29289322 * (min(20mm, 0.08 * Depth)))",
+              "-(Depth / 2) + (0.29289322 * (min(20mm, 0.08 * Depth)))"
+            ]
+          },
+          [
+            "Width / 2",
+            "-(Depth / 2) + (min(20mm, 0.08 * Depth))"
+          ],
+          {
+            "at": [
+              "Width / 2",
+              "Depth / 2 - (min(20mm, 0.08 * Depth))"
+            ],
+            "through": [
+              "Width / 2 - (0.29289322 * (min(20mm, 0.08 * Depth)))",
+              "Depth / 2 - (0.29289322 * (min(20mm, 0.08 * Depth)))"
+            ]
+          },
+          [
+            "Width / 2 - (min(20mm, 0.08 * Depth))",
+            "Depth / 2"
+          ],
+          {
+            "at": [
+              "-(Width / 2) + (min(20mm, 0.08 * Depth))",
+              "Depth / 2"
+            ],
+            "through": [
+              "-(Width / 2) + (0.29289322 * (min(20mm, 0.08 * Depth)))",
+              "Depth / 2 - (0.29289322 * (min(20mm, 0.08 * Depth)))"
+            ]
+          },
+          [
+            "-(Width / 2)",
+            "Depth / 2 - (min(20mm, 0.08 * Depth))"
+          ],
+          {
+            "at": [
+              "-(Width / 2)",
+              "-(Depth / 2) + (min(20mm, 0.08 * Depth))"
+            ],
+            "through": [
+              "-(Width / 2) + (0.29289322 * (min(20mm, 0.08 * Depth)))",
+              "-(Depth / 2) + (0.29289322 * (min(20mm, 0.08 * Depth)))"
+            ]
+          }
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "strip_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-0.375 * Depth - 1mm"
+          ],
+          [
+            "-Width / 2",
+            "-0.375 * Depth - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "strip_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-0.375 * Depth"
+          ],
+          [
+            "Width / 2",
+            "-0.375 * Depth"
+          ],
+          [
+            "Width / 2",
+            "-0.25 * Depth - 1mm"
+          ],
+          [
+            "-Width / 2",
+            "-0.25 * Depth - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "strip_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-0.25 * Depth"
+          ],
+          [
+            "Width / 2",
+            "-0.25 * Depth"
+          ],
+          [
+            "Width / 2",
+            "-0.125 * Depth - 1mm"
+          ],
+          [
+            "-Width / 2",
+            "-0.125 * Depth - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "strip_4",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-0.125 * Depth"
+          ],
+          [
+            "Width / 2",
+            "-0.125 * Depth"
+          ],
+          [
+            "Width / 2",
+            "0 * Depth - 1mm"
+          ],
+          [
+            "-Width / 2",
+            "0 * Depth - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "strip_5",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "0 * Depth"
+          ],
+          [
+            "Width / 2",
+            "0 * Depth"
+          ],
+          [
+            "Width / 2",
+            "0.125 * Depth - 1mm"
+          ],
+          [
+            "-Width / 2",
+            "0.125 * Depth - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "strip_6",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "0.125 * Depth"
+          ],
+          [
+            "Width / 2",
+            "0.125 * Depth"
+          ],
+          [
+            "Width / 2",
+            "0.25 * Depth - 1mm"
+          ],
+          [
+            "-Width / 2",
+            "0.25 * Depth - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "strip_7",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "0.25 * Depth"
+          ],
+          [
+            "Width / 2",
+            "0.25 * Depth"
+          ],
+          [
+            "Width / 2",
+            "0.375 * Depth - 1mm"
+          ],
+          [
+            "-Width / 2",
+            "0.375 * Depth - 1mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "strip_8",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "0.375 * Depth"
+          ],
+          [
+            "Width / 2",
+            "0.375 * Depth"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "-Width / 2",
+            "Depth / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Fabric material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "450 × 300 × 3",
+      "values": {
+        "Depth": 300.0,
+        "Height": 3.0,
+        "Width": 450.0
+      }
+    },
+    {
+      "name": "400 × 300 × 3",
+      "values": {
+        "Depth": 300.0,
+        "Height": 3.0,
+        "Width": 400.0
+      }
+    },
+    {
+      "name": "450 × 330 × 4",
+      "values": {
+        "Depth": 330.0,
+        "Height": 4.0,
+        "Width": 450.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACFUlEQVR42u2bQZaDIBAFc7PsuInnyIqjcI6sci6HGcJojOaJQBrpKhez8Tn8opPQqJcLAAAAAAAAAAAAAAAAAAAAAADkY67mZq56w9/NOIxm9H/1SQjh3fjwh9UmwZe9jxzCx0OJhFj2v4U/LBR0LyGGd7O4aiSE8MbHe4/bvYQ48/ZT4a+q8cets7J3miTEsl/GVSFhmvn1uF1LWJb946OErbgnlRDLfu+cdyUhhLezoSqSMA//OlQFEmL47aHWkPA8+9bUzOdL+HyNxiT4nu7vC29fgKEvCaGhtQeG2oGEGP74UPMkhLOFJMSyz5+v9bhNS4gzn1q0Q1UJG78lpZvpZdm7YvM1VKimChLW/nm5+TqBhK0dnSjB6pJQa6hpEoa1feVvSag4X0n9QNIiW1ZCvaYICUg40G71JyFe49GXhCNfrvYcEiRWBI1JcEiQk7C2e1n9jlBjC+SX/eviTbSchLRfGFN3fzk00UX6++IrAls7/D4JMsuiZ/jvPYEQJbSxNjQyj18ECbILZCsVXk7CdA3x8CUlpP0YWrmyT5dQekXw/6lv75GrLQkll0XNhq8vwbUf/piEPVvxJwpfQ8LpwudIeD3bnTd8voQOwudJMD0+XbxHQkcznyZhuk2v4A2D97uRol2dlIT5ixbP+HreN5skfG0fp10JKsPPJOh9zRIAAAAAAAAAAAAAAAAAAAAAoCw/E0kz0QsukxwAAAAASUVORK5CYII="
+}

@@ -131,9 +131,13 @@ mod curve_tests;
 #[cfg(test)]
 mod envelope_tests;
 #[cfg(test)]
+mod family_host_order_tests;
+#[cfg(test)]
 mod family_push_pull_tests;
 #[cfg(test)]
 mod family_tests;
+#[cfg(test)]
+mod family_type_swap_tests;
 #[cfg(test)]
 mod foundation_tests;
 #[cfg(test)]

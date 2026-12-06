@@ -49,6 +49,31 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 - M7-7.12.12: a new pack is a new library root of compiled-in families, so every test that derives "the bundled doors / windows" from `BUILTIN_DOORS_WINDOWS` alone broke (ferro-io's query test, ferro-tools' library listing), and a VN copy kept at `vn/doors/basic_door` matched the query "BASIC door" by its id. Before adding a pack, grep every `BUILTIN_*` reader outside the team and give a copy a file name of its own.
 
 - M7-7.12.12 verify (qa-release): the VN pack's types met the codes, but the parameter defaults and bounds it copied from the standard families did not (a 900 × 2100 default single door has 760 mm clear; window max 3000 > TCVN 9366-2's 1600), and the double door counted both leaves where QCVN 06 §3.2.9 counts only the opening one. A family that names a standard checks its defaults and min / max corners as well as its types, and reads the clause in full before turning it into a check.
+- M7-7.12.53: a form's `material` names a parameter, but `validate` does not check the name and neither regeneration nor the renderer reads it, so a typo or a missing material parameter passes every geometry test. The tables test checks that each form names an `element_ref` parameter; do the same for each new generator.
+
+- M7-7.12.53: on the director's Windows machine cargo lives in `%USERPROFILE%\.cargo\bin`, which is not on PATH, and `python3` is a Store alias that does not run. The families agent took the toolchain as missing and handed off untested. Prepend `$HOME/.cargo/bin` to PATH (Bash) and point `python3` at `python` (a one-line shim; `scripts/ferro-check` calls `python3`) before concluding a tool is absent.
+
+- M7-7.12.54: `scripts/gen_family_previews.py` wrote each family with `write_text`, so on Windows every file it touched became CRLF. `--check` of the generators reads with universal newlines and passed, `git add` normalised the commit, but the working copy that `include_str!` compiles and ferro-io's byte-for-byte round trip read was CRLF. It now writes LF bytes, like the generators; any script that writes under `library/` writes bytes (or `newline="\n"`), never `write_text`.
+
+- M7-7.12.55: a handle helper spliced a centre of `0.0` as `f"{cx} - 80mm"`, so the file cabinets read `0.0 - 80mm`: a bare number minus a length is `ferro.family.formula_units`, and every regeneration failed. A numeric pre-check in Python evaluates it happily; only the Rust flex test caught it. Splice coordinates through `plus` / `minus` of `scripts/gen_tables.py` (they drop a zero term) and give every literal a unit (`0mm`).
+
+- M7-7.12.55: two lessons above had been written through a shell string, which turned `\b` into a backspace (`.cargo\bin` read `.cargoin`) and `\n` into a line break. Write text with backslashes through a file or the editor, never an interpreted shell string.
+
+- M7-7.12.56: `validate_solid` finds real triangle crossings between forms, after the arcs are cut into 8 chords each. A spoke that stopped 1 mm short of a foot ring's true inner circle still crossed the ring's chord near the cut, and a half ring drawn about a centre moved 1 mm off the cut stood 1 mm behind y = 0, which `bundled_furniture_places_on_a_floor_at_its_level` caught (the back must be on the point at every level, not only at medium). Keep curved neighbours 5 mm apart (a chord dips up to 2 % of the radius inside its arc), and keep an arc's `through` point on the circle you mean, cutting the end points instead of moving the centre.
+
+- M7-7.12.57: ADR 0040 §6 puts small objects on a `face` host so they sit on a table top. Placing one on a table's top face works, but `generate.rs` regenerates family instances in document order against the host's stored body, so a face-hosted instance on another family instance follows a move of the table one regeneration late (the next transaction catches up). A placement-only test passes; only a test that moves the host shows it. The tabletop objects are level families with an Offset until bim-model regenerates hosts first; test a host kind by moving its host, not only by placing on it. (Fixed by M7-7.12.62; decor is face hosted since M7-7.12.58.)
+
+- M7-7.12.61: the benches' stretcher ran 1 mm clear of the side frames in x, but the frames are open at y = Depth / 2 below the seat rail, so it joined nothing and floated. `validate_solid` and the flex test only catch parts that touch; a part that touches nothing passes. When a part is meant to join another, check the neighbour is there over the part's whole end face (y and z as well as x), and look at the fine preview.
+
+- M7-7.12.61 / .58: the Toothbrush Tumbler became an extrusion with a 1 mm slit (redone as a revolved ring in M7-7.12.58) because the author took a furniture family to have no plane for a revolve axis. ADR 0013 §2.4's origin planes always exist (`center_lr`, `center_fb`, `ref_level`) and a family may add its own. A revolve's profile lies in the plane of its `normal` through the origin (w = 0), so the axis must lie in that plane: about the vertical through the origin use `normal: y` and `["center_lr", "center_fb"]`; about a centre at y = Diameter / 2 use `normal: x` (u is y) and `center_lr` with a y plane at Diameter / 2. A profile may not touch its axis; keep 1 mm off it. Before deciding a form kind is blocked, read its build path in `family.rs`.
+
+- M7-7.12.58: on a vertical face a face-hosted instance's hand is model X projected, so local y is up only on faces whose normal has a negative y (or a positive x) component; elsewhere wall decor hangs upside down until rotated 180°. Wall decor tests use a -y face and assert local y maps to model z. The preview renderer draws glass opaque: an open-faced clock shows its hands, a picture frame looks like a mirror, and wall decor on a top face reads as a tray, so the preview script hangs it on a side face (`ON_WALL`).
+
+- M7-7.12.59: a three-point arc (`at`, `through`, next vertex) whose bulge is more than half its chord is more than a half circle and swings past its end points. The Teapot's loop handle, 159 mm deep at the widest Width and the narrowest Depth, dipped 4 mm under the face; only the medium-box check at that one corner shows it. A loop handle now caps its round end at a half circle (straight arms take the rest of the reach). Size an arc from the chord, not from the reach you want.
+
+- M7-7.12.59: "each level adds parts" counts faces, so a medium blend of two rectangles (6 faces) is no more than a coarse box, and a fine of plain boxes can have fewer faces than a medium with arcs (8 chords each). Give the medium a chamfer and the fine more parts. A scratch evaluator that computes every profile at each type and min / max corner (simple polygon, edges of 0.5 mm or more, 1 mm off a revolve axis, the medium box, the 25 mm rule) finds these in seconds, before the Rust flex test.
+
+- M7-7.12.59: the decor placement test put instance k at a fixed pitch (70 mm on a coffee table, 1500 mm along a 30 m wall), so adding 27 tableware families to `BUILTIN_DECOR` would have walked them off both hosts. A test that places every entry of a growing list derives its pitch and its host length from the list's length.
 
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.
@@ -78,6 +103,13 @@ python3 scripts/gen_casework.py --check           # bundled casework is current
 python3 scripts/gen_mep_terminals.py --check      # bundled terminals and plumbing fixtures are current
 
 python3 scripts/gen_vn_pack.py --check            # the Vietnam pack (library/vn/) is current
+python3 -I scripts/gen_tables.py --check          # bundled tables and desks are current
+python3 -I scripts/gen_beds.py --check            # bundled beds and sleepers are current
+python3 -I scripts/gen_storage.py --check         # bundled storage furniture is current
+python3 -I scripts/gen_seating.py --check         # bundled chairs and seating are current
+python3 -I scripts/gen_utility.py --check         # bundled bathroom, support and utility objects are current
+python3 -I scripts/gen_decor.py --check           # bundled decor (vases, pots, frames, mirrors, clocks) is current
+python3 -I scripts/gen_tableware.py --check       # bundled kitchen and dining tableware is current
 cargo test -p ferro-cli --test corpus             # after any bundled family geometry change
 scripts/ferro-check                               # FULL, not --quick, before handing off any bundled-content change
 python3 -I scripts/library_index.py --check   # after any change under library/

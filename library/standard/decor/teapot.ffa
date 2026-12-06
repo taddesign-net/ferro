@@ -1,0 +1,455 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "b973e6b6-94f0-8311-a708-60f466c22169",
+    "name": "Teapot",
+    "category": "furniture",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 260.0,
+        "min": 220.0,
+        "max": 420.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 150.0,
+        "min": 100.0,
+        "max": 200.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 150.0,
+        "min": 100.0,
+        "max": 220.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "-(Depth / 2)"
+          ],
+          [
+            "Width / 2",
+            "Depth / 2"
+          ],
+          [
+            "-Width / 2",
+            "Depth / 2"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "teapot",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "0.31 * Depth",
+            0.0
+          ],
+          [
+            "0.34 * Depth",
+            "0.03 * Height"
+          ],
+          [
+            "0.46 * Depth",
+            "0.15 * Height"
+          ],
+          [
+            "0.5 * Depth",
+            "0.36 * Height"
+          ],
+          [
+            "0.45 * Depth",
+            "0.58 * Height"
+          ],
+          [
+            "0.28 * Depth",
+            "0.7 * Height"
+          ],
+          [
+            "1mm",
+            "0.7 * Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "teapot_hollow",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            0.0
+          ],
+          [
+            "0.31 * Depth",
+            0.0
+          ],
+          [
+            "0.34 * Depth",
+            "0.03 * Height"
+          ],
+          [
+            "0.46 * Depth",
+            "0.15 * Height"
+          ],
+          [
+            "0.5 * Depth",
+            "0.36 * Height"
+          ],
+          [
+            "0.45 * Depth",
+            "0.58 * Height"
+          ],
+          [
+            "0.28 * Depth",
+            "0.7 * Height"
+          ],
+          [
+            "0.28 * Depth - (min(4mm, 0.03 * Depth))",
+            "0.7 * Height"
+          ],
+          [
+            "0.45 * Depth - (min(4mm, 0.03 * Depth))",
+            "0.58 * Height"
+          ],
+          [
+            "0.5 * Depth - (min(4mm, 0.03 * Depth))",
+            "0.36 * Height"
+          ],
+          [
+            "0.46 * Depth - (min(4mm, 0.03 * Depth))",
+            "0.15 * Height"
+          ],
+          [
+            "0.37 * Depth - (min(4mm, 0.03 * Depth))",
+            "0.06 * Height"
+          ],
+          [
+            "1mm",
+            "0.06 * Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "lid",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            "0.7 * Height + 1mm"
+          ],
+          [
+            "0.31 * Depth",
+            "0.7 * Height + 1mm"
+          ],
+          [
+            "0.06 * Depth",
+            "0.7 * Height + 1mm + (0.4 * (Height - (0.7 * Height + 1mm)))"
+          ],
+          [
+            "0.06 * Depth",
+            "Height"
+          ],
+          [
+            "1mm",
+            "Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Material",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "lid_fine",
+        "kind": "revolve",
+        "normal": "y",
+        "profile": [
+          [
+            "1mm",
+            "0.7 * Height + 1mm"
+          ],
+          [
+            "0.31 * Depth",
+            "0.7 * Height + 1mm"
+          ],
+          [
+            "0.31 * Depth",
+            "0.7 * Height + 1mm + 2mm"
+          ],
+          [
+            "0.15 * Depth",
+            "0.7 * Height + 1mm + (0.4 * (Height - (0.7 * Height + 1mm)))"
+          ],
+          [
+            "0.04 * Depth",
+            "0.7 * Height + 1mm + (0.4 * (Height - (0.7 * Height + 1mm)))"
+          ],
+          [
+            "0.07 * Depth",
+            "0.7 * Height + 1mm + (0.4 * (Height - (0.7 * Height + 1mm))) + (0.5 * (Height - (0.7 * Height + 1mm + (0.4 * (Height - (0.7 * Height + 1mm))))))"
+          ],
+          [
+            "0.03 * Depth",
+            "Height"
+          ],
+          [
+            "1mm",
+            "Height"
+          ]
+        ],
+        "axis": [
+          "center_lr",
+          "center_fb"
+        ],
+        "material": "Material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "spout",
+        "kind": "blend",
+        "normal": "x",
+        "profile": [
+          [
+            "0.92387953 * (0.11 * Depth)",
+            "0.3 * Height + (0.38268343 * (0.11 * Depth))"
+          ],
+          [
+            "0.38268343 * (0.11 * Depth)",
+            "0.3 * Height + (0.92387953 * (0.11 * Depth))"
+          ],
+          [
+            "-(0.38268343 * (0.11 * Depth))",
+            "0.3 * Height + (0.92387953 * (0.11 * Depth))"
+          ],
+          [
+            "-(0.92387953 * (0.11 * Depth))",
+            "0.3 * Height + (0.38268343 * (0.11 * Depth))"
+          ],
+          [
+            "-(0.92387953 * (0.11 * Depth))",
+            "0.3 * Height - (0.38268343 * (0.11 * Depth))"
+          ],
+          [
+            "-(0.38268343 * (0.11 * Depth))",
+            "0.3 * Height - (0.92387953 * (0.11 * Depth))"
+          ],
+          [
+            "0.38268343 * (0.11 * Depth)",
+            "0.3 * Height - (0.92387953 * (0.11 * Depth))"
+          ],
+          [
+            "0.92387953 * (0.11 * Depth)",
+            "0.3 * Height - (0.38268343 * (0.11 * Depth))"
+          ]
+        ],
+        "top_profile": [
+          [
+            "0.92387953 * (0.04 * Depth)",
+            "0.62 * Height + (0.38268343 * (0.04 * Depth))"
+          ],
+          [
+            "0.38268343 * (0.04 * Depth)",
+            "0.62 * Height + (0.92387953 * (0.04 * Depth))"
+          ],
+          [
+            "-(0.38268343 * (0.04 * Depth))",
+            "0.62 * Height + (0.92387953 * (0.04 * Depth))"
+          ],
+          [
+            "-(0.92387953 * (0.04 * Depth))",
+            "0.62 * Height + (0.38268343 * (0.04 * Depth))"
+          ],
+          [
+            "-(0.92387953 * (0.04 * Depth))",
+            "0.62 * Height - (0.38268343 * (0.04 * Depth))"
+          ],
+          [
+            "-(0.38268343 * (0.04 * Depth))",
+            "0.62 * Height - (0.92387953 * (0.04 * Depth))"
+          ],
+          [
+            "0.38268343 * (0.04 * Depth)",
+            "0.62 * Height - (0.92387953 * (0.04 * Depth))"
+          ],
+          [
+            "0.92387953 * (0.04 * Depth)",
+            "0.62 * Height - (0.38268343 * (0.04 * Depth))"
+          ]
+        ],
+        "start": "Depth / 2 + 1mm",
+        "end": "Width / 2",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "handle",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "-(Depth / 2 + 1mm)",
+            "0.18 * Height"
+          ],
+          {
+            "at": [
+              "-(Depth / 2 + 1mm + ((Width - Depth) / 2 - 1mm) - (min(0.55 * ((Width - Depth) / 2 - 1mm), 0.45 * (0.64 * Height - (0.18 * Height)))))",
+              "0.18 * Height"
+            ],
+            "through": [
+              "-(Depth / 2 + 1mm + ((Width - Depth) / 2 - 1mm))",
+              "0.5 * (0.18 * Height + (0.64 * Height))"
+            ]
+          },
+          [
+            "-(Depth / 2 + 1mm + ((Width - Depth) / 2 - 1mm) - (min(0.55 * ((Width - Depth) / 2 - 1mm), 0.45 * (0.64 * Height - (0.18 * Height)))))",
+            "0.64 * Height"
+          ],
+          [
+            "-(Depth / 2 + 1mm)",
+            "0.64 * Height"
+          ],
+          [
+            "-(Depth / 2 + 1mm)",
+            "0.64 * Height - (min(min(10mm, 0.3 * ((Width - Depth) / 2 - 1mm)), 0.1 * Height))"
+          ],
+          {
+            "at": [
+              "-(Depth / 2 + 1mm + ((Width - Depth) / 2 - 1mm) - (min(0.55 * ((Width - Depth) / 2 - 1mm), 0.45 * (0.64 * Height - (0.18 * Height)))))",
+              "0.64 * Height - (min(min(10mm, 0.3 * ((Width - Depth) / 2 - 1mm)), 0.1 * Height))"
+            ],
+            "through": [
+              "-(Depth / 2 + 1mm + ((Width - Depth) / 2 - 1mm) - (min(min(10mm, 0.3 * ((Width - Depth) / 2 - 1mm)), 0.1 * Height)))",
+              "0.5 * (0.18 * Height + (0.64 * Height))"
+            ]
+          },
+          [
+            "-(Depth / 2 + 1mm + ((Width - Depth) / 2 - 1mm) - (min(0.55 * ((Width - Depth) / 2 - 1mm), 0.45 * (0.64 * Height - (0.18 * Height)))))",
+            "0.18 * Height + (min(min(10mm, 0.3 * ((Width - Depth) / 2 - 1mm)), 0.1 * Height))"
+          ],
+          [
+            "-(Depth / 2 + 1mm)",
+            "0.18 * Height + (min(min(10mm, 0.3 * ((Width - Depth) / 2 - 1mm)), 0.1 * Height))"
+          ]
+        ],
+        "start": "-(min(7mm, 0.05 * Depth))",
+        "end": "min(7mm, 0.05 * Depth)",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "220 × 130 × 130",
+      "values": {
+        "Depth": 130.0,
+        "Height": 130.0,
+        "Width": 220.0
+      }
+    },
+    {
+      "name": "260 × 150 × 150",
+      "values": {
+        "Depth": 150.0,
+        "Height": 150.0,
+        "Width": 260.0
+      }
+    },
+    {
+      "name": "290 × 170 × 170",
+      "values": {
+        "Depth": 170.0,
+        "Height": 170.0,
+        "Width": 290.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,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"
+}

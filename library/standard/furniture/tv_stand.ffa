@@ -1,0 +1,628 @@
+{
+  "format": "ferro-family",
+  "format_version": 2,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "0f626ea0-b5ef-855d-80ee-d092d3d5e968",
+    "name": "TV Stand",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1500.0,
+        "min": 1000.0,
+        "max": 2400.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 400.0,
+        "min": 350.0,
+        "max": 500.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 500.0,
+        "min": 400.0,
+        "max": 650.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      },
+      {
+        "name": "Material",
+        "key": "ferro.family.material",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Frame material",
+        "key": "family.frame_material",
+        "uid": "0239b404-285a-850c-9f7f-10fd0e08ce53",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Front material",
+        "key": "family.front_material",
+        "uid": "42ef3842-6ee1-829d-b33f-aa14aae860d1",
+        "scope": "type",
+        "data_type": "element_ref"
+      },
+      {
+        "name": "Handle material",
+        "key": "family.handle_material",
+        "uid": "5bbfe8b3-f3cb-80c7-ae8e-54eee8225792",
+        "scope": "type",
+        "data_type": "element_ref"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "leg_1",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 30mm",
+            "30mm"
+          ],
+          [
+            "-Width / 2 + 30mm + 40mm",
+            "30mm"
+          ],
+          [
+            "-Width / 2 + 30mm + 40mm",
+            "30mm + 40mm"
+          ],
+          [
+            "-Width / 2 + 30mm",
+            "30mm + 40mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "120mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_2",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm - 40mm",
+            "30mm"
+          ],
+          [
+            "Width / 2 - 30mm",
+            "30mm"
+          ],
+          [
+            "Width / 2 - 30mm",
+            "30mm + 40mm"
+          ],
+          [
+            "Width / 2 - 30mm - 40mm",
+            "30mm + 40mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "120mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_3",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 30mm",
+            "Depth - 51mm - 40mm"
+          ],
+          [
+            "-Width / 2 + 30mm + 40mm",
+            "Depth - 51mm - 40mm"
+          ],
+          [
+            "-Width / 2 + 30mm + 40mm",
+            "Depth - 51mm"
+          ],
+          [
+            "-Width / 2 + 30mm",
+            "Depth - 51mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "120mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leg_4",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 30mm - 40mm",
+            "Depth - 51mm - 40mm"
+          ],
+          [
+            "Width / 2 - 30mm",
+            "Depth - 51mm - 40mm"
+          ],
+          [
+            "Width / 2 - 30mm",
+            "Depth - 51mm"
+          ],
+          [
+            "Width / 2 - 30mm - 40mm",
+            "Depth - 51mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "120mm",
+        "material": "Frame material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "bottom",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth - 21mm"
+          ],
+          [
+            "-Width / 2",
+            "Depth - 21mm"
+          ]
+        ],
+        "start": "121mm",
+        "end": "139mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "top",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": "Height - 18mm",
+        "end": "Height",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "side_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "-Width / 2 + 18mm",
+            0.0
+          ],
+          [
+            "-Width / 2 + 18mm",
+            "Depth - 21mm"
+          ],
+          [
+            "-Width / 2",
+            "Depth - 21mm"
+          ]
+        ],
+        "start": "140mm",
+        "end": "Height - 19mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "side_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 18mm",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth - 21mm"
+          ],
+          [
+            "Width / 2 - 18mm",
+            "Depth - 21mm"
+          ]
+        ],
+        "start": "140mm",
+        "end": "Height - 19mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "divider_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 6 - 9mm",
+            0.0
+          ],
+          [
+            "-Width / 6 + 9mm",
+            0.0
+          ],
+          [
+            "-Width / 6 + 9mm",
+            "Depth - 21mm"
+          ],
+          [
+            "-Width / 6 - 9mm",
+            "Depth - 21mm"
+          ]
+        ],
+        "start": "140mm",
+        "end": "Height - 19mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "divider_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 6 - 9mm",
+            0.0
+          ],
+          [
+            "Width / 6 + 9mm",
+            0.0
+          ],
+          [
+            "Width / 6 + 9mm",
+            "Depth - 21mm"
+          ],
+          [
+            "Width / 6 - 9mm",
+            "Depth - 21mm"
+          ]
+        ],
+        "start": "140mm",
+        "end": "Height - 19mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "back_panel",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 6 + 10mm",
+            0.0
+          ],
+          [
+            "Width / 6 - 10mm",
+            0.0
+          ],
+          [
+            "Width / 6 - 10mm",
+            "6mm"
+          ],
+          [
+            "-Width / 6 + 10mm",
+            "6mm"
+          ]
+        ],
+        "start": "140mm",
+        "end": "Height - 19mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "shelf",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 6 + 10mm",
+            "7mm"
+          ],
+          [
+            "Width / 6 - 10mm",
+            "7mm"
+          ],
+          [
+            "Width / 6 - 10mm",
+            "Depth - 21mm"
+          ],
+          [
+            "-Width / 6 + 10mm",
+            "Depth - 21mm"
+          ]
+        ],
+        "start": "(Height + 121mm) / 2 - 9mm",
+        "end": "(Height + 121mm) / 2 + 9mm",
+        "material": "Material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "door_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 2mm",
+            "Depth - 20mm"
+          ],
+          [
+            "-Width / 6 - 1mm",
+            "Depth - 20mm"
+          ],
+          [
+            "-Width / 6 - 1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 2mm",
+            "Depth"
+          ]
+        ],
+        "start": "123mm",
+        "end": "Height - 20mm",
+        "material": "Front material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "door_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 6 + 1mm",
+            "Depth - 20mm"
+          ],
+          [
+            "Width / 2 - 2mm",
+            "Depth - 20mm"
+          ],
+          [
+            "Width / 2 - 2mm",
+            "Depth"
+          ],
+          [
+            "Width / 6 + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": "123mm",
+        "end": "Height - 20mm",
+        "material": "Front material",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 6 - 60mm - 8mm",
+            "Depth + 1mm"
+          ],
+          [
+            "-Width / 6 - 60mm + 8mm",
+            "Depth + 1mm"
+          ],
+          [
+            "-Width / 6 - 60mm + 8mm",
+            "Depth + 20mm"
+          ],
+          [
+            "-Width / 6 - 60mm - 8mm",
+            "Depth + 20mm"
+          ]
+        ],
+        "start": "(Height - 60mm) - 8mm",
+        "end": "(Height - 60mm) + 8mm",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 6 + 60mm - 8mm",
+            "Depth + 1mm"
+          ],
+          [
+            "Width / 6 + 60mm + 8mm",
+            "Depth + 1mm"
+          ],
+          [
+            "Width / 6 + 60mm + 8mm",
+            "Depth + 20mm"
+          ],
+          [
+            "Width / 6 + 60mm - 8mm",
+            "Depth + 20mm"
+          ]
+        ],
+        "start": "(Height - 60mm) - 8mm",
+        "end": "(Height - 60mm) + 8mm",
+        "material": "Handle material",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "1200 × 400 × 500",
+      "values": {
+        "Depth": 400.0,
+        "Height": 500.0,
+        "Width": 1200.0
+      }
+    },
+    {
+      "name": "1500 × 400 × 500",
+      "values": {
+        "Depth": 400.0,
+        "Height": 500.0,
+        "Width": 1500.0
+      }
+    },
+    {
+      "name": "1800 × 450 × 500",
+      "values": {
+        "Depth": 450.0,
+        "Height": 500.0,
+        "Width": 1800.0
+      }
+    },
+    {
+      "name": "2000 × 450 × 550",
+      "values": {
+        "Depth": 450.0,
+        "Height": 550.0,
+        "Width": 2000.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAD8UlEQVR42u3dTZKrIBAH8NwsOw7hPqtUcQWrpooDsMkNcoYss5pjzFkcFYhgRLsRP4But+9N6v8bg83H810uVFRUVFRUVFRUVFRUVFRUYcVqdi05fKOvusjwt+bZ/LaXKA3BDm+uYhCmwheDMBc+ewRI+EwR2BUTPjOENvwbHz4ThHXhE0eIE95cz/YnJYQQN3xiCNuETwRh2/CnR9gj/KkR1KxO7AJwSgTW3NurYAQ1tz8M4X34sgqrZfPq4xeK0AH8tZdBYKUhGAB1yeaz2FUKggtQIMI3QGEI0wA2wj1vBD/AgHDPGWEeoACEZYDjEPSyyrYIMICMEeAAmSLgADJEwN4B8gthr9WEjRAwAKovkKMuIXGEdQBVeyWOgAGQfdiXBcCbR/NzJML6ZRX8IPg3AnikjRAHwEZgaSHEAxgQWEoIcQEUAksJITYA12sIt1QQYgKoL4Bw5nOnHxhjAbjhf9NBiAEwHT4RhLUA8+HPgbAhAGbRdG+E52cgPgnAngjqcyrdlWwKgN1OEzr+dgh2+KrvSjYEqNAIop9NbrUb+bT6jy58N0QvApj5XehTgKP2FEVjwGMjTIUHAKgNcjyC2wdw8E6SuQNk/4mxEMxtPw4PAghD+O4EOWgnSQGoPxnnThh/58fNOQgAjzA9F+CLC6bfAGsQlsKjALrjMvaaT+hscB5BAai47k/EnlCAhEcDdMEqEIIfoLsqL8IwCC71F3MI0PBBAFwHuDdyxR0g9JTYIDyBAMsImPDBAG2IWh2fkgFjgJjp/CAAfgSBDL8KYDhDJhFPAbHQ/t4aGbgHJayFeGj41QB+hKk+QIDmADJ4Iw4fHg3QfRBXcerv04TS2wnCR+17I1dMvLDhsQD9sWnfMoKLYM8FcM/tsLnHvf+sR8CFANAI16VzpdL6rdzQSxShky++DwD8cG3YlDYDgA/Cu/vCYBEyAbC+MDUOITMAexoFQ8gSYIwgSgRwEfyPxqwBIAjZAywhFAEwh1AMwIDgTmmLAhj6xgGhOIAxwq1EABehUID59aXtAPiZAHqE934AHLI9fsyT4bU5ALdWEC/nKrXuhEXAANjhT/rWAjwCFCCB8GEIEADuLJwn8u4S6JiwBGBv0LPRwn4WCHMAdni195wYAATBB+D85mum/2FHggBLCFMA3DoJprfy0gaYQ3ABfvRAV422cTIA8CEMAL7wGQEMCHIEMBdeAbw0QJXDa/3syZN0WxxPPNVZ6CExj7feGgRp2pvFaP3fyOuVv8NaAuDoa57VnWeVehAsFMB0eARAAARAAIU+BV6mwysRQPV47Bwv4DtwCa3k/9SBioqKioqKioqKioqKimpN/QNBUW1Xzl4N2wAAAABJRU5ErkJggg=="
+}
