@@ -1846,14 +1846,16 @@ def move_geometry(
     vertices: Optional[Sequence[int]] = None,
 ) -> Dict[str, Any]:
     """Move vertices, edges or faces of a Form, e.g. move a top edge sideways to make a
-    sloped roof. Connected faces stretch; a face bent out of its plane folds into flat
-    pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage.
-    Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form,
-    ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face
-    with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would
-    cross itself), ferro.algo.collapse (the solid turns inside out). `element` may also
-    be an instance of a Direct family: the edit goes to the family, every instance
-    changes, one undo step (ferro.family.not_direct when its family is not Direct).
+    sloped roof. Vertex, edge and face ids come from get_element (edges lists each edge
+    with its vertices). Connected faces stretch; a face bent out of its plane folds into
+    flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces,
+    lineage. Fails with ferro.ops.nothing_selected, ferro.topo.not_found,
+    ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse),
+    ferro.geom.not_planar (a bent face with holes, or a curved face bent),
+    ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse
+    (the solid turns inside out). `element` may also be an instance of a Direct family:
+    the edit goes to the family, every instance changes, one undo step
+    (ferro.family.not_direct when its family is not Direct).
 
     Args:
         element: Form id, or the id of an instance of a Direct family (edits the
@@ -1895,15 +1897,15 @@ def rotate_geometry(
     vertices: Optional[Sequence[int]] = None,
 ) -> Dict[str, Any]:
     """Rotate vertices, edges or faces of a Form about an axis through `center`
-    (SketchUp Rotate on selected geometry), e.g. twist or tilt a top face. Angle in
-    degrees, counter-clockwise about `axis` (default up, +Z). Connected faces stretch; a
-    face bent out of its plane folds into flat pieces joined by soft edges. Returns
-    element, moved_vertices, folded_faces, lineage. Fails with
-    ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form,
-    ferro.geom.degenerate (a face would collapse; an axis without length),
-    ferro.geom.not_planar (a bent face with holes, or a curved face bent),
-    ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse
-    (the solid turns inside out).
+    (SketchUp Rotate on selected geometry), e.g. twist or tilt a top face. Vertex, edge
+    and face ids come from get_element. Angle in degrees, counter-clockwise about `axis`
+    (default up, +Z). Connected faces stretch; a face bent out of its plane folds into
+    flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces,
+    lineage. Fails with ferro.ops.nothing_selected, ferro.topo.not_found,
+    ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse; an axis
+    without length), ferro.geom.not_planar (a bent face with holes, or a curved face
+    bent), ferro.topo.self_intersecting (the solid would cross itself),
+    ferro.algo.collapse (the solid turns inside out).
 
     Args:
         element: Form id.
@@ -1950,14 +1952,14 @@ def scale_geometry(
 ) -> Dict[str, Any]:
     """Scale vertices, edges or faces of a Form about `center` (SketchUp Scale on
     selected geometry), e.g. shrink a top face to make a frustum: factor (uniform) or
-    factors [x, y, z] along the model axes. Connected faces stretch; a face bent out of
-    its plane folds into flat pieces joined by soft edges. Returns element,
-    moved_vertices, folded_faces, lineage. Fails with ferro.ops.invalid_scale (no
-    factor, zero or not finite), ferro.ops.nothing_selected, ferro.topo.not_found,
-    ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse),
-    ferro.geom.not_planar (a bent face with holes, or a curved face bent),
-    ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse
-    (the solid turns inside out).
+    factors [x, y, z] along the model axes. Vertex, edge and face ids come from
+    get_element. Connected faces stretch; a face bent out of its plane folds into flat
+    pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage.
+    Fails with ferro.ops.invalid_scale (no factor, zero or not finite),
+    ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form,
+    ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face
+    with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would
+    cross itself), ferro.algo.collapse (the solid turns inside out).
 
     Args:
         element: Form id.
@@ -2033,9 +2035,9 @@ def erase_edges(
     in_design_option: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Erase edges of a Form: an edge between faces in one plane merges them; other
-    edges remove their faces. `element` may also be an instance of a Direct family: the
-    edit goes to the family, every instance changes, one undo step
-    (ferro.family.not_direct when its family is not Direct).
+    edges remove their faces. Edge ids come from get_element (its edges). `element` may
+    also be an instance of a Direct family: the edit goes to the family, every instance
+    changes, one undo step (ferro.family.not_direct when its family is not Direct).
 
     Args:
         element: Form id, or the id of an instance of a Direct family (edits the
@@ -2093,10 +2095,11 @@ def soften_edges(
 ) -> Dict[str, Any]:
     """Soften edges of a Form (SketchUp soften and smooth; `soft: false` makes them hard
     again). Faces joined through soft edges shade as one smooth group; softening a
-    hidden edge shows it. Get edge ids from get_element. Returns element, edges, and
-    with soft false still_soft (edges made hard whose faces stay one group through other
-    soft edges). Fails with ferro.model.invalid_parameter_value (no edges, or an edge
-    without a different face on each side) or ferro.topo.not_found (an unknown edge).
+    hidden edge shows it. Edge ids come from get_element (its edges, with soft and
+    hidden flags). Returns element, edges, and with soft false still_soft (edges made
+    hard whose faces stay one group through other soft edges). Fails with
+    ferro.model.invalid_parameter_value (no edges, or an edge without a different face
+    on each side) or ferro.topo.not_found (an unknown edge).
 
     Args:
         element: Form id.
@@ -2125,9 +2128,10 @@ def hide_edges(
 ) -> Dict[str, Any]:
     """Hide edges of a Form (SketchUp Hide on an edge; `hidden: false` shows them
     again). A hidden edge stays in the body and its booleans and is drawn only while
-    editing; hiding a soft edge makes it hard. Not view hiding. Returns element, edges.
-    Fails with ferro.model.invalid_parameter_value (no edges) or ferro.topo.not_found
-    (an unknown edge).
+    editing; hiding a soft edge makes it hard. Not view hiding. Edge ids come from
+    get_element (its edges, with soft and hidden flags). Returns element, edges. Fails
+    with ferro.model.invalid_parameter_value (no edges) or ferro.topo.not_found (an
+    unknown edge).
 
     Args:
         element: Form id.
@@ -2187,12 +2191,12 @@ def create_faces(
     workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Make Faces on a Form (SketchUp Make Faces): each closed planar loop of open edges
-    (a face on one side only), only of `edges` when given, gets a face; a loop inside a
-    new face in the same plane becomes its hole. Non-planar loops are skipped and
-    listed. Returns element, faces (new ids) and skipped (the edges of each skipped
-    loop). Fails with ferro.kernel.empty_result (no closed loop),
-    ferro.model.invalid_parameter_value (a given edge has faces on both sides) or
-    ferro.topo.not_found (an unknown edge).
+    (a face on one side only), only of `edges` when given (edge ids from get_element; an
+    open edge has a null face), gets a face; a loop inside a new face in the same plane
+    becomes its hole. Non-planar loops are skipped and listed. Returns element, faces
+    (new ids) and skipped (the edges of each skipped loop). Fails with
+    ferro.kernel.empty_result (no closed loop), ferro.model.invalid_parameter_value (a
+    given edge has faces on both sides) or ferro.topo.not_found (an unknown edge).
 
     Args:
         element: Form id.
@@ -2329,11 +2333,11 @@ def chamfer_edges(
     """Chamfer solid edges of a Form (SketchUp / Revit chamfer): each edge becomes a
     flat face `distance` back along both of its faces; where chamfered edges meet, the
     corner is bevelled. Faces cut back keep their ids; chamfer faces are new. Closed
-    solids with flat faces only; get edge ids from get_element. Returns element, lineage
-    and faces (the new chamfer faces). Fails with ferro.model.invalid_parameter_value
-    (no edges, or a distance not above 0.01 mm), ferro.model.not_a_form,
-    ferro.kernel.unavailable, or ferro.kernel.failed (an edge not in the body, or a
-    distance the faces have no room for).
+    solids with flat faces only. Edge ids come from get_element (its edges). Returns
+    element, lineage and faces (the new chamfer faces). Fails with
+    ferro.model.invalid_parameter_value (no edges, or a distance not above 0.01 mm),
+    ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (an edge
+    not in the body, or a distance the faces have no room for).
 
     Args:
         element: Form id.
@@ -2363,12 +2367,12 @@ def fillet_edges(
     """Round solid edges of a Form (SketchUp / Revit fillet): each edge becomes a round
     of `radius` between its two faces, faceted and smooth (one smooth group); where
     rounds meet, the corner is filled too. Faces cut back keep their ids; round and
-    corner facets are new. Closed solids with flat faces only; get edge ids from
-    get_element. Returns element, lineage and faces (the new round and corner facets).
-    Fails with ferro.model.invalid_parameter_value (no edges, or a radius not above 0.01
-    mm), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (an
-    edge not in the body, a radius too small for its facets, or one the faces have no
-    room for).
+    corner facets are new. Closed solids with flat faces only. Edge ids come from
+    get_element (its edges). Returns element, lineage and faces (the new round and
+    corner facets). Fails with ferro.model.invalid_parameter_value (no edges, or a
+    radius not above 0.01 mm), ferro.model.not_a_form, ferro.kernel.unavailable, or
+    ferro.kernel.failed (an edge not in the body, a radius too small for its facets, or
+    one the faces have no room for).
 
     Args:
         element: Form id.
@@ -2432,13 +2436,13 @@ def follow_me(
     """Sweep a flat face of a Form along a path and unite the result into the same Form
     (SketchUp Follow Me). path is exactly one of {edges: [edge ids of the same Form, end
     to end in any order, open or closed]} or {curve: model curve id, followed as drawn}.
-    Straight edges give a mitred solid; a curved path uses the kernel's sweep. Get face
-    and edge ids from get_element. Returns element, lineage and faces (the new faces).
-    Fails with ferro.model.invalid_parameter_value (a face not in the Form or not flat,
-    no path edges, an edge not in the Form or given twice, a path that branches or falls
-    apart), ferro.model.wrong_type (a curve that is not a model curve),
-    ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (a path
-    turning too tightly for the profile, or a profile lying along it).
+    Straight edges give a mitred solid; a curved path uses the kernel's sweep. Face and
+    edge ids come from get_element (its faces and edges). Returns element, lineage and
+    faces (the new faces). Fails with ferro.model.invalid_parameter_value (a face not in
+    the Form or not flat, no path edges, an edge not in the Form or given twice, a path
+    that branches or falls apart), ferro.model.wrong_type (a curve that is not a model
+    curve), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (a
+    path turning too tightly for the profile, or a profile lying along it).
 
     Args:
         element: Form id.
@@ -9455,7 +9459,16 @@ def list_elements(
 
 def get_element(*, element: ElementId) -> Dict[str, Any]:
     """Full detail of one element, including each face id with its normal, area and
-    centre (use for push_pull_face).
+    centre (use for push_pull_face). An element whose body is a Form (a free Form, or
+    one switched to direct geometry) also lists edges: each edge id with faces (the two
+    face ids on its sides: faces[0] is the face whose boundary runs start_mm -> end_mm,
+    faces[1] the other, null for an open side), vertices (its two vertex ids), start_mm,
+    end_mm, soft and hidden (use for the edge tools and move_geometry). Edges and their
+    face ids are the drawn body's, before any cut relationship; faces lists the body as
+    cut, so a cut Form can show faces that no edge names and edges naming faces it does
+    not list. An edge keeps its id while its two vertices stay; a command that splits or
+    joins edges (imprint_face, merge_coplanar_faces, booleans) makes new ids, so read
+    edges again after one.
 
     Args:
         element: Element id.
