@@ -18,7 +18,7 @@ Check, corpus, CI, toolchain, packaging, the API map.
 
 ## Rules
 - `scripts/ferro-check` is the single gate. It runs:
-  - lint: glossary, layers, core deps, task tree, API map, Python freshness;
+  - lint: glossary, layers, core deps, task tree, API map, Python freshness, library index, stray library families (every `.ffa` under `library/standard/` comes from a `scripts/gen_*.py` list or `HAND_WRITTEN_FAMILIES`; tests in `scripts/test_lint.py`), secrets;
   - the Python tests;
   - fmt, and clippy with `-D warnings`;
   - the workspace tests;
