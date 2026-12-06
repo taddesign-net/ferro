@@ -9,9 +9,10 @@ use eframe::egui::{self, Pos2, RichText, Stroke, Vec2};
 use ferro_core::model::family::{FamilyHost, FamilyPackage};
 use ferro_core::model::{Category, Document};
 use ferro_core::{AnyCommand, ElementId};
-use ferro_io::{LibraryFamily, LibraryIndex, LibraryQuery};
+use ferro_io::{LibraryFamily, LibraryIndex, LibraryQuery, LibraryRoot, LibrarySource};
 use serde_json::json;
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 /// Thumbnail edge length of a family row, in points.
 const THUMB: f32 = 48.0;
@@ -25,6 +26,9 @@ pub struct LibraryPanel {
     pub(crate) query: String,
     category: Option<Category>,
     thumbs: HashMap<String, Thumb>,
+    /// Library folders read instead of `ferro_io::library_sources()`
+    /// (`FERRO_HOME` and the app's); `None` reads those.
+    pub(crate) roots: Option<Vec<LibraryRoot>>,
 }
 
 /// A family's picture: its preview PNG, else its edges.
@@ -47,8 +51,22 @@ enum Action {
 impl LibraryPanel {
     /// The index, scanned from the library folders on first use.
     fn index(&mut self) -> &LibraryIndex {
+        let sources = self.index.is_none().then(|| self.sources());
         self.index
-            .get_or_insert_with(|| ferro_io::scan_library(&ferro_io::library_sources()))
+            .get_or_insert_with(|| ferro_io::scan_library(&sources.unwrap_or_default()))
+    }
+
+    /// The library folders this panel reads.
+    fn sources(&self) -> Vec<LibraryRoot> {
+        self.roots.clone().unwrap_or_else(ferro_io::library_sources)
+    }
+
+    /// The folders a `library` id is looked up in, the user library first
+    /// (ADR 0013 §12).
+    pub(crate) fn lookup_roots(&self) -> Vec<PathBuf> {
+        let mut sources = self.sources();
+        sources.sort_by_key(|r| r.source != LibrarySource::User);
+        sources.into_iter().map(|r| r.path).collect()
     }
 
     /// Forget the index and thumbnails; the next show scans again.
@@ -69,9 +87,10 @@ impl LibraryPanel {
 
     /// The thumbnail of `f`, built once.
     fn thumb(&mut self, ctx: &egui::Context, f: &LibraryFamily) -> &Thumb {
+        let roots = self.lookup_roots();
         self.thumbs
             .entry(f.id.clone())
-            .or_insert_with(|| preview_texture(ctx, f).unwrap_or_else(|| edges_of(&f.id)))
+            .or_insert_with(|| preview_texture(ctx, f).unwrap_or_else(|| edges_of(&f.id, &roots)))
     }
 }
 
@@ -92,24 +111,23 @@ fn preview_texture(ctx: &egui::Context, f: &LibraryFamily) -> Option<Thumb> {
 }
 
 /// The library family with this id, read from the library folders.
-fn package_of(id: &str) -> Option<FamilyPackage> {
-    let args = ferro_io::resolve_load_family(&json!({ "library": id }), &ferro_io::library_roots())
-        .ok()?;
+fn package_of(id: &str, roots: &[PathBuf]) -> Option<FamilyPackage> {
+    let args = ferro_io::resolve_load_family(&json!({ "library": id }), roots).ok()?;
     serde_json::from_value(args.get("family")?.clone()).ok()
 }
 
 /// The edge thumbnail of the library family `id`.
-fn edges_of(id: &str) -> Thumb {
-    match package_of(id).map(|p| super::manage_windows::thumbnail(&p)) {
+fn edges_of(id: &str, roots: &[PathBuf]) -> Thumb {
+    match package_of(id, roots).map(|p| super::manage_windows::thumbnail(&p)) {
         Some(e) if !e.is_empty() => Thumb::Edges(e),
         _ => Thumb::Missing,
     }
 }
 
 /// The `load_family` command for the library family `id` (also a reload).
-pub fn load_command(id: &str) -> Result<AnyCommand, String> {
-    let args = ferro_io::resolve_load_family(&json!({ "library": id }), &ferro_io::library_roots())
-        .map_err(|e| e.message)?;
+pub fn load_command(id: &str, roots: &[PathBuf]) -> Result<AnyCommand, String> {
+    let args =
+        ferro_io::resolve_load_family(&json!({ "library": id }), roots).map_err(|e| e.message)?;
     AnyCommand::from_tool("load_family", &args).map_err(|e| e.to_string())
 }
 
@@ -352,7 +370,7 @@ impl FerroApp {
     /// Load or reload the library family `id` (one undo step); `false` and a
     /// message when it cannot be read or loaded.
     pub(crate) fn load_library_family(&mut self, id: &str) -> bool {
-        match load_command(id) {
+        match load_command(id, &self.library.lookup_roots()) {
             Ok(cmd) => self.run(cmd),
             Err(e) => {
                 self.say(format!("Could not load {id}: {e}"), true);
@@ -423,7 +441,48 @@ mod tests {
 
     #[test]
     fn a_bundled_family_has_an_edge_thumbnail() {
-        assert!(matches!(edges_of("standard/doors/basic_door"), Thumb::Edges(e) if e.len() >= 12));
-        assert!(matches!(edges_of("standard/nope/missing"), Thumb::Missing));
+        assert!(
+            matches!(edges_of("standard/doors/basic_door", &ferro_io::library_roots()), Thumb::Edges(e) if e.len() >= 12)
+        );
+        assert!(matches!(
+            edges_of("standard/nope/missing", &ferro_io::library_roots()),
+            Thumb::Missing
+        ));
+    }
+
+    #[test]
+    fn the_panel_reads_its_own_roots_not_ferro_home() {
+        let home = std::env::temp_dir().join(format!("ferro-libroots-{}", std::process::id()));
+        let dir = home.join("families/standard/doors");
+        assert!(std::fs::create_dir_all(&dir).is_ok());
+        let mut v: serde_json::Value =
+            serde_json::from_str(ferro_core::model::family::BASIC_DOOR_FFA).expect("door ffa");
+        let bundled = v["family"]["version"].as_u64().expect("version");
+        v["family"]["version"] = json!(bundled + 1);
+        assert!(std::fs::write(dir.join("basic_door.ffa"), v.to_string()).is_ok());
+        let user = LibraryRoot {
+            path: home.join("families"),
+            source: LibrarySource::User,
+        };
+        let mut p = LibraryPanel {
+            roots: Some(vec![user.clone()]),
+            ..Default::default()
+        };
+        let doc = Document::new("t");
+        let rows = p.rows(&doc);
+        let d = door(&rows);
+        assert_eq!(d.source, LibrarySource::User);
+        assert_eq!(u64::from(d.version), bundled + 1);
+        assert_eq!(p.lookup_roots(), vec![user.path.clone()]);
+        let cmd = load_command(&d.id, &p.lookup_roots()).expect("load_family");
+        let args = serde_json::to_value(&cmd).expect("json");
+        assert!(args
+            .to_string()
+            .contains(&format!("\"version\":{}", bundled + 1)));
+        // No folders at all: a missing id fails without panicking.
+        p.roots = Some(Vec::new());
+        p.refresh();
+        assert!(load_command("standard/nope/missing", &p.lookup_roots()).is_err());
+        let _ = std::fs::remove_dir_all(&home);
     }
 }
