@@ -1602,7 +1602,6 @@ Planar curve offsets (Rhino OffsetCrv; ADR 0014 §3): exact for lines and arcs, 
 - enum `PushPullMode` — How a push / pull was carried out (useful for UI hints and tests).
 - fn `push_pull_face` — Push / pull face `face` of `body` by `distance` mm along its normal
 - fn `push_pull_face_new_start` — Push / pull face `face` of `body` by `distance` mm from a new starting
-- const `NEW_START_INTO_NEIGHBOUR` — The refusal of a new starting face whose side would overlap a neighbour.
 
 ### `ferro_core::algo::rail_sweep`
 
@@ -2637,6 +2636,10 @@ Automatic fittings at nodes (ADR 0019 §7.5), as a pure plan: which fittings go 
 - fn `cap_plan` — A cap on an open curve end (Revit *Cap Open Ends*), from the cap rule of
 - fn `connected_to` — The connector of `e` connected to curve end `at`, through an MEP
 - fn `node_of` — The curve ends at the node of curve end `at` and the fitting there:
+- struct `ChangePlan` — A fitting changed in place (ADR 0019 amendment 4): the node plan, whose
+- fn `upgrade_plan` — Upgrade an elbow to a tee (ADR 0019 amendment 4): the curve at `c1`
+- fn `open_tee_plan` — Re-plan a tee whose only open connector is a run end (an upgraded
+- fn `downgrade_plan` — Downgrade a tee to an elbow (ADR 0019 amendment 4): the tee needs
 
 ### `ferro_core::model::mep::system`
 
@@ -3312,6 +3315,8 @@ MEP commands (ADR 0019 §9): pipes, ducts, cable trays, conduits and flex curves
 - struct `ConnectMep` — Connect two MEP elements (ADR 0019 §9, verb `connect`, Revit *Connect
 - struct `CreateMepCaps` — Cap open curve ends (ADR 0019 §9, Revit *Cap Open Ends*) with the cap
 - struct `RegenerateMepFittings` — Re-apply routing preferences (ADR 0019 §7.3) at the nodes of
+- struct `UpgradeFitting` — Upgrade an elbow to a tee (Revit `+` on a fitting, ADR 0019 amendment
+- struct `DowngradeFitting` — Downgrade a tee to an elbow (Revit `−` on a fitting, ADR 0019 amendment
 - struct `CreateMepSystemType` — Create an MEP system type (ADR 0019 §6). The category follows the
 - struct `SetMepSystemType` — Edit an MEP system type in place. A new classification must stay in the
 - struct `CreateMepSystem` — Create a system (ADR 0019 §6, Revit *Create System*) of `system_type`
@@ -4358,6 +4363,7 @@ Ferro `Body` ↔ solidcore B-rep record (schema 4, STEP names) for planar bodies
 - fn `SolidcoreKernel::new` — The kernel. Switches on solidcore's upstream fixes for the process
 - fn `failed`
 - fn `from_solidcore`
+- fn `near_origin` — `body` moved near the origin by whole metres (exact in `f64`), and the
 - fn `on_kernel_thread` — Run `f` on a kernel thread with a deep stack; a panic is a failure.
 - fn `sources` — Origins of each result face in one operand's history, as Ferro faces.
 
@@ -4598,6 +4604,7 @@ Revit → Ferro: apply a snapshot of the Revit model to a session as ordinary co
 - struct `RevitWall`
 - struct `RevitFloor`
 - struct `RevitOpening`
+- struct `RevitFamilyInstance` — A free-standing family instance that carries a Ferro uid.
 - struct `ImportReport` — What an import did.
 - fn `import` — Apply a Revit snapshot to the session. Each change is a normal command,
 
@@ -5151,6 +5158,7 @@ Ferro Link (D-65): lets an agent drive the Ferro app that is open on the same co
 
 MEP tools (ADR 0019 §9): pipes, ducts, cable trays, conduits, flex curves, their types, connections, caps, fittings and systems. Tool schemas, the unit conversion of their nested fields (sizes, segment and routing ranges, coverings in mm or with units; `roll` in degrees; a run's `slope` goes through the envelope slope conversion) and their summary fields.
 
+- fn `connector_ref`
 - fn `tools` — Tool definitions of the MEP commands.
 - fn `normalize` — Convert the nested MEP fields of a tool call to mm and radians.
 - fn `summarize` — Summary fields of MEP curves, types, systems, and MEP fields of family

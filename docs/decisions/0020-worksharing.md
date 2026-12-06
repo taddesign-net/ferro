@@ -297,8 +297,15 @@ a central from a folder to a server without losing history.
    `compact_central` moves the change sets and older bases up to the latest
    base's seq (`base_seq`) into `archive/` and never deletes anything. A local
    copy synced before it still pulls from `archive/`, and history and blame
-   (§6) read `archive/` unchanged. Deleting the archive is not specified;
-   it needs the director.
+   (§6) read `archive/` unchanged.
+   *Amended 2026-12-05 by §13 (accepted, director, Q-I7):* the archive is no
+   longer kept forever. After archiving, `compact_central` deletes the oldest
+   archive generations beyond the central's `retain_compactions` (`null`
+   keeps everything, so a central created before §13 still never deletes),
+   writing `removed_through` first; auto-compaction during a sync still never
+   deletes. A local copy synced before `removed_through` syncs from its own
+   sync base, and history and blame end with an `archived_and_removed` row
+   (§13.4, §13.5).
 9. **Detach.** Opening a local copy *detached* (Revit *Detach from
    Central*) drops the `worksharing` table and keeps the worksets.
 
@@ -456,11 +463,15 @@ Two points bim-model raised while building the §3.4 seam (M7-15.2.1):
    workset keys of §3.1. Delivered as a bim-model
    follow-up of M7-15.2.1.
 
-### 13. Amendment 2 (PROPOSED 2026-12-05, coordinator for the director): central retention
+### 13. Amendment 2 (ACCEPTED 2026-12-05, director, Q-I7): central retention
 
-Status: **proposed**, waiting for the director. The choices marked
-*recommended* are the coordinator's. Until it is accepted, §4.8's
-option B note stands: `compact_central` never deletes.
+Status: **accepted** 2026-12-05. The director took every *recommended*
+choice (decision book Q-I7): the unit is compactions kept, the default is
+10, a local copy synced before `removed_through` still syncs against its
+own sync base (point 4), and the count is asked in *Save as Central*
+(point 6). The other options below are rejected and kept only as record.
+§4.8's note is amended to match: a `compact_central` deletes only beyond
+`retain_compactions`, and a central with `null` never deletes (M7-15.2.20).
 
 The director wants a central to be able to delete old data to save space,
 with a count chosen per project when the central is created.
@@ -507,7 +518,7 @@ with a count chosen per project when the central is created.
      the live base plus its change sets. It then runs step 3 as usual; the
      conflict list shows the author as "archived and removed". No local
      work is lost, and no new failure code is needed.
-   - Other option: refuse with a new code
+   - Other option (rejected 2026-12-05): refuse with a new code
      `ferro.worksharing.archive_removed`, so the user makes a new local
      copy and loses unsynced edits unless they export them first.
 5. **History and blame (§6).** When an element's history reaches back past
@@ -522,8 +533,9 @@ with a count chosen per project when the central is created.
 6. **App.** The dialog that creates the central (*Save as Central*,
    M7-15.2.8) asks for the count. It offers "Keep all" or a number,
    with 10 preset.
-   - If the director means the File > New Project dialog, the value has to
-     live in the document until a central exists. That would be a new
+   - Rejected 2026-12-05 (the director chose *Save as Central*): the File >
+     New Project dialog, where the value would have to live in the
+     document until a central exists. That would be a new
      project-settings key in `.fro`, which can join the unreleased format
      13, and `create_central` would copy it. That is the other option for
      this point.

@@ -1541,3 +1541,817 @@ fn the_default_pipe_type_stays_steel_and_refuses_a_75_mm_outlet() {
         vec![super::mep_commands::default_pipe_segment()]
     );
 }
+
+// ------------------------------------------- upgrade / downgrade a fitting
+
+/// An L of two DN 50 pipes turning at `corner` from `dir_a` to `dir_b`
+/// (unit plan vectors, 2 m legs): its curves and elbow.
+fn l_run(
+    s: &mut Session,
+    l: ElementId,
+    corner: [f64; 3],
+    dir_a: [f64; 2],
+    dir_b: [f64; 2],
+    extra: Value,
+) -> (Vec<ElementId>, ElementId) {
+    let [x, y, z] = corner;
+    let mut args = json!({"level": l, "size": {"diameter": 50}, "points": [
+        p(x - 2000.0 * dir_a[0], y - 2000.0 * dir_a[1], z),
+        p(x, y, z),
+        p(x + 2000.0 * dir_b[0], y + 2000.0 * dir_b[1], z)]});
+    if let (Some(a), Some(e)) = (args.as_object_mut(), extra.as_object()) {
+        a.extend(e.clone());
+    }
+    let (c, f, w) = pipe(s, args);
+    assert!(w.is_empty(), "{w:?}");
+    assert_eq!((c.len(), f.len()), (2, 1));
+    (c, f[0])
+}
+
+fn joined(s: &Session, f: ElementId, k: u32) -> Vec<(ElementId, u32)> {
+    mep::resolve::connected_to(s.doc(), f, k)
+}
+
+/// Upgrade then downgrade an elbow, checking the tee in between: the same
+/// element, the curve at `c1` kept, the curve at `c2` moved to the branch
+/// `c3`, `c2` open and in line with `c1`; each step one undo step that
+/// restores the document exactly.
+fn round_trip(s: &mut Session, elbow: ElementId) {
+    let (main, other) = (joined(s, elbow, 0), joined(s, elbow, 1));
+    let uid = s.doc().get(elbow).expect("elbow").uid;
+    let rows = connections(s);
+    let before = snapshot(s);
+    let o = run(s, "upgrade_fitting", json!({"element": elbow}));
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    assert_eq!(o.output["element"], json!(elbow));
+    assert_eq!(part(s, elbow), Some(FittingPartType::Tee));
+    let e = s.doc().get(elbow).expect("tee");
+    assert_eq!(e.uid, uid, "the fitting keeps its element");
+    assert!(
+        !e.params.contains_key(mep::keys::ANGLE),
+        "the elbow's angle is gone"
+    );
+    assert_eq!(joined(s, elbow, 0), main);
+    assert_eq!(joined(s, elbow, 2), other);
+    assert!(joined(s, elbow, 1).is_empty(), "c2 is open");
+    let tc = connectors_of(s.doc(), e);
+    let (mc, mk) = main[0];
+    let a_end = connectors_of(s.doc(), s.doc().get(mc).expect("a"))[mk as usize].clone();
+    assert!(tc[0].origin.is_almost_equal(a_end.origin));
+    let run_dir = (tc[1].origin - tc[0].origin).normalize().expect("run");
+    let mcv = curve(s, mc).curve;
+    let a_dir = if mk == 1 {
+        mcv.end() - mcv.start()
+    } else {
+        mcv.start() - mcv.end()
+    };
+    assert!(
+        run_dir.as_vec().cross(a_dir).length() < tol::VERTEX_TOL * a_dir.length(),
+        "c2 is in line with c1"
+    );
+    assert!(run_dir.as_vec().dot(a_dir) > 0.0);
+    assert_eq!(connections(s), rows);
+    let tee_doc = snapshot(s);
+    let o = run(s, "downgrade_fitting", json!({"element": elbow}));
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    assert_eq!(part(s, elbow), Some(FittingPartType::Elbow));
+    assert_eq!(s.doc().get(elbow).expect("elbow").uid, uid);
+    assert_eq!(joined(s, elbow, 0), main);
+    assert_eq!(joined(s, elbow, 1), other);
+    assert_eq!(connections(s), rows);
+    s.undo().expect("undo downgrade");
+    assert_eq!(snapshot(s), tee_doc);
+    s.undo().expect("undo upgrade");
+    assert_eq!(snapshot(s), before);
+}
+
+#[test]
+fn upgrade_and_downgrade_fitting_keep_the_element() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, elbow) = l_run(
+        &mut s,
+        l,
+        [2000.0, 0.0, 0.0],
+        [1.0, 0.0],
+        [0.0, 1.0],
+        json!({}),
+    );
+    assert_eq!(joined(&s, elbow, 0), vec![(c[0], 1)]);
+    assert_eq!(joined(&s, elbow, 1), vec![(c[1], 0)]);
+    let ty = s.doc().get(elbow).and_then(|e| e.type_id);
+    round_trip(&mut s, elbow);
+    assert_eq!(s.doc().get(elbow).and_then(|e| e.type_id), ty);
+    // The tee is the first junction rule of the pipe type.
+    run(&mut s, "upgrade_fitting", json!({"element": elbow}));
+    let pt = s.doc().get(c[0]).and_then(|e| e.type_id).expect("type");
+    let first = match &s.doc().get(pt).expect("type").body {
+        ElementBody::MepCurveType(t) => t.routing.junction[0].family_type,
+        _ => panic!("not a curve type"),
+    };
+    assert_eq!(s.doc().get(elbow).and_then(|e| e.type_id), Some(first));
+}
+
+#[test]
+fn upgrade_and_downgrade_fitting_turned_45_degrees_and_5_km_out() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let h = std::f64::consts::FRAC_1_SQRT_2;
+    // An L turned 45° in plan.
+    let (_, e) = l_run(&mut s, l, [0.0, 0.0, 3000.0], [h, h], [-h, h], json!({}));
+    round_trip(&mut s, e);
+    // 5 km from the origin.
+    let (_, e) = l_run(
+        &mut s,
+        l,
+        [5_000_000.0, 5_000_000.0, 0.0],
+        [1.0, 0.0],
+        [0.0, -1.0],
+        json!({}),
+    );
+    round_trip(&mut s, e);
+}
+
+#[test]
+fn downgrade_fitting_joins_a_smaller_branch_through_a_transition() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (a, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    let hub = json!({"element": a[0], "connector": 1});
+    let (b, f, w) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)], "size": {"diameter": 32}, "start": hub}),
+    );
+    assert!(w.is_empty(), "{w:?}");
+    let elbow = f
+        .iter()
+        .copied()
+        .find(|x| part(&s, *x) == Some(FittingPartType::Elbow))
+        .expect("elbow");
+    let transition = f
+        .iter()
+        .copied()
+        .find(|x| part(&s, *x) == Some(FittingPartType::Transition))
+        .expect("transition");
+    // The curve at the elbow's c1 stays the main; the other is the branch.
+    let main = joined(&s, elbow, 0);
+    let branch = if main[0].0 == a[0] {
+        (b[0], 0)
+    } else {
+        (a[0], 1)
+    };
+    // Upgrading drops the chained transition: the branch takes its own
+    // size on the tee.
+    let o = run(&mut s, "upgrade_fitting", json!({"element": elbow}));
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    assert_eq!(ids(&o.output["deleted"]), vec![transition]);
+    assert!(s.doc().get(transition).is_none());
+    assert_eq!(joined(&s, elbow, 0), main);
+    assert_eq!(joined(&s, elbow, 2), vec![branch]);
+    assert_eq!(connections(&s), 2);
+    // Downgrading chains a new transition after the elbow.
+    let o = run(&mut s, "downgrade_fitting", json!({"element": elbow}));
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    let fits = ids(&o.output["fittings"]);
+    assert_eq!(fits.len(), 2, "{}", o.output);
+    assert_eq!(fits[0], elbow);
+    assert_eq!(part(&s, fits[1]), Some(FittingPartType::Transition));
+    assert_eq!(connections(&s), 3);
+}
+
+#[test]
+fn fitting_not_changeable_refusals_change_nothing() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, elbow) = l_run(
+        &mut s,
+        l,
+        [2000.0, 0.0, 0.0],
+        [1.0, 0.0],
+        [0.0, 1.0],
+        json!({}),
+    );
+    // A transition between two in-line sizes.
+    let (t, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 10_000.0, 0.0), p(2000.0, 10_000.0, 0.0), p(4000.0, 10_000.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": t[1], "size": {"diameter": 32}}),
+    );
+    let transition = fittings_of(&s)
+        .into_iter()
+        .find(|x| part(&s, *x) == Some(FittingPartType::Transition))
+        .expect("transition");
+    // A tee with all three connectors joined, from three pipes.
+    let (a, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 20_000.0, 0.0), p(2000.0, 20_000.0, 0.0)]}),
+    );
+    let hub = json!({"element": a[0], "connector": 0});
+    let (b, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 20_000.0, 0.0), p(0.0, 22_000.0, 0.0)], "start": hub}),
+    );
+    let hub = json!({"element": b[0], "connector": 0});
+    let (d, f3, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 20_000.0, 0.0), p(-2000.0, 20_000.0, 0.0)], "start": hub}),
+    );
+    let full_tee = f3[0];
+    assert_eq!(part(&s, full_tee), Some(FittingPartType::Tee));
+    // The same, with its branch pipe deleted: only the branch is open.
+    let (a2, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 30_000.0, 0.0), p(2000.0, 30_000.0, 0.0)]}),
+    );
+    let hub = json!({"element": a2[0], "connector": 0});
+    let (b2, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 30_000.0, 0.0), p(0.0, 32_000.0, 0.0)], "start": hub}),
+    );
+    let hub = json!({"element": b2[0], "connector": 0});
+    let (_, f4, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 30_000.0, 0.0), p(-2000.0, 30_000.0, 0.0)], "start": hub}),
+    );
+    let branch_open = f4[0];
+    run(&mut s, "delete_elements", json!({"elements": [b2[0]]}));
+    assert!(joined(&s, branch_open, 2).is_empty());
+    // A tee with two open connectors: an upgraded elbow less its branch.
+    let (c3, two_open) = l_run(
+        &mut s,
+        l,
+        [2000.0, 40_000.0, 0.0],
+        [1.0, 0.0],
+        [0.0, 1.0],
+        json!({}),
+    );
+    run(&mut s, "upgrade_fitting", json!({"element": two_open}));
+    run(&mut s, "delete_elements", json!({"elements": [c3[1]]}));
+    // A pipe type whose only junction rule stops below DN 50.
+    let ty = |x: ElementId| s.doc().get(x).and_then(|e| e.type_id).expect("type");
+    let (elbow_t, tee_t) = (ty(elbow), ty(full_tee));
+    let small = id(&run(
+        &mut s,
+        "create_pipe_type",
+        json!({"name": "Small tees", "routing": {
+            "elbow": [{"family_type": elbow_t}],
+            "junction": [{"family_type": tee_t, "max": 25}]}}),
+    ));
+    let (_, no_rule) = l_run(
+        &mut s,
+        l,
+        [2000.0, 50_000.0, 0.0],
+        [1.0, 0.0],
+        [0.0, 1.0],
+        json!({"type": small}),
+    );
+    let cases = [
+        (
+            "upgrade_fitting",
+            transition,
+            "ferro.mep.fitting_not_changeable",
+        ),
+        (
+            "downgrade_fitting",
+            transition,
+            "ferro.mep.fitting_not_changeable",
+        ),
+        (
+            "downgrade_fitting",
+            elbow,
+            "ferro.mep.fitting_not_changeable",
+        ),
+        (
+            "upgrade_fitting",
+            full_tee,
+            "ferro.mep.fitting_not_changeable",
+        ),
+        (
+            "downgrade_fitting",
+            full_tee,
+            "ferro.mep.fitting_not_changeable",
+        ),
+        (
+            "downgrade_fitting",
+            branch_open,
+            "ferro.mep.fitting_not_changeable",
+        ),
+        (
+            "downgrade_fitting",
+            two_open,
+            "ferro.mep.fitting_not_changeable",
+        ),
+        (
+            "upgrade_fitting",
+            no_rule,
+            "ferro.mep.fitting_not_changeable",
+        ),
+        ("upgrade_fitting", c[0], "ferro.mep.fitting_not_changeable"),
+        ("upgrade_fitting", l, "ferro.mep.fitting_not_changeable"),
+        (
+            "downgrade_fitting",
+            ElementId(9999),
+            "ferro.model.not_found",
+        ),
+    ];
+    for (tool, e, code) in cases {
+        let before = snapshot(&s);
+        let f = try_run(&mut s, tool, json!({"element": e})).unwrap_err();
+        assert_eq!(f[0].code, code, "{tool} {e}: {f:?}");
+        assert_eq!(snapshot(&s), before, "{tool} {e}");
+    }
+    let _ = d;
+}
+
+#[test]
+fn downgrade_fitting_of_a_tee_missing_a_run_pipe() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    // A tee from three pipes; deleting a run pipe leaves one run end open.
+    let (a, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0)]}),
+    );
+    let hub = json!({"element": a[0], "connector": 0});
+    let (b, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(0.0, 2000.0, 0.0)], "start": hub}),
+    );
+    let hub = json!({"element": b[0], "connector": 0});
+    let (_, f3, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(-2000.0, 0.0, 0.0)], "start": hub}),
+    );
+    let tee = f3[0];
+    run(&mut s, "delete_elements", json!({"elements": [a[0]]}));
+    run(&mut s, "downgrade_fitting", json!({"element": tee}));
+    assert_eq!(part(&s, tee), Some(FittingPartType::Elbow));
+    assert!((angle_of(&s, tee) - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
+    assert_eq!(connections(&s), 2);
+}
+
+#[test]
+fn upgrade_fitting_with_a_pipe_end_half_a_vertex_tol_off_the_node() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let d = tol::VERTEX_TOL * 0.5;
+    let branch_from = |s: &mut Session, y: f64, top: [f64; 2]| {
+        let (a, _, _) = pipe(
+            s,
+            json!({"level": l, "points": [p(0.0, y, 0.0), p(2000.0, y, 0.0)], "size": {"diameter": 50}}),
+        );
+        let hub = json!({"element": a[0], "connector": 1});
+        let (b, f, w) = pipe(
+            s,
+            json!({"level": l, "points": [p(2000.0 + d, y, 0.0), p(top[0], y + top[1], 0.0)], "size": {"diameter": 50}, "start": hub}),
+        );
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(f.len(), 1);
+        (a[0], b[0], f[0])
+    };
+    // The second pipe starts half a VERTEX_TOL along x from the first
+    // one's end, still square to it.
+    let (_, _, elbow) = branch_from(&mut s, 0.0, [2000.0 + d, 2000.0]);
+    round_trip(&mut s, elbow);
+    // Tilted by d / 2 m (2.5e-6 rad, above ANGLE_TOL), the 90° tee family
+    // cannot take the branch: refused, nothing changes, no fallback.
+    let (_, _, tilted) = branch_from(&mut s, 10_000.0, [2000.0, 2000.0]);
+    let before = snapshot(&s);
+    let f = try_run(&mut s, "upgrade_fitting", json!({"element": tilted})).unwrap_err();
+    assert_eq!(f[0].code, "ferro.mep.fitting_not_changeable");
+    assert_eq!(snapshot(&s), before);
+}
+
+#[test]
+fn upgrade_fitting_of_a_flipped_elbow_meets_the_curve_ends() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, elbow) = l_run(
+        &mut s,
+        l,
+        [2000.0, 0.0, 0.0],
+        [1.0, 0.0],
+        [0.0, 1.0],
+        json!({}),
+    );
+    run(
+        &mut s,
+        "set_family_instance",
+        json!({"element": elbow, "flip_hand": true, "flip_facing": true}),
+    );
+    run(&mut s, "upgrade_fitting", json!({"element": elbow}));
+    let e = s.doc().get(elbow).expect("tee");
+    let fi = e.as_family_instance().expect("instance");
+    assert!(
+        !fi.flip_hand && !fi.flip_facing,
+        "the plan places it unflipped"
+    );
+    let tc = connectors_of(s.doc(), e);
+    let end = |s: &Session, id: ElementId, k: usize| {
+        connectors_of(s.doc(), s.doc().get(id).expect("pipe"))[k].origin
+    };
+    assert!(
+        tc[0].origin.is_almost_equal(end(&s, c[0], 1)),
+        "c1 on the main"
+    );
+    assert!(
+        tc[2].origin.is_almost_equal(end(&s, c[1], 0)),
+        "c3 on the branch"
+    );
+    run(&mut s, "downgrade_fitting", json!({"element": elbow}));
+    let ec = connectors_of(s.doc(), s.doc().get(elbow).expect("elbow"));
+    assert!(ec[1].origin.is_almost_equal(end(&s, c[1], 0)));
+}
+
+/// The upgraded tee is still a tee with `c2` open, the same id, `c1` on
+/// the main pipe and `c3` on the branch.
+fn assert_open_tee(
+    s: &Session,
+    tee: ElementId,
+    uid: crate::model::Uid,
+    main: ElementId,
+    branch: ElementId,
+) {
+    let e = s.doc().get(tee).expect("tee");
+    assert_eq!(e.uid, uid, "same element");
+    assert_eq!(part(s, tee), Some(FittingPartType::Tee));
+    assert!(joined(s, tee, 1).is_empty(), "c2 open");
+    assert_eq!(joined(s, tee, 0).first().map(|x| x.0), Some(main));
+    assert_eq!(joined(s, tee, 2).first().map(|x| x.0), Some(branch));
+    assert_eq!(fittings_of(s), vec![tee], "no elbow planned again");
+    let tc = connectors_of(s.doc(), e);
+    let end =
+        |id: ElementId, k: usize| connectors_of(s.doc(), s.doc().get(id).expect("pipe"))[k].origin;
+    assert!(tc[0].origin.is_almost_equal(end(main, 1)));
+    assert!(tc[2].origin.is_almost_equal(end(branch, 0)));
+}
+
+#[test]
+fn re_resolve_keeps_an_upgraded_tee_and_its_id() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, tee) = l_run(
+        &mut s,
+        l,
+        [2000.0, 0.0, 0.0],
+        [1.0, 0.0],
+        [0.0, 1.0],
+        json!({}),
+    );
+    let uid = s.doc().get(tee).expect("elbow").uid;
+    run(&mut s, "upgrade_fitting", json!({"element": tee}));
+    // set_pipe lengthens the branch.
+    let before = snapshot(&s);
+    let o = run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[1], "end": p(2000.0, 3000.0, 0.0)}),
+    );
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    assert_open_tee(&s, tee, uid, c[0], c[1]);
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before);
+    s.redo().expect("redo");
+    // Moving the main run with follow: the tee moves, the branch stretches.
+    let before = snapshot(&s);
+    let o = run(
+        &mut s,
+        "move_elements",
+        json!({"elements": [c[0]], "vector": {"x": 0, "y": -500, "z": 0}}),
+    );
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    assert_open_tee(&s, tee, uid, c[0], c[1]);
+    assert!((curve(&s, c[1]).curve.start().y + 500.0).abs() < 1e-6);
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before);
+    s.redo().expect("redo");
+    // regenerate_mep_fittings keeps it too.
+    run(
+        &mut s,
+        "regenerate_mep_fittings",
+        json!({"elements": [c[0]]}),
+    );
+    assert_open_tee(&s, tee, uid, c[0], c[1]);
+    // Downgrade still works afterwards.
+    run(&mut s, "downgrade_fitting", json!({"element": tee}));
+    assert_eq!(part(&s, tee), Some(FittingPartType::Elbow));
+    assert_eq!(s.doc().get(tee).expect("elbow").uid, uid);
+    assert_eq!(connections(&s), 2);
+}
+
+#[test]
+fn upgrade_fitting_takes_a_90_degree_branch_within_angle_tol_only() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let leg = |deg_off: f64| {
+        let d = deg_off;
+        [d.sin(), d.cos()]
+    };
+    // Tilted 5° from square: the 90° tee cannot take it.
+    let (_, tilted) = l_run(
+        &mut s,
+        l,
+        [2000.0, 0.0, 0.0],
+        [1.0, 0.0],
+        leg(5f64.to_radians()),
+        json!({}),
+    );
+    let before = snapshot(&s);
+    let f = try_run(&mut s, "upgrade_fitting", json!({"element": tilted})).unwrap_err();
+    assert_eq!(f[0].code, "ferro.mep.fitting_not_changeable");
+    assert_eq!(snapshot(&s), before);
+    // Within ANGLE_TOL of square, either way: upgraded.
+    for (y, off) in [(10_000.0, 0.9), (20_000.0, -0.9)] {
+        let (_, e) = l_run(
+            &mut s,
+            l,
+            [2000.0, y, 0.0],
+            [1.0, 0.0],
+            leg(off * tol::ANGLE_TOL),
+            json!({}),
+        );
+        round_trip(&mut s, e);
+    }
+}
+
+// ------------------------------------- insulation and lining on fittings
+
+fn length_param(s: &Session, e: ElementId, key: &str) -> Option<f64> {
+    s.doc()
+        .get(e)?
+        .params
+        .get(key)
+        .and_then(|v| v.as_quantity())
+        .map(|q| q.1)
+}
+
+fn ref_param(s: &Session, e: ElementId, key: &str) -> Option<ElementId> {
+    match s.doc().get(e)?.params.get(key)? {
+        crate::model::ParamValue::ElementRef(m) => Some(*m),
+        _ => None,
+    }
+}
+
+#[test]
+fn insulation_on_a_pipe_is_written_on_the_fittings_at_its_nodes() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, f, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    let elbow = f[0];
+    let mat = id(&run(
+        &mut s,
+        "create_material",
+        json!({"name": "Mineral wool", "color": "#e0d080"}),
+    ));
+    let (ti, mi) = (
+        mep::keys::INSULATION_THICKNESS,
+        mep::keys::INSULATION_MATERIAL,
+    );
+    // One pipe insulated: the elbow takes the same thickness and material.
+    let before = snapshot(&s);
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[0], "insulation": {"thickness": 25, "material": mat}}),
+    );
+    assert_eq!(length_param(&s, elbow, ti), Some(25.0));
+    assert_eq!(ref_param(&s, elbow, mi), Some(mat));
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before, "one undo step, byte-equal");
+    s.redo().expect("redo");
+    // Two pipes into one elbow at 25 / 40 mm: the elbow takes 40 mm, with
+    // that pipe's material (none).
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[1], "insulation": {"thickness": 40}}),
+    );
+    assert_eq!(length_param(&s, elbow, ti), Some(40.0));
+    assert_eq!(ref_param(&s, elbow, mi), None);
+    // The thicker one removed: back to the other pipe's 25 mm.
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[1], "insulation": {"thickness": 0}}),
+    );
+    assert_eq!(length_param(&s, elbow, ti), Some(25.0));
+    assert_eq!(ref_param(&s, elbow, mi), Some(mat));
+    // Removed from both: the elbow has none.
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[0], "insulation": {"thickness": 0}}),
+    );
+    assert_eq!(length_param(&s, elbow, ti), None);
+    assert_eq!(ref_param(&s, elbow, mi), None);
+    // set_parameter on the elbow alone changes only the elbow.
+    let pipe_before = s.doc().get(c[0]).cloned();
+    run(
+        &mut s,
+        "set_parameter",
+        json!({"element": elbow, "key": ti, "value": {"type": "length", "value": 30}}),
+    );
+    assert_eq!(length_param(&s, elbow, ti), Some(30.0));
+    assert_eq!(s.doc().get(c[0]).cloned(), pipe_before);
+    // A set_pipe that does not touch the covering leaves the elbow alone.
+    run(&mut s, "set_pipe", json!({"id": c[0], "roll": 0}));
+    assert_eq!(length_param(&s, elbow, ti), Some(30.0));
+}
+
+#[test]
+fn covering_reaches_a_chained_transition_and_duct_lining() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    // An elbow between DN 50 and DN 32 chains a transition.
+    let (a, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    let hub = json!({"element": a[0], "connector": 1});
+    let (b, f, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)], "size": {"diameter": 32}, "start": hub}),
+    );
+    assert_eq!(f.len(), 2, "elbow + transition");
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": b[0], "insulation": {"thickness": 20}}),
+    );
+    for x in &f {
+        assert_eq!(
+            length_param(&s, *x, mep::keys::INSULATION_THICKNESS),
+            Some(20.0),
+            "{:?}",
+            part(&s, *x)
+        );
+    }
+    // Duct lining reaches the duct elbow.
+    let o = run(
+        &mut s,
+        "create_duct",
+        json!({"level": l, "points": [p(0.0, 10_000.0, 3000.0), p(4000.0, 10_000.0, 3000.0), p(4000.0, 14_000.0, 3000.0)]}),
+    );
+    let (dc, df) = (ids(&o.output["curves"]), ids(&o.output["fittings"]));
+    run(
+        &mut s,
+        "set_duct",
+        json!({"id": dc[1], "lining": {"thickness": 25}}),
+    );
+    assert_eq!(
+        length_param(&s, df[0], mep::keys::LINING_THICKNESS),
+        Some(25.0)
+    );
+    assert_eq!(
+        length_param(&s, df[0], mep::keys::INSULATION_THICKNESS),
+        None
+    );
+}
+
+#[test]
+fn every_node_resolve_gives_new_fittings_their_curves_covering() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let ti = mep::keys::INSULATION_THICKNESS;
+    // A new pipe drawn from the end of an insulated 25 mm pipe.
+    let (a, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": a[0], "insulation": {"thickness": 25}}),
+    );
+    let before = snapshot(&s);
+    let hub = json!({"element": a[0], "connector": 1});
+    let (_, f, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)], "size": {"diameter": 50}, "start": hub}),
+    );
+    assert_eq!(length_param(&s, f[0], ti), Some(25.0), "create_pipe");
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before, "undo byte-equal");
+    s.redo().expect("redo");
+    // regenerate_mep_fittings keeps the covering on the replaced fitting.
+    let o = run(
+        &mut s,
+        "regenerate_mep_fittings",
+        json!({"elements": [a[0]]}),
+    );
+    let fits = ids(&o.output["fittings"]);
+    assert!(!fits.is_empty());
+    assert_eq!(length_param(&s, fits[0], ti), Some(25.0), "regenerate");
+    // connect_mep of an insulated and a bare pipe: the fitting takes 25 mm.
+    let (c, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 10_000.0, 0.0), p(2000.0, 10_000.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    let (d, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(2000.0, 10_000.0, 0.0), p(2000.0, 12_000.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[0], "insulation": {"thickness": 25}}),
+    );
+    let o = run(
+        &mut s,
+        "connect_mep",
+        json!({"a": {"element": c[0], "connector": 1}, "b": {"element": d[0], "connector": 0}}),
+    );
+    let joined = mep::resolve::connected_to(s.doc(), c[0], 1);
+    let fit = joined
+        .iter()
+        .map(|(e, _)| *e)
+        .find(|e| part(&s, *e).is_some())
+        .unwrap_or_else(|| panic!("no fitting: {}", o.output));
+    assert_eq!(length_param(&s, fit, ti), Some(25.0), "connect_mep");
+    // Two curves at 25 / 40 mm meeting in a new node: 40 mm.
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": d[0], "insulation": {"thickness": 40}}),
+    );
+    assert_eq!(length_param(&s, fit, ti), Some(40.0));
+    let o = run(
+        &mut s,
+        "regenerate_mep_fittings",
+        json!({"elements": [d[0]]}),
+    );
+    for x in ids(&o.output["fittings"]) {
+        assert_eq!(length_param(&s, x, ti), Some(40.0), "regenerate 25 / 40");
+    }
+}
+
+#[test]
+fn a_type_insulation_default_reaches_the_fittings_created_with_it() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let t = id(&run(
+        &mut s,
+        "create_pipe_type",
+        json!({"name": "Insulated", "insulation": {"thickness": 30}}),
+    ));
+    let (c, f, w) = pipe(
+        &mut s,
+        json!({"type": t, "level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    assert!(w.is_empty(), "{w:?}");
+    assert_eq!(c.len(), 2);
+    assert_eq!(f.len(), 1, "the type's routing gives an elbow");
+    assert_eq!(
+        length_param(&s, f[0], mep::keys::INSULATION_THICKNESS),
+        Some(30.0)
+    );
+}
+
+#[test]
+fn a_fitting_override_survives_a_resolve_of_its_insulated_node() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let ti = mep::keys::INSULATION_THICKNESS;
+    let (c, f, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    let elbow = f[0];
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[0], "insulation": {"thickness": 25}}),
+    );
+    assert_eq!(length_param(&s, elbow, ti), Some(25.0));
+    run(
+        &mut s,
+        "set_parameter",
+        json!({"element": elbow, "key": ti, "value": {"type": "length", "value": 30}}),
+    );
+    // Moving the other pipe re-resolves the node and keeps the elbow.
+    run(
+        &mut s,
+        "move_elements",
+        json!({"elements": [c[1]], "vector": {"x": 500, "y": 0, "z": 0}}),
+    );
+    let kept = fittings_of(&s);
+    assert!(kept.contains(&elbow), "elbow kept: {kept:?}");
+    assert_eq!(length_param(&s, elbow, ti), Some(30.0), "override kept");
+    // set_pipe still updates it.
+    run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[0], "insulation": {"thickness": 20}}),
+    );
+    assert_eq!(length_param(&s, elbow, ti), Some(20.0));
+}

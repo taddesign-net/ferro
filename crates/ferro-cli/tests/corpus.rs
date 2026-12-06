@@ -381,6 +381,14 @@ fn oracle_worksets() {
     // Each view keeps its own work plane.
     assert_eq!(named("WP plan")["work_plane"].as_u64(), id("On level"));
     assert_eq!(named("WP free")["work_plane"].as_u64(), id("Free tilted"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Edge cleanup (ADR 0010, M7-24.12): a split box merged back to a box with
+/// soft and hidden edges, and an open box given its face again.
+#[test]
+fn edge_cleanup_oracles() {
+    let dir = tmp("oracle-edge-cleanup");
     let f = fingerprint("edge-cleanup.json", &dir);
     let el = |id: &str| f["elements"][id].clone();
     // A 2 × 1 × 1 m box, its top split by a line and a rectangle drawn on
@@ -404,6 +412,13 @@ fn oracle_worksets() {
             "{face}: {s}"
         );
     }
+    // Front verticals 49 / 50 softened, top edges 99 / 54 hidden; hiding
+    // soft 50 makes it hard, softening hidden 54 shows it.
+    assert_eq!(
+        (s["soft_edges"].clone(), s["hidden_edges"].clone()),
+        (2.into(), 2.into()),
+        "{s}"
+    );
     // The same box without its bottom, given a face again: closed, 2 m³,
     // the new face 2 m² facing down.
     let o = el("2");

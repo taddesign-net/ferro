@@ -238,6 +238,8 @@ pub enum Icon {
     PositionCamera,
     Walk,
     LookAround,
+    FittingUpgrade,
+    FittingDowngrade,
 }
 
 impl Icon {
@@ -2103,6 +2105,22 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
             pen.line(&[(9.0, 13.5), (9.0, 20.5)], 1.6, new);
             pen.line(&[(11.5, 7.0), (18.5, 7.0)], 1.6, new);
         }
+        Icon::FittingUpgrade => {
+            for (w, c) in [(5.0, ln), (3.2, top)] {
+                pen.line(&[(2.0, 17.0), (18.0, 17.0)], w, c);
+                pen.line(&[(10.0, 17.0), (10.0, 9.0)], w, c);
+            }
+            pen.line(&[(19.0, 2.0), (19.0, 9.0)], 2.0, new);
+            pen.line(&[(15.5, 5.5), (22.5, 5.5)], 2.0, new);
+        }
+        Icon::FittingDowngrade => {
+            for (w, c) in [(5.0, ln), (3.2, top)] {
+                pen.line(&[(3.0, 17.0), (9.0, 17.0)], w, c);
+                pen.arc((9.0, 11.0), 6.0, 0.0, FRAC_PI_2, w, c);
+                pen.line(&[(15.0, 11.0), (15.0, 8.0)], w, c);
+            }
+            pen.line(&[(15.5, 4.0), (22.5, 4.0)], 2.0, new);
+        }
         Icon::AirTerminal => {
             pen.rect_fill(3.0, 3.0, 21.0, 21.0, top);
             pen.rect(3.0, 3.0, 21.0, 21.0, 1.3, ln);
@@ -2515,7 +2533,7 @@ fn curve_shapes(pen: &Pen<'_>, icon: Icon) {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 185] = [
+pub(crate) const ALL: [Icon; 187] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
@@ -2701,6 +2719,8 @@ pub(crate) const ALL: [Icon; 185] = [
     Icon::PositionCamera,
     Icon::Walk,
     Icon::LookAround,
+    Icon::FittingUpgrade,
+    Icon::FittingDowngrade,
 ];
 
 #[cfg(test)]

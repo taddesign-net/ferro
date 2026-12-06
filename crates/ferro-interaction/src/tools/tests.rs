@@ -1318,3 +1318,50 @@ fn follow_me_tool_picks_a_flat_face_then_a_model_curve_or_path_edges() {
     t.click(&c, false);
     assert!(t.typed("", &c).is_err());
 }
+
+#[test]
+fn push_pull_amend_keeps_the_committed_push_direction() {
+    let (s, e) = box_session();
+    let doc = s.doc().clone();
+    let body = doc.get(e).and_then(|x| x.geometry()).expect("body");
+    let top = body
+        .face_ids()
+        .find(|f| body.face_normal(*f).is_ok_and(|n| n.as_vec().z > 0.9))
+        .expect("top");
+    let sel = HashSet::new();
+    let centre = Point3::new(500.0, 500.0, 1000.0);
+    let on_top = SnapResult {
+        face: Some(top),
+        normal: Some(UnitVec3::Z),
+        ..snap(centre, SnapKind::OnFace, Some(e))
+    };
+    // A horizontal ray at height `z` passes the normal line there (a face
+    // snap leaves the ray in charge).
+    let ray_at = |z: f64| ToolCtx {
+        ray: Ray {
+            origin: Point3::new(-5000.0, 500.0, z),
+            dir: UnitVec3::X,
+        },
+        ..ctx_at(&doc, &sel, on_top, false)
+    };
+    let mut t = ToolState::new(ToolKind::PushPull);
+    t.click(&ctx_at(&doc, &sel, on_top, false), false);
+    let pushed = match t.click(&ray_at(200.0), false) {
+        ToolEvent::Commit(AnyCommand::PushPullFace(c)) => c.distance.mm(),
+        _ => panic!("the second click pushes"),
+    };
+    assert!((pushed + 800.0).abs() < 1e-9);
+    t.committed(1);
+    // The cursor now sits above the face; the amend still pushes in.
+    for (text, want) in [("300", -300.0), ("-300", 300.0)] {
+        match t.clone().typed(text, &ray_at(1500.0)) {
+            Ok(ToolEvent::Amend(c)) => match *c {
+                AnyCommand::PushPullFace(c) => {
+                    assert!((c.distance.mm() - want).abs() < 1e-9, "{text}")
+                }
+                _ => panic!("amends with push_pull_face"),
+            },
+            _ => panic!("{text} amends the push"),
+        }
+    }
+}

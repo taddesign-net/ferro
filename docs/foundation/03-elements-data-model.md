@@ -971,8 +971,20 @@ Rules:
    `ferro.mep.system_empty`; a member curve of another system type warns
    `ferro.mep.classification_mismatch`.
 7. **Parameters** (`ferro.mep.*`, `model::mep::keys`): insulation and
-   lining thickness / material are stored on curves (`set_<noun>`); a
-   fitting stores its sizes and `ferro.mep.angle`. Length, slope and offsets
+   lining thickness / material are stored on curves (`set_<noun>`) and,
+   in the same transaction, on the fittings at the curve's two nodes (the
+   node's fitting and chained transitions take the thickest covering of
+   the node's curves with that curve's material, and lose it when none has
+   one; ADR 0019 amendment 5). Every node resolve applies the same rule
+   (`create_<noun>`, `connect_mep`, `regenerate_mep_fittings`, follow, a
+   type default): a new or replaced fitting takes its curves' thickest
+   covering; a fitting kept by the resolve (same uid) takes it only for a
+   kind it has none of, so a `set_parameter` override survives; a kind none
+   of the curves has is left as the fitting has it. Known limit: a fitting
+   override to *no* covering cannot be told from never set, so a resolve
+   refills it; remove it through `set_<noun>`.
+   `set_parameter` on a fitting edits only it.
+   A fitting stores its sizes and `ferro.mep.angle`. Length, slope and offsets
    are computed on read.
 
 ## 3.17 Worksets (ADR 0020 §2, phase 1)

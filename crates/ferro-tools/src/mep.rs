@@ -25,7 +25,7 @@ fn size() -> Value {
             "oval": {"type": "object", "properties": {"width": length(), "height": length()}}}})
 }
 
-fn connector_ref(desc: &str) -> Value {
+pub(crate) fn connector_ref(desc: &str) -> Value {
     json!({"type": "object", "description": format!("{desc}: {{element, connector?}}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee)."),
         "properties": {"element": {"type": "integer"}, "connector": {"type": "integer", "minimum": 0}}, "required": ["element"]})
 }
@@ -168,6 +168,10 @@ pub fn tools() -> Vec<Value> {
             json!({"elements": ids("Curve ids (default all)")}), &[]),
         tool("regenerate_mep_fittings", "Re-apply routing preferences at the nodes of these curves or fittings: their fittings are replaced by what the curve types give now (after set_<noun>_type changed the routing). Returns {fittings}.",
             json!({"elements": ids("Curve or fitting ids")}), &["elements"]),
+        tool("upgrade_fitting", "Upgrade an elbow to a tee (Revit + on a fitting); only a 90° elbow upgrades for now: the fitting keeps its id and becomes the curve type's first tee (junction) rule for the size. The curve at c1 stays the main run, the curve at c2 becomes the branch (c3), and the new c2 is left open in line with c1, ready to connect. Returns {element, part: \"tee\", fittings (the fitting first, then a chained transition if any), deleted (transitions removed)}. Fails with ferro.mep.fitting_not_changeable (not a 90° elbow joined to two curves, no rule for the size, or a family that cannot make it) or ferro.model.not_found.",
+            json!({"element": crate::id("Elbow fitting id")}), &["element"]),
+        tool("downgrade_fitting", "Downgrade a tee to an elbow (Revit - on a fitting): the tee needs exactly one open connector, a run end. The fitting keeps its id and becomes the curve type's first elbow rule for the size, joining the remaining run curve to the branch (with a transition when their sizes differ). Returns {element, part: \"elbow\", fittings (the fitting first, then a chained transition if any), deleted (transitions removed)}. Fails with ferro.mep.fitting_not_changeable (not a tee, open connectors other than one run end, no rule for the size, or a family that cannot make it) or ferro.model.not_found.",
+            json!({"element": crate::id("Tee fitting id")}), &["element"]),
         tool("create_mep_system_type", "Create an MEP system type (Revit Piping / Mechanical / Electrical System Type). The category follows the classification: piping (supply_hydronic, return_hydronic, domestic_hot_water, domestic_cold_water, sanitary, vent, storm, fire_protection_wet / dry / pre_action / other, other_pipe), duct (supply_air, return_air, exhaust_air, other_air) or electrical (power, lighting, data, communication, telephone, security, fire_alarm, nurse_call, controls). `material` gives the system colour. Fails with ferro.mep.domain_mismatch (a category that does not fit), ferro.model.duplicate_name. Returns {element}.",
             json!({"name": {"type": "string"}, "classification": {"type": "string"}, "category": {"type": "string", "enum": ["piping_systems", "duct_systems", "electrical_systems"]},
                 "abbreviation": {"type": "string"}, "material": id("Material id (system colour)"), "ifc_predefined": {"type": "string", "description": "IfcDistributionSystemEnum override, e.g. CHILLEDWATER"}}), &["name", "classification"]),

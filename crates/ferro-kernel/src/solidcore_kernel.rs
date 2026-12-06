@@ -6,7 +6,7 @@ use ferro_core::algo::{
     Kernel, KernelError, KernelFace, KernelResult,
 };
 use ferro_core::geom::{Curve, Profile};
-use ferro_core::math::{Angle, Point3, UnitVec3, Vec3};
+use ferro_core::math::{Angle, Point3, Transform, UnitVec3, Vec3};
 use ferro_core::topo::{Body, EdgeId, FaceId};
 use solidcore_ops::history::{recorded_into, FaceOrigin, History, Made};
 use solidcore_ops::Error as ScError;
@@ -67,6 +67,18 @@ fn op_of(op: BooleanOp) -> solidcore_ops::BooleanOp {
         BooleanOp::Difference => solidcore_ops::BooleanOp::Subtract,
         BooleanOp::Intersection => solidcore_ops::BooleanOp::Intersect,
     }
+}
+
+/// `body` moved near the origin by whole metres (exact in `f64`), and the
+/// move (mm) that takes a result back.
+pub(crate) fn near_origin(body: &Body) -> (Body, Vec3) {
+    let back = body.bounding_box().map_or(Vec3::new(0.0, 0.0, 0.0), |b| {
+        let m = |x: f64| (x / 1000.0).round() * 1000.0;
+        Vec3::new(m(b.min.x), m(b.min.y), m(b.min.z))
+    });
+    let mut near = body.clone();
+    near.transform(&Transform::translation(-back));
+    (near, back)
 }
 
 /// Run `f` on a kernel thread with a deep stack; a panic is a failure.

@@ -352,12 +352,16 @@ fn apply_plan(tx: &mut Transaction, plan: &NodePlan) -> Result<Vec<ElementId>, C
         let id = match f.reuse {
             Some(r) => {
                 let params = f.params.clone();
-                let (p, rot, up) = (f.point, f.rotation, f.up);
+                let (p, rot, up, t) = (f.point, f.rotation, f.up, f.family_type);
                 tx.modify(r, |e| {
+                    e.type_id = Some(t);
                     if let ElementBody::FamilyInstance(fi) = &mut e.body {
                         fi.point = p;
                         fi.rotation = rot;
                         fi.up = Some(up);
+                        // The plan places the fitting unflipped, as new ones.
+                        fi.flip_facing = false;
+                        fi.flip_hand = false;
                     }
                     e.params.extend(params);
                     Ok(())
@@ -406,6 +410,38 @@ fn apply_plan(tx: &mut Transaction, plan: &NodePlan) -> Result<Vec<ElementId>, C
             tx.add_connection(a, ia, b, ib)?;
         }
     }
+    // Fittings follow their curves' covering (ADR 0019 amendment 5) on
+    // every resolve: new fittings take it; a kept fitting only for a kind it
+    // has none of, so a `set_parameter` override survives.
+    if !ids.is_empty() {
+        let mut curves: Vec<ElementId> = plan
+            .rows
+            .iter()
+            .flat_map(|(a, b)| [*a, *b])
+            .filter_map(|t| match t {
+                Target::Element(id, _) => Some(id),
+                Target::New(..) => None,
+            })
+            .filter(|id| {
+                tx.doc()
+                    .get(*id)
+                    .is_some_and(|e| matches!(e.body, ElementBody::MepCurve(_)))
+            })
+            .collect();
+        curves.sort();
+        curves.dedup();
+        let kept: BTreeSet<ElementId> = plan.fittings.iter().filter_map(|f| f.reuse).collect();
+        for f in &ids {
+            let lacks = |k: &str| {
+                !kept.contains(f) || tx.doc().get(*f).is_some_and(|e| e.param(k).is_none())
+            };
+            let (ins, lin) = (
+                lacks(keys::INSULATION_THICKNESS),
+                lacks(keys::LINING_THICKNESS),
+            );
+            write_covering(tx, &curves, &[*f], ins, lin, false)?;
+        }
+    }
     Ok(ids)
 }
 
@@ -431,6 +467,10 @@ fn reresolve(
         ElementBody::MepCurve(ref c) => node_point(c, at.end),
         _ => return Ok(Vec::new()),
     };
+    prepare_routing(tx, &ends.iter().map(|e| e.curve).collect::<Vec<_>>())?;
+    if let Some(change) = fitting.and_then(|f| resolve::open_tee_plan(tx.doc(), f, keep)) {
+        return apply_change(tx, &change);
+    }
     let mut gone: Vec<ElementId> = Vec::new();
     if let Some(f) = fitting {
         // Transitions chained after this fitting go too.
@@ -1447,7 +1487,144 @@ fn set_curve(
             }
         }
     }
+    if a.insulation.is_some() || a.lining.is_some() {
+        cover_fittings(tx, id, a.insulation.is_some(), a.lining.is_some())?;
+    }
     Ok(json!({ "element": id }))
+}
+
+/// A curve's covering (insulation, or lining with `lining`): its stored
+/// thickness and material (written whole by `set_<noun>`), else its type's
+/// default.
+fn curve_covering(doc: &Document, c: ElementId, lining: bool) -> Option<Covering> {
+    let e = doc.get(c)?;
+    let (tk, mk) = if lining {
+        (keys::LINING_THICKNESS, keys::LINING_MATERIAL)
+    } else {
+        (keys::INSULATION_THICKNESS, keys::INSULATION_MATERIAL)
+    };
+    match e.param(tk).and_then(|v| v.as_quantity()) {
+        Some((_, t)) => Some(Covering {
+            thickness: t,
+            material: match e.param(mk) {
+                Some(ParamValue::ElementRef(m)) => Some(*m),
+                _ => None,
+            },
+        }),
+        None => {
+            let t = mep::curve::curve_type(doc, e)?;
+            if lining {
+                t.lining
+            } else {
+                t.insulation
+            }
+        }
+    }
+}
+
+/// Fittings follow their curves (ADR 0019 amendment 5): the fittings at
+/// both nodes of curve `id` (the node's fitting and chained transitions)
+/// take the thickest covering among the node's curves, with that curve's
+/// material, or lose it when no curve has one.
+fn cover_fittings(
+    tx: &mut Transaction,
+    id: ElementId,
+    insulation: bool,
+    lining: bool,
+) -> Result<(), CommandError> {
+    for k in 0..2 {
+        if !tx.doc().contains(id) {
+            break;
+        }
+        let (ends, fitting) = node_of(tx.doc(), NodeEnd { curve: id, end: k });
+        let mut fittings: BTreeSet<ElementId> = fitting.into_iter().collect();
+        for end in &ends {
+            for (o, _) in resolve::connected_to(tx.doc(), end.curve, end.end) {
+                if tx
+                    .doc()
+                    .get(o)
+                    .is_some_and(|oe| part_type_of(tx.doc(), oe).is_some())
+                {
+                    fittings.insert(o);
+                }
+            }
+        }
+        if fittings.is_empty() {
+            continue;
+        }
+        let mut curves: Vec<ElementId> = ends.iter().map(|e| e.curve).collect();
+        curves.sort();
+        curves.dedup();
+        let fittings: Vec<ElementId> = fittings.into_iter().collect();
+        write_covering(tx, &curves, &fittings, insulation, lining, true)?;
+    }
+    Ok(())
+}
+
+/// Write on `fittings` the thickest covering among `curves` (insulation
+/// and / or lining), with that curve's material. With `clear`, a kind no
+/// curve has is removed from the fittings; without, they keep theirs.
+fn write_covering(
+    tx: &mut Transaction,
+    curves: &[ElementId],
+    fittings: &[ElementId],
+    insulation: bool,
+    lining: bool,
+    clear: bool,
+) -> Result<(), CommandError> {
+    for (on, is_lining, tk, mk) in [
+        (
+            insulation,
+            false,
+            keys::INSULATION_THICKNESS,
+            keys::INSULATION_MATERIAL,
+        ),
+        (lining, true, keys::LINING_THICKNESS, keys::LINING_MATERIAL),
+    ] {
+        if !on {
+            continue;
+        }
+        let best = curves
+            .iter()
+            .filter_map(|c| curve_covering(tx.doc(), *c, is_lining))
+            .filter(|c| c.thickness > tol::VERTEX_TOL)
+            .fold(None::<Covering>, |b, c| match b {
+                Some(b) if b.thickness >= c.thickness => Some(b),
+                _ => Some(c),
+            });
+        if best.is_none() && !clear {
+            continue;
+        }
+        for f in fittings {
+            tx.modify(*f, |e| {
+                match best {
+                    Some(c) => {
+                        e.params.insert(
+                            tk.into(),
+                            ParamValue::Quantity {
+                                spec: crate::math::QuantitySpec::Length,
+                                value: c.thickness,
+                            },
+                        );
+                        match c.material {
+                            Some(m) => {
+                                e.params.insert(mk.into(), ParamValue::ElementRef(m));
+                            }
+                            None => {
+                                e.params.remove(mk);
+                            }
+                        }
+                    }
+                    None => {
+                        e.params.remove(tk);
+                        e.params.remove(mk);
+                    }
+                }
+                Ok(())
+            })?;
+        }
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------- flex
@@ -2256,6 +2433,108 @@ impl Command for RegenerateMepFittings {
             out.extend(reresolve(tx, at, false)?);
         }
         Ok(json!({ "fittings": out }))
+    }
+}
+
+/// Change a fitting in place by a [`resolve::ChangePlan`] (ADR 0019
+/// amendment 4): the fitting keeps its id; its rows and chained
+/// transitions go, its old family's instance parameters are dropped, and
+/// the plan gives its new type, placement and rows.
+fn change_fitting(
+    tx: &mut Transaction,
+    element: ElementId,
+    planner: fn(&Document, ElementId) -> Result<resolve::ChangePlan, String>,
+) -> Result<CommandOutput, CommandError> {
+    tx.element(element)?;
+    let curves: Vec<ElementId> = fitting_curves(tx.doc(), element)
+        .into_iter()
+        .map(|(c, _)| c)
+        .collect();
+    prepare_routing(tx, &curves)?;
+    let change = planner(tx.doc(), element)
+        .map_err(|why| err("ferro.mep.fitting_not_changeable", why).on(element))?;
+    let fittings = apply_change(tx, &change)?;
+    let part = change.plan.fittings.first().map(|f| f.part);
+    Ok(json!({
+        "element": element,
+        "part": part,
+        "fittings": fittings,
+        "deleted": change.gone,
+    }))
+}
+
+/// Apply a [`resolve::ChangePlan`]: the fitting's rows and the chained
+/// transitions go, its old family's instance parameters are dropped when
+/// its type changes, then the plan is applied. Returns the fittings.
+fn apply_change(
+    tx: &mut Transaction,
+    change: &resolve::ChangePlan,
+) -> Result<Vec<ElementId>, CommandError> {
+    let element = change.fitting;
+    let old_type = tx.element(element)?.type_id;
+    let new_type = change.plan.fittings.first().map(|f| f.family_type);
+    let old_keys: Vec<String> = tx
+        .doc()
+        .get(element)
+        .and_then(|e| {
+            let te = tx.doc().get(e.type_id?)?;
+            crate::model::family_type::definition_of(tx.doc(), te)
+        })
+        .map(|d| d.parameters.iter().map(|p| p.key.clone()).collect())
+        .unwrap_or_default();
+    for g in change.gone.iter().chain(std::iter::once(&element)) {
+        for u in rows_of(tx.doc(), *g) {
+            tx.remove_relationship(u)?;
+        }
+    }
+    for g in &change.gone {
+        tx.delete(*g)?;
+    }
+    if old_type != new_type {
+        tx.modify(element, |e| {
+            e.params.retain(|k, _| !old_keys.contains(k));
+            Ok(())
+        })?;
+    }
+    apply_plan(tx, &change.plan)
+}
+
+/// Upgrade an elbow to a tee (Revit `+` on a fitting, ADR 0019 amendment
+/// 4): the fitting keeps its id and becomes the first `junction` rule of
+/// the curve type at its `c1` that fits the size; the curve at `c1` stays
+/// the main run, the curve at `c2` becomes the branch `c3`, and the new
+/// `c2` is left open, in line with `c1`. Fails with
+/// `ferro.mep.fitting_not_changeable` (not an elbow joined to two curves,
+/// no rule for the size, or a family that cannot make it) or
+/// `ferro.model.not_found`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UpgradeFitting {
+    pub element: ElementId,
+}
+
+impl Command for UpgradeFitting {
+    const NAME: &'static str = "upgrade_fitting";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        change_fitting(tx, self.element, resolve::upgrade_plan)
+    }
+}
+
+/// Downgrade a tee to an elbow (Revit `−` on a fitting, ADR 0019 amendment
+/// 4): the tee needs exactly one open connector, a run end; the fitting
+/// keeps its id and becomes the first `elbow` rule that fits the size,
+/// joining the remaining run curve to the branch (with a transition when
+/// their sizes differ). Fails with `ferro.mep.fitting_not_changeable` (not
+/// a tee, open connectors other than one run end, no rule for the size, or
+/// a family that cannot make it) or `ferro.model.not_found`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DowngradeFitting {
+    pub element: ElementId,
+}
+
+impl Command for DowngradeFitting {
+    const NAME: &'static str = "downgrade_fitting";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        change_fitting(tx, self.element, resolve::downgrade_plan)
     }
 }
 

@@ -217,6 +217,8 @@ impl crate::app::FerroApp {
 #[cfg(test)]
 mod eraser_tests;
 #[cfg(test)]
+mod push_pull_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod work_plane_ux_tests;

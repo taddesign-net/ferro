@@ -22,9 +22,13 @@ One method. No Tab.
   (ADR 0030 amendment 1 §2).
 
 ## Typed values (VCB)
-Distance (also sets `last_push`). Typed right after a push, it amends it:
-undone and pushed again by that distance as one step (ADR 0012 §5); not
-after an undo or another step.
+Distance (also sets `last_push`). It follows the ghost's current direction,
+as in SketchUp (M7-24.5.6): `300` while the ghost pushes in pushes in
+300 mm, while it pulls out pulls out 300 mm; a leading `-` flips it. With no
+ghost yet (the cursor still on the face, or less than 1 mm in) it pulls out,
+as before. Typed right after a push, it amends it: undone and pushed again
+by that distance as one step (ADR 0012 §5), in the committed push's
+direction wherever the cursor is now; not after an undo or another step.
 
 ## Modifiers
 None. Locks have no effect (ray-based).
@@ -59,7 +63,11 @@ Live command preview.
 
 ## Tests / acceptance
 Core `stress_tests` (0°/30°/45°, 5 km, pocket back to flush, pocket deeper
-than the box), `fuzz_tests`. None at tool level.
+than the box), `fuzz_tests`. Tool level: `cargo test -p ferro-app push_pull`
+(typed distance vs ghost direction, 0°/30°/45°, 5 km) and
+`cargo test -p ferro-interaction push_pull` (harness: inward / outward /
+`-` / no ghost / under 1 mm / a push through the box rolls back; the amend
+keeps the committed direction).
 
 ## Gaps vs free-3D principle
 1. ~~Distance from the snap point~~ (M7-24.5); still to come: a face or a
@@ -91,7 +99,7 @@ Run in the app (`m7/wave5` 4f21179); full tables and method in
   `push_pull_face` with `new_start_face: true`: the face's boundary stays as
   a ring and four new sides are added, never a stretch (core M7-24.5.1). On a
   parametric wall the command refuses (`ferro.model.wrong_type`); a side
-  running into a coplanar neighbour is refused by core.
+  running into a coplanar neighbour is spliced into it by core (M7-24.5.4).
 - A key pressed while Ctrl is held (a shortcut: Ctrl+Z, Cmd+Z, Cmd+C)
   cancels that press's toggle; Ctrl held through a drag still toggles.
 - A value typed while the drag is held moves the ghost to that value

@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-23
 - **Affects:** D-14, D-16, D-18, D-26, D-41, D-65, D-70, D-73; chapters 3, 4, 5, 7
+- **Amendment 1:** 2026-12-05, openings in arc and NURBS walls (Brain for the director; §6, §10)
 
 ## Context
 
@@ -37,7 +38,7 @@ data or how agents reach a running app.
 6. `Opening` = door or window hosted by a straight wall (`host_id`):
    `position` (distance along the wall to the centre), `width`, `height`,
    `sill`. Category `doors` / `windows`. A sill below 0.5 mm cuts a notch
-   instead of a hole. Openings in curved walls are not supported yet.
+   instead of a hole. Openings in curved walls: see amendment 1.
 7. Missing types are created on demand as `Generic - 200mm`.
 
 **Regeneration**
@@ -113,3 +114,54 @@ data or how agents reach a running app.
   `Element::geometry()` instead of Forms only.
 - Regeneration is global for BIM elements; a dependency graph (§4.4) replaces
   it when models grow (budget work in milestone 3).
+
+## Amendment 1 (ACCEPTED 2026-12-05, Brain for the director): openings in curved walls
+
+Until now every opening (door, window, `create_opening`) hosted by an arc or
+NURBS wall was not cut and warned `ferro.opening.curved_host`. From this
+amendment arc and NURBS walls cut their openings as straight walls do.
+
+1. **Station.** An opening's `position` on any wall is its *station*: the
+   arc length along the wall's location curve from its start to the
+   opening's centre, in mm (on a straight wall that is the distance it
+   already is). `width` is measured along the location curve too, so the
+   opening spans stations `position ± width / 2`.
+2. **Cut.** The hole (or the notch, for a sill below 0.5 mm) is the part of
+   the wall body between the two stations and between `sill` and
+   `sill + height` above the wall base. Its sides are the planes through the
+   two end stations square to the curve (they contain the curve normal and
+   Z). The cut follows the curve through the whole thickness, so on an arc
+   or NURBS wall the jambs are radial and the head and sill are curved
+   faces of the offset body. The cut is computed from the wall's layout like
+   the straight case; nothing is approximated by chords beyond the wall's
+   own tessellation.
+3. **Checks.** The straight-wall checks of §10 apply with stations:
+   outside the wall (a station before 0 or past the curve length),
+   too small, too tall, overlap (station ranges overlap at heights that
+   overlap). They use the existing codes `ferro.opening.outside_host`,
+   `too_small`, `too_tall`, `overlap`: an error in the transaction that
+   creates or moves the opening, a warning afterwards (the wall was
+   shortened, reshaped or re-curved), and a warned opening is not cut.
+4. **Instances stay rigid.** A door or window family instance is placed in
+   the wall's frame at the centre station: origin on the location curve at
+   that station (plus the host offset), X along the curve tangent there,
+   Y along the curve normal (the wall's exterior side, flips as today),
+   Z up. Its body is not bent along the curve. Only the host cut (§2)
+   follows the curve; the gap between a flat frame and a curved wall face
+   is accepted, as in Revit.
+5. **`ferro.opening.curved_host` stays** (a stable string). It is no longer
+   reported for arc and NURBS walls whose cut can be built. It remains a
+   warning for a host curve the cut cannot follow at that opening (for
+   example a curve whose radius of curvature within the opening's station
+   range is smaller than half the wall thickness, so the offset body folds),
+   and the opening is not cut, as before.
+6. **Unchanged.** No new element, key, unit, failure code or file format.
+   `.fro` files keep `position` as stored: on an existing straight wall it
+   means what it meant; on arc and NURBS walls no opening was cut before, and
+   a stored `position` is read as the station. Spec 03 (openings) and the
+   tool brief `docs/tools/door-window.md` say the same.
+7. **Owners.** bim-model: station frame, cut and checks in `ferro-core`
+   (`model/generate.rs`, `family_instance.rs`, `ops/bim_commands.rs`) with
+   spec 03's openings text and the door / window tool brief in the same
+   change (TREE M7-7.11.17); core-geometry reviews the cut; kernel verifies.
+

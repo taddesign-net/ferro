@@ -57,17 +57,23 @@ pub fn push_pull_face(
 
 /// Push / pull face `face` of `body` by `distance` mm from a new starting
 /// face (ADR 0030 amendment 1 §10, SketchUp's Ctrl): the face's boundary stays
-/// as a ring and a new segment of side faces is added from it, even where the
-/// sides are coplanar with a neighbour, so a closed solid always gets a
-/// `Prism` (never a stretch, never merged into a neighbour). The face keeps its
-/// id and the side faces are in `Lineage::created`. An open sheet extrudes
+/// as a ring and a new segment of side faces is added from it, even where a
+/// side is coplanar with a neighbour it runs away from, so a closed solid gets
+/// a `Prism`. The face keeps its id and the side faces are in
+/// `Lineage::created`. An open sheet extrudes
 /// and a push exactly onto an opposite face cuts through (`Through`, the face
 /// is deleted), as `push_pull_face`. A side that lies in the plane of the
 /// neighbour across its edge and runs into it (a box face or half a split top
-/// pushed in, a pocket floor pulled up) is refused up front with
-/// `Unsupported(NEW_START_INTO_NEIGHBOUR)` (`ferro.algo.unsupported`) and the
-/// body unchanged; a side in a neighbour's plane running away from it (a box
-/// top pulled up) is a new face beside it.
+/// pushed in, a pocket floor pulled up) is spliced into that neighbour, which
+/// gives up the overlap (SketchUp): the neighbour keeps its id, the side is
+/// not created, and a ring corner left as a spike tip is dropped. A side in a
+/// neighbour's plane running away from it (a box top pulled up) is a new face
+/// beside it, the ring the edge between them. When every side of a one-loop
+/// face runs in, no ring is left: the result is `push_pull_face`'s (a
+/// `Stretch`, flush heal included). A run-in to or through the opposite side
+/// fails with the body unchanged: `Collapse` / `CollapseDetail`
+/// (`ferro.algo.collapse`) when the solid would collapse, `Topo(SelfIntersecting)`
+/// (`ferro.topo.self_intersecting`) when it would cross itself.
 pub fn push_pull_face_new_start(
     body: &mut Body,
     face: FaceId,
@@ -205,11 +211,14 @@ fn push_pull_body(
         .collect();
 
     let mut work = body.clone();
-    if new_start && work.is_closed() {
-        refuse_coplanar_overlap(&work, face, &loops, offset)?;
-    }
     if distance < 0.0 && work.is_closed() && loops.len() == 1 {
-        if let Some(r) = push_through(&mut work, face, &loops[0], n, -distance, copies)? {
+        let through = push_through(&mut work, face, &loops[0], n, -distance, copies);
+        let through = if new_start {
+            through.map_err(rebuilt_err)
+        } else {
+            through
+        };
+        if let Some(r) = through? {
             check_solid(&work)?;
             *body = work;
             return Ok(r);
@@ -223,7 +232,19 @@ fn push_pull_body(
         }
         extrude_sheet(&mut work, face, &loops, offset, distance, copies)?
     } else if new_start {
-        prism(&mut work, face, &loops, offset, false, copies)?
+        let into = sides_into_neighbours(&work, face, &loops, offset)?;
+        let sides: usize = loops.iter().map(Vec::len).sum();
+        if loops.len() == 1 && into.len() == sides {
+            // Every side runs into its neighbour: no ring is left, which is
+            // the plain push / pull (a stretch, flush heal included).
+            return push_pull_body(body, face, distance, false, copies);
+        }
+        let merge = if into.is_empty() {
+            Merge::None
+        } else {
+            Merge::Into(into)
+        };
+        prism(&mut work, face, &loops, offset, merge, copies).map_err(rebuilt_err)?
     } else {
         let neighbors = work.neighbors(face)?;
         let perpendicular = |nf: FaceId| -> Result<bool, AlgoError> {
@@ -275,9 +296,9 @@ fn push_pull_body(
                 },
             )
         } else if flags.iter().all(|x| !*x) {
-            prism(&mut work, face, &loops, offset, false, copies)?
+            prism(&mut work, face, &loops, offset, Merge::None, copies)?
         } else {
-            prism(&mut work, face, &loops, offset, true, copies)?
+            prism(&mut work, face, &loops, offset, Merge::Coplanar, copies)?
         }
     };
 
@@ -286,20 +307,39 @@ fn push_pull_body(
     Ok(result)
 }
 
-/// The refusal of a new starting face whose side would overlap a neighbour.
-pub const NEW_START_INTO_NEIGHBOUR: &str =
-    "push / pull from a new starting face into a coplanar neighbour";
+/// A topology error of the rebuilt work body on the new-start path as
+/// `CollapseDetail` (its text kept, code `ferro.algo.collapse`), so a run-in
+/// reports a documented code; a self-intersection keeps its own.
+fn rebuilt_err(e: AlgoError) -> AlgoError {
+    match e {
+        AlgoError::Topo(crate::topo::TopoError::SelfIntersecting(_)) => e,
+        AlgoError::Topo(t) => AlgoError::CollapseDetail(t.to_string()),
+        e => e,
+    }
+}
 
-/// Refuse (`Unsupported(NEW_START_INTO_NEIGHBOUR)`) a new-start prism whose
-/// side quad on an edge of `loops` lies in the plane of the neighbour across
-/// that edge and points into it (the two faces would overlap).
-fn refuse_coplanar_overlap(
+/// Which prism sides are merged into the coplanar neighbour across their edge.
+enum Merge {
+    /// None: every side is a new face.
+    None,
+    /// Every side lying in its neighbour's plane (plain push / pull).
+    Coplanar,
+    /// Only the sides on these loop edges `(a, b)`, which run into their
+    /// neighbour (new starting face).
+    Into(BTreeSet<(VertexId, VertexId)>),
+}
+
+/// The loop edges `(a, b)` of `loops` whose new-start side quad lies in the
+/// plane of the neighbour across that edge and points into it (the two faces
+/// would overlap).
+fn sides_into_neighbours(
     work: &Body,
     face: FaceId,
     loops: &[Vec<VertexId>],
     offset: Vec3,
-) -> Result<(), AlgoError> {
+) -> Result<BTreeSet<(VertexId, VertexId)>, AlgoError> {
     let specs = work.face_specs();
+    let mut into = BTreeSet::new();
     for l in loops {
         let k = l.len();
         for i in 0..k {
@@ -325,12 +365,12 @@ fn refuse_coplanar_overlap(
                 };
                 let inward = nn.cross(pa - pb);
                 if inward.dot(offset) > 0.0 {
-                    return Err(AlgoError::Unsupported(NEW_START_INTO_NEIGHBOUR));
+                    into.insert((a, b));
                 }
             }
         }
     }
-    Ok(())
+    Ok(into)
 }
 
 /// After a stretch: merge each moved vertex of `outer` (the loop of `face`)
@@ -746,9 +786,10 @@ fn prism(
     face: FaceId,
     loops: &[Vec<VertexId>],
     offset: crate::math::Vec3,
-    heal: bool,
+    merge: Merge,
     copies: &mut Vec<(VertexId, VertexId)>,
 ) -> Result<(PushPullMode, Lineage), AlgoError> {
+    let heal = !matches!(merge, Merge::None);
     let mut specs: Vec<FaceSpec> = work
         .face_specs()
         .into_iter()
@@ -771,7 +812,12 @@ fn prism(
         for i in 0..k {
             let j = (i + 1) % k;
             let quad = vec![l[i], l[j], top[j], top[i]];
-            if heal {
+            let merges = match &merge {
+                Merge::None => false,
+                Merge::Coplanar => true,
+                Merge::Into(edges) => edges.contains(&(l[i], l[j])),
+            };
+            if merges {
                 // A side lying in the plane of the neighbour across edge
                 // l[i]→l[j] is merged into it: the neighbour holds l[j]→l[i];
                 // replace that edge by l[j] → top[j] → top[i] → l[i].
@@ -1403,42 +1449,204 @@ mod tests {
         assert_eq!(a, b);
     }
 
-    #[test]
-    fn new_start_into_a_coplanar_neighbour_is_refused_up_front_and_changes_nothing() {
+    /// A placed vertex of `b` at `p` (box coordinates through `t`).
+    fn vertex_at(b: &Body, p: Point3, t: &Transform) -> Option<VertexId> {
+        let q = t.apply(p);
+        b.vertices()
+            .find(|(_, x)| x.distance_to(q) < 1e-6)
+            .map(|(v, _)| v)
+    }
+
+    /// The tilted 4000 × 3000 × 1000 box with its top split at x = 1500;
+    /// the 1500-wide half and the transform.
+    fn split_top(deg: f64, far: f64) -> (Body, FaceId, Transform) {
         use crate::algo::imprint_face;
-        let refused = Err(AlgoError::Unsupported(NEW_START_INTO_NEIGHBOUR));
-        // A whole box face pushed in.
-        let (mut b, ids) = box_body(1000.0, 1000.0, 1000.0);
-        let before = b.clone();
-        // Down to the bottom and past it too: one named refusal, not a collapse.
-        for d in [-300.0, -999.0, -1000.0, -1500.0] {
-            let r = push_pull_face_new_start(&mut b, ids[1], d).map(|_| ());
-            assert_eq!(r, refused, "{d}");
-            assert_eq!(b, before);
-        }
-        // Half of a split top pushed in (the default gives a merged step).
-        let (mut b, ids) = box_body(4000.0, 3000.0, 1000.0);
+        let (mut b, top, t) = tilted_box(deg, far);
         let chord = [
-            Point3::new(1500.0, 0.0, 1000.0),
-            Point3::new(1500.0, 3000.0, 1000.0),
+            t.apply(Point3::new(1500.0, 0.0, 1000.0)),
+            t.apply(Point3::new(1500.0, 3000.0, 1000.0)),
         ];
-        let (imp, _) = imprint_face(&mut b, ids[1], &chord, false).unwrap();
-        let small = imp.faces[1];
-        assert!(push_pull_face(&mut b.clone(), small, -200.0).is_ok());
+        let (imp, _) = imprint_face(&mut b, top, &chord, false).unwrap();
+        let area = |f: &FaceId| b.face_area_vector(*f).unwrap().length();
+        let small = *imp
+            .faces
+            .iter()
+            .min_by(|x, y| area(x).total_cmp(&area(y)))
+            .unwrap();
+        (b, small, t)
+    }
+
+    /// The tilted box with a 1000 × 1000 pocket `depth` deep in its top; the
+    /// top and the pocket floor.
+    fn tilted_pocket(deg: f64, far: f64, depth: f64) -> (Body, FaceId, FaceId) {
+        use crate::algo::imprint_face;
+        let (mut b, top, t) = tilted_box(deg, far);
+        let r: Vec<Point3> = [
+            [1000.0, 1000.0],
+            [2000.0, 1000.0],
+            [2000.0, 2000.0],
+            [1000.0, 2000.0],
+        ]
+        .iter()
+        .map(|c| t.apply(Point3::new(c[0], c[1], 1000.0)))
+        .collect();
+        let (imp, _) = imprint_face(&mut b, top, &r, true).unwrap();
+        let f = imp.new_faces[0];
+        push_pull_face(&mut b, f, -depth).unwrap();
+        (b, top, f)
+    }
+
+    #[test]
+    fn new_start_half_a_split_top_pushed_in_splices_its_sides_into_the_box_sides() {
+        for deg in [0.0, 30.0, 45.0] {
+            for far in [0.0, 5_000_000.0] {
+                let what = format!("{deg} {far}");
+                let (mut b, small, t) = split_top(deg, far);
+                let v = b.volume();
+                let mut plain = b.clone();
+                push_pull_face(&mut plain, small, -200.0).unwrap();
+                let (mode, lin) = push_pull_face_new_start(&mut b, small, -200.0).unwrap();
+                assert_eq!(mode, PushPullMode::Prism, "{what}");
+                b.validate_solid().unwrap();
+                assert!(
+                    (b.volume() - (v - 1500.0 * 3000.0 * 200.0)).abs() < 1e-6 * v,
+                    "{what}"
+                );
+                assert!((b.volume() - plain.volume()).abs() < 1e-6 * v, "{what}");
+                // Three sides spliced into the box sides; the one on the chord
+                // is the new step face, below the ring edge left on the other half.
+                assert_eq!(b.face_count(), 8, "{what}");
+                assert_eq!(lin.created.len(), 1, "{what}");
+                assert_eq!(lin.created[0].1, Some(small), "{what}");
+                assert!(
+                    lin.deleted.is_empty() && lin.kept.contains(&small),
+                    "{what}"
+                );
+                let ends = [
+                    vertex_at(&b, Point3::new(1500.0, 0.0, 1000.0), &t),
+                    vertex_at(&b, Point3::new(1500.0, 3000.0, 1000.0), &t),
+                ];
+                let [Some(p), Some(q)] = ends else {
+                    panic!("{what}: the ring's chord ends are gone");
+                };
+                assert!(
+                    b.edge_between(p, q).is_some(),
+                    "{what}: the ring edge stays"
+                );
+                // The ring's outer corners were spike tips in the box sides.
+                assert!(vertex_at(&b, Point3::new(0.0, 0.0, 1000.0), &t).is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn new_start_whose_sides_all_run_in_is_the_plain_push_pull() {
+        for deg in [0.0, 30.0, 45.0] {
+            for far in [0.0, 5_000_000.0] {
+                let what = format!("{deg} {far}");
+                // A whole box face pushed in: the sides stretch.
+                let (mut b, top, _) = tilted_box(deg, far);
+                let mut plain = b.clone();
+                let expect = push_pull_face(&mut plain, top, -300.0).unwrap();
+                let got = push_pull_face_new_start(&mut b, top, -300.0).unwrap();
+                assert_eq!(got, expect, "{what}");
+                assert_eq!(got.0, PushPullMode::Stretch, "{what}");
+                assert_eq!(b, plain, "{what}");
+                assert!((b.volume() - 4000.0 * 3000.0 * 700.0).abs() < 1e-6 * 1.2e10);
+                // A pocket floor pulled up part way: the walls shrink.
+                let (mut b, _, f) = tilted_pocket(deg, far, 300.0);
+                let v = b.volume();
+                let (mode, lin) = push_pull_face_new_start(&mut b, f, 100.0).unwrap();
+                assert_eq!(mode, PushPullMode::Stretch, "{what}");
+                b.validate_solid().unwrap();
+                assert!((b.volume() - (v + 1e6 * 100.0)).abs() < 1e-6 * v, "{what}");
+                assert!(lin.created.is_empty() && lin.deleted.is_empty(), "{what}");
+                // Flush, and within VERTEX_TOL of it: the pocket heals into the top.
+                for d in [300.0, 300.004, 299.996] {
+                    let (mut b, top, f) = tilted_pocket(deg, far, 300.0);
+                    let (_, lin) = push_pull_face_new_start(&mut b, f, d).unwrap();
+                    b.validate_solid().unwrap();
+                    assert_eq!(b.face_count(), 6, "{what} {d}");
+                    assert!(
+                        lin.deleted.contains(&f) && b.face(top).is_ok(),
+                        "{what} {d}"
+                    );
+                    assert!((b.volume() - 1.2e10).abs() < 1e-6 * 1.2e10, "{what} {d}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn new_start_run_ins_too_deep_fail_cleanly_and_change_nothing() {
+        // Through the bottom: a whole face, half a split top, and past it.
+        let (mut b, top, _) = tilted_box(30.0, 5_000_000.0);
         let before = b.clone();
-        for d in [-200.0, -999.0, -1000.0] {
-            let r = push_pull_face_new_start(&mut b, small, d).map(|_| ());
-            assert_eq!(r, refused, "{d}");
+        for d in [-1000.0, -1500.0] {
+            let r = push_pull_face_new_start(&mut b, top, d).map(|_| ());
+            assert_eq!(r, Err(AlgoError::Collapse), "{d}");
             assert_eq!(b, before);
         }
-        // A pocket floor pulled up (the default stretches the walls).
-        let (mut b, _, f) = pocket(300.0);
+        let (mut b, small, _) = split_top(30.0, 5_000_000.0);
         let before = b.clone();
-        for d in [100.0, 300.0, 500.0] {
-            assert!(push_pull_face(&mut b.clone(), f, d).is_ok(), "{d}");
-            let r = push_pull_face_new_start(&mut b, f, d).map(|_| ());
-            assert_eq!(r, refused, "{d}");
+        for d in [-1000.0, -1500.0] {
+            let r = push_pull_face_new_start(&mut b, small, d).map(|_| ());
+            let code = r.as_ref().map_err(AlgoError::code).err();
+            assert!(
+                matches!(
+                    code,
+                    Some("ferro.algo.collapse" | "ferro.topo.self_intersecting")
+                ),
+                "{d}: {r:?}"
+            );
+            // A rebuild failure keeps what the body reported.
+            if let Err(AlgoError::CollapseDetail(why)) = &r {
+                assert!(!why.is_empty(), "{d}");
+            }
             assert_eq!(b, before);
+        }
+        // Just short of the bottom is still a valid step.
+        let (mut b, small, _) = split_top(0.0, 0.0);
+        push_pull_face_new_start(&mut b, small, -999.0).unwrap();
+        b.validate_solid().unwrap();
+    }
+
+    #[test]
+    fn new_start_on_a_face_with_a_hole_whose_sides_all_run_in_splices_them_all() {
+        use crate::algo::imprint_face;
+        for deg in [0.0, 30.0, 45.0] {
+            for far in [0.0, 5_000_000.0] {
+                let what = format!("{deg} {far}");
+                // A 1000 × 1000 hole through the tilted box: its top has a hole.
+                let (mut b, top, t) = tilted_box(deg, far);
+                let r: Vec<Point3> = [
+                    [1000.0, 1000.0],
+                    [2000.0, 1000.0],
+                    [2000.0, 2000.0],
+                    [1000.0, 2000.0],
+                ]
+                .iter()
+                .map(|c| t.apply(Point3::new(c[0], c[1], 1000.0)))
+                .collect();
+                let (imp, _) = imprint_face(&mut b, top, &r, true).unwrap();
+                let (mode, _) = push_pull_face(&mut b, imp.new_faces[0], -1000.0).unwrap();
+                assert_eq!(mode, PushPullMode::Through, "{what}");
+                assert_eq!(b.face(top).unwrap().holes.len(), 1, "{what}");
+                let (v, faces) = (b.volume(), b.face_count());
+                let mut plain = b.clone();
+                push_pull_face(&mut plain, top, -300.0).unwrap();
+                // Outer sides run into the box sides, hole sides into the hole
+                // walls: all eight are spliced, through the prism (two loops).
+                let (mode, lin) = push_pull_face_new_start(&mut b, top, -300.0).unwrap();
+                assert_eq!(mode, PushPullMode::Prism, "{what}");
+                b.validate_solid().unwrap();
+                assert_eq!(b.face_count(), faces, "{what}");
+                assert!(lin.created.is_empty() && lin.deleted.is_empty(), "{what}");
+                let area = 4000.0 * 3000.0 - 1000.0 * 1000.0;
+                assert!((b.volume() - (v - area * 300.0)).abs() < 1e-6 * v, "{what}");
+                assert!((b.volume() - plain.volume()).abs() < 1e-6 * v, "{what}");
+                assert_eq!(b.face(top).unwrap().holes.len(), 1, "{what}");
+            }
         }
     }
 

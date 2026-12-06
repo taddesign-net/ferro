@@ -4,10 +4,12 @@
 
 use crate::record::Record;
 use crate::record::{body_to_record, record_faces};
-use crate::solidcore_kernel::{failed, fixes, from_solidcore, on_kernel_thread, sources};
+use crate::solidcore_kernel::{
+    failed, fixes, from_solidcore, near_origin, on_kernel_thread, sources,
+};
 use crate::sweep::{facets, FACET_ANGLE};
 use ferro_core::algo::{assemble_kernel_result, FaceSource, KernelError, KernelFace, KernelResult};
-use ferro_core::math::tol;
+use ferro_core::math::{tol, Transform};
 use ferro_core::topo::{Body, EdgeId, FaceId};
 use solidcore_ops::blend::{Blend, BlendOptions, ChamferSecond, Corners};
 use solidcore_ops::history::{recorded, Made};
@@ -128,6 +130,10 @@ pub(crate) fn fillet_edges(
             "the fillet radius must be more than {least:.2} mm (its facets must stay apart at the vertex tolerance), not {radius}"
         )));
     }
+    // solidcore's blend fails an internal assert (status 1005) on some
+    // bodies 5 km out: round near the origin and move back.
+    let (near, back) = near_origin(body);
+    let body = &near;
     let rec = body_to_record(body)?;
     let (picked, _) = pick(body, &rec, edges)?;
     let (brep, ids) = (rec.brep, rec.faces);
@@ -180,7 +186,9 @@ pub(crate) fn fillet_edges(
             r.lineage.deleted
         )));
     }
-    smooth_rounds(r)
+    let mut r = smooth_rounds(r)?;
+    r.body.transform(&Transform::translation(back));
+    Ok(r)
 }
 
 /// `r` with one smooth group per `FromB` tag (a curved record face, or a

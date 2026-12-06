@@ -13,6 +13,8 @@ pub mod pointer;
 mod pointer_tests;
 pub mod projection;
 #[cfg(test)]
+mod push_pull_tests;
+#[cfg(test)]
 mod select_tests;
 pub mod selection;
 pub mod tools;

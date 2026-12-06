@@ -35,9 +35,7 @@ pub use kernel_result::{
     NestedShell,
 };
 pub use mesh::{body_mesh, triangulate_face, Mesh};
-pub use push_pull::{
-    push_pull_face, push_pull_face_new_start, PushPullMode, NEW_START_INTO_NEIGHBOUR,
-};
+pub use push_pull::{push_pull_face, push_pull_face_new_start, PushPullMode};
 pub use rail_sweep::sweep_along_rail;
 pub use snap_body::snap_body_to_body;
 

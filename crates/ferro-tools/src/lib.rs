@@ -99,6 +99,15 @@ fn work_plane_host_to_mm(host: &mut Value) -> Result<(), String> {
     Ok(())
 }
 
+/// The `element` of the Form editing tools: a Form or an instance of a Direct family.
+fn form_or_direct_instance() -> Value {
+    id("Form id, or the id of an instance of a Direct family (edits the family)")
+}
+
+/// The `level` argument of the `set_*` tools of level-hosted elements.
+fn set_level() -> Value {
+    id("Move to this level (Revit Base Constraint); offsets are kept, so the element moves by the difference in elevation. Fails with ferro.model.not_a_level, or ferro.model.level_from_host for an element that takes its level from its host (a hosted railing, a wall foundation)")
+}
 fn id(desc: &str) -> Value {
     json!({"type": "integer", "description": desc})
 }
@@ -237,8 +246,8 @@ pub fn list() -> Vec<Value> {
             json!({"points": {"type":"array","items": point("Vertex"), "minItems": 3}, "level": id("Optional level id"), "name": {"type":"string"}, "relative_to_level": {"type":"boolean"}}), &["points"]),
         tool("create_box", "Create a box (rectangle pulled up). Fastest way to block out a volume. Returns {element}.",
             json!({"origin": point("Bottom corner"), "width": length(), "depth": length(), "height": length(), "level": id("Optional level id"), "name": {"type":"string"}}), &["origin", "width", "depth", "height"]),
-        tool("push_pull_face", "Push / pull a face along its normal (SketchUp Push/Pull). Negative distance pushes inward. On a Form it edits geometry; on a wall, floor, door or window it edits parameters instead (top face → height, end face → length, side face → moves the wall, opening edges → size). Get face ids from get_element.",
-            json!({"element": id("Form element id"), "face": id("Face id within the Form"), "distance": length(),
+        tool("push_pull_face", "Push / pull a face along its normal (SketchUp Push/Pull). Negative distance pushes inward. On a Form, or an instance of a Direct family, it edits geometry (a Direct family's edit goes to the family: every instance changes, one undo step); on a wall, floor, door or window it edits parameters instead (top face → height, end face → length, side face → moves the wall, opening edges → size). Get face ids from get_element.",
+            json!({"element": form_or_direct_instance(), "face": id("Face id within the Form"), "distance": length(),
                    "new_start_face": {"type":"boolean","default":false,"description":"Start from a new face: keep the face's boundary as a ring and add new side faces (SketchUp Ctrl). Forms only; refused with ferro.model.wrong_type on walls, floors and other parametric elements."}}), &["element", "face", "distance"]),
         tool("move_elements", "Move elements by a vector.",
             json!({"elements": ids("Element ids"), "vector": point("Displacement")}), &["elements", "vector"]),
@@ -314,29 +323,29 @@ pub fn list() -> Vec<Value> {
             json!({"wall": id("Host wall id"), "kind": {"type":"string","enum":["door","window"]}, "position": length(), "width": length(), "height": length(), "sill": length(), "name": {"type":"string"}}), &["wall", "kind", "position"]),
         tool("set_opening", "Change a door or window: position along the wall, width, height, sill. Omitted fields keep their value.",
             json!({"opening": id("Door or window id"), "position": length(), "width": length(), "height": length(), "sill": length()}), &["opening"]),
-        tool("set_wall", "Change a wall: start + end (+ mid for a curved wall), base_offset, height (fixed top) or top_level (+ top_offset), location_line, join_start / join_end. Walls whose ends meet join automatically (L mitre, T); join_start / join_end = \"disallow\" keeps that end square and unjoined (Revit Disallow Join), \"auto\" allows it again. Omitted fields keep their value.",
-            json!({"wall": id("Wall id"), "start": point("Start"), "end": point("End"), "mid": point("Point on the arc (curved walls)"), "base_offset": length(), "height": length(), "top_level": id("Level the top attaches to"), "top_offset": length(), "location_line": {"type":"string","enum":["wall_centerline","core_centerline","finish_exterior","finish_interior"]}, "join_start": {"type":"string","enum":["auto","disallow"],"description":"Join state at the start"}, "join_end": {"type":"string","enum":["auto","disallow"],"description":"Join state at the end"}}), &["wall"]),
-        tool("set_floor", "Change a floor's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value.",
-            json!({"floor": id("Floor id"), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["floor"]),
+        tool("set_wall", "Change a wall: start + end (+ mid for a curved wall), base_offset, height (fixed top) or top_level (+ top_offset), location_line, join_start / join_end. Walls whose ends meet join automatically (L mitre, T); join_start / join_end = \"disallow\" keeps that end square and unjoined (Revit Disallow Join), \"auto\" allows it again. Omitted fields keep their value. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
+            json!({"wall": id("Wall id"), "level": crate::set_level(), "start": point("Start"), "end": point("End"), "mid": point("Point on the arc (curved walls)"), "base_offset": length(), "height": length(), "top_level": id("Level the top attaches to"), "top_offset": length(), "location_line": {"type":"string","enum":["wall_centerline","core_centerline","finish_exterior","finish_interior"]}, "join_start": {"type":"string","enum":["auto","disallow"],"description":"Join state at the start"}, "join_end": {"type":"string","enum":["auto","disallow"],"description":"Join state at the end"}}), &["wall"]),
+        tool("set_floor", "Change a floor's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
+            json!({"floor": id("Floor id"), "level": crate::set_level(), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["floor"]),
         // SketchUp-style Form editing.
-        tool("imprint_face", "Draw on a face of a Form (lines or a closed shape on the face plane): the face splits, like drawing on a face in SketchUp. Give exactly one of `points` (a polyline, `closed` closes it) or `curves` (lines and arcs end to end; each arc stays one curve edge, smooth when pulled). Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole), and curve_edges. Fails with ferro.model.invalid_curve_input (a curve not {start, end, mid?}), ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve, ferro.geom.not_planar (a point or curve off the face's plane) or ferro.geom.degenerate (the line or curve does not split the face).",
-            json!({"element": id("Form id"), "face": id("Face id"), "points": {"type":"array","items": point("Point on the face"), "minItems": 2}, "closed": {"type":"boolean","description":"points: close the polyline back to the first point"}, "curves": model_curve::curves_prop(), "segments": {"type":"integer","minimum":3,"maximum":360,"description":"Facets per full turn for arcs in curves"}}), &["element", "face"]),
+        tool("imprint_face", "Draw on a face of a Form (lines or a closed shape on the face plane): the face splits, like drawing on a face in SketchUp. Give exactly one of `points` (a polyline, `closed` closes it) or `curves` (lines and arcs end to end; each arc stays one curve edge, smooth when pulled). Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole), and curve_edges. Fails with ferro.model.invalid_curve_input (a curve not {start, end, mid?}), ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve, ferro.geom.not_planar (a point or curve off the face's plane) or ferro.geom.degenerate (the line or curve does not split the face). `element` may also be an instance of a Direct family: the edit goes to the family, every instance changes, one undo step (ferro.family.not_direct when its family is not Direct).",
+            json!({"element": form_or_direct_instance(), "face": id("Face id"), "points": {"type":"array","items": point("Point on the face"), "minItems": 2}, "closed": {"type":"boolean","description":"points: close the polyline back to the first point"}, "curves": model_curve::curves_prop(), "segments": {"type":"integer","minimum":3,"maximum":360,"description":"Facets per full turn for arcs in curves"}}), &["element", "face"]),
         tool("create_circle", "Draw a circle (segments, default 24). With element + face it is drawn on that face; otherwise a new circular face (normal defaults to up). Pulling it gives a smooth cylinder.",
             json!({"center": point("Centre"), "radius": length(), "normal": point("Normal direction"), "segments": {"type":"integer","minimum":3,"maximum":360}, "element": id("Form id"), "face": id("Face id"), "level": id("Optional level id"), "name": {"type":"string"}}), &["center", "radius"]),
-        tool("offset_face", "Offset a face's outline inwards by a distance (SketchUp Offset); the inner copy splits the face.",
-            json!({"element": id("Form id"), "face": id("Face id"), "distance": length()}), &["element", "face", "distance"]),
-        tool("move_geometry", "Move vertices, edges or faces of a Form, e.g. move a top edge sideways to make a sloped roof. Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
-            json!({"element": id("Form id"), "vertices": ids("Vertex ids"), "edges": ids("Edge ids"), "faces": ids("Face ids"), "vector": point("Displacement")}), &["element", "vector"]),
+        tool("offset_face", "Offset a face's outline inwards by a distance (SketchUp Offset); the inner copy splits the face. `element` may also be an instance of a Direct family: the edit goes to the family, every instance changes, one undo step (ferro.family.not_direct when its family is not Direct).",
+            json!({"element": form_or_direct_instance(), "face": id("Face id"), "distance": length()}), &["element", "face", "distance"]),
+        tool("move_geometry", "Move vertices, edges or faces of a Form, e.g. move a top edge sideways to make a sloped roof. Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out). `element` may also be an instance of a Direct family: the edit goes to the family, every instance changes, one undo step (ferro.family.not_direct when its family is not Direct).",
+            json!({"element": form_or_direct_instance(), "vertices": ids("Vertex ids"), "edges": ids("Edge ids"), "faces": ids("Face ids"), "vector": point("Displacement")}), &["element", "vector"]),
         tool("rotate_geometry", "Rotate vertices, edges or faces of a Form about an axis through `center` (SketchUp Rotate on selected geometry), e.g. twist or tilt a top face. Angle in degrees, counter-clockwise about `axis` (default up, +Z). Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse; an axis without length), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
             json!({"element": id("Form id"), "vertices": ids("Vertex ids"), "edges": ids("Edge ids"), "faces": ids("Face ids"), "center": point("A point on the rotation axis"), "axis": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"Axis direction [x, y, z], any length (default [0, 0, 1])"}, "angle": {"type":["number","string"],"description":"Degrees, counter-clockwise about axis"}}), &["element", "center", "angle"]),
         tool("scale_geometry", "Scale vertices, edges or faces of a Form about `center` (SketchUp Scale on selected geometry), e.g. shrink a top face to make a frustum: factor (uniform) or factors [x, y, z] along the model axes. Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.invalid_scale (no factor, zero or not finite), ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
             json!({"element": id("Form id"), "vertices": ids("Vertex ids"), "edges": ids("Edge ids"), "faces": ids("Face ids"), "center": point("Centre"), "factor": {"type":"number"}, "factors": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}}), &["element", "center"]),
         tool("scale_elements", "Scale Forms about a centre: factor (uniform) or factors [x, y, z].",
             json!({"elements": ids("Form ids"), "center": point("Centre"), "factor": {"type":"number"}, "factors": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}}), &["elements", "center"]),
-        tool("erase_edges", "Erase edges of a Form: an edge between faces in one plane merges them; other edges remove their faces.",
-            json!({"element": id("Form id"), "edges": ids("Edge ids")}), &["element", "edges"]),
-        tool("erase_faces", "Erase faces of a Form (it becomes open); erasing all faces deletes it.",
-            json!({"element": id("Form id"), "faces": ids("Face ids")}), &["element", "faces"]),
+        tool("erase_edges", "Erase edges of a Form: an edge between faces in one plane merges them; other edges remove their faces. `element` may also be an instance of a Direct family: the edit goes to the family, every instance changes, one undo step (ferro.family.not_direct when its family is not Direct).",
+            json!({"element": form_or_direct_instance(), "edges": ids("Edge ids")}), &["element", "edges"]),
+        tool("erase_faces", "Erase faces of a Form (it becomes open); erasing all faces deletes it. `element` may also be an instance of a Direct family: the edit goes to the family, every instance changes, one undo step (ferro.family.not_direct when its family is not Direct).",
+            json!({"element": form_or_direct_instance(), "faces": ids("Face ids")}), &["element", "faces"]),
         tool("soften_edges", "Soften edges of a Form (SketchUp soften and smooth; `soft: false` makes them hard again). Faces joined through soft edges shade as one smooth group; softening a hidden edge shows it. Get edge ids from get_element. Returns element, edges, and with soft false still_soft (edges made hard whose faces stay one group through other soft edges). Fails with ferro.model.invalid_parameter_value (no edges, or an edge without a different face on each side) or ferro.topo.not_found (an unknown edge).",
             json!({"element": id("Form id"), "edges": ids("Edge ids, each with a face on both sides"), "soft": {"type":"boolean","default":true,"description":"true softens, false makes hard"}}), &["element", "edges"]),
         tool("hide_edges", "Hide edges of a Form (SketchUp Hide on an edge; `hidden: false` shows them again). A hidden edge stays in the body and its booleans and is drawn only while editing; hiding a soft edge makes it hard. Not view hiding. Returns element, edges. Fails with ferro.model.invalid_parameter_value (no edges) or ferro.topo.not_found (an unknown edge).",
@@ -423,8 +432,8 @@ pub fn list() -> Vec<Value> {
             json!({"family": id("Family id"), "name": {"type":"string"}, "values": family_values_schema(), "from_type": id("Type to copy")}), &["family", "name"]),
         tool("set_family_type", "Edit a family type in place (Revit Edit Type): rename it and / or set type parameter values by name (null resets to the default). Every instance regenerates in the same step; a value that makes any instance fail rolls back (e.g. ferro.family.value_out_of_range). Returns {element, instances}.",
             json!({"type": id("Family type id"), "name": {"type":"string"}, "values": family_values_schema()}), &["type"]),
-        tool("place_family_instance", "Place one instance of a family type at `point`. Give `type`, or `family` + `type_name` (a catalog type not loaded yet is created). Hosts follow the family: level-based (z = level + offset; offset defaults to point z above the level), work_plane / face (`host` {element, face}), wall (`host` {element}: position along the wall from point, offset above the wall base, e.g. a window sill; a door or window cuts the wall), floor / ceiling / roof (`host` {element}). rotation in degrees about Z; flip_hand / flip_facing mirror the family. Fails with ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall / overlap / curved_host. Returns {element, type}.",
-            json!({"type": id("Family type id"), "family": id("Family id (with type_name)"), "type_name": {"type":"string"}, "point": point("Insertion point"), "rotation": {"type":["number","string"],"description":"Degrees about Z"}, "host": {"type":"object","description":"{element, face?}"}, "level": id("Level id"), "offset": length(), "values": family_values_schema(), "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "name": {"type":"string"}}), &["point"]),
+        tool("place_family_instance", "Place one instance of a family type at `point`. Give `type`, or `family` + `type_name` (a catalog type not loaded yet is created). Hosts follow the family: level-based (z = level + offset; offset defaults to point z above the level), work_plane / face (`host` {element, face}), wall (`host` {element}: position along the wall from point, offset above the wall base, e.g. a window sill; a door or window cuts the wall), floor / ceiling / roof (`host` {element}). rotation in degrees about Z; flip_hand / flip_facing mirror the family. Fails with ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall / overlap / curved_host. `connect` joins the new instance's connectors to other MEP elements in the same undo step, by the connect_mep rules (each {connector: index in the family's definition order, target}); if any pair fails with its ferro.mep.* code (e.g. cannot_connect, connector_in_use), nothing is placed. Returns {element, type}.",
+            json!({"type": id("Family type id"), "family": id("Family id (with type_name)"), "type_name": {"type":"string"}, "point": point("Insertion point"), "rotation": {"type":["number","string"],"description":"Degrees about Z"}, "up": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"Up direction [x, y, z] of a work-plane family placed without a host (model coordinates, any non-zero length); tilts the instance, e.g. a valve on a sloped pipe"}, "host": {"type":"object","description":"{element, face?}"}, "level": id("Level id"), "offset": length(), "values": family_values_schema(), "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "name": {"type":"string"}, "connect": {"type":"array","description":"Connections made with the placement (ADR 0019 §12.3)","items":{"type":"object","properties":{"connector":{"type":"integer","minimum":0,"description":"Connector of the new instance (family definition order)"},"target": mep::connector_ref("What it connects to")},"required":["connector","target"]}}}), &["point"]),
         tool("set_family_instance", "Change a family instance: re-host it where it is (`host` {element, face?}), flip it (flip_hand, flip_facing) or set instance values by parameter name (null resets). Move it with move_elements; change its type with set_element_type. Returns {element}.",
             json!({"element": id("Family instance id"), "host": {"type":"object","description":"{element, face?}"}, "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "values": family_values_schema()}), &["element"]),
         tool("get_family", "A loaded family as .ffa JSON: {format, format_version (2), family, types} with the project's type values (loaded types first, then catalog types not loaded). `family` carries its forms and its symbolic_lines: 2D lines drawn only in plan (u = local X, v = local Y) or front (u = local X, v = local Z) views, never in the body; each {name, plane: plan | front, points: [[u, v] or {at: [u, v], through: [u, v]} for a 3-point arc], closed?, dashed?, visible? (a yes/no parameter name), detail? (coarse | medium | fine)}, coordinates as plane names or formulas in mm; the key is left out when there are none. Edit it and pass it back to load_family.",
@@ -439,8 +448,8 @@ pub fn list() -> Vec<Value> {
             json!({"points": {"type":"array","items": point("Footprint vertex (z ignored)"), "minItems": 3}, "edges": envelope::roof_edges(), "slope": envelope::slope(), "overhang": length(), "cut_off": length(),
                    "profile": {"type":"array","items": point("Profile point [x, y, z]"), "minItems": 2}, "extrusion_start": length(), "extrusion_end": length(),
                    "level": id("Base level id"), "base_offset": length(), "roof_type": id("Optional roof type id"), "name": {"type":"string"}}), &[]),
-        tool("set_roof", "Change a roof; omitted fields keep their value. points replaces the footprint (edge settings kept when the count matches, else every edge slopes); edges replaces the edge settings (e.g. [{}, {\"defines_slope\": false}, {}, {\"defines_slope\": false}] turns a hip into a gable); slope sets every slope-defining edge; overhang sets every edge; cut_off null removes the cut-off. profile, extrusion_start, extrusion_end edit a roof by extrusion. Returns {element}.",
-            json!({"roof": id("Roof id"), "points": {"type":"array","items": point("Footprint vertex"), "minItems": 3}, "edges": envelope::roof_edges(), "slope": envelope::slope(), "overhang": length(), "cut_off": {"type":["number","string","null"],"description":"Length, or null to remove"},
+        tool("set_roof", "Change a roof; omitted fields keep their value. points replaces the footprint (edge settings kept when the count matches, else every edge slopes); edges replaces the edge settings (e.g. [{}, {\"defines_slope\": false}, {}, {\"defines_slope\": false}] turns a hip into a gable); slope sets every slope-defining edge; overhang sets every edge; cut_off null removes the cut-off. profile, extrusion_start, extrusion_end edit a roof by extrusion. Returns {element}. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
+            json!({"roof": id("Roof id"), "level": crate::set_level(), "points": {"type":"array","items": point("Footprint vertex"), "minItems": 3}, "edges": envelope::roof_edges(), "slope": envelope::slope(), "overhang": length(), "cut_off": {"type":["number","string","null"],"description":"Length, or null to remove"},
                    "profile": {"type":"array","items": point("Profile point [x, y, z]"), "minItems": 2}, "extrusion_start": length(), "extrusion_end": length(), "base_offset": length()}), &["roof"]),
         tool("create_ceiling_type", "Create a ceiling type: one layer of `thickness` (+ optional material id) or `layers` listed from top to bottom. Returns {element}.",
             json!({"name": {"type":"string"}, "thickness": length(), "material": id("Optional material id"), "layers": layers()}), &["name"]),
@@ -448,8 +457,8 @@ pub fn list() -> Vec<Value> {
             json!({"ceiling_type": id("Ceiling type id"), "name": {"type":"string"}, "thickness": length(), "material": id("Optional material id (with thickness)"), "layers": layers()}), &["ceiling_type"]),
         tool("create_ceiling", "Create a ceiling from a plan outline (points [x, y], e.g. a room's inner wall faces), optional holes. Its underside sits at level elevation + offset (default 2700 mm) and it extends up by the type thickness (default type \"Generic - 25mm\"); slope tilts it from one outline edge. Fails with ferro.ceiling.open_outline, ferro.ceiling.slope_edge. Returns {element}.",
             json!({"points": {"type":"array","items": point("Vertex (z ignored)"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "level": id("Level id"), "offset": length(), "slope": envelope::edge_slope(), "ceiling_type": id("Optional ceiling type id"), "name": {"type":"string"}}), &["points"]),
-        tool("set_ceiling", "Change a ceiling's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value. Returns {element}.",
-            json!({"ceiling": id("Ceiling id"), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["ceiling"]),
+        tool("set_ceiling", "Change a ceiling's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value. Returns {element}. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
+            json!({"ceiling": id("Ceiling id"), "level": crate::set_level(), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["ceiling"]),
         // Circulation and rooms (ADR 0015 §5).
         tool("create_stair_type", "Create a stair type (Revit stair type): code limits max_riser (default 180 mm) and min_tread (250 mm) that make a stair warn ferro.stair.too_steep, target tread_depth (280 mm) for laying out runs, run_thickness (waist, 150 mm), landing_thickness (200 mm), optional stringers (stringer_width + stringer_depth together). Returns {element}.",
             json!({"name": {"type":"string"}, "max_riser": length(), "min_tread": length(), "tread_depth": length(), "run_thickness": length(), "landing_thickness": length(), "stringer_width": length(), "stringer_depth": length(), "material": id("Material id")}), &["name"]),
@@ -459,8 +468,8 @@ pub fn list() -> Vec<Value> {
             json!({"runs": {"type":"array","minItems":1,"items":{"type":"object","properties":{"start": point("Run start"), "end": point("Run end"), "mid": point("A point on a spiral run"), "width": length(), "location_line": {"type":"string","enum":["center","left","right"]}},"required":["start","end"]}},
                    "landings": {"type":"array","items":{"type":"object","properties":{"type":{"type":"string","enum":["auto","outline"]},"outline":{"type":"array","items": point("Landing corner")}},"required":["type"]}},
                    "level": id("Base level id"), "base_offset": length(), "height": length(), "top_level": id("Top level id"), "top_offset": length(), "riser_count": {"type":"integer","minimum":0}, "stair_type": id("Stair type id"), "name": {"type":"string"}}), &["runs"]),
-        tool("set_stair", "Change a stair; omitted fields keep their value. runs replaces every run (landings every landing); run + run_width changes the width of one run (0 = first). riser_count 0 derives the count again. height makes the top unconnected; top_level attaches it. Railings on the stair follow it. Returns as create_stair.",
-            json!({"stair": id("Stair id"), "runs": {"type":"array","items":{"type":"object","properties":{"start": point("Run start"), "end": point("Run end"), "mid": point("A point on a spiral run"), "width": length(), "location_line": {"type":"string","enum":["center","left","right"]}},"required":["start","end"]}},
+        tool("set_stair", "Change a stair; omitted fields keep their value. runs replaces every run (landings every landing); run + run_width changes the width of one run (0 = first). riser_count 0 derives the count again. height makes the top unconnected; top_level attaches it. Railings on the stair follow it. Returns as create_stair. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
+            json!({"stair": id("Stair id"), "level": crate::set_level(), "runs": {"type":"array","items":{"type":"object","properties":{"start": point("Run start"), "end": point("Run end"), "mid": point("A point on a spiral run"), "width": length(), "location_line": {"type":"string","enum":["center","left","right"]}},"required":["start","end"]}},
                    "landings": {"type":"array","items":{"type":"object"}}, "run": {"type":"integer","minimum":0}, "run_width": length(), "base_offset": length(), "height": length(), "top_level": id("Top level id"), "top_offset": length(), "riser_count": {"type":"integer","minimum":0}}), &["stair"]),
         tool("create_railing_type", "Create a railing type: height of the top rail's top above the rail line it follows (default 1000 mm), top_rail_diameter (50 mm), square baluster_width (20 mm) and baluster_spacing between centres (120 mm). Returns {element}.",
             json!({"name": {"type":"string"}, "height": length(), "top_rail_diameter": length(), "baluster_width": length(), "baluster_spacing": length(), "material": id("Material id")}), &["name"]),
@@ -468,12 +477,12 @@ pub fn list() -> Vec<Value> {
             json!({"railing_type": id("Railing type id"), "name": {"type":"string"}, "height": length(), "top_rail_diameter": length(), "baluster_width": length(), "baluster_spacing": length(), "material": id("Material id")}), &["railing_type"]),
         tool("create_railing", "Create a railing (top rail and balusters): along points (z relative to the level; closed closes the loop), or on a host: a stair (along its runs and landings) or a floor (around its edge), on side left / right (looking up the stair), offset in from the host's edge (default 50 mm). A hosted railing follows its host and is deleted with it. Returns {element}. Fails with ferro.railing.too_short or ferro.railing.no_host.",
             json!({"points": {"type":"array","items": point("Rail point")}, "closed": {"type":"boolean"}, "host": id("Stair or floor id"), "side": {"type":"string","enum":["left","right"]}, "offset": length(), "level": id("Level id"), "railing_type": id("Railing type id"), "name": {"type":"string"}}), &[]),
-        tool("set_railing", "Change a railing; omitted fields keep their value. points gives it its own rail (detached from any host); host puts it on a stair or floor. side and offset place a hosted railing.",
-            json!({"railing": id("Railing id"), "points": {"type":"array","items": point("Rail point")}, "closed": {"type":"boolean"}, "host": id("Stair or floor id"), "side": {"type":"string","enum":["left","right"]}, "offset": length()}), &["railing"]),
+        tool("set_railing", "Change a railing; omitted fields keep their value. points gives it its own rail (detached from any host); host puts it on a stair or floor. side and offset place a hosted railing. `level` moves it to another level with its offsets kept (Revit Base Constraint); a railing on a stair or floor takes its level from its host (ferro.model.level_from_host).",
+            json!({"railing": id("Railing id"), "level": crate::set_level(), "points": {"type":"array","items": point("Rail point")}, "closed": {"type":"boolean"}, "host": id("Stair or floor id"), "side": {"type":"string","enum":["left","right"]}, "offset": length()}), &["railing"]),
         tool("create_room", "Place a room at a point (z ignored) on a level (Revit Room): its boundary comes from the room-bounding walls, columns and room separation lines around the point (parameter ferro.element.room_bounding turns an element off) and follows them; area and volume are computed. Upper limit: top_level + top_offset, else height (default 3 m). A point in no closed region still makes the room, with the warning ferro.room.not_enclosed; a second room in a region warns ferro.room.redundant. Returns {element, enclosed, area_mm2, bounded_by}.",
             json!({"point": point("Placement point"), "level": id("Level id"), "base_offset": length(), "height": length(), "top_level": id("Upper limit level id"), "top_offset": length(), "name": {"type":"string","description":"Default Room"}, "number": {"type":"string","description":"Default: next number"}}), &["point"]),
-        tool("set_room", "Change a room; omitted fields keep their value: point (may put it in another region), base_offset, upper limit (height or top_level + top_offset), number. Rename with set_name.",
-            json!({"room": id("Room id"), "point": point("Placement point"), "base_offset": length(), "height": length(), "top_level": id("Upper limit level id"), "top_offset": length(), "number": {"type":"string"}}), &["room"]),
+        tool("set_room", "Change a room; omitted fields keep their value: point (may put it in another region), base_offset, upper limit (height or top_level + top_offset), number. Rename with set_name. `level` moves it to another level with its offsets kept (Revit Base Constraint).",
+            json!({"room": id("Room id"), "level": crate::set_level(), "point": point("Placement point"), "base_offset": length(), "height": length(), "top_level": id("Upper limit level id"), "top_offset": length(), "number": {"type":"string"}}), &["room"]),
         tool("create_room_separation_lines", "Draw room separation lines through points on a level (Revit Room Separator): one element per segment; closed adds the closing line. They split and close rooms like walls. Returns {elements}.",
             json!({"points": {"type":"array","items": point("Point"), "minItems": 2}, "closed": {"type":"boolean"}, "level": id("Level id")}), &["points"]),
         annotation::create_text_note(),
@@ -1986,6 +1995,108 @@ mod tests {
         }, "types": [{"name": "Standard"}]})
     }
 
+    /// `place_family_instance` `connect` (ADR 0019 §12.3): the AHU placed at
+    /// a duct's start joins it in the same step; joining the same duct end
+    /// again fails and places nothing.
+    /// `up` tilts a hostless work-plane instance and is stored normalised;
+    /// a zero `up` or `up` on a level-based family is refused.
+    #[test]
+    fn place_family_instance_takes_up() {
+        let mut s = session();
+        let l = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        )["result"]["element"]
+            .clone();
+        let load = |s: &mut Session, uid: &str, host: &str| {
+            let mut fam = duct_family(host, uid, "generic_models", "+x", "out");
+            fam["family"]["host"] = json!(host);
+            ok(s, "load_family", json!({ "family": fam }))["result"]["types"][0].clone()
+        };
+        let wp = load(&mut s, "01934d2c-0000-7000-8000-0000000a4101", "work_plane");
+        let lv = load(&mut s, "01934d2c-0000-7000-8000-0000000a4102", "level");
+        let v = ok(
+            &mut s,
+            "place_family_instance",
+            json!({"type": wp, "point": [0, 0, 0], "level": l, "up": [0, 3, 3]}),
+        )["result"]["element"]
+            .clone();
+        let up = match &s
+            .doc()
+            .get(serde_json::from_value(v).unwrap())
+            .unwrap()
+            .body
+        {
+            ferro_core::model::ElementBody::FamilyInstance(fi) => fi.up.unwrap(),
+            b => panic!("{b:?}"),
+        };
+        let h = std::f64::consts::FRAC_1_SQRT_2;
+        assert!((up.y - h).abs() < 1e-9 && (up.z - h).abs() < 1e-9, "{up:?}");
+        for (t, up) in [(&wp, json!([0, 0, 0])), (&lv, json!([0, 0, 1]))] {
+            let e = call(
+                &mut s,
+                &ExecContext::user(),
+                "place_family_instance",
+                &json!({"type": t, "point": [0, 0, 0], "level": l, "up": up}),
+            )
+            .expect("handled")
+            .unwrap_err();
+            assert_eq!(
+                e["failures"][0]["code"], "ferro.model.invalid_parameter_value",
+                "{e}"
+            );
+        }
+    }
+
+    #[test]
+    fn place_family_instance_connects_in_one_step() {
+        let mut s = session();
+        let l = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        )["result"]["element"]
+            .clone();
+        ok(
+            &mut s,
+            "load_family",
+            json!({"family": duct_family("AHU", "01934d2c-0000-7000-8000-0000000a4001", "generic_models", "+x", "out")}),
+        );
+        let t = s
+            .doc()
+            .elements()
+            .find(|e| e.as_family_type().is_some() && e.category == Category::GenericModels)
+            .map(|e| e.id)
+            .expect("type");
+        let duct = ok(
+            &mut s,
+            "create_duct",
+            json!({"level": l, "points": [[0, 0, "2.8m"], ["3m", 0, "2.8m"]], "size": {"diameter": 300}}),
+        )["result"]["curves"][0]
+            .clone();
+        let connect = json!([{"connector": 0, "target": {"element": duct, "connector": 0}}]);
+        ok(
+            &mut s,
+            "place_family_instance",
+            json!({"type": t, "point": [0, 0, 0], "level": l, "connect": connect}),
+        );
+        let n = s.doc().len();
+        let e = call(
+            &mut s,
+            &ExecContext::user(),
+            "place_family_instance",
+            &json!({"type": t, "point": [0, 0, 0], "level": l, "connect": connect}),
+        )
+        .expect("handled")
+        .unwrap_err();
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.mep.connector_in_use",
+            "{e}"
+        );
+        assert_eq!(s.doc().len(), n, "nothing placed");
+    }
+
     /// ADR 0019 §9 (M7-14.10): an agent routes a duct from an AHU connector
     /// to two air terminals with create_duct and connect_mep; sizes in
     /// units, the tee and the elbow come by themselves.
@@ -2773,6 +2884,91 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             e["failures"][0]["code"], "ferro.work_plane.degenerate",
+            "{e}"
+        );
+    }
+
+    /// `level` on a `set_*` tool moves the element to that level; a wall
+    /// foundation refuses it (its level comes from the wall).
+    #[test]
+    fn set_tools_take_level() {
+        let mut s = session();
+        let l1 = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        )["result"]["element"]
+            .clone();
+        let l2 = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L2", "elevation": "3m"}),
+        )["result"]["element"]
+            .clone();
+        let w = ok(
+            &mut s,
+            "create_wall",
+            json!({"start": [0, 0], "end": ["5m", 0], "level": l1, "height": "2.5m"}),
+        )["result"]["element"]
+            .clone();
+        ok(&mut s, "set_wall", json!({"wall": w, "level": l2}));
+        assert_eq!(
+            ok(&mut s, "get_element", json!({"element": w}))["level"],
+            l2
+        );
+        let f = ok(
+            &mut s,
+            "create_foundation",
+            json!({"kind": "wall", "wall": w}),
+        )["result"]["element"]
+            .clone();
+        let e = call(
+            &mut s,
+            &ExecContext::user(),
+            "set_foundation",
+            &json!({"foundation": f, "level": l1}),
+        )
+        .expect("handled")
+        .unwrap_err();
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.level_from_host",
+            "{e}"
+        );
+    }
+
+    /// `upgrade_fitting` turns a pipe's elbow into a tee with the same id,
+    /// `downgrade_fitting` turns it back; a pipe is refused.
+    #[test]
+    fn upgrade_and_downgrade_fitting_round_trip() {
+        let mut s = session();
+        let l1 = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        )["result"]["element"]
+            .clone();
+        let pipe = ok(
+            &mut s,
+            "create_pipe",
+            json!({"level": l1, "points": [[0, 0, "3m"], ["2m", 0, "3m"], ["2m", "2m", "3m"]], "size": {"diameter": 50}}),
+        );
+        let elbow = pipe["result"]["fittings"][0].clone();
+        let up = ok(&mut s, "upgrade_fitting", json!({"element": elbow}));
+        assert_eq!(up["result"]["element"], elbow, "{up}");
+        assert_eq!(up["result"]["part"], "tee", "{up}");
+        assert_eq!(up["result"]["fittings"][0], elbow, "{up}");
+        let down = ok(&mut s, "downgrade_fitting", json!({"element": elbow}));
+        assert_eq!(down["result"]["part"], "elbow", "{down}");
+        let e = call(
+            &mut s,
+            &ExecContext::user(),
+            "upgrade_fitting",
+            &json!({"element": pipe["result"]["curves"][0]}),
+        )
+        .expect("handled")
+        .unwrap_err();
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.mep.fitting_not_changeable",
             "{e}"
         );
     }

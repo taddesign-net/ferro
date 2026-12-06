@@ -11,6 +11,8 @@ pub enum AlgoError {
     ZeroDistance,
     /// The push / pull would collapse or invert the solid.
     Collapse,
+    /// As `Collapse`, with what the rebuilt body reported.
+    CollapseDetail(String),
     /// Configuration not supported yet (message says which).
     Unsupported(&'static str),
     /// Triangulation failed (self-intersecting face).
@@ -23,7 +25,7 @@ impl AlgoError {
             AlgoError::Geom(e) => e.code(),
             AlgoError::Topo(e) => e.code(),
             AlgoError::ZeroDistance => "ferro.algo.zero_distance",
-            AlgoError::Collapse => "ferro.algo.collapse",
+            AlgoError::Collapse | AlgoError::CollapseDetail(_) => "ferro.algo.collapse",
             AlgoError::Unsupported(_) => "ferro.algo.unsupported",
             AlgoError::Triangulation => "ferro.algo.triangulation",
         }
@@ -37,6 +39,12 @@ impl fmt::Display for AlgoError {
             AlgoError::Topo(e) => write!(f, "{e}"),
             AlgoError::ZeroDistance => write!(f, "distance is too small (minimum 0.5 mm)"),
             AlgoError::Collapse => write!(f, "this would collapse or turn the solid inside out"),
+            AlgoError::CollapseDetail(why) => {
+                write!(
+                    f,
+                    "this would collapse or turn the solid inside out ({why})"
+                )
+            }
             AlgoError::Unsupported(s) => write!(f, "not supported yet: {s}"),
             AlgoError::Triangulation => write!(f, "face could not be triangulated"),
         }
