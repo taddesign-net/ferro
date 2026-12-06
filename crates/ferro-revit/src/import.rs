@@ -696,7 +696,7 @@ impl Importer<'_> {
 
     /// Free-standing instances of a Direct family (ADR 0030 §1): the flips
     /// come back; a family or type swapped in Revit is reported and Ferro
-    /// keeps its own.
+    /// keeps its own instance unchanged, flips included.
     fn family_instances(&mut self, instances: &[RevitFamilyInstance]) {
         for r in instances {
             let Some(id) = self.by_uid(&r.ferro_uid) else {
@@ -722,6 +722,7 @@ impl Importer<'_> {
                     d.family_name,
                     d.type_name
                 ));
+                continue;
             }
             if cur != (r.flip_hand, r.flip_facing) {
                 self.update(
