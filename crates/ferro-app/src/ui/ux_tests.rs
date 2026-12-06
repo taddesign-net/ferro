@@ -3762,3 +3762,278 @@ fn ux_upgrade_then_downgrade_a_fitting() {
         "an elbow again"
     );
 }
+
+impl Harness {
+    /// Click drawn widget `id` (it must be on screen).
+    fn click_drawn(&mut self, id: &str) {
+        let r = super::drawn::rect_of(&self.ctx, id).unwrap_or_else(|| panic!("{id} on screen"));
+        self.click(r.center());
+        self.frames(2);
+    }
+
+    /// Replace the text of drawn text field `id` with `text`.
+    fn set_field(&mut self, id: &str, text: &str) {
+        self.click_drawn(id);
+        self.key_with(Modifiers::COMMAND, Key::A);
+        self.type_text(text, 0.02);
+        self.frames(1);
+    }
+
+    /// The latest status message.
+    fn said(&self) -> String {
+        self.app
+            .messages
+            .last()
+            .map(|m| m.text.clone())
+            .unwrap_or_default()
+    }
+
+    /// Answer one Ferro Link call from agent "Claude Code".
+    fn agent(&mut self, tool: &str, args: serde_json::Value) -> ferro_tools::link::LinkResponse {
+        self.app.agent_call(ferro_tools::link::LinkRequest {
+            token: String::new(),
+            tool: tool.into(),
+            args,
+            agent: Some(ferro_tools::link::AgentInfo {
+                name: "Claude Code".into(),
+                version: "1".into(),
+            }),
+            prompt: None,
+        })
+    }
+}
+
+/// Save as Central and Create Local through their dialogs, an edit, the
+/// Synchronize with Central dialog, Synchronize Now in a second copy and
+/// Reload Latest in the first (ADR 0020 §4).
+#[test]
+#[ignore]
+fn ux_worksharing_central_local_sync_reload() {
+    use crate::ui::registry::CollaborateAction as C;
+    let mut h = Harness::new("ws_collab");
+    super::drawn::enable(&h.ctx);
+    one_box(&mut h);
+    let dir = h.home.join("project");
+    std::fs::create_dir_all(&dir).expect("dir");
+    h.app.path = Some(dir.join("house.fro"));
+    h.app.save();
+    assert!(h.app.collaborate_available(C::ReloadLatest).is_err());
+
+    h.app.collaborate(C::SaveAsCentral);
+    h.frames(2);
+    h.set_field("ws:user", "An");
+    h.click_drawn("ws:ok");
+    let an = dir.join("house_An.fro");
+    let said = h.said();
+    let w = h
+        .app
+        .worksharing
+        .as_ref()
+        .unwrap_or_else(|| panic!("a local copy: {said}"));
+    assert_eq!(w.local().user, "An", "{}", h.said());
+    assert_eq!(w.path(), an.as_path());
+    assert_eq!(h.app.path.as_deref(), Some(an.as_path()));
+    assert!(dir
+        .join("house.ferro-central")
+        .join("central.json")
+        .exists());
+    assert!(
+        h.app.doc().is_workshared(),
+        "Save as Central enables worksharing"
+    );
+    assert!(h.app.collaborate_available(C::SaveAsCentral).is_err());
+    assert!(!h.app.collaborate_dialog_open(), "the dialog closes");
+
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 5000, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 1000}),
+    ));
+    let n = h.app.doc().elements().count();
+    h.app.collaborate(C::SynchronizeDialog);
+    h.frames(2);
+    h.set_field("sync:comment", "first boxes");
+    h.click_drawn("sync:ok");
+    assert!(
+        h.said()
+            .starts_with("Synchronized with central: wrote change set"),
+        "{}",
+        h.said()
+    );
+    assert!(
+        !h.app.session.can_undo(),
+        "a sync clears undo (ADR 0020 §4.4)"
+    );
+    assert!(!h.app.dirty());
+
+    h.app.collaborate(C::CreateLocal);
+    h.frames(2);
+    h.set_field("ws:user", "Binh");
+    h.click_drawn("ws:ok");
+    let binh = dir.join("house_Binh.fro");
+    assert_eq!(h.app.path.as_deref(), Some(binh.as_path()), "{}", h.said());
+    assert_eq!(h.app.doc().elements().count(), n, "the central's state");
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 9000, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 1000}),
+    ));
+    h.app.collaborate(C::SynchronizeNow);
+    assert!(h.said().starts_with("Synchronized"), "{}", h.said());
+
+    h.app.open_path(an.clone());
+    assert_eq!(
+        h.app.worksharing.as_ref().map(|w| w.local().user.as_str()),
+        Some("An")
+    );
+    assert_eq!(h.app.doc().elements().count(), n);
+    h.app.collaborate(C::ReloadLatest);
+    assert_eq!(
+        h.said(),
+        "Reloaded latest: 1 change set(s) from the central"
+    );
+    assert_eq!(h.app.doc().elements().count(), n + 1);
+    h.app.collaborate(C::RelinquishAllMine);
+    assert!(h.said().starts_with("Relinquished"), "{}", h.said());
+    h.app.collaborate(C::CompactCentral);
+    assert!(
+        h.said().starts_with("Compacted the central"),
+        "{}",
+        h.said()
+    );
+
+    h.app.save_as();
+    assert!(h.said().contains("saved in place"), "{}", h.said());
+    h.app.new_document();
+    assert!(h.app.worksharing.is_none());
+    assert!(h.app.collaborate_available(C::SynchronizeNow).is_err());
+}
+
+/// An agent proposal in a local copy is checked for ownership once, at
+/// accept (ADR 0020 §3.7): an edit of an element another user owns is
+/// recorded, then refused at accept and undone whole; a new element is
+/// accepted as one undo step.
+#[test]
+#[ignore]
+fn ux_worksharing_agent_proposal_is_checked_at_accept() {
+    use crate::ui::registry::CollaborateAction as C;
+    let mut h = Harness::new("ws_proposal");
+    let bx = one_box(&mut h);
+    let uid = h.app.doc().get(bx).map(|e| e.uid).expect("box");
+    let dir = h.home.join("p");
+    std::fs::create_dir_all(&dir).expect("dir");
+    let ctx = h.app.ctx();
+    let central = dir.join("p.ferro-central");
+    let an = dir.join("p_An.fro");
+    let binh = dir.join("p_Binh.fro");
+    h.app.enable_worksharing();
+    let r = h.app.run_worksharing(
+        "create_central",
+        &json!({"central": central, "path": an, "user": "An"}),
+        &ctx,
+    );
+    assert!(r.is_ok(), "{r:?}");
+    h.app.collaborate(C::SynchronizeNow);
+    let r = h.app.run_worksharing(
+        "create_local",
+        &json!({"central": central, "path": binh, "user": "Binh"}),
+        &ctx,
+    );
+    assert!(r.is_ok(), "{r:?}");
+    let b_box = h
+        .app
+        .doc()
+        .find_uid(uid)
+        .map(|e| e.id)
+        .expect("box in Binh's copy");
+    assert!(h.run(
+        "move_elements",
+        json!({"elements": [b_box], "vector": {"x": 100, "y": 0, "z": 0}})
+    ));
+    h.app.save();
+
+    h.app.open_path(an.clone());
+    let a_box = h
+        .app
+        .doc()
+        .find_uid(uid)
+        .map(|e| e.id)
+        .expect("box in An's copy");
+    let before = h.app.doc().clone();
+    let depth = h.app.session.undo_depth();
+    let r = h.agent(
+        "move_elements",
+        json!({"elements": [a_box], "vector": {"x": 0, "y": 500, "z": 0}}),
+    );
+    assert!(r.ok, "recorded, not checked, while proposed: {}", r.body);
+    assert!(h.app.proposal.is_some());
+    let r = h.agent("synchronize_central", json!({}));
+    assert!(!r.ok, "no sync while a proposal is open");
+    h.app.accept_proposal();
+    assert!(h.app.proposal.is_none());
+    assert!(
+        h.said().contains("Binh"),
+        "refused naming the owner: {}",
+        h.said()
+    );
+    assert!(
+        before.same_element(h.app.doc(), a_box),
+        "the box did not move"
+    );
+    assert_eq!(h.app.session.undo_depth(), depth, "no undo step");
+
+    let r = h.agent(
+        "create_box",
+        json!({"origin": {"x": 0, "y": 6000, "z": 0}, "width": 1000, "depth": 1000, "height": 1000}),
+    );
+    assert!(r.ok, "{}", r.body);
+    h.app.accept_proposal();
+    assert!(h.said().starts_with("Accepted 1 change(s)"), "{}", h.said());
+    assert_eq!(h.app.session.undo_depth(), depth + 1);
+}
+
+/// Save as Central's *Archived history kept* choice reaches `create_central`
+/// as `retain_compactions` (ADR 0020 §13): a typed count, `null` for *Keep
+/// all*; a count that is not a whole number keeps the dialog open.
+#[test]
+#[ignore]
+fn ux_worksharing_save_as_central_passes_the_kept_compactions() {
+    use crate::ui::registry::CollaborateAction as C;
+    let retain_of = |central: &std::path::Path| -> serde_json::Value {
+        let text = std::fs::read_to_string(central.join("central.json")).unwrap_or_default();
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+        v["retain_compactions"].clone()
+    };
+    let mut h = Harness::new("ws_retain");
+    super::drawn::enable(&h.ctx);
+    let dir = h.home.join("r");
+    std::fs::create_dir_all(&dir).expect("dir");
+    for (name, keep_all, typed, want) in [
+        ("three", false, "3", json!(3)),
+        ("all", true, "10", serde_json::Value::Null),
+    ] {
+        h.app.new_document();
+        one_box(&mut h);
+        h.app.path = Some(dir.join(format!("{name}.fro")));
+        h.app.save();
+        h.app.collaborate(C::SaveAsCentral);
+        h.frames(2);
+        h.set_field("ws:user", "An");
+        h.set_field("ws:retain", "x");
+        h.click_drawn("ws:ok");
+        assert!(h.app.collaborate_dialog_open(), "not a count: OK is off");
+        assert!(h.app.worksharing.is_none());
+        h.set_field("ws:retain", typed);
+        if keep_all {
+            h.click_drawn("ws:keep_all");
+        }
+        h.click_drawn("ws:ok");
+        assert!(h.app.worksharing.is_some(), "{}", h.said());
+        let central = dir.join(format!("{name}.ferro-central"));
+        assert_eq!(retain_of(&central), want, "{name}");
+        let kept = if keep_all {
+            "keeps all compactions"
+        } else {
+            "keeps 3 compactions"
+        };
+        assert!(h.said().contains(kept), "{}", h.said());
+    }
+}

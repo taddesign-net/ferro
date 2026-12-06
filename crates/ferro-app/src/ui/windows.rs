@@ -30,6 +30,10 @@ const DIALOGS: &[(&str, CloseDialog)] = &[
     ("Plugins", |a| a.plugins.show_window = false),
     ("Ferro account", |a| a.close_account_window()),
     ("Marketplace", |a| a.close_marketplace()),
+    ("Save as Central", |a| a.close_create_dialog()),
+    ("Create Local", |a| a.close_create_dialog()),
+    ("Synchronize with Central", |a| a.close_sync_dialog()),
+    ("Editing Requests", |a| a.close_requests_window()),
     ("View Cube Options", |a| {
         crate::ui::view_cube::close_options(&a.egui_ctx)
     }),
@@ -248,6 +252,7 @@ impl FerroApp {
         self.text_edit_ui(ctx);
         self.project_settings_window(ctx);
         self.manage_windows(ctx);
+        self.collaborate_windows(ctx);
         self.plugins_windows(ctx);
         self.account_window(ctx);
         self.marketplace_window(ctx);

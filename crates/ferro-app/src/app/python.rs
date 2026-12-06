@@ -12,7 +12,7 @@
 //! script and do it. A held action is never dropped: it runs once the script
 //! has ended, whether it was stopped or finished on its own.
 
-use super::{Autonomy, FerroApp, Proposal};
+use super::{Autonomy, FerroApp};
 use eframe::egui::{self, Color32, RichText};
 use ferro_core::{AnyCommand, ElementId};
 use ferro_mcp::python::{self, PythonRun, RunArgs, RunEnd, RunMode};
@@ -277,13 +277,7 @@ impl FerroApp {
         // Agents propose (D-26): the script becomes part of their Proposal.
         let opened = mode == RunMode::Propose && self.proposal.is_none();
         if opened {
-            self.session
-                .begin_group(format!("AI proposal ({})", info.name), ctx.clone());
-            self.proposal = Some(Proposal {
-                agent: info.name.clone(),
-                steps: 0,
-                targets: Vec::new(),
-            });
+            self.begin_agent_proposal(&info.name, ctx.clone());
         }
         match PythonRun::start(
             &mut self.session,
@@ -305,8 +299,7 @@ impl FerroApp {
             }
             Err(body) => {
                 if opened {
-                    self.session.cancel_group();
-                    self.proposal = None;
+                    self.drop_empty_proposal();
                 }
                 refuse(body);
             }
@@ -424,11 +417,8 @@ impl FerroApp {
                 self.say(format!("{}: run_python", script.agent), false);
                 self.autosave();
             }
-            (Err(_), proposal) => {
-                if proposal.as_ref().is_some_and(|p| p.steps == 0) {
-                    self.session.cancel_group();
-                    self.proposal = None;
-                }
+            (Err(_), _) => {
+                self.drop_empty_proposal();
                 self.refresh_view();
                 self.interaction
                     .selection_mut()
