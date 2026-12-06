@@ -1,0 +1,11 @@
+[
+  {"id": "l1", "tool": "create_level", "args": {"name": "Ground", "elevation": 0}},
+  {"id": "cw", "tool": "load_family", "args": {"library": "standard/windows/casement_window"}},
+  {"id": "walls_a", "tool": "create_walls", "args": {"points": [[0.0, 0.0], [0.0, 4000.0], [6000.0, 4000.0], [6000.0, 0.0]], "closed": true, "height": 3000, "level": {"$ref": "l1.result.element"}}},
+  {"tool": "create_opening", "args": {"wall": {"$ref": "walls_a.result.elements.3"}, "kind": "door", "position": 2000, "name": "Door A"}},
+  {"tool": "place_family_instance", "args": {"type": {"$ref": "cw.result.types.0"}, "point": {"x": 3000.0, "y": 4000.0, "z": 900}, "host": {"element": {"$ref": "walls_a.result.elements.1"}}, "name": "Window A"}},
+  {"id": "walls_b", "tool": "create_walls", "args": {"points": [[5000000.0, 5000000.0], [4997171.572875, 5002828.427125], [5001414.213562, 5007071.067812], [5004242.640687, 5004242.640687]], "closed": true, "height": 3000, "level": {"$ref": "l1.result.element"}}},
+  {"tool": "create_opening", "args": {"wall": {"$ref": "walls_b.result.elements.3"}, "kind": "door", "position": 2000, "name": "Door B"}},
+  {"tool": "place_family_instance", "args": {"type": {"$ref": "cw.result.types.0"}, "point": {"x": 4999292.893219, "y": 5004949.747468, "z": 900}, "host": {"element": {"$ref": "walls_b.result.elements.1"}}, "name": "Window B"}},
+  {"tool": "create_view", "args": {"name": "Plan Ground", "view_type": "plan_view", "level": {"$ref": "l1.result.element"}}}
+]
