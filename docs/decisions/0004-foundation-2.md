@@ -146,6 +146,11 @@ neighbours keep their shape. IFC: `IfcRelConnectsPathElements`; Revit:
 `DisallowWallJoinAtEnd`, `JoinGeometry` + `SwitchJoinOrder`. Details in
 Foundation §3.8.
 
+*Amendment (ADR 0001 amendment 2, 2026-12-06):* corner joins, join rows
+and `disallow` apply to arc and NURBS walls too, through their end tangents
+and exact face intersections; the frozen-wall extension stays straight walls
+only.
+
 ### 6. Scene derived from the document (F6)
 
 New crate `ferro-scene`: an incremental, ECS-style scene derived from the
