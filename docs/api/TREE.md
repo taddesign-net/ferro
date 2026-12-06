@@ -4634,6 +4634,19 @@ Revit → Ferro: apply a snapshot of the Revit model to a session as ordinary co
 - struct `ImportReport` — What an import did.
 - fn `import` — Apply a Revit snapshot to the session. Each change is a normal command,
 
+### `ferro_revit::import_annotation`
+
+Revit → Ferro for annotation (ADR 0016 §7): text notes of plan views as view text notes in the Ferro plan view of the same level; dimensions and tags when every reference resolves to an imported element. Everything else is reported in `ImportReport.warnings`, never skipped silently.
+
+- struct `RevitAnnotation` — Annotation read from Revit; lengths in feet, text sizes on paper.
+- struct `RevitView` — A Revit view that owns annotation.
+- struct `RevitTextNoteType` — A Revit `TextNoteType`.
+- struct `RevitLeader` — A text note leader: end and optional elbow, feet.
+- struct `RevitTextNote` — A Revit `TextNote`.
+- struct `RevitDimensionReference` — One reference of a Revit dimension: its element and the Ferro anchor
+- struct `RevitDimension` — A Revit `Dimension`.
+- struct `RevitTag` — A Revit `IndependentTag` or room tag.
+
 ### `ferro_revit::mep`
 
 Revit link for MEP (ADR 0019 §11): system types, pipes, ducts, cable trays, conduits and flex curves, fittings, connections and systems as add-in operations. Lengths in feet.
