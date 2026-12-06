@@ -199,6 +199,7 @@ Views in the app (D-33, M5-22): the screen shows the *active view*, an element o
 - fn `same_camera` — `true` if two cameras are the same within the tolerances (VERTEX_TOL on
 - fn `style_of` — Display style from the app's three style switches (hidden line wins,
 - fn `unique_view_name` — `base`, or `base 2`, `base 3`… : the first name no view has.
+- fn `view_difference` — The `set_view` that turns view `id`'s state `from` into `to` (camera,
 
 ### `ferro_app::app_settings`
 
@@ -403,8 +404,10 @@ The Ferro logo (ADR 0010 §1, ADR 0011): the isometric block of option F-01, an 
 
 ### `ferro_app::material_editor`
 
-Minimal material editor for the Materials panel (ADR 0004 §3): colour, roughness and the thermal / physical / environmental / cost numbers. The panel edits a draft; Apply turns it into one `set_material` command (and `set_name` if the name changed). Values are typed in the units shown and converted to the stored SI units here, at the UI edge.
+The material editor of the Materials panel in Revit's Material Browser tabs (ADR 0029 §5): Identity · Graphics · Appearance · Physical · Thermal · Cost · Environmental, each a grouped grid. The panel edits a draft; Apply turns it into one `set_material` command (and `set_name` if the name changed). Values are typed in the units shown and converted to the stored SI units here, at the UI edge.
 
+- enum `MaterialTab` — A tab of the material editor (Revit's Material Browser).
+- fn `MaterialTab::label` — Tab title.
 - enum `DraftAction` — What the user did in the editor this frame.
 - struct `MaterialDraft` — Editable copy of a material; numbers are kept as typed text.
 - fn `MaterialDraft::from_material` — A draft showing the current values of material `id`.
@@ -507,6 +510,7 @@ The app's brand colours (ADR 0011): one [`Theme`] for light mode and one for dar
 - fn `of_painter` — The theme a painter's context is drawn with (icons, viewport overlays).
 - fn `install` — Give `ctx` the Ferro fonts, type scale, grid and visuals for both light
 - fn `slider` — Add `slider` with a rail that shows on the window fill: the rail in the
+- fn `colour_button` — A colour button (sRGB 0..1) with a thin outline in the line colour, so
 
 ### `ferro_app::theme::spacing`
 
@@ -1195,7 +1199,8 @@ The View Control Bar (ADR 0021 §1): a one-row strip at the bottom of the Viewpo
 - const `SCALES` — View scales offered in the menu (Revit's list).
 - const `SUN_REASON` — Reasons shown on disabled controls (app-ui rule).
 - const `ANALYTICAL_REASON`
-- const `TEMPORARY_PROPERTIES_REASON`
+- const `TEMPLATE_REASON`
+- const `TEMPORARY_PROPERTIES_FRAME` — The frame of temporary view properties (purple, ADR 0021 §6).
 - fn `frame` — The bar's frame.
 - fn `view_control_bar` — Draw the bar for the active View.
 - fn `frames` — The frames of the temporary modes over the viewport `rect` (ADR 0021

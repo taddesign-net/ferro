@@ -210,6 +210,19 @@ pub fn slider(ui: &mut egui::Ui, slider: egui::Slider<'_>) -> egui::Response {
     .inner
 }
 
+/// A colour button (sRGB 0..1) with a thin outline in the line colour, so
+/// a white or panel-coloured swatch still shows.
+pub fn colour_button(ui: &mut egui::Ui, rgb: &mut [f32; 3]) -> egui::Response {
+    let r = ui.color_edit_button_rgb(rgb);
+    ui.painter().rect_stroke(
+        r.rect,
+        egui::CornerRadius::same(spacing::RADIUS),
+        egui::Stroke::new(1.0, of(ui).line),
+        egui::StrokeKind::Inside,
+    );
+    r
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

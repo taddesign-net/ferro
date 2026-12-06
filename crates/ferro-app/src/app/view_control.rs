@@ -300,6 +300,9 @@ impl FerroApp {
     /// The active view's element data, if a view element is active.
     fn active_view_data(&self) -> Option<ferro_core::model::View> {
         let id = self.active_view()?;
+        if let Some(copy) = self.temporary_properties_of(id) {
+            return Some(copy.clone());
+        }
         self.session.doc().get(id)?.as_view().cloned()
     }
 
