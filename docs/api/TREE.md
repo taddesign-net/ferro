@@ -5249,13 +5249,16 @@ Strict ownership at commit (ADR 0020 §3.5), workset claims and relinquish (§4.
 ### `ferro_worksharing::central`
 
 - const `CENTRAL_FORMAT` — `format` key of `central.json`.
-- const `CENTRAL_FORMAT_VERSION` — Central folder format this crate reads and writes.
+- const `CENTRAL_FORMAT_VERSION` — Central folder format this crate writes; version 1 is still read.
+- const `DEFAULT_RETAIN_COMPACTIONS` — `retain_compactions` of a new central (ADR 0020 §13.1).
 - enum `OwnershipMode` — How edits are guarded (ADR 0020 §3.8); a folder central is always strict.
 - struct `CentralInfo` — The contents of `central.json`.
 - struct `Central` — A central folder `<project>.ferro-central/` on a file share (ADR 0020 §4.1).
 - struct `Compacted` — What [`Central::compact`] archived.
+- struct `Removed` — Seqs of the archived change sets and bases a compaction deleted.
 - struct `ReadSets` — What [`Central::read_after`] read.
-- fn `Central::create` — Make a new central at `root` (absent or empty) with `base` as `base/0.fro`.
+- fn `Central::create` — Make a new central at `root` (absent or empty) with `base` as
+- fn `Central::create_retaining` — [`Central::create`] keeping `retain_compactions` archive generations
 - fn `Central::open` — Open the central at `root`, checking the share and `central.json`.
 - fn `Central::root` — The central's folder.
 - fn `Central::info` — Read and check `central.json`.
@@ -5301,6 +5304,14 @@ History and blame of an element (ADR 0020 §6), read from the central's change s
 
 - struct `HistoryEntry` — One change set that touched an element (`get_element_history`).
 - struct `BlameLine` — The change set that last set one path of an element (`get_blame`).
+- struct `ArchivedAndRemoved` — Marker for change sets deleted from the archive (ADR 0020 §13.5).
+- struct `ArchivedPath` — A path whose last setter was deleted from the archive (`get_blame`).
+- struct `ElementHistory` — An element's history with the archive-removal marker
+- struct `ElementBlame` — An element's blame with the paths whose setters were removed
+- fn `ElementHistory::to_rows` — The tool result rows: one per entry, newest first, then the marker.
+- fn `ElementBlame::to_rows` — The tool result rows, by path: blame lines and removed paths.
+- fn `element_history` — [`get_element_history`] with the `archived_and_removed` marker
+- fn `element_blame` — [`get_blame`] with the paths whose last setter was deleted from the
 - fn `get_element_history` — The change sets that touched `element`, newest first, with the paths
 - fn `get_blame` — For each path of `element`, the change set that last set it, by path
 
@@ -5310,6 +5321,7 @@ Save as central, local copies and detach (ADR 0020 §4.2, §4.3, §4.9).
 
 - fn `central_state` — The central's state now: the newest base with every change set after it
 - fn `create_central` — Save as central (`create_central`): `doc` becomes `base/0.fro` of a new
+- fn `create_central_retaining` — [`create_central`] keeping `retain_compactions` archive generations
 - fn `create_local` — A new local copy of `central` at `local_path` (`create_local`): the
 - fn `local_changes` — This copy's unsynchronised changes: `diff_results(sync base, current)`
 - fn `detach` — Detach the local copy at `local_path` from its central; its elements and
