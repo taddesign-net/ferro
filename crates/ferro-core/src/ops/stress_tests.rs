@@ -506,3 +506,47 @@ fn two_holes_and_a_split_side() {
         );
     }
 }
+
+/// A half-circle arc wall (sweep a whole number of 7.5° steps, M7-7.11.19)
+/// gets the same body turned 30° / 45° and 5 km out: same face count and
+/// volume, and a window cuts its width × height × thickness.
+#[test]
+fn a_half_circle_arc_wall_is_congruent_in_every_frame() {
+    let r = 5000.0;
+    let mut first: Option<(usize, f64, f64)> = None;
+    for fr in frames() {
+        let mut s = session();
+        let w = id(&run(
+            &mut s,
+            "create_arc_wall",
+            json!({"start": fr.pj(r, 0.0, 0.0), "mid": fr.pj(0.0, r, 0.0), "end": fr.pj(-r, 0.0, 0.0)}),
+        ));
+        let b = geometry(&s, w);
+        b.validate_solid().expect("solid");
+        let plain = b.volume();
+        let zs: Vec<f64> = b.vertices().map(|(_, v)| v.z).collect();
+        let h = zs.iter().copied().fold(f64::MIN, f64::max)
+            - zs.iter().copied().fold(f64::MAX, f64::min);
+        let t = plain / (std::f64::consts::PI * r * h);
+        let faces = b.face_count();
+        expect_ok(
+            &mut s,
+            "create_opening",
+            json!({"wall": w, "kind": "window", "position": 2000}),
+        );
+        let cut = plain - volume(&s, w);
+        let exact = 1200.0 * 1200.0 * t;
+        assert!(
+            (cut - exact).abs() / exact < 0.01,
+            "{fr:?}: cut {cut} vs {exact}"
+        );
+        match first {
+            None => first = Some((faces, plain, cut)),
+            Some((f0, v0, c0)) => {
+                assert_eq!(faces, f0, "{fr:?}");
+                assert!((plain - v0).abs() / v0 < 1e-9, "{fr:?}: {plain} vs {v0}");
+                assert!((cut - c0).abs() / c0 < 1e-6, "{fr:?}: {cut} vs {c0}");
+            }
+        }
+    }
+}

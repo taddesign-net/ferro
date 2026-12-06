@@ -38,9 +38,40 @@ pub fn eq_quantity(a: f64, b: f64) -> bool {
     (a - b).abs() <= QUANTITY_REL_TOL * a.abs().max(b.abs()).max(1.0)
 }
 
+/// Segments of at most `step` radians that cover a turn of `sweep` radians,
+/// at least 1; a sweep within [`ANGLE_TOL`] above a whole number of steps
+/// takes that number.
+pub fn angle_segments(sweep: f64, step: f64) -> usize {
+    let q = (sweep.abs() - ANGLE_TOL) / step;
+    if step > 0.0 && q.is_finite() {
+        q.ceil().max(1.0) as usize
+    } else {
+        1
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A sweep a rounding error above or below a whole number of steps
+    /// gets that number; one beyond `ANGLE_TOL` above gets one more.
+    #[test]
+    fn angle_segments_ignore_rounding_at_whole_steps() {
+        let step = std::f64::consts::PI / 24.0;
+        for k in [1_usize, 2, 12, 24, 48] {
+            let sweep = step * k as f64;
+            for d in [0.0, 1e-12, -1e-12, 1e-9, -1e-9, 0.5 * ANGLE_TOL] {
+                assert_eq!(angle_segments(sweep + d, step), k, "{k} steps {d:+e}");
+            }
+            assert_eq!(angle_segments(sweep + 2.0 * ANGLE_TOL, step), k + 1);
+            assert_eq!(angle_segments(sweep - 0.5 * step, step), k);
+        }
+        assert_eq!(angle_segments(-step * 3.0, step), 3);
+        assert_eq!(angle_segments(0.0, step), 1);
+        assert_eq!(angle_segments(1.0, 0.0), 1);
+        assert_eq!(angle_segments(f64::NAN, step), 1);
+    }
 
     #[test]
     fn eq_len_accepts_values_inside_tolerance() {

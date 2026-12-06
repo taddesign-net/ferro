@@ -1,4 +1,5 @@
 use super::{Arc, NurbsCurve};
+use crate::math::tol::angle_segments;
 use crate::math::{Angle, Point3};
 
 /// How a curve is split into segments (ADR 0014 §2): a segment is split
@@ -39,13 +40,15 @@ pub(crate) fn tessellate_arc(a: &Arc, spec: &TessellationSpec) -> Vec<Point3> {
 /// Parameters of [`tessellate_arc`]'s points, increasing from 0 to 1.
 pub(crate) fn arc_params(a: &Arc, spec: &TessellationSpec) -> Vec<f64> {
     let sweep = a.sweep().rad();
-    let by_angle = sweep / spec.max_angle.rad().max(1e-3);
+    let by_angle = angle_segments(sweep, spec.max_angle.rad().max(1e-3));
     let by_chord = if spec.max_chord > 0.0 && spec.max_chord < a.radius() {
-        sweep / (2.0 * (1.0 - spec.max_chord / a.radius()).acos())
+        angle_segments(sweep, 2.0 * (1.0 - spec.max_chord / a.radius()).acos())
     } else {
-        1.0
+        1
     };
-    let n = (by_angle.max(by_chord).ceil() as u32).clamp(1, spec.max_segments.max(1)) as usize;
+    let n = by_angle
+        .max(by_chord)
+        .clamp(1, spec.max_segments.max(1) as usize);
     (0..=n).map(|i| i as f64 / n as f64).collect()
 }
 

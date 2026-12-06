@@ -30,7 +30,7 @@ struct Station {
 fn facet_params(c: &Curve) -> Vec<f64> {
     match c {
         Curve::Arc(a) => {
-            let n = ((a.sweep().rad() / TESSELLATION_ANGLE).ceil() as usize).max(1);
+            let n = tol::angle_segments(a.sweep().rad(), TESSELLATION_ANGLE);
             (0..=n).map(|i| i as f64 / n as f64).collect()
         }
         _ => c.tessellate_params_with(&TessellationSpec::FACET),

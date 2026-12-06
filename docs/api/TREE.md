@@ -1987,6 +1987,7 @@ Global tolerances (D-06). Never compare `f64` with `==`; use these.
 - fn `eq_angle` — `true` if two angles (radians) are equal within [`ANGLE_TOL`].
 - fn `eq_param` — `true` if two normalised curve parameters are equal within [`PARAM_TOL`].
 - fn `eq_quantity` — `true` if two quantity values in the same storage unit are equal within
+- fn `angle_segments` — Segments of at most `step` radians that cover a turn of `sweep` radians,
 
 ### `ferro_core::math::transform`
 
