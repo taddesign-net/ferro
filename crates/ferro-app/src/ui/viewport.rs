@@ -16,7 +16,7 @@ use crate::units;
 use eframe::egui::{self, Color32, Key, PointerButton, Pos2, Rect, Sense, Vec2};
 use eframe::wgpu;
 use ferro_core::algo::Mesh;
-use ferro_core::model::Document;
+use ferro_core::model::{DetailLevel, Document};
 use ferro_core::AnyCommand;
 use ferro_core::{ElementId, Point3, Vec3};
 use ferro_interaction::interaction::{SelectFrom, SelectionOp};
@@ -230,7 +230,79 @@ pub fn overlay_pick(hits: &[OverlayHit], p: Pos2) -> Option<ElementId> {
         .map(|(_, e)| e)
 }
 
+/// Work plane frame axes: the scene's red and green axis colours.
+const WORK_PLANE_AXES: [Color32; 2] = [
+    Color32::from_rgb(217, 38, 38),
+    Color32::from_rgb(38, 166, 51),
+];
+
 impl FerroApp {
+    /// Paint the frame (outline, axes, name) of each selected work plane
+    /// over the 3D image in `rect` (ADR 0037 §1); returns their screen
+    /// shapes for picking, so hovering one highlights it.
+    pub(crate) fn work_plane_overlay(&self, ui: &egui::Ui, rect: Rect) -> Vec<OverlayHit> {
+        let fc = self.frame_camera(rect);
+        let half = (self.camera.distance * 0.12).clamp(500.0, 20_000.0);
+        let frames = ferro_scene::work_plane::work_plane_frames(
+            self.doc(),
+            self.interaction.selection().iter().copied(),
+            half,
+        );
+        if frames.is_empty() {
+            return Vec::new();
+        }
+        let painter = ui.painter_at(rect);
+        let theme = crate::theme::of_painter(&painter);
+        let screen = |p: Point3| fc.project(p).map(|q| Pos2::new(q[0], q[1]));
+        let seg = |a: Point3, b: Point3| Some([screen(a)?, screen(b)?]);
+        let mut hits = Vec::new();
+        for f in &frames {
+            let o = &f.outline;
+            let outline: Vec<[Pos2; 2]> =
+                (0..4).filter_map(|i| seg(o[i], o[(i + 1) % 4])).collect();
+            let mut hit = OverlayHit::new(f.element, outline.len() < 4);
+            hit.segments.clone_from(&outline);
+            hits.push(hit);
+        }
+        let hovered = ui
+            .ctx()
+            .pointer_hover_pos()
+            .filter(|p| rect.contains(*p))
+            .and_then(|p| overlay_pick(&hits, p));
+        let mut labels: Vec<Rect> = Vec::new();
+        for (f, hit) in frames.iter().zip(&hits) {
+            let width = if hovered == Some(f.element) { 2.6 } else { 1.6 };
+            let stroke = egui::Stroke::new(width, theme.accent);
+            for s in &hit.segments {
+                painter.line_segment(*s, stroke);
+            }
+            for (axis, color) in [f.x_axis, f.y_axis].iter().zip(WORK_PLANE_AXES) {
+                if let Some(s) = seg(axis[0], axis[1]) {
+                    painter.line_segment(s, egui::Stroke::new(1.6, color));
+                }
+            }
+            let name = f
+                .name
+                .clone()
+                .unwrap_or_else(|| format!("Work plane {}", f.element.0));
+            if let Some(at) = screen(f.outline[3]).filter(|p| rect.contains(*p)) {
+                let galley = painter.layout_no_wrap(
+                    name.clone(),
+                    egui::FontId::proportional(12.0),
+                    theme.accent,
+                );
+                let r = free_label_rect(at + Vec2::new(4.0, -4.0), galley.size(), &labels);
+                painter.galley(r.min, galley, theme.accent);
+                labels.push(r);
+            }
+            if let Some(s) = hit.segments.first() {
+                let at = Rect::from_center_size(s[0].lerp(s[1], 0.5), Vec2::splat(6.0));
+                super::drawn::note(ui, &format!("work_plane:frame:{name}"), "", at);
+            }
+        }
+        hits
+    }
+
     /// Toggle *Show Work Plane* in the active open view (app state).
     pub(crate) fn toggle_show_work_plane(&mut self) {
         let v = self.active_view();
@@ -304,6 +376,8 @@ impl FerroApp {
         let scene_text = self.scene_text(ui, rect);
         overlay_hits.extend(scene_text.hits);
         overlay_hits.extend(self.symbolic_hits(&fc));
+        overlay_hits.extend(self.work_plane_overlay(ui, rect));
+        overlay_hits.extend(self.coarse_mep_hits(&fc));
         // A double-click while no command runs edits the element under the
         // cursor. Read from the raw pointer before the edit handles and
         // section grips, which may sit under the cursor after the first
@@ -423,6 +497,12 @@ impl FerroApp {
                     edge_dir: None,
                 });
                 under_raw = Some(e);
+            } else if let Some(s) = snap_res.as_mut().filter(|s| self.coarse_body(s.element)) {
+                // At coarse an MEP body is not drawn: only its line picks.
+                s.element = None;
+                s.face = None;
+                s.normal = None;
+                under_raw = None;
             }
         }
         self.last_snap = snap_res;
@@ -479,6 +559,7 @@ impl FerroApp {
                     for e in self.doc().elements() {
                         if self.scene.hidden.contains(&e.id)
                             || !super::type_edit::editable(self, e.id)
+                            || self.coarse_body(Some(e.id))
                         {
                             continue;
                         }
@@ -897,10 +978,14 @@ impl FerroApp {
             self.scene.emphasis = emphasis;
         }
         let tinted = super::type_edit::highlighted(self);
+        let detail = self.view_detail_level();
+        self.scene.detail = detail;
+        if self.scene.kernel.is_none() {
+            self.scene.kernel = self.session.kernel().cloned();
+        }
         self.scene.symbolic_view = self.symbolic_view();
         if self.scene.symbolic_view.is_some() {
             let kernel = self.session.kernel().cloned();
-            let detail = self.view_detail_level();
             self.scene
                 .symbolic
                 .sync(&display, detail, kernel.as_deref());
@@ -1067,9 +1152,11 @@ impl FerroApp {
             olines.push(line_vertex(rel(*a), *color));
             olines.push(line_vertex(rel(*b), *color));
         }
+        // Open MEP connectors: a cross with a screen minimum.
+        olines.extend(self.scene.open_connector_lines(&fc));
         // The edited element's outline, depth-tested like the model.
         for id in &self.scene.emphasis {
-            let Some((r, m)) = self.scene.scene.local_mesh(*id) else {
+            let Some((r, m)) = self.scene.drawn_mesh(*id) else {
                 continue;
             };
             let off = r.offset;
@@ -1114,6 +1201,11 @@ impl FerroApp {
                     scene_version: self.scene.version,
                     scene_tris: &self.scene.tris,
                     scene_lines: &self.scene.lines,
+                    scene_translucent_from: u32::try_from(self.scene.translucent_from)
+                        .unwrap_or(u32::MAX),
+                    selection_version: self.scene.selection_version,
+                    selection_tris: &self.scene.selection_tris,
+                    selection_lines: &self.scene.selection_lines,
                     overlay_tris: &otris,
                     xray: self.scene.xray,
                     clip: self.scene.section.map(|(p, n)| {
@@ -1377,6 +1469,53 @@ impl FerroApp {
         if self.interaction.tool().is_active() || resp.hovered() {
             ctx.request_repaint();
         }
+    }
+
+    /// `true` when `e` is an MEP element drawn as its single line (coarse
+    /// detail level), so its body is not on screen.
+    fn coarse_body(&self, e: Option<ElementId>) -> bool {
+        self.scene.detail == DetailLevel::Coarse
+            && e.and_then(|e| self.scene.scene.record(e))
+                .is_some_and(|r| r.mep.is_some())
+    }
+
+    /// Screen shapes of the MEP single lines drawn at the coarse detail
+    /// level (ADR 0019 §7.1): the Select tool picks the line, and window
+    /// selection tests it, instead of the body it replaces.
+    fn coarse_mep_hits(&self, fc: &FrameCamera) -> Vec<OverlayHit> {
+        if self.scene.detail != DetailLevel::Coarse {
+            return Vec::new();
+        }
+        let whole = |s: [f32; 2], q: Point3| {
+            fc.project(q)
+                .is_some_and(|t| (t[0] - s[0]).abs() < 0.5 && (t[1] - s[1]).abs() < 0.5)
+        };
+        let mut out = Vec::new();
+        for r in self.scene.scene.records() {
+            let Some(p) = r.mep else { continue };
+            if self.scene.hidden.contains(&r.element) {
+                continue;
+            }
+            let Some(m) = self.scene.scene.shared_mesh(p.coarse.mesh) else {
+                continue;
+            };
+            let mut hit = OverlayHit::new(r.element, false);
+            for [a, b] in &m.edges {
+                let (a, b) = (*a + p.coarse.offset, *b + p.coarse.offset);
+                match fc.clip_segment(a, b, 0.0) {
+                    Some([sa, sb]) => {
+                        hit.clipped |= !(whole(sa, a) && whole(sb, b));
+                        hit.segments
+                            .push([Pos2::new(sa[0], sa[1]), Pos2::new(sb[0], sb[1])]);
+                    }
+                    None => hit.clipped = true,
+                }
+            }
+            if !hit.is_empty() {
+                out.push(hit);
+            }
+        }
+        out
     }
 
     /// Send the pointer to `Interaction` (ADR 0038 §5): it snaps, applies
@@ -2481,5 +2620,217 @@ mod scene_text_tests {
             },
         );
         assert!(near(o, Vec2::ZERO) && near(tl, Vec2::ZERO));
+    }
+}
+
+/// Where a label of `size` with its bottom-left at `at` goes so it does not
+/// overlap the labels already placed (`placed`): moved up one row at a time.
+pub(crate) fn free_label_rect(at: Pos2, size: Vec2, placed: &[Rect]) -> Rect {
+    let mut r = Rect::from_min_size(at - Vec2::new(0.0, size.y), size);
+    for _ in 0..placed.len() {
+        match placed.iter().find(|p| p.intersects(r)) {
+            Some(p) => r = r.translate(Vec2::new(0.0, p.min.y - 2.0 - r.max.y)),
+            None => break,
+        }
+    }
+    r
+}
+
+#[cfg(test)]
+mod label_tests {
+    use super::*;
+
+    #[test]
+    fn work_plane_labels_at_the_same_corner_stack_without_overlap() {
+        let size = Vec2::new(80.0, 14.0);
+        let at = Pos2::new(100.0, 200.0);
+        let a = free_label_rect(at, size, &[]);
+        let near = |p: Pos2, q: Pos2| (p - q).length() < 1e-3;
+        assert!(near(a.min, Pos2::new(100.0, 186.0)) && near(a.max, Pos2::new(180.0, 200.0)));
+        let b = free_label_rect(at, size, &[a]);
+        assert!(!b.intersects(a), "{a:?} {b:?}");
+        assert!(b.max.y <= a.min.y && (a.min.y - b.max.y - 2.0).abs() < 1e-3);
+        let c = free_label_rect(at + Vec2::new(5.0, 3.0), size, &[a, b]);
+        assert!(!c.intersects(a) && !c.intersects(b), "{c:?}");
+        // Far away: left where it is.
+        let d = free_label_rect(Pos2::new(600.0, 200.0), size, &[a, b, c]);
+        assert!(near(d.min, Pos2::new(600.0, 186.0)), "{d:?}");
+    }
+}
+
+/// Headless runs of picking MEP single lines at the coarse detail level.
+/// Ignored by default (they set `FERRO_HOME`); run them with
+/// `cargo test -p ferro-app ux_coarse -- --ignored --test-threads=1`.
+#[cfg(test)]
+mod coarse_pick_tests {
+    use super::*;
+    use eframe::App as _;
+    use egui::Event;
+    use ferro_core::AnyCommand;
+    use serde_json::json;
+
+    struct Harness {
+        ctx: egui::Context,
+        app: FerroApp,
+        frame: eframe::Frame,
+        time: f64,
+    }
+
+    impl Harness {
+        fn new(tag: &str) -> Harness {
+            let home = std::env::temp_dir().join(format!("ferro-ux-{tag}-{}", std::process::id()));
+            let _ = std::fs::create_dir_all(&home);
+            std::env::set_var("FERRO_HOME", &home);
+            let ctx = egui::Context::default();
+            let mut app = FerroApp::with_context(&ctx, None);
+            app.new_document();
+            let mut h = Harness {
+                ctx,
+                app,
+                frame: eframe::Frame::_new_kittest(),
+                time: 0.0,
+            };
+            h.frames(3);
+            h
+        }
+
+        fn step(&mut self, events: Vec<Event>) {
+            self.time += 0.05;
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1440.0, 900.0))),
+                time: Some(self.time),
+                events,
+                ..Default::default()
+            };
+            let (app, frame) = (&mut self.app, &mut self.frame);
+            let mut out = self.ctx.run_ui(input, |ui| app.ui(ui, frame));
+            out.textures_delta.clear();
+        }
+
+        fn frames(&mut self, n: usize) {
+            for _ in 0..n {
+                self.step(vec![]);
+            }
+        }
+
+        fn click(&mut self, p: Pos2) {
+            let button = |pressed| Event::PointerButton {
+                pos: p,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            self.step(vec![Event::PointerMoved(p)]);
+            self.step(vec![button(true)]);
+            self.step(vec![button(false)]);
+            self.frames(2);
+        }
+
+        fn esc(&mut self) {
+            let key = |pressed| Event::Key {
+                key: Key::Escape,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: Default::default(),
+            };
+            self.step(vec![key(true), key(false)]);
+            self.frames(2);
+        }
+
+        fn run(&mut self, tool: &str, args: serde_json::Value) -> serde_json::Value {
+            let c = AnyCommand::from_tool(tool, &args).expect("arguments");
+            assert!(self.app.run(c), "{tool} failed");
+            serde_json::Value::Null
+        }
+
+        fn screen(&self, p: Point3) -> Pos2 {
+            let rect = self.app.viewport_rect.unwrap_or(Rect::NOTHING);
+            let q = self.app.frame_camera(rect).project(p).unwrap_or([0.0, 0.0]);
+            Pos2::new(q[0], q[1])
+        }
+    }
+
+    /// A DN 300 pipe along X seen from above: at medium a click on its
+    /// body selects it; at coarse only a click on its line does, and a
+    /// window around the line selects it.
+    #[test]
+    #[ignore]
+    fn ux_coarse_mep_picks_the_single_line_not_the_body() {
+        let mut h = Harness::new("coarse-pick");
+        h.run("create_level", json!({"name": "L1", "elevation": 0}));
+        h.run(
+            "create_pipe",
+            json!({"size": {"diameter": 300},
+                   "points": [{"x": -3000, "y": 0, "z": 0}, {"x": 3000, "y": 0, "z": 0}]}),
+        );
+        let pipe = h
+            .app
+            .doc()
+            .elements()
+            .find(|e| matches!(e.body, ferro_core::ElementBody::MepCurve(_)))
+            .map(|e| e.id)
+            .expect("pipe");
+        h.app.camera.target = Point3::ORIGIN;
+        h.app.camera.distance = 6000.0;
+        h.app.camera.set_view(-90.0, 89.0);
+        h.frames(3);
+        // A point on the body's top, 130 mm off the centre line: well over
+        // the 5 pt pick distance at this zoom.
+        let body = Point3::new(1000.0, 130.0, 160.0);
+        let line = Point3::new(1000.0, 0.0, 0.0);
+        let off = h.screen(body).distance(h.screen(line));
+        assert!(off > 2.0 * OVERLAY_PICK, "{off}");
+
+        h.click(h.screen(body));
+        assert!(
+            h.app.interaction.selection().contains(&pipe),
+            "medium: the body picks"
+        );
+        h.esc();
+        assert!(h.app.interaction.selection().is_empty());
+
+        h.app.set_view_detail_level(DetailLevel::Coarse);
+        h.frames(3);
+        assert_eq!(h.app.scene.detail, DetailLevel::Coarse);
+        h.click(h.screen(body));
+        assert!(
+            h.app.interaction.selection().is_empty(),
+            "coarse: no body on screen"
+        );
+        h.click(h.screen(line));
+        assert!(
+            h.app.interaction.selection().contains(&pipe),
+            "coarse: the line picks"
+        );
+        h.esc();
+
+        // A window (left to right) around the whole line selects it; zoomed
+        // out so all of it is on screen.
+        h.app.camera.distance = 16000.0;
+        h.frames(3);
+        let (a, b) = (
+            h.screen(Point3::new(-3500.0, -400.0, 0.0)),
+            h.screen(Point3::new(3500.0, 400.0, 0.0)),
+        );
+        let (lo, hi) = (a.min(b), a.max(b));
+        let press = |p: Pos2, pressed| Event::PointerButton {
+            pos: p,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        h.step(vec![Event::PointerMoved(lo)]);
+        h.step(vec![press(lo, true)]);
+        for k in 1..=8 {
+            let t = k as f32 / 8.0;
+            h.step(vec![Event::PointerMoved(lo + (hi - lo) * t)]);
+        }
+        h.step(vec![press(hi, false)]);
+        h.frames(2);
+        assert!(
+            h.app.interaction.selection().contains(&pipe),
+            "window around the line"
+        );
     }
 }

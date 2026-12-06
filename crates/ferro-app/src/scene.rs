@@ -5,17 +5,29 @@
 //! element, rebuilt only when its draw record, its selection state or a
 //! presentation style changes; the flat lists are the visible chunks
 //! concatenated. Toggling hidden elements or the section plane never
-//! re-meshes and never rebuilds chunks.
+//! re-meshes and never rebuilds chunks. Family instances are drawn at the
+//! view's detail level (`SceneCache::detail`); a level the scene has built
+//! once is never re-meshed.
+//!
+//! MEP curves and fittings (ADR 0019 §7.1, §8) draw their coarse part (a
+//! single line in the element's colour) at the coarse detail level, and
+//! their body with the insulation shell at medium, plus the lining at
+//! fine. The shells are translucent and drawn after everything else. A
+//! detail-level change rebuilds only MEP chunks and never re-meshes. Open
+//! connectors get a cross glyph, built each frame by the viewport
+//! ([`SceneCache::open_connector_lines`]) so it keeps a screen minimum.
 
 use crate::render::Vertex;
-use ferro_core::algo::Mesh;
+use ferro_core::algo::{Kernel, Mesh};
 use ferro_core::geom::Plane;
+use ferro_core::model::view::DetailLevel;
 use ferro_core::model::{Document, ElementId, PhaseStatus};
 use ferro_core::topo::FaceId;
-use ferro_core::{BoundingBox3, Point2, Point3, UnitVec3};
+use ferro_core::{BoundingBox3, Point2, Point3, UnitVec3, Vec3};
 use ferro_scene::symbolic::{SymbolicLines, SymbolicSegment, SymbolicView};
-use ferro_scene::{DisplayScene, DrawRecord, EdgeKind, EdgeView, SharedMesh};
+use ferro_scene::{DisplayScene, DrawRecord, EdgeKind, EdgeView, MeshId, PartMesh, SharedMesh};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 pub use ferro_scene::same_doc;
 
@@ -52,6 +64,10 @@ pub const REVEALED: [f32; 4] = [0.86, 0.12, 0.72, 0.45];
 pub const REVEALED_EDGE: [f32; 4] = [0.75, 0.0, 0.62, 1.0];
 /// Ghost opacity of shown elements while Reveal Hidden Elements is on.
 pub const REVEAL_GHOST: f32 = 0.18;
+/// Cross glyph on an open MEP connector (ADR 0019 §3).
+pub const OPEN_CONNECTOR: [f32; 4] = [0.90, 0.45, 0.08, 1.0];
+/// Smallest width of the open-connector cross on screen, points.
+pub const OPEN_CONNECTOR_MIN_PT: f64 = 10.0;
 /// Dash and gap of demolished edges, mm.
 const DASH_MM: f64 = 120.0;
 const GAP_MM: f64 = 80.0;
@@ -64,9 +80,9 @@ const SOFT_GAP_MM: f64 = 30.0;
 /// wireframe, hidden line.
 type StyleKey = (u64, bool, bool, bool);
 
-/// Vertices of one element, for one record revision and selection state.
-struct Chunk {
-    revision: u64,
+/// The per-element view state a chunk is drawn for.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Flags {
     selected: bool,
     emphasis: bool,
     phase: Option<PhaseStatus>,
@@ -76,15 +92,54 @@ struct Chunk {
     revealed: bool,
     /// Display colour bits replacing the element's own, if any.
     tint: Option<[u32; 4]>,
+}
+
+impl Flags {
+    /// Drawn translucent after the opaque elements.
+    fn translucent(&self) -> bool {
+        self.void
+            || self.revealed
+            || self.ghost.is_some()
+            || matches!(
+                self.phase,
+                Some(PhaseStatus::Demolished | PhaseStatus::Temporary)
+            )
+    }
+}
+
+/// Vertices of one element, for one record revision and view state.
+struct Chunk {
+    revision: u64,
+    flags: Flags,
+    mesh: MeshId,
     tris: Vec<Vertex>,
     lines: Vec<Vertex>,
+    /// Translucent shells (insulation, lining), drawn after everything.
+    glass: Vec<Vertex>,
+}
+
+/// How an element is drawn at the view's detail level.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Look {
+    /// No MEP parts: the body.
+    Plain,
+    /// MEP, coarse: the single line or fitting symbol.
+    Coarse,
+    /// MEP, medium: the body and the insulation.
+    Medium,
+    /// MEP, fine: the fine body (when medium draws a lighter one) and the
+    /// lining.
+    Fine,
 }
 
 /// What the flat lists were built for.
 #[derive(PartialEq)]
 struct ListKey {
     revision: u64,
+    detail: DetailLevel,
     style: StyleKey,
+    /// Selected elements tinted in the scene lists: the translucent ones
+    /// (the others are drawn by the selection lists).
     selection: Vec<ElementId>,
     emphasis: Vec<ElementId>,
     hidden: Vec<ElementId>,
@@ -95,13 +150,12 @@ struct ListKey {
     tint: Vec<(ElementId, [u32; 4])>,
 }
 
-/// What the cut lines were built for: scene revision, origin, hidden,
-/// plane and box bits, layer lines on.
-/// What the cut lines depend on: scene revision, origin bits, hidden
-/// elements, cut plane bits, layers in cut, then the symbolic lines'
-/// revision, view bits and selected instances.
+/// What the cut lines depend on: scene revision, detail level, origin
+/// bits, hidden elements, cut plane bits, layers in cut, then the symbolic
+/// lines' revision, view bits and selected instances.
 type CutKey = (
     u64,
+    DetailLevel,
     u64,
     Vec<ElementId>,
     Vec<u64>,
@@ -113,9 +167,16 @@ type CutKey = (
 pub struct SceneCache {
     /// Derived scene: meshes, colours, instances.
     pub scene: DisplayScene,
-    chunks: HashMap<ElementId, Chunk>,
+    /// Chunks by element and look: an MEP element keeps a chunk per
+    /// detail look it was drawn at, so switching back reuses it.
+    chunks: HashMap<(ElementId, Look), Chunk>,
+    /// Tinted chunks of the selected opaque elements, by element and look.
+    selection_chunks: HashMap<(ElementId, Look), Chunk>,
     style: Option<StyleKey>,
     list_key: Option<ListKey>,
+    /// What the selection lists were built for: the scene lists' version
+    /// and the selected opaque elements.
+    selection_key: Option<(u64, Vec<ElementId>)>,
     cut_key: Option<CutKey>,
     /// Bumped whenever `tris` / `lines` change (the renderer re-uploads).
     pub version: u64,
@@ -125,6 +186,19 @@ pub struct SceneCache {
     pub origin: Option<Point3>,
     pub tris: Vec<Vertex>,
     pub lines: Vec<Vertex>,
+    /// Where the translucent faces (ghosted, void, demolished, revealed
+    /// elements and MEP shells) start in `tris`: drawn after the selection
+    /// so its tint shows through them.
+    pub translucent_from: usize,
+    /// Bumped whenever `selection_tris` / `selection_lines` change.
+    pub selection_version: u64,
+    /// The selected opaque elements again, tinted: drawn after `tris` and
+    /// `lines` at the same positions, so a selection change never touches
+    /// the scene lists.
+    pub selection_tris: Vec<Vertex>,
+    pub selection_lines: Vec<Vertex>,
+    /// Selection chunks rebuilt by the last `update`.
+    pub selection_rebuilt: usize,
     /// Translucent faces (X-ray style).
     pub xray: bool,
     /// Edges only (Wireframe style).
@@ -176,6 +250,11 @@ pub struct SceneCache {
     pub symbolic_view: Option<SymbolicView>,
     /// The symbolic lines drawn by the last `update` (model mm), for picking.
     pub symbolic_segments: Vec<SymbolicSegment>,
+    /// The view's detail level: family instances are drawn with the forms
+    /// of this level. View state only.
+    pub detail: DetailLevel,
+    /// Kernel for regenerating family instances at other detail levels.
+    pub kernel: Option<Arc<dyn Kernel>>,
 }
 
 fn sorted(set: &HashSet<ElementId>) -> Vec<ElementId> {
@@ -192,6 +271,8 @@ impl SceneCache {
         self.rebuilt = 0;
         self.origin = Some(origin);
         self.scene.sync(doc);
+        self.scene
+            .prepare_detail(self.detail, self.kernel.as_deref());
         let style: StyleKey = (
             origin.x.to_bits()
                 ^ origin.y.to_bits().rotate_left(21)
@@ -202,11 +283,16 @@ impl SceneCache {
         );
         let hidden = sorted(&self.hidden);
         self.update_cut(origin, &style, &hidden, selection);
+        let (translucent_sel, opaque_sel): (Vec<ElementId>, Vec<ElementId>) = sorted(selection)
+            .into_iter()
+            .filter(|e| !self.emphasis.contains(e))
+            .partition(|e| self.flags(*e, false).translucent());
 
         let key = ListKey {
             revision: self.scene.revision(),
+            detail: self.detail,
             style,
-            selection: sorted(selection),
+            selection: translucent_sel.clone(),
             emphasis: sorted(&self.emphasis),
             hidden,
             phase: {
@@ -233,88 +319,153 @@ impl SceneCache {
                 v
             },
         };
-        if self.list_key.as_ref() == Some(&key) {
-            return;
+        if self.list_key.as_ref() != Some(&key) {
+            self.update_lists(key, origin, &translucent_sel);
         }
+        self.update_selection(origin, opaque_sel);
+    }
+
+    /// The view state `id` is drawn with in the scene lists.
+    fn flags(&self, id: ElementId, selected: bool) -> Flags {
+        let emphasis = self.emphasis.contains(&id);
+        Flags {
+            selected: selected || emphasis,
+            emphasis,
+            phase: self.phase.get(&id).copied(),
+            void: self.voids.contains(&id),
+            ghost: self.ghost.get(&id).map(|a| a.clamp(0.0, 1.0).to_bits()),
+            revealed: self.revealed.contains(&id),
+            tint: self.tint.get(&id).copied().map(bits),
+        }
+    }
+
+    /// Rebuild the scene lists (`tris`, `lines`) for `key`; `selected` are
+    /// the elements tinted in them.
+    fn update_lists(&mut self, key: ListKey, origin: Point3, selected: &[ElementId]) {
+        let style = key.style;
         if self.style != Some(style) {
             self.chunks.clear();
+            self.selection_chunks.clear();
             self.style = Some(style);
         }
         let scene = &self.scene;
-        self.chunks.retain(|id, _| scene.record(*id).is_some());
+        // Drop chunks of removed elements and of changed records (a look not
+        // shown now would otherwise keep an old chunk).
+        self.chunks
+            .retain(|(id, _), c| scene.record(*id).is_some_and(|r| r.revision == c.revision));
         self.tris.clear();
         self.lines.clear();
         let mut translucent = Vec::new();
-        for r in scene.records() {
-            let emphasis = self.emphasis.contains(&r.element);
-            let selected = emphasis || selection.contains(&r.element);
-            let phase = self.phase.get(&r.element).copied();
-            let void = self.voids.contains(&r.element);
-            let ghost = self
-                .ghost
-                .get(&r.element)
-                .map(|a| a.clamp(0.0, 1.0).to_bits());
-            let revealed = self.revealed.contains(&r.element);
-            let tint = self.tint.get(&r.element).copied();
-            let fresh = self.chunks.get(&r.element).is_some_and(|c| {
-                c.revision == r.revision
-                    && c.selected == selected
-                    && c.emphasis == emphasis
-                    && c.phase == phase
-                    && c.void == void
-                    && c.ghost == ghost
-                    && c.revealed == revealed
-                    && c.tint == tint.map(bits)
-            });
+        let mut shells = Vec::new();
+        let view = (self.xray, self.wireframe, self.hidden_line);
+        let detail = self.detail;
+        for r in scene.records_at(detail) {
+            let r = &r;
+            let flags = self.flags(r.element, selected.binary_search(&r.element).is_ok());
+            let look = look_of(r, detail);
+            let key = (r.element, look);
+            let fresh = self
+                .chunks
+                .get(&key)
+                .is_some_and(|c| c.revision == r.revision && c.mesh == r.mesh && c.flags == flags);
             if !fresh {
-                if let Some(m) = scene.shared_mesh(r.mesh) {
-                    self.chunks.insert(
-                        r.element,
-                        chunk(
-                            r,
-                            m,
-                            (selected, emphasis),
-                            origin,
-                            (self.xray, self.wireframe, self.hidden_line),
-                            phase,
-                            void,
-                            ghost.map(f32::from_bits),
-                            revealed,
-                            tint,
-                        ),
-                    );
+                if let Some(c) = build_chunk(scene, r, look, flags, origin, view) {
+                    self.chunks.insert(key, c);
                     self.rebuilt += 1;
                 }
             }
             if self.hidden.contains(&r.element) {
                 continue;
             }
+            if self.chunks.get(&key).is_some_and(|c| !c.glass.is_empty()) {
+                shells.push(key);
+            }
             // Translucent (demolished) faces go last so opaque faces behind
             // them are already drawn when they blend.
-            if void
-                || revealed
-                || ghost.is_some()
-                || matches!(
-                    phase,
-                    Some(PhaseStatus::Demolished | PhaseStatus::Temporary)
-                )
-            {
-                translucent.push(r.element);
+            if flags.translucent() {
+                translucent.push(key);
                 continue;
             }
-            if let Some(c) = self.chunks.get(&r.element) {
+            if let Some(c) = self.chunks.get(&key) {
                 self.tris.extend_from_slice(&c.tris);
                 self.lines.extend_from_slice(&c.lines);
             }
         }
-        for id in translucent {
-            if let Some(c) = self.chunks.get(&id) {
+        self.translucent_from = self.tris.len();
+        for key in &translucent {
+            if let Some(c) = self.chunks.get(key) {
                 self.tris.extend_from_slice(&c.tris);
                 self.lines.extend_from_slice(&c.lines);
+            }
+        }
+        for (id, look) in shells {
+            if let Some(c) = self.chunks.get(&(id, look)) {
+                self.tris.extend_from_slice(&c.glass);
             }
         }
         self.list_key = Some(key);
         self.version += 1;
+    }
+
+    /// Rebuild the selection lists for the selected opaque elements; the
+    /// scene lists stay as they are.
+    fn update_selection(&mut self, origin: Point3, selected: Vec<ElementId>) {
+        self.selection_rebuilt = 0;
+        let key = (self.version, selected);
+        if self.selection_key.as_ref() == Some(&key) {
+            return;
+        }
+        let scene = &self.scene;
+        let view = (self.xray, self.wireframe, self.hidden_line);
+        let detail = self.detail;
+        let want: HashSet<ElementId> = key.1.iter().copied().collect();
+        self.selection_chunks.retain(|(id, _), c| {
+            want.contains(id)
+                && scene
+                    .record_at(*id, detail)
+                    .is_some_and(|r| r.revision == c.revision && r.mesh == c.mesh)
+        });
+        self.selection_tris.clear();
+        self.selection_lines.clear();
+        for &id in &key.1 {
+            if self.hidden.contains(&id) {
+                continue;
+            }
+            let Some(r) = scene.record_at(id, detail) else {
+                continue;
+            };
+            let r = &r;
+            let flags = Flags {
+                selected: true,
+                phase: self.phase.get(&id).copied(),
+                ..Flags::default()
+            };
+            let look = look_of(r, detail);
+            let k = (id, look);
+            let fresh = self
+                .selection_chunks
+                .get(&k)
+                .is_some_and(|c| c.revision == r.revision && c.mesh == r.mesh && c.flags == flags);
+            if !fresh {
+                if let Some(mut c) = build_chunk(scene, r, look, flags, origin, view) {
+                    // X-ray: the tint is opaque, so it covers the element's
+                    // translucent face instead of blending over it.
+                    if view.0 {
+                        for v in &mut c.tris {
+                            v.color[3] = 1.0;
+                        }
+                    }
+                    self.selection_chunks.insert(k, c);
+                    self.selection_rebuilt += 1;
+                }
+            }
+            if let Some(c) = self.selection_chunks.get(&k) {
+                self.selection_tris.extend_from_slice(&c.tris);
+                self.selection_lines.extend_from_slice(&c.lines);
+            }
+        }
+        self.selection_key = Some(key);
+        self.selection_version += 1;
     }
 
     fn update_cut(
@@ -341,6 +492,7 @@ impl SceneCache {
         );
         let key = (
             self.scene.revision(),
+            self.detail,
             style.0,
             hidden.to_vec(),
             bits,
@@ -358,7 +510,7 @@ impl SceneCache {
         for (k, (p, n)) in planes.iter().enumerate() {
             for (a, b) in self
                 .scene
-                .section_segments(*p, *n, |e| self.hidden.contains(&e))
+                .section_segments_at(self.detail, *p, *n, |e| self.hidden.contains(&e))
             {
                 // Keep the part inside every other cut (the box's other
                 // faces, the plane).
@@ -415,10 +567,42 @@ impl SceneCache {
         self.cut_key = Some(key);
     }
 
+    /// Line vertices of the open-connector crosses for this frame, relative
+    /// to `fc.origin`: as wide as each connector and at least
+    /// [`OPEN_CONNECTOR_MIN_PT`] on screen; hidden elements skipped.
+    pub fn open_connector_lines(&self, fc: &crate::camera::FrameCamera) -> Vec<Vertex> {
+        let rel = |q: Point3| {
+            let v = q - fc.origin;
+            [v.x as f32, v.y as f32, v.z as f32]
+        };
+        let mut out = Vec::new();
+        for o in self.scene.open_connectors() {
+            if self.hidden.contains(&o.element) {
+                continue;
+            }
+            let min = fc
+                .mm_per_point(o.point)
+                .map_or(0.0, |s| s * OPEN_CONNECTOR_MIN_PT);
+            for [a, b] in ferro_scene::mep::open_connector_glyph(o, min) {
+                out.push(line_vertex(rel(a), OPEN_CONNECTOR));
+                out.push(line_vertex(rel(b), OPEN_CONNECTOR));
+            }
+        }
+        out
+    }
+
     /// The element's mesh in model coordinates (a copy; instanced meshes
-    /// are stored once in local coordinates).
+    /// are stored once in local coordinates). Its stored geometry at every
+    /// detail level, so face picks keep the document's face ids.
     pub fn mesh(&self, id: ElementId) -> Option<Mesh> {
         self.scene.world_mesh(id)
+    }
+
+    /// The element's draw record at the view's detail level and its local mesh.
+    pub fn drawn_mesh(&self, id: ElementId) -> Option<(DrawRecord, &SharedMesh)> {
+        let r = self.scene.record_at(id, self.detail)?;
+        let m = self.scene.shared_mesh(r.mesh)?;
+        Some((r, m))
     }
 }
 
@@ -482,28 +666,85 @@ pub fn wide_lines(
     out
 }
 
-/// Vertices of one element: faces (unless wireframe) and visible edges,
-/// camera-relative to `origin` (D-05).
+/// How `r` is drawn at the view's detail level.
+fn look_of(r: &DrawRecord, detail: DetailLevel) -> Look {
+    match (r.mep, detail) {
+        (None, _) => Look::Plain,
+        (Some(_), DetailLevel::Coarse) => Look::Coarse,
+        (Some(p), DetailLevel::Fine) if p.lining.is_some() || p.medium.is_some() => Look::Fine,
+        (Some(_), _) => Look::Medium,
+    }
+}
+
+/// The chunk of `r` in `look`: its body or MEP part plus the look's shells.
+fn build_chunk(
+    scene: &DisplayScene,
+    r: &DrawRecord,
+    look: Look,
+    flags: Flags,
+    origin: Point3,
+    view: (bool, bool, bool),
+) -> Option<Chunk> {
+    let body = PartMesh {
+        mesh: r.mesh,
+        offset: r.offset,
+    };
+    let main = match (r.mep, look) {
+        (Some(p), Look::Coarse) => p.coarse,
+        (Some(p), Look::Medium) => p.medium.unwrap_or(body),
+        _ => body,
+    };
+    let m = scene.shared_mesh(main.mesh)?;
+    let mut c = chunk(
+        r,
+        (m, main.offset),
+        flags,
+        origin,
+        view,
+        look == Look::Coarse,
+    );
+    if let Some(p) = r.mep {
+        let shells = match look {
+            Look::Medium => vec![p.insulation],
+            Look::Fine => vec![p.insulation, p.lining],
+            _ => Vec::new(),
+        };
+        for (part, color) in shells.into_iter().flatten() {
+            if let Some(m) = scene.shared_mesh(part.mesh) {
+                shell(&mut c, m, part.offset, origin, color, view.1);
+            }
+        }
+    }
+    Some(c)
+}
+
 /// A colour's bits, for cache keys.
 fn bits(c: [f32; 4]) -> [u32; 4] {
     c.map(f32::to_bits)
 }
 
-#[allow(clippy::too_many_arguments)] // one flag per look; a struct would only rename them
+/// Vertices of one element: faces (unless wireframe) and visible edges,
+/// camera-relative to `origin` (D-05).
 fn chunk(
     r: &DrawRecord,
-    m: &SharedMesh,
-    (selected, emphasis): (bool, bool),
+    (m, offset): (&SharedMesh, Vec3),
+    flags: Flags,
     origin: Point3,
     (xray, wireframe, hidden_line): (bool, bool, bool),
-    phase: Option<PhaseStatus>,
-    void: bool,
-    ghost: Option<f32>,
-    revealed: bool,
-    tint: Option<[f32; 4]>,
+    single_line: bool,
 ) -> Chunk {
-    // Local → camera-relative: add the record's offset, subtract the origin.
-    let shift = r.offset - (origin - Point3::ORIGIN);
+    let Flags {
+        selected,
+        emphasis,
+        phase,
+        void,
+        ghost,
+        revealed,
+        tint,
+    } = flags;
+    let ghost = ghost.map(f32::from_bits);
+    // Local → camera-relative: add the part's offset, subtract the origin.
+    let shift = offset - (origin - Point3::ORIGIN);
     let rel = |p: Point3| {
         let v = (p - Point3::ORIGIN) + shift;
         [v.x as f32, v.y as f32, v.z as f32]
@@ -512,7 +753,7 @@ fn chunk(
         phase,
         Some(PhaseStatus::Demolished | PhaseStatus::Temporary)
     );
-    let own = tint.unwrap_or(r.color);
+    let own = tint.map_or(r.color, |t| t.map(f32::from_bits));
     let c = match phase {
         _ if revealed => REVEALED,
         _ if void => VOID,
@@ -591,6 +832,8 @@ fn chunk(
         _ if void => VOID_EDGE,
         _ if demolished => DEMOLISHED_EDGE,
         (_, Some(PhaseStatus::Existing)) => EXISTING_EDGE,
+        // A single line (coarse MEP) is drawn in the element's colour.
+        _ if single_line && !hidden_line => [color[0], color[1], color[2], 1.0],
         _ => EDGE,
     };
     let mut lines = Vec::with_capacity(m.edges.len() * 2);
@@ -634,15 +877,50 @@ fn chunk(
     }
     Chunk {
         revision: r.revision,
-        selected,
-        emphasis,
-        phase,
-        void,
-        ghost: ghost.map(f32::to_bits),
-        revealed,
-        tint: tint.map(bits),
+        mesh: r.mesh,
+        flags,
         tris,
         lines,
+        glass: Vec::new(),
+    }
+}
+
+/// Add a translucent shell (insulation or lining) to a chunk: its faces in
+/// `color` (unless `wireframe`) and its end outlines as edges.
+fn shell(
+    c: &mut Chunk,
+    m: &SharedMesh,
+    offset: Vec3,
+    origin: Point3,
+    color: [f32; 4],
+    wireframe: bool,
+) {
+    let shift = offset - (origin - Point3::ORIGIN);
+    let rel = |p: Point3| {
+        let v = (p - Point3::ORIGIN) + shift;
+        [v.x as f32, v.y as f32, v.z as f32]
+    };
+    if !wireframe {
+        for t in &m.mesh.indices {
+            for &i in t {
+                let (Some(p), Some(n)) = (
+                    m.mesh.positions.get(i as usize),
+                    m.mesh.normals.get(i as usize),
+                ) else {
+                    continue;
+                };
+                c.glass.push(Vertex {
+                    pos: rel(*p),
+                    normal: [n.x as f32, n.y as f32, n.z as f32],
+                    color,
+                });
+            }
+        }
+    }
+    let edge = [color[0] * 0.7, color[1] * 0.7, color[2] * 0.7, 1.0];
+    for [a, b] in &m.edges {
+        c.lines.push(line_vertex(rel(*a), edge));
+        c.lines.push(line_vertex(rel(*b), edge));
     }
 }
 
@@ -907,6 +1185,11 @@ mod tests {
     use ferro_core::Session;
     use serde_json::json;
 
+    /// Faces in draw order: opaque, then translucent.
+    fn faces(c: &SceneCache) -> Vec<Vertex> {
+        c.tris.clone()
+    }
+
     fn boxes(n: usize) -> (Session, Vec<ElementId>) {
         let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
         let mut ids = Vec::new();
@@ -936,10 +1219,16 @@ mod tests {
         c.tint.insert(ids[0], red);
         c.update(s.doc(), Point3::ORIGIN, &none);
         assert_eq!(c.rebuilt, 1, "only the tinted chunk");
-        let first = c.chunks[&ids[0]].tris.len();
+        let first = c.chunks[&(ids[0], Look::Plain)].tris.len();
         assert!(first > 0);
-        assert!(c.chunks[&ids[0]].tris.iter().all(|v| v.color == red));
-        assert!(c.chunks[&ids[1]].tris.iter().all(|v| v.color != red));
+        assert!(c.chunks[&(ids[0], Look::Plain)]
+            .tris
+            .iter()
+            .all(|v| v.color == red));
+        assert!(c.chunks[&(ids[1], Look::Plain)]
+            .tris
+            .iter()
+            .all(|v| v.color != red));
         c.tint.clear();
         c.update(s.doc(), Point3::ORIGIN, &none);
         assert_eq!(c.tris.iter().map(|v| v.color).collect::<Vec<_>>(), own);
@@ -994,6 +1283,54 @@ mod tests {
     }
 
     #[test]
+    fn the_detail_level_picks_family_forms_and_never_re_meshes_a_built_level() {
+        let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+        let mut run = |tool: &str, args: serde_json::Value| {
+            s.execute(
+                AnyCommand::from_tool(tool, &args).unwrap(),
+                &ExecContext::user(),
+            )
+            .unwrap()
+            .output
+        };
+        let wall = run(
+            "create_wall",
+            json!({"start": [-3000, 0, 0], "end": [3000, 0, 0], "height": 3000}),
+        )["element"]
+            .clone();
+        run(
+            "create_opening",
+            json!({"wall": wall, "kind": "door", "position": 1800}),
+        );
+        run(
+            "create_opening",
+            json!({"wall": wall, "kind": "window", "position": 4200}),
+        );
+        let mut c = SceneCache::default();
+        let none = HashSet::new();
+        let tris = |c: &mut SceneCache, d: DetailLevel| {
+            c.detail = d;
+            c.update(s.doc(), Point3::ORIGIN, &none);
+            (c.tris.len(), c.rebuilt)
+        };
+        let (fine, _) = tris(&mut c, DetailLevel::Fine);
+        let (coarse, rebuilt) = tris(&mut c, DetailLevel::Coarse);
+        assert!(coarse < fine, "coarse {coarse} < fine {fine}");
+        assert_eq!(rebuilt, 2, "only the door and window chunks");
+        let (medium, _) = tris(&mut c, DetailLevel::Medium);
+        assert!(
+            coarse < medium && medium < fine,
+            "{coarse} < {medium} < {fine}"
+        );
+        let rev = c.scene.revision();
+        for d in [DetailLevel::Coarse, DetailLevel::Fine, DetailLevel::Coarse] {
+            tris(&mut c, d);
+            assert_eq!(c.scene.revision(), rev, "{d:?}: nothing re-meshed");
+        }
+        assert_eq!(c.tris.len(), coarse);
+    }
+
+    #[test]
     fn view_flags_and_selection_rebuild_only_what_they_touch() {
         let (s, ids) = boxes(3);
         let mut c = SceneCache::default();
@@ -1008,11 +1345,26 @@ mod tests {
         c.update(s.doc(), Point3::ORIGIN, &none);
         assert_eq!((c.version, c.rebuilt), (v, 0));
 
-        // Selecting one element rebuilds its chunk only.
+        // Selecting one element leaves the scene lists alone: its tinted
+        // chunk goes to the selection lists.
         let sel: HashSet<ElementId> = [ids[1]].into_iter().collect();
         c.update(s.doc(), Point3::ORIGIN, &sel);
-        assert_eq!(c.rebuilt, 1);
-        assert!(c.version > v);
+        assert_eq!((c.version, c.rebuilt, c.selection_rebuilt), (v, 0, 1));
+        assert_eq!((c.selection_tris.len(), c.selection_lines.len()), (36, 24));
+        let n = c.tris.len() / 3;
+        assert_eq!(
+            c.selection_tris.iter().map(|v| v.pos).collect::<Vec<_>>(),
+            c.tris[n..2 * n].iter().map(|v| v.pos).collect::<Vec<_>>(),
+            "same positions as its scene faces"
+        );
+        assert!(c.selection_lines.iter().all(|v| v.color == SELECT));
+        // Deselecting empties them, still without touching the scene lists.
+        let sv = c.selection_version;
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!((c.version, c.rebuilt), (v, 0));
+        assert!(c.selection_version > sv && c.selection_tris.is_empty());
+        c.update(s.doc(), Point3::ORIGIN, &sel);
+        assert_eq!(c.selection_tris.len(), 36);
 
         // Hiding one element drops its vertices without rebuilding anything.
         c.hidden.insert(ids[0]);
@@ -1046,7 +1398,39 @@ mod tests {
         c.update(s.doc(), Point3::ORIGIN, &sel);
         assert_eq!(c.rebuilt, 3);
         assert!(c.tris.is_empty());
+        assert!(c.selection_tris.is_empty());
+        assert_eq!(c.selection_lines.len(), 24);
         assert_eq!(c.scene.revision(), rev);
+    }
+
+    #[test]
+    fn xray_selection_is_opaque_so_it_never_blends_twice() {
+        let (s, ids) = boxes(2);
+        let mut c = SceneCache {
+            xray: true,
+            ..Default::default()
+        };
+        let sel: HashSet<ElementId> = [ids[0]].into_iter().collect();
+        c.update(s.doc(), Point3::ORIGIN, &sel);
+        assert!(c.tris.iter().all(|v| (v.color[3] - 0.3).abs() < 1e-6));
+        assert_eq!(c.selection_tris.len(), 36);
+        assert!(c.selection_tris.iter().all(|v| v.color[3] > 0.99));
+    }
+
+    #[test]
+    fn a_selected_ghost_or_void_is_tinted_in_the_scene_lists() {
+        let (s, ids) = boxes(2);
+        let mut c = SceneCache::default();
+        c.voids.insert(ids[0]);
+        let sel: HashSet<ElementId> = [ids[0]].into_iter().collect();
+        c.update(s.doc(), Point3::ORIGIN, &HashSet::new());
+        let v = c.version;
+        c.update(s.doc(), Point3::ORIGIN, &sel);
+        // Translucent: drawn once, tinted where it is, not repeated.
+        assert!(c.version > v);
+        assert_eq!(c.rebuilt, 1);
+        assert!(c.selection_tris.is_empty());
+        assert!(c.lines.iter().any(|v| v.color == SELECT));
     }
 
     #[test]
@@ -1055,23 +1439,23 @@ mod tests {
         let mut c = SceneCache::default();
         let none = HashSet::new();
         c.update(s.doc(), Point3::ORIGIN, &none);
-        let n = c.tris.len();
+        let n = faces(&c).len();
         c.ghost.insert(ids[0], 0.2);
         c.update(s.doc(), Point3::ORIGIN, &none);
         assert_eq!(c.rebuilt, 1, "only the ghosted chunk");
-        assert_eq!(c.tris.len(), n);
+        assert_eq!(faces(&c).len(), n);
         // Ghosted faces come last, at the ghost opacity, and grey.
-        let last = c.tris.last().map(|v| v.color).unwrap_or_default();
+        let last = faces(&c).last().map(|v| v.color).unwrap_or_default();
         assert!((last[3] - 0.2).abs() < 1e-6);
         assert!((last[0] - last[1]).abs() < 0.2 && (last[1] - last[2]).abs() < 0.2);
-        assert!(c.tris[..n / 2].iter().all(|v| v.color[3] > 0.99));
+        assert!(faces(&c)[..n / 2].iter().all(|v| v.color[3] > 0.99));
         // Out of range opacity is clamped; clearing restores the look.
         c.ghost.insert(ids[0], 7.0);
         c.update(s.doc(), Point3::ORIGIN, &none);
-        assert!(c.tris.iter().all(|v| v.color[3] <= 1.0));
+        assert!(faces(&c).iter().all(|v| v.color[3] <= 1.0));
         c.ghost.clear();
         c.update(s.doc(), Point3::ORIGIN, &none);
-        assert!(c.tris.iter().all(|v| v.color[3] > 0.99));
+        assert!(faces(&c).iter().all(|v| v.color[3] > 0.99));
     }
 
     #[test]
@@ -1113,9 +1497,9 @@ mod tests {
         assert_eq!(c.rebuilt, 1, "only the void's chunk");
         assert!(c.lines.len() > plain_lines, "dashed edges");
         // The void's faces come last, translucent.
-        let last = c.tris.last().unwrap();
+        let last = *faces(&c).last().unwrap();
         assert_eq!(last.color, VOID);
-        assert!(c.tris[..36].iter().all(|v| v.color != VOID));
+        assert!(faces(&c)[..36].iter().all(|v| v.color != VOID));
     }
 
     #[test]
@@ -1130,9 +1514,13 @@ mod tests {
         c.update(s.doc(), Point3::ORIGIN, &none);
         assert_eq!(c.rebuilt, 2, "both looks changed");
         // Demolished faces are translucent and drawn after the opaque ones.
-        assert_eq!(c.tris.len(), 2 * 36);
-        assert!(c.tris[..36].iter().all(|v| v.color[3] > 0.99));
-        assert!(c.tris[36..].iter().all(|v| v.color == DEMOLISHED));
+        assert_eq!(faces(&c).len(), 2 * 36);
+        assert!(faces(&c)[..36].iter().all(|v| v.color[3] > 0.99));
+        assert!(faces(&c)[36..].iter().all(|v| v.color == DEMOLISHED));
+        assert_eq!(
+            c.translucent_from, 36,
+            "drawn after the selection from here"
+        );
         // Its edges are dashed: more, shorter segments in the edge colour.
         assert!(c.lines.len() > plain_lines);
         assert!(c.lines.iter().any(|v| v.color == DEMOLISHED_EDGE));
@@ -1384,6 +1772,240 @@ mod tests {
         c.update(s.doc(), Point3::ORIGIN, &sel);
         let hide = t.elapsed();
         println!("ferro-app vertex lists, 2,000 boxes: full {full:?}, selection change {select:?}, hide one {hide:?}");
+    }
+
+    fn run(s: &mut Session, tool: &str, args: serde_json::Value) -> serde_json::Value {
+        s.execute(
+            AnyCommand::from_tool(tool, &args).unwrap(),
+            &ExecContext::user(),
+        )
+        .unwrap()
+        .output
+    }
+
+    /// A level and `runs` zig-zag pipe runs of `segments` DN 50 pipes each,
+    /// with elbows: (session, curves, fittings).
+    fn pipe_runs(runs: usize, segments: usize) -> (Session, Vec<ElementId>, Vec<ElementId>) {
+        let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+        let l = run(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        )["element"]
+            .clone();
+        let (mut curves, mut fittings) = (Vec::new(), Vec::new());
+        for k in 0..runs {
+            let y0 = k as f64 * 4000.0;
+            let pts: Vec<serde_json::Value> = (0..=segments)
+                .map(|i| {
+                    let y = y0 + if i % 2 == 0 { 0.0 } else { 1500.0 };
+                    json!({"x": i as f64 * 2000.0, "y": y, "z": 3000.0})
+                })
+                .collect();
+            let o = run(
+                &mut s,
+                "create_pipe",
+                json!({"level": l, "points": pts, "size": {"diameter": 50}}),
+            );
+            curves.extend(serde_json::from_value::<Vec<ElementId>>(o["curves"].clone()).unwrap());
+            fittings
+                .extend(serde_json::from_value::<Vec<ElementId>>(o["fittings"].clone()).unwrap());
+        }
+        (s, curves, fittings)
+    }
+
+    fn count(v: &[Vertex], color: [f32; 4]) -> usize {
+        v.iter().filter(|x| x.color == color).count()
+    }
+
+    #[test]
+    fn mep_detail_level_picks_parts_without_remeshing() {
+        let (mut s, curves, fittings) = pipe_runs(1, 2);
+        assert_eq!((curves.len(), fittings.len()), (2, 1));
+        run(
+            &mut s,
+            "set_pipe",
+            json!({"id": curves[0], "insulation": {"thickness": 25}}),
+        );
+        let b = run(
+            &mut s,
+            "create_box",
+            json!({"origin":{"x":0,"y":-5000,"z":0},"width":1000,"depth":1000,"height":1000}),
+        );
+        let _ = b;
+        let mut c = SceneCache::default();
+        let none = HashSet::new();
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        let rev = c.scene.revision();
+        let meshes = c.scene.shared_meshes().count();
+        let medium_tris = faces(&c).len();
+        let ins = ferro_scene::mep::INSULATION_COLOR;
+        let medium_glass = count(&faces(&c), ins);
+        assert!(medium_glass > 0);
+        // The shells come last, after every opaque face.
+        assert!(faces(&c)[faces(&c).len() - medium_glass..]
+            .iter()
+            .all(|v| v.color == ins));
+
+        // Coarse: single lines, no MEP faces; only the 3 MEP chunks rebuild.
+        c.detail = DetailLevel::Coarse;
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(c.rebuilt, 3);
+        assert_eq!(c.scene.revision(), rev, "no re-mesh");
+        assert_eq!(c.scene.shared_meshes().count(), meshes);
+        assert_eq!(faces(&c).len(), 36, "only the box keeps faces");
+        let pipe = c.scene.record(curves[0]).unwrap().color;
+        let line = [pipe[0], pipe[1], pipe[2], 1.0];
+        // Two pipe lines and the elbow's 2 spokes + 2 ticks, two vertices each.
+        assert_eq!(count(&c.lines, line), 2 * (2 + 4));
+
+        // Fine: the pipes reuse their medium chunks (no lining); a fitting
+        // whose family draws lighter at medium gets its fine body.
+        let lighter = c
+            .scene
+            .records()
+            .filter(|r| r.mep.is_some_and(|p| p.medium.is_some()))
+            .count();
+        c.detail = DetailLevel::Fine;
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(c.rebuilt, lighter);
+        assert!(faces(&c).len() >= medium_tris);
+        assert_eq!(lighter == 0, faces(&c).len() == medium_tris);
+        assert_eq!(c.scene.revision(), rev);
+
+        // Back to medium: same lists as before.
+        c.detail = DetailLevel::Medium;
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(faces(&c).len(), medium_tris);
+        // Wireframe: shells keep their outlines but lose their faces.
+        c.wireframe = true;
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(count(&faces(&c), ins), 0);
+    }
+
+    #[test]
+    fn mep_open_connectors_get_a_cross_with_a_screen_minimum_unless_hidden() {
+        let (s, curves, _) = pipe_runs(1, 2);
+        let mut c = SceneCache::default();
+        let none = HashSet::new();
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(count(&c.lines, OPEN_CONNECTOR), 0, "not in the scene lists");
+        let width = |fc: &crate::camera::FrameCamera, c: &SceneCache| {
+            let v = c.open_connector_lines(fc);
+            // Two open ends, a cross (two segments) each.
+            assert_eq!(v.len(), 2 * 2 * 2);
+            let p =
+                |k: usize| Point3::new(v[k].pos[0].into(), v[k].pos[1].into(), v[k].pos[2].into());
+            p(0).distance_to(p(1))
+        };
+        // Far: the cross keeps OPEN_CONNECTOR_MIN_PT on screen.
+        let far = crate::camera::OrbitCamera {
+            target: Point3::new(2000.0, 750.0, 3000.0),
+            distance: 400_000.0,
+            ..Default::default()
+        };
+        let fc = crate::camera::FrameCamera::new(&far, Point3::ORIGIN, [0.0, 0.0, 800.0, 600.0]);
+        let w = width(&fc, &c);
+        let start = Point3::new(0.0, 0.0, 3000.0);
+        let want = fc.mm_per_point(start).unwrap() * OPEN_CONNECTOR_MIN_PT;
+        assert!(w > 50.0 && (w / want - 1.0).abs() < 1e-3, "{w} {want}");
+        // Near: the connector's own size (DN 50) is larger than the minimum.
+        let near = crate::camera::OrbitCamera {
+            target: start,
+            distance: 600.0,
+            ..Default::default()
+        };
+        let fc = crate::camera::FrameCamera::new(&near, Point3::ORIGIN, [0.0, 0.0, 800.0, 600.0]);
+        assert!((width(&fc, &c) - 50.0).abs() < 1e-3);
+        // Hidden: its cross goes.
+        c.hidden.insert(curves[0]);
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(c.open_connector_lines(&fc).len(), 2 * 2);
+    }
+
+    /// D-62: 2 000 pipe segments with fittings. Run with
+    /// `cargo test -p ferro-app --release scene -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn benchmark_two_thousand_pipe_segments_detail_switch() {
+        use std::time::Instant;
+        let (s, curves, fittings) = pipe_runs(40, 50);
+        assert_eq!(curves.len(), 2000);
+        let mut c = SceneCache::default();
+        let none = HashSet::new();
+        let t = Instant::now();
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        let full = t.elapsed();
+        let rev = c.scene.revision();
+        let t = Instant::now();
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        let idle = t.elapsed();
+        // Selection changes (M7-14.20): select one, deselect, a box of 100
+        // (pipes and fittings), clear. The scene lists are never rebuilt.
+        let one: HashSet<ElementId> = [curves[7]].into_iter().collect();
+        let boxed: HashSet<ElementId> = curves[..50]
+            .iter()
+            .chain(&fittings[..50])
+            .copied()
+            .collect();
+        let version = c.version;
+        let mut selects = Vec::new();
+        for (name, set) in [
+            ("select one", &one),
+            ("deselect", &none),
+            ("box select 100", &boxed),
+            ("clear", &none),
+        ] {
+            let t = Instant::now();
+            c.update(s.doc(), Point3::ORIGIN, set);
+            selects.push((name, t.elapsed()));
+            assert_eq!(c.rebuilt, 0, "{name}: no heavy chunk rebuilt");
+            assert_eq!(c.version, version, "{name}: scene lists untouched");
+        }
+        let sel = one;
+        c.update(s.doc(), Point3::ORIGIN, &sel);
+        let medium_vertices = c.tris.len() + c.lines.len();
+        let mut switches = Vec::new();
+        // The first coarse switch builds the single lines; fine (no lining
+        // here), medium and coarse again reuse chunks. Twice, warm.
+        let mep = curves.len() + fittings.len();
+        // Fittings with lighter medium forms build their fine chunks once.
+        let lighter = c
+            .scene
+            .records()
+            .filter(|r| r.mep.is_some_and(|p| p.medium.is_some()))
+            .count();
+        for (round, coarse, fine) in [(0, mep, lighter), (1, 0, 0)] {
+            for (d, n) in [
+                (DetailLevel::Coarse, coarse),
+                (DetailLevel::Fine, fine),
+                (DetailLevel::Medium, 0),
+            ] {
+                c.detail = d;
+                let t = Instant::now();
+                c.update(s.doc(), Point3::ORIGIN, &sel);
+                switches.push((round, d, t.elapsed()));
+                assert_eq!(c.rebuilt, n, "{round} {d:?}");
+            }
+        }
+        assert_eq!(c.scene.revision(), rev, "switching never re-meshes");
+        println!(
+            "ferro-app MEP, {} pipes + {} fittings ({medium_vertices} vertices at medium, {lighter} lighter fittings): first build {full:?}, idle frame {idle:?}, selection changes {selects:?}, detail switches {switches:?}",
+            curves.len(),
+            fittings.len()
+        );
+        // D-62 frame budget (60 fps): an unchanged frame, and in release a
+        // warm detail switch (no chunk rebuilt, the lists re-joined) and
+        // every selection change.
+        assert!(idle.as_secs_f64() < 0.016, "{idle:?}");
+        if !cfg!(debug_assertions) {
+            for (_, d, t) in switches.iter().filter(|w| w.0 == 1) {
+                assert!(t.as_secs_f64() < 0.016, "{d:?}: {t:?}");
+            }
+            for (name, t) in &selects {
+                assert!(t.as_secs_f64() < 0.016, "{name}: {t:?}");
+            }
+        }
     }
 
     #[test]

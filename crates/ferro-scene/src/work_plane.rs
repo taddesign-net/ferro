@@ -1,6 +1,7 @@
 //! The *Show Work Plane* grid (ADR 0037 §1): the active view's work plane
-//! drawn as a light grid over the part of it the view can see. View
-//! geometry only: never a draw record, so never picked or snapped.
+//! drawn as a light grid over the part of it the view can see; and the
+//! frame (outline, axes, name) of a selected work plane element. View
+//! geometry only: never a draw record, so never snapped.
 
 use ferro_core::geom::Plane;
 use ferro_core::model::{Document, ElementBody, ElementId};
@@ -77,6 +78,56 @@ pub fn plane_grid(plane: &Plane, region: &[Point2]) -> Vec<[Point3; 2]> {
         out.push([at(x0, j), at(x1, j)]);
     }
     out
+}
+
+/// What a selected work plane element draws: a square outline in its plane
+/// round the plane's origin, its x and y axes from the origin, its name.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkPlaneFrame {
+    /// The `WorkPlane` element.
+    pub element: ElementId,
+    /// Its name, if it has one.
+    pub name: Option<String>,
+    /// Corners, model mm, counter-clockwise in the plane's frame.
+    pub outline: [Point3; 4],
+    /// The plane's x axis from its origin, model mm.
+    pub x_axis: [Point3; 2],
+    /// The plane's y axis from its origin, model mm.
+    pub y_axis: [Point3; 2],
+}
+
+/// The frame of work plane element `id`, its outline `half` mm from the
+/// origin each way; `None` if `id` is not a work plane.
+pub fn work_plane_frame(doc: &Document, id: ElementId, half: f64) -> Option<WorkPlaneFrame> {
+    let e = doc.get(id)?;
+    let ElementBody::WorkPlane(w) = &e.body else {
+        return None;
+    };
+    let p = &w.plane;
+    let at = |u: f64, v: f64| p.to_world(Point2::new(u, v));
+    Some(WorkPlaneFrame {
+        element: id,
+        name: e.name.clone(),
+        outline: [
+            at(-half, -half),
+            at(half, -half),
+            at(half, half),
+            at(-half, half),
+        ],
+        x_axis: [p.origin(), at(half, 0.0)],
+        y_axis: [p.origin(), at(0.0, half)],
+    })
+}
+
+/// Frames of the work planes among `ids` (others are skipped), in order.
+pub fn work_plane_frames(
+    doc: &Document,
+    ids: impl IntoIterator<Item = ElementId>,
+    half: f64,
+) -> Vec<WorkPlaneFrame> {
+    ids.into_iter()
+        .filter_map(|id| work_plane_frame(doc, id, half))
+        .collect()
 }
 
 #[cfg(test)]
@@ -246,5 +297,103 @@ mod tests {
         ];
         let g = plane_grid(&p, &visible_region(&p, &rays, 1e5));
         assert!(g.len() <= 2 * (MAX_LINES + 2), "{}", g.len());
+    }
+
+    /// A face of `e` whose plane tilts `deg` from horizontal, facing up.
+    fn tilted_face(s: &Session, e: ElementId, deg: f64) -> u64 {
+        let body = s.doc().get(e).and_then(|x| x.geometry()).unwrap();
+        body.face_ids()
+            .find(|f| {
+                ferro_core::model::family_instance::face_plane(body, *f).is_some_and(|p| {
+                    let up = p.normal().as_vec().dot(Vec3::Z);
+                    (up - deg.to_radians().cos()).abs() < 1e-6
+                })
+            })
+            .map(|f| f.0 as u64)
+            .expect("a face at that slope")
+    }
+
+    #[test]
+    fn work_plane_selected_on_a_30_degree_roof_face_draws_its_frame_in_that_plane() {
+        let mut s = session();
+        let l = id(&run(
+            &mut s,
+            "create_level",
+            json!({"name": "L", "elevation": 3000}),
+        )["element"]);
+        let roof = id(&run(
+            &mut s,
+            "create_roof",
+            json!({"points": [{"x": 0, "y": 0}, {"x": 6000, "y": 0}, {"x": 6000, "y": 4000}, {"x": 0, "y": 4000}],
+                   "level": l, "slope": 30f64.to_radians()}),
+        )["element"]);
+        let face = tilted_face(&s, roof, 30.0);
+        let wp = id(&run(
+            &mut s,
+            "create_work_plane",
+            json!({"host": {"face": {"element": roof, "face": face}}, "name": "Roof slope"}),
+        )["element"]);
+        let f = work_plane_frame(s.doc(), wp, 1500.0).expect("a work plane");
+        assert_eq!(f.name.as_deref(), Some("Roof slope"));
+        let plane = match &s.doc().get(wp).unwrap().body {
+            ElementBody::WorkPlane(w) => w.plane,
+            _ => unreachable!(),
+        };
+        let tilt = plane.normal().as_vec().dot(Vec3::Z);
+        assert!((tilt - 30f64.to_radians().cos()).abs() < 1e-9);
+        let pts = f.outline.iter().chain(&f.x_axis).chain(&f.y_axis);
+        for p in pts {
+            assert!(
+                plane.signed_distance_to(*p).abs() < 1e-6,
+                "{p:?} off the plane"
+            );
+        }
+        assert!((f.outline[0].distance_to(f.outline[2]) - 1500.0 * 2.0 * 2f64.sqrt()).abs() < 1e-6);
+        assert!(f.x_axis[0].distance_to(plane.origin()) < 1e-9);
+    }
+
+    #[test]
+    fn work_plane_unselected_draws_no_frame_and_only_show_draws_the_grid() {
+        let mut s = session();
+        let l = id(&run(&mut s, "create_level", json!({"name": "L", "elevation": 0}))["element"]);
+        let wp = id(&run(&mut s, "create_work_plane", json!({"host": {"level": l}}))["element"]);
+        assert!(
+            work_plane_frames(s.doc(), [], 1000.0).is_empty(),
+            "nothing selected"
+        );
+        assert!(
+            work_plane_frames(s.doc(), [l], 1000.0).is_empty(),
+            "a level is no work plane"
+        );
+        assert_eq!(work_plane_frames(s.doc(), [l, wp], 1000.0).len(), 1);
+        // Not set on any view: the Show grid has nothing to draw either.
+        assert_eq!(view_work_plane(s.doc(), None), None);
+    }
+
+    #[test]
+    fn work_plane_frame_follows_a_moved_host() {
+        let mut s = session();
+        let bx = id(&run(
+            &mut s,
+            "create_box",
+            json!({"origin": {"x": 5000, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 1000}),
+        )["element"]);
+        let wp = id(&run(
+            &mut s,
+            "create_work_plane",
+            json!({"host": {"face": {"element": bx, "face": 5}}}),
+        )["element"]);
+        let origin = |s: &Session| work_plane_frame(s.doc(), wp, 500.0).unwrap().x_axis[0];
+        let before = origin(&s);
+        run(
+            &mut s,
+            "move_elements",
+            json!({"elements": [bx], "vector": [0, 300, 200]}),
+        );
+        let after = origin(&s);
+        assert!(
+            (after - before - Vec3::new(0.0, 300.0, 200.0)).length() < 1e-9,
+            "{before:?} → {after:?}"
+        );
     }
 }

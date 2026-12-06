@@ -464,9 +464,13 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - const `REVEALED` — Elements hidden in the view, drawn while Reveal Hidden Elements is on
 - const `REVEALED_EDGE`
 - const `REVEAL_GHOST` — Ghost opacity of shown elements while Reveal Hidden Elements is on.
+- const `OPEN_CONNECTOR` — Cross glyph on an open MEP connector (ADR 0019 §3).
+- const `OPEN_CONNECTOR_MIN_PT` — Smallest width of the open-connector cross on screen, points.
 - struct `SceneCache`
 - fn `SceneCache::update` — Bring the vertex lists up to date with `doc`, the selection and the
+- fn `SceneCache::open_connector_lines` — Line vertices of the open-connector crosses for this frame, relative
 - fn `SceneCache::mesh` — The element's mesh in model coordinates (a copy; instanced meshes
+- fn `SceneCache::drawn_mesh` — The element's draw record at the view's detail level and its local mesh.
 - fn `wide_lines` — Segments (model mm) as screen-width bands of `width` points: two
 - fn `cut_planes` — The cuts of a view: its section plane, then the six faces of its
 - fn `clip_to_kept` — The part of segment `a`–`b` on the kept side of every cut (within
@@ -1271,6 +1275,7 @@ The viewport (Viewport dock tab): navigation, snapping, selection, tool interact
 - struct `SceneText` — Scene text of one frame: glyph quads (model mm, atlas uv, colour), the
 - fn `frame_outline` — The closed outline (block points) of tag frame `frame` around a block at
 - fn `plane_point` — The model point of text-block point (`u`, `v`) (points, `v` down) on a
+- fn `free_label_rect` — Where a label of `size` with its bottom-left at `at` goes so it does not
 
 ### `ferro_app::ui::visibility_graphics`
 
@@ -4697,12 +4702,15 @@ Display scene derived from a `Document` snapshot (ADR 0004 §6).
 - struct `MeshId` — Id of a mesh in the scene's shared store. Local to one [`DisplayScene`];
 - struct `SharedMesh` — A mesh in local coordinates, shared by every element drawn with it.
 - struct `DrawRecord` — What to draw for one element. Derived data, never saved.
+- struct `PartMesh` — One extra mesh of a record, with its own translation (mm).
+- struct `MepParts` — Detail-level parts of an MEP curve or fitting (ADR 0019 §7.1, §8).
 - struct `SyncStats` — What one [`DisplayScene::sync`] did.
 - struct `DisplayScene` — Scene derived from a document snapshot. See the crate docs.
 - fn `DisplayScene::new` — Empty scene.
 - fn `DisplayScene::from_document` — Scene of `doc`, built from scratch.
 - fn `DisplayScene::sync` — Move the scene to `doc`. Elements whose storage is shared with the
-- fn `DisplayScene::revision` — Increases whenever a sync changed any record; unchanged otherwise.
+- fn `DisplayScene::open_connectors` — Connectors of MEP curves, fittings and equipment that connect to
+- fn `DisplayScene::revision` — Increases whenever a sync changed any record or the open connectors;
 - fn `DisplayScene::document` — The document last synced, if any.
 - fn `DisplayScene::records` — Draw records in `ElementId` order.
 - fn `DisplayScene::len` — Number of draw records.
@@ -4734,6 +4742,7 @@ Annotation draw records (ADR 0016 §8): what a renderer needs to draw a text not
 Display colour of an element (the compiled material, for now a colour).
 
 - fn `element_color` — Display colour (sRGB + alpha, 0–1): the element's material parameter, else
+- fn `category_color` — The neutral colour of a category (sRGB + alpha).
 
 ### `ferro_scene::crop`
 
@@ -4766,6 +4775,16 @@ Datum draw records: what a renderer needs to draw a grid or a reference plane, w
 - fn `datum_record` — The record of one element (`ground` from [`ground_z`]), or `None` when it
 - fn `datum_records` — Records of every grid and reference plane of `doc`, ordered by id.
 
+### `ferro_scene::detail`
+
+Family instances drawn at a view's detail level (D-69, M7-7.12.15).
+
+- struct `DetailStore` — Meshes of family instances at the levels other than their stored one.
+- fn `DisplayScene::prepare_detail` — Mesh the family instances a view at `level` draws differently from
+- fn `DisplayScene::record_at` — Draw record of one element as a view at `level` draws it (after
+- fn `DisplayScene::records_at` — Draw records as a view at `level` draws them, in `ElementId` order.
+- fn `DisplayScene::section_segments_at` — [`DisplayScene::section_segments`] of the meshes a view at `level`
+
 ### `ferro_scene::edges`
 
 Edges to draw for a body.
@@ -4788,6 +4807,31 @@ Layer lines in a cut (ADR 0021 §3 `detail_level`, D-69): at medium and fine det
 - fn `boundary_depths` — Offsets (mm from the exterior side) of the boundaries between layers of
 - fn `inside` — The pieces of segment `a`–`b` inside the closed `outline` (segments in
 
+### `ferro_scene::mep`
+
+MEP display parts (ADR 0019 §7.1, §8, §13).
+
+- const `MIN_TICK` — Shortest tick across a fitting connector (mm).
+- const `INSULATION_COLOR` — Default insulation colour when no material is set (sRGB + alpha).
+- const `LINING_COLOR` — Default lining colour when no material is set (sRGB + alpha).
+- const `SHELL_ALPHA` — Opacity of an insulation or lining shell drawn with its material's colour.
+- type `Part` — A mesh with its edges, in model coordinates (mm).
+- struct `Parts` — The display parts of one MEP element, in model coordinates.
+- struct `OpenConnector` — An open connector to mark: an end that connects to nothing.
+- fn `parts` — The display parts of `e` when it is an MEP curve or a fitting;
+- fn `offset_shell` — `mesh` offset by `t` mm along its outward normals (negative: inward),
+- fn `mitre` — The shortest offset lying `t` off every plane with a normal in `ns`
+- type `MediumCache` — Medium family bodies by family and inputs (local, before placement),
+- fn `medium_body` — A family instance's body regenerated at the family's medium detail
+- fn `axes_meet` — The point nearest to every connector axis (least squares), pulled
+- struct `Systems` — What colours MEP elements by system, computed once per sync.
+- fn `systems` — The system context of `doc`; `None` when it has no system and no MEP
+- fn `system_color` — Display colour of an MEP element from its system (ADR 0019 §13): the
+- fn `element_connectors` — The connectors of `e` that could be open, in model coordinates: a
+- fn `used_connectors` — `(element, connector index)` of every connector used by a connection row.
+- fn `has_connectors` — Whether `e` may have connectors worth caching.
+- fn `open_connector_glyph` — The glyph of an open connector: a cross in the plane across its
+
 ### `ferro_scene::section`
 
 Section cut of a mesh by a plane.
@@ -4809,13 +4853,16 @@ Symbolic lines of family instances in plan and section views (ADR 0013 amendment
 
 ### `ferro_scene::work_plane`
 
-The *Show Work Plane* grid (ADR 0037 §1): the active view's work plane drawn as a light grid over the part of it the view can see. View geometry only: never a draw record, so never picked or snapped.
+The *Show Work Plane* grid (ADR 0037 §1): the active view's work plane drawn as a light grid over the part of it the view can see; and the frame (outline, axes, name) of a selected work plane element. View geometry only: never a draw record, so never snapped.
 
 - const `GRID_STEP` — Grid spacing in the work plane's frame (mm).
 - const `MAX_LINES` — Most grid lines per direction: a plane seen edge-on is cut to this.
 - fn `view_work_plane` — The plane of the work plane set on `view` (`None` = the default 3D view,
 - fn `visible_region` — Where rays from the view (origin, unit direction) meet `plane`, in its
 - fn `plane_grid` — Grid segments (model mm) on `plane`: lines every [`GRID_STEP`] of its
+- struct `WorkPlaneFrame` — What a selected work plane element draws: a square outline in its plane
+- fn `work_plane_frame` — The frame of work plane element `id`, its outline `half` mm from the
+- fn `work_plane_frames` — Frames of the work planes among `ids` (others are skipped), in order.
 
 ### `ferro_scene::workset`
 
